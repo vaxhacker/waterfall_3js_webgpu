@@ -1,0 +1,217 @@
+import assert from 'node:assert/strict'
+import { resolve } from 'node:path'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+
+// The Amp's and the Pedal's tubes play in WebAssembly where a browser has SIMD, and
+// in JavaScript elsewhere. A song has to sound the same in both.
+const { outputFiles } = await build({
+  stdin: {
+    contents: `
+      export { ampStage } from '@waterfallmusic/sdk/guitar/amp'
+      export { rigFilter } from '@waterfallmusic/sdk/guitar/filter'
+      export { createProcessor, readPatch } from '@waterfallmusic/sdk/guitar/kernel'
+      export { cascade } from '@waterfallmusic/sdk/guitar/preamp'
+      export { rigPrograms } from '@waterfallmusic/sdk/guitar/design'
+      export { triode } from '@waterfallmusic/sdk/guitar/triode'
+      export { prepareTubes, tubeStage } from '@waterfallmusic/sdk/guitar/tubes'
+    `,
+    resolveDir: resolve('examples/mixer'),
+  },
+  bundle: true, write: false, platform: 'neutral', format: 'esm',
+})
+// Two copies of the code. Only the second one ever loads its kernel.
+const load = name => import(
+  `data:text/javascript;base64,${Buffer.from(`${outputFiles[0].text}\n//# sourceURL=${name}.js`).toString('base64')}`)
+const script = await load('guitar-script'), simd = await load('guitar-simd')
+await simd.prepareTubes()
+
+const { rigPrograms } = script
+// Two tubes of the Original amp one behind the other, and the Pedal's own tube.
+const sockets = { ...rigPrograms.Amp.Daylight, audioAmpPreamp: 2, audioAmpValve2: 2, audioAmpCascade: 60 }
+const rigs = [
+  ...Object.entries(rigPrograms.Amp).map(([name, patch]) => [name, 'Amp', patch]),
+  ['two sockets', 'Amp', sockets],
+  ['mono', 'Amp', { ...rigPrograms.Amp['Copper chime'], audioAmpMono: 1 }],
+  ['fast recovery, no sag', 'Amp', { ...rigPrograms.Amp['Hot iron'], audioAmpRecovery: 100, audioAmpSag: 0 }],
+  ['12AX7 pedal', 'Pedal', { audioPedalValve: 1, audioPedalRecovery: 40 }],
+  ['12AU7 pedal', 'Pedal', { audioPedalValve: 2 }],
+]
+
+/** Silence, a plucked chord, an overload with a click in it, and silence. The right
+ * ear hears other notes and falls silent early, so the ears are never in step. */
+function phrase(rate, ear) {
+  const sound = new Float32Array(rate * 0.12)
+  for (let i = 0; i < sound.length; i++) {
+    const t = i / rate - 0.01, k = ear ? 1.5 : 1
+    if (t < 0 || t > (ear ? 0.07 : 0.1)) continue
+    const level = t > 0.04 && t < 0.06 ? 3 : 0.5 * Math.exp(-9 * t)
+    sound[i] = level * (Math.sin(691 * k * t) + 0.6 * Math.sin(1740 * k * t + 1) + 0.3 * Math.sin(8230 * k * t))
+  }
+  sound[Math.round(0.05 * rate)] = ear ? -8 : 8
+  return sound
+}
+
+function play({ createProcessor }, [, effect, patch], rate, blocks = [Infinity]) {
+  const sound = [phrase(rate, 0), phrase(rate, 1)]
+  const { process } = createProcessor(effect, patch, rate)
+  for (let at = 0, i = 0; at < sound[0].length; i++) {
+    const end = Math.min(sound[0].length, at + blocks[i % blocks.length])
+    process(...sound.map(ear => ear.subarray(at, end)))
+    at = end
+  }
+  return sound
+}
+
+function decibelsApart(a, b) {
+  let most = 0, peak = 0
+  for (const ear of [0, 1]) for (let i = 0; i < a[ear].length; i++) {
+    most = Math.max(most, Math.abs(a[ear][i] - b[ear][i]))
+    peak = Math.max(peak, Math.abs(a[ear][i]))
+  }
+  assert.ok(peak > 0.001, 'the phrase is heard')
+  return 20 * Math.log10(most / peak)
+}
+
+test('this computer runs two different ears in WebAssembly once it is loaded, and a single one in JavaScript', () => {
+  const calls = []
+  const tube = { tick: x => (calls.push(x), x), circuit: () => ({ kernel: 'cascade', fixed: [], rest: [] }) }
+  const ticks = (engine, ...tubes) => {
+    calls.length = 0
+    engine.tubeStage(...tubes)(new Float64Array(4), new Float64Array(4), 4)
+    return calls.length
+  }
+  assert.equal(ticks(simd, tube, tube), 0)
+  assert.equal(ticks(script, tube, tube), 8)
+  assert.equal(ticks(simd, tube), 4)
+})
+
+// 16-bit sound ends at −96 dB. One unit in the last place of a 32-bit sample is at −144 dB.
+for (const rate of [44100, 48000, 96000, 192000])
+  test(`every amp and both tubes of the pedal sound the same in WebAssembly at ${rate} Hz`, () => {
+    for (const rig of rigs) {
+      const apart = decibelsApart(play(script, rig, rate), play(simd, rig, rate))
+      assert.ok(apart < -140, `${rig[0]}: ${apart.toFixed(1)} dB`)
+    }
+  })
+
+test('the public Amp tick follows the same sockets and skips malformed samples without changing state', () => {
+  const rate = 192000
+  for (const patch of [{ audioAmpCircuit: 0 }, sockets, { audioAmpCircuit: 1, audioAmpPreamp: 0 }]) {
+    const make = () => script.ampStage(rate, script.rigFilter(rate), script.readPatch('Amp', patch))
+    const { tick } = make()
+    const split = make()
+    for (let i = 0; i < 512; i++) {
+      if (i === 127) for (const bad of [NaN, Infinity, -Infinity, Number.MAX_VALUE]) assert.equal(tick(bad), 0)
+      const x = 0.4 * Math.sin(i * 0.173)
+      let y = split.before(x)
+      for (const socket of split.tubes) y = socket.tick(y)
+      assert.equal(tick(x), split.after(y))
+    }
+  }
+})
+
+test('wrapping a driven vintage preamp preserves the tail during silent input', () => {
+  const render = engine => {
+    const make = () => engine.cascade(192000, 0, 0, 18, 1, 0.6, 0.6)
+    const left = make(), right = make()
+    for (let i = 0; i < 128; i++) left.tick(0.4)
+    const a = new Float64Array(128), b = new Float64Array(128)
+    engine.tubeStage(left, right)(a, b, a.length)
+    return [a, b]
+  }
+  const expected = render(script)
+  assert.ok(expected[0].some(x => Math.abs(x) > 1e-8))
+  assert.deepEqual(render(simd), expected)
+})
+
+test('the length of the blocks does not change a sample', () => {
+  for (const rig of [rigs[0], rigs[1], rigs.find(([name]) => name === 'two sockets')])
+    assert.deepEqual(play(simd, rig, 48000, [1, 127, 128, 333]), play(simd, rig, 48000), rig[0])
+})
+
+test('two amps at once keep their own circuits', () => {
+  const [a, b] = [rigs[0], rigs[1]].map(([, effect, patch]) => ({
+    sound: [phrase(48000, 0), phrase(48000, 1)], ...simd.createProcessor(effect, patch, 48000),
+  }))
+  for (let at = 0; at < a.sound[0].length; at += 128)
+    for (const { sound, process } of [a, b]) process(...sound.map(ear => ear.subarray(at, at + 128)))
+  assert.deepEqual(a.sound, play(simd, rigs[0], 48000))
+  assert.deepEqual(b.sound, play(simd, rigs[1], 48000))
+})
+
+test('an amp without sound stays exactly silent, and a broken sample does not stop it', () => {
+  for (const [name, effect, patch] of rigs) {
+    const silent = [new Float32Array(4000), new Float32Array(4000)]
+    simd.createProcessor(effect, patch, 48000).process(...silent)
+    assert.ok(silent.every(ear => ear.every(x => x === 0)), name)
+    const broken = [phrase(48000, 0), phrase(48000, 1)]
+    broken[0][1000] = NaN
+    broken[1][1200] = Infinity
+    simd.createProcessor(effect, patch, 48000).process(...broken)
+    assert.ok(broken.every(ear => ear.every(Number.isFinite)), name)
+  }
+})
+
+test('a page that may not compile plays the same sound in JavaScript', async t => {
+  t.mock.method(WebAssembly, 'instantiate', async () => { throw new WebAssembly.CompileError('blocked by the page') })
+  const blocked = await load('guitar-blocked')
+  await blocked.prepareTubes()
+  assert.deepEqual(play(blocked, rigs[0], 48000), play(script, rigs[0], 48000))
+})
+
+test('identical inputs share conversion across blocks without losing a partial dry blend', () => {
+  const render = (engine, effect, patch, twins) => {
+    const signal = phrase(48000, 0)
+    const left = signal.slice()
+    const right = signal.slice()
+    const processor = engine.createProcessor(effect, patch, 48000, twins)
+    for (let at = 0; at < left.length; at += 113)
+      processor.process(left.subarray(at, at + 113), right.subarray(at, at + 113))
+    return [left, right]
+  }
+  for (const engine of [script, simd]) {
+    for (const [effect, config] of [
+      ['Amp', sockets],
+      ['Amp', { audioAmpCircuit: 1, audioAmpOutputModel: 1 }],
+      ['Pedal', { audioPedalValve: 1 }],
+      ['Pedal', { audioPedalValve: 0 }],
+      ['Cabinet', { audioCabCapture: 1, audioCabBlend: 40 }],
+    ]) {
+      const prefix = effect === 'Cabinet' ? 'audioCab' : 'audio' + effect
+      for (const quality of effect === 'Cabinet' ? [{}] : [0, 1, 2].map(q => ({ [prefix + 'Quality']: q }))) {
+        const patch = { ...config, ...quality, [prefix + 'Mix']: 39 }
+        const independent = render(engine, effect, patch, false)
+        const shared = render(engine, effect, patch, true)
+        assert.deepEqual(shared[0], shared[1], effect)
+        // Only the independent stereo tube path can change solvers.
+        const hasTubes = effect === 'Amp' || (effect === 'Pedal' && patch.audioPedalValve)
+        if (engine === simd && hasTubes) {
+          assert.deepEqual(shared, render(script, effect, patch, true), effect)
+          assert.ok(decibelsApart(independent, shared) < -140, effect)
+        } else assert.deepEqual(shared, independent, effect)
+      }
+    }
+  }
+})
+
+test('an empty SIMD block leaves tube history alone and a long SDK block fits in slices', () => {
+  const render = (size, empty) => {
+    const tubes = [0, 1].map(() => {
+      const tube = simd.triode(192000)
+      tube.set(1, 12, 1, 0.6)
+      return tube
+    })
+    const play = simd.tubeStage(...tubes)
+    const sound = [0, 1].map(ear => Float64Array.from(phrase(48000, ear)))
+    for (let i = 0; i < sound[0].length; i += size) {
+      const parts = sound.map(ear => ear.subarray(i, i + size))
+      if (empty) play(...parts, 0)
+      play(...parts, parts[0].length)
+    }
+    return sound
+  }
+  const expected = render(128, false)
+  assert.deepEqual(render(128, true), expected)
+  assert.deepEqual(render(Infinity, false), expected)
+})

@@ -349,69 +349,6 @@ test('deleting a MIDI track drops its WF-33 program ownership until undo', t => 
   assert.deepEqual(p.wf33Program, program)
 })
 
-test('the sampler leaves with its track and comes back with it', t => {
-  const { p, s } = desk(t, 1)
-  const history = songHistory(t, p)
-  const { sampler } = p
-  s.setStep(1, 1, { note: 40, velocity: 90 })
-  sampler.route({ channel: 1, baseNote: 40 })
-  history.look()
-  p.removeMidiTrack(1)
-  assert.equal(sampler.routing.channel, 0)
-  history.look()
-  sampler.route({ keyPad: 2 })
-  assert.ok(history.undo())
-  assert.equal(sampler.routing.keyPad, 0)
-  assert.equal(sampler.routing.channel, 0)
-  assert.ok(history.undo())
-  assert.deepEqual({ ...sampler.routing }, { channel: 1, baseNote: 40, keyPad: 0 })
-  assert.equal(s.steps(1)[0].note, 40)
-})
-
-test('the sampler never moves to a new track that took an old number', t => {
-  const { p, docs } = desk(t, 1)
-  const history = songHistory(t, p)
-  const { sampler } = p
-  sampler.route({ channel: 1 })
-  history.look()
-  p.removeMidiTrack(1)
-  assert.equal(p.addMidiTrack(), 1)
-  assert.equal(sampler.routing.channel, 0)
-  history.look()
-  p.removeMidiTrack(1)
-  history.undo()
-  assert.equal(sampler.routing.channel, 0, 'The track that returned never had the sampler')
-  sampler.route({ channel: 1 })
-  const before = docs.save()
-  history.look()
-  p.removeMidiTrack(1)
-  history.undo()
-  assert.equal(docs.save(), before)
-})
-
-test('a song brings its own sampler input and leaves the pads alone', t => {
-  const { p, docs } = desk(t, 1)
-  const history = songHistory(t, p)
-  const { sampler } = p
-  sampler.loadBuffer(1, { length: 4, sampleRate: 48000, numberOfChannels: 1, getChannelData: () => new Float32Array(4) })
-  sampler.route({ channel: 1, baseNote: 48, keyPad: 2 })
-  const other = desk(t, 2)
-  other.s.setStep(1, 1, { note: 50, velocity: 90 })
-  const mine = docs.save()
-  history.look()
-  p.removeMidiTrack(1)
-  docs.load(other.docs.save())
-  history.look()
-  p.removeMidiTrack(1)
-  history.undo()
-  assert.equal(sampler.routing.channel, 0)
-  assert.equal(docs.save(), other.docs.save())
-  assert.equal(sampler.routing.keyPad, 2)
-  assert.ok(sampler.pad(1))
-  docs.load(mine)
-  assert.deepEqual({ ...sampler.routing }, { channel: 1, baseNote: 48, keyPad: 2 })
-})
-
 test('a device goes off with its track and comes back as it was', t => {
   const { p } = desk(t, 1)
   const history = songHistory(t, p)
@@ -473,7 +410,7 @@ test('listeners hear about a restored track once, with its connections in place'
 })
 
 test('an invalid Octopus link leaves every arm alone', t => {
-  const { p, docs } = desk(t)
+  const { p, docs } = desk(t, 0, 1)
   const key = 'audioMixFallsPan'
   p.tune({ octopus: { source: 'octopusInput', targets: [{ key, low: -50, high: 50, at: 50, home: 0, curve: 1 }] } })
   const song = JSON.parse(docs.save())
@@ -598,7 +535,6 @@ function scramble({ p, s }, { below, pick }) {
     () => p.routeAudio(n, pick([...audio, 'off'])),
     () => p.tune({ [`audioMix${bus}Pan`]: below(100) - 50, [`audioMix${bus}TapeA`]: -below(40) }),
     () => p.receive('Wf33', n),
-    () => p.sampler.route({ channel: n }),
     () => p.routeTrigger(trigger, n),
     () => s.setStep(n, 1 + below(16), { note: 40 + below(40), velocity: 90 }),
     () => s.renameChannel(n, 'Name ' + below(9)),

@@ -20,14 +20,21 @@ export function scope(s: Settings, id: Channel, time: number, still: boolean) {
   const reading = (current > 0 ? '+' : '') + current.toFixed(1) + '%'
   const span = ['Sine', 'Square', 'Saw', 'Triangle', 'Clock pulse'].includes(s[`shape${id}`]) ? 2 : 6
   const y = (level: number) => 36 - 32 * level / scale
+  // Repeat a single period only for a periodic wave at constant depth.
+  // Keep sampling both for ADSR and the quarter-cycle edge of Clock pulse.
+  const repeat = span === 2 && !s[`envelope${id}`] && s[`shape${id}`] !== 'Clock pulse'
   let d = ''
-  for (let x = 0; x <= 192; x++) {
+  let second = ''
+  for (let x = 0; x <= (repeat ? 96 : 192); x++) {
     // Seconds per column = cycles shown / (192 × Hz). This keeps the shape the
     // same width when the rate changes. A 1 Hz sine uses 96 columns per second, a
     // 3 Hz sine uses 96 per third of a second.
-    const level = output(time + (x - 96) * span / (192 * hz))
-    d += (x ? 'L' : 'M') + x + ' ' + y(level).toFixed(1)
+    const level = x === 96 ? current : output(time + (x - 96) * span / (192 * hz))
+    const point = y(level).toFixed(1)
+    d += (x ? 'L' : 'M') + x + ' ' + point
+    if (repeat && x) second += 'L' + (96 + x) + ' ' + point
   }
+  d += second
   const description = `LFO ${id} · ${s[`shape${id}`]} at ${rate}.${cycle} Output ${reading}. ${span} cycles at the current rate. Centre line is now. Vertical range ±${scale}%.`
   return html`<div class="scope" role="img" aria-label=${'LFO ' + id + ' output'} aria-description=${description} data-tip=${description}>
     <div class="readout"><b>${rate}</b><span>${reading}</span></div>

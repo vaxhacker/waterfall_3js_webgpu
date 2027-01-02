@@ -142,7 +142,6 @@ device-strip > .device-choice { width: clamp(188px, 23cqi, 235px); color: #edfaf
 }
 .transport .device-choice { align-self: start; }
 .transport .device-choice label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; font-weight: 600; }
-.transport .device-choice:last-child { grid-column: 1 / -1; }
 .transport flow-slider:last-of-type { --ring: var(--sun); }
 .multi .bank {
   position: relative;
@@ -178,6 +177,9 @@ device-strip > .device-choice { width: clamp(188px, 23cqi, 235px); color: #edfaf
     gap: 6px;
   }
   .transport .device-choice { align-self: center; }
+}
+@container (499px <= width < 752px) {
+  .transport .device-choice:nth-last-child(-n + 2) { grid-column: span 2; }
 }
 @container (width < 617px) {
   device-strip > .device-choice {

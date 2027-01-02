@@ -1,5 +1,7 @@
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
+import { songEnd } from '@waterfallmusic/sdk/devices/types'
 import type { AudioFrame, Device, Dial, Face, Patch, Source } from '@waterfallmusic/sdk/devices/types'
+import { memoryActions, memoryKeys } from '@waterfallmusic/sdk/devices/memory-keys'
 
 function dial(key: string, label: string, min: number, max: number, value: number, unit = ''): Dial {
   return { key, label, min, max, value, unit, step: 1 }
@@ -88,6 +90,7 @@ const route = (p: Patch, i: number) => {
     : n(p, 'scene') ^ (hop ? Math.floor(i / hop) % 2 : 0)
   return selected ? 'back' : 'out'
 }
+/** What sounds on one step of a song of this length. */
 function plan(p: Patch, step: number, length: number) {
   const period = n(p, 'reach')
   const room = Math.min(length - step, period - (step % period))
@@ -213,21 +216,27 @@ function render(p: Patch, f: AudioFrame) {
   const frames = (15 * f.rate) / f.tempo
   const pool = f.sources
   const padded = pool.some(source => /^pad-\d+$/.test(source.id))
+  // A file of chosen bars has each step where the song has it, so that its crossings and
+  // their fills are the ones of Play. The song can start again within the file.
+  const song = f.part ? (f.length / (f.bars ?? 1)) * f.part.cycle : f.length
   for (let step = 0; step < f.length; step++) {
-    const cells = plan(p, step, f.length)
+    const over = songEnd(f, step)
+    const at = song - (over - step)
+    const last = over < f.length ? Math.min(max, Math.round(over * frames)) : max
+    const cells = plan(p, at, song)
     for (const [lane, cell] of cells.lanes.entries()) {
       if (!cell.fire) continue
       const slot = n(p, lane ? 'stern' : 'bow')
       const src = padded ? pool.find(source => source.id === 'pad-' + slot) : pool[slot - 1]
       if (slot && !src) continue
       // A forward shell rings until its next strike, independently of the other lane.
-      let release = max
+      let release = last
       if (!src) {
         // The last strike of a roll can start near the end of this step.
-        const until = Math.min(f.length, step + 1 + (p.ring! * f.rate) / (1000 * frames))
+        const until = Math.min(f.length, over, step + 1 + (p.ring! * f.rate) / (1000 * frames))
         for (let next = step + 1; next < until; next++) {
-          if (plan(p, next, f.length).lanes[lane]!.fire) {
-            release = Math.min(max, Math.round(next * frames))
+          if (plan(p, at + next - step, song).lanes[lane]!.fire) {
+            release = Math.min(last, Math.round(next * frames))
             break
           }
         }
@@ -239,7 +248,7 @@ function render(p: Patch, f: AudioFrame) {
           const start = Math.round(frames * (step + part / repeats))
           const end = Math.min(max, Math.round(frames * (step + (part + 1) / repeats)))
           if (end <= start) continue
-          if (src) sourceSlice(p, f, src, step, start, end, lane, gain, part, repeats, turn)
+          if (src) sourceSlice(p, f, src, at, start, end, lane, gain, part, repeats, turn)
           else {
             const shape = part / repeats
             const accent =
@@ -250,10 +259,10 @@ function render(p: Patch, f: AudioFrame) {
                   : turn === 2
                     ? 1 - 0.7 * shape
                     : turn === 3
-                      ? 0.3 + 0.7 * roll(n(p, 'seed') + step, part)
+                      ? 0.3 + 0.7 * roll(n(p, 'seed') + at, part)
                       : 1
             const stop = turn !== 1 && part === repeats - 1 ? release : end
-            strike(p, f, lane, step, start, stop, gain * accent, turn, shape, part)
+            strike(p, f, lane, at, start, stop, gain * accent, turn, shape, part)
           }
         }
       }
@@ -289,78 +298,16 @@ function choosePage(p: Patch, step: number, selection: number): Patch {
   return next
 }
 
-// Keep the return action on the captured key across live face updates.
-const held = new WeakMap<EventTarget, { id: string | number; restore: () => void }>()
 function memoryPanel({ html, change, patch: p }: Face, step: number) {
-  const slot = n(p, 'memory') ? 'B' : 'A'
   const keys = [...rows.map(row => pages[n(p, 'scene')]! + row), ...settings]
-  const store: Patch = {},
-    recall: Patch = {}
-  for (const [i, key] of keys.entries()) {
-    const saved = 'memory' + slot + i
-    store[saved] = p[key]!
-
-    recall[key] = p[saved]!
-  }
-  const matches = Object.keys(store).every(key => p[key] === store[key])
-  const begin = (event: PointerEvent | KeyboardEvent) => {
-    const button = event.currentTarget as HTMLButtonElement
-    const pointer = 'pointerId' in event
-    if (pointer ? event.button !== 0 : (event.key !== ' ' && event.key !== 'Enter') || event.repeat) return
-    event.preventDefault()
-    if (held.has(button)) return
-    if (pointer) button.setPointerCapture(event.pointerId)
-    const preview: Patch = { ...recall, pathMode: 0, swap: 0 }
-    const previous: Patch = {}
-    for (const key of Object.keys(preview)) previous[key] = p[key]!
-    // If the panel closes mid-gesture, release may land outside the original button.
-    const view = button.ownerDocument?.defaultView
-    const id = pointer ? event.pointerId : event.key
-    const release = (e: PointerEvent | KeyboardEvent | FocusEvent) => {
-      if (('pointerId' in e && e.pointerId !== id) || ('key' in e && e.key !== id)) return
-      held.get(button)?.restore()
-    }
-    const restore = () => {
-      held.delete(button)
-      view?.removeEventListener('pointerup', release, true)
-      view?.removeEventListener('pointercancel', release, true)
-      view?.removeEventListener('keyup', release, true)
-      view?.removeEventListener('blur', release)
-      button.setAttribute('aria-pressed', 'false')
-      change(previous, preview)
-    }
-    held.set(button, { id, restore })
-    if (pointer) {
-      view?.addEventListener('pointerup', release, true)
-      view?.addEventListener('pointercancel', release, true)
-    } else view?.addEventListener('keyup', release, true)
-    view?.addEventListener('blur', release)
-    button.setAttribute('aria-pressed', 'true')
-    change(preview)
-  }
-  const end = (event: PointerEvent | KeyboardEvent | FocusEvent) => {
-    const button = event.currentTarget as HTMLButtonElement
-    const audition = held.get(button)
-    if (
-      !audition ||
-      ('pointerId' in event && audition.id !== event.pointerId) ||
-      ('key' in event && audition.id !== event.key)
-    )
-      return
-    audition.restore()
-  }
+  const memory = memoryActions(p, change, keys, { pathMode: 0, swap: 0 })
   const span = n(p, 'pathSpan')
   const bits = n(p, 'pathBits')
   const mode = n(p, 'pathMode')
   return html`<div class="cfArchive">
     <div class="cfSockets">
-      <span>Memory <output aria-live="polite">${matches ? 'Stored' : 'Edited'}</output></span>
-      ${['A', 'B'].map((label, i) => html`<button type="button" aria-label=${'Memory ' + label} aria-pressed=${slot === label} @click=${() => change({ memory: i })}>${label}</button>`)}
-      <button type="button" @click=${() => change(store)}>Store ${slot}</button>
-      <button type="button" class="cfHold" aria-label=${'Hold to preview ' + slot} aria-pressed="false"
-        @pointerdown=${begin} @pointerup=${end} @pointercancel=${end} @lostpointercapture=${end}
-        @keydown=${begin} @keyup=${end} @blur=${end} @contextmenu=${(e: Event) => e.preventDefault()}>Hold ${slot}</button>
-      <button type="button" @click=${() => change(recall)}>Recall ${slot}</button>
+      <span>Memory <output aria-live="polite">${memory.matches ? 'Stored' : 'Edited'}</output></span>
+      ${memoryKeys(html, memory, { holdClass: 'cfHold' })}
     </div>
     <div class="cfMotion">
       <button type="button" aria-pressed=${mode === 1} @click=${() => change({ pathMode: mode === 1 ? 0 : 1 })}>

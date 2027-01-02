@@ -1,9 +1,102 @@
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { css, html, nothing, type TemplateResult } from 'lit'
+import { guard } from 'lit/directives/guard.js'
 import { rangeInput } from '@waterfallsim/sdk/controls'
 import { toneRate } from '@waterfallmusic/sdk/devices/one-tones'
 import { waveDials } from '@waterfallmusic/sdk/devices/one-model'
 import type { Patch } from '@waterfallmusic/sdk/devices/types'
+
+// Both instruments render a whole part when the host saves an edit. Let
+// the timing map (and a held pad) follow both fingers until the last lift.
+// A recalled patch owns the controls even if the old pointer keeps moving.
+export class WarpGesture {
+  private drag?: {
+    start: Patch
+    edit: Patch
+    pointers: Map<number, string>
+    events: AbortController
+    cancelled: boolean
+  }
+
+  constructor(
+    private readonly redraw: () => void,
+    private readonly save: (values: Patch, expected: Patch) => void,
+  ) {}
+
+  get active() {
+    return !!this.drag
+  }
+  // Bind the host patch, which can differ from the trimmed display values.
+  // Only the shared Warp group handles its pointer and edit events.
+  bind(patch: Patch) {
+    return {
+      begin: (e: PointerEvent) => this.begin(e, patch),
+      stage: (values: Patch) => this.stage(values),
+    }
+  }
+  private begin(e: PointerEvent, patch: Patch) {
+    const input = e.target
+    if (e.button !== 0 || !(input instanceof HTMLInputElement) || input.type !== 'range') return
+    const key = input.closest<HTMLElement>('.ow-time [data-field]')?.dataset.field
+    if (!key) return
+    if (!this.drag) {
+      const events = new AbortController()
+      this.drag = { start: patch, edit: {}, pointers: new Map(), events, cancelled: false }
+      const options = { signal: events.signal, capture: true }
+      window.addEventListener('pointerup', this.finish, options)
+      window.addEventListener('pointercancel', this.finish, options)
+      window.addEventListener('blur', () => this.finish(), { signal: events.signal })
+    }
+    this.drag.pointers.set(e.pointerId, key)
+  }
+  // The caller supplies a fresh, normalized copy for display only.
+  preview(patch: Patch) {
+    const drag = this.drag
+    if (!drag || drag.cancelled) return
+    const keys = ['tone', 'mode', 'warp', 'warpStyle', ...drag.pointers.values(), ...Object.keys(drag.edit)]
+    if (keys.some(key => patch[key] !== drag.start[key])) {
+      drag.cancelled = true
+      return
+    }
+    Object.assign(patch, drag.edit)
+    return drag.edit
+  }
+  private stage(values: Patch) {
+    const drag = this.drag
+    if (!drag) return false
+    const [key, ...more] = Object.keys(values)
+    // A second finger can reset both markers while the first is down.
+    // The saved patch may already be centered, so no host redraw is due.
+    if (values.warpAnchor !== undefined && values.warpTarget !== undefined) {
+      drag.cancelled = true
+      this.redraw()
+      return false
+    }
+    if (!key || more.length || !Array.from(drag.pointers.values()).includes(key)) return false
+    if (!drag.cancelled) Object.assign(drag.edit, values)
+    this.redraw()
+    return true
+  }
+  cancel() {
+    this.drag?.events.abort()
+    delete this.drag
+  }
+  readonly finish = (e?: PointerEvent) => {
+    const drag = this.drag
+    if (!drag || (e && (!drag.pointers.delete(e.pointerId) || drag.pointers.size))) return
+    this.cancel()
+    const expected: Patch = {}
+    const values: Patch = {}
+    for (const [key, value] of Object.entries(drag.edit)) {
+      const original = drag.start[key]
+      if (original === undefined || original === value) continue
+      expected[key] = original
+      values[key] = value
+    }
+    if (!drag.cancelled && Object.keys(values).length) this.save(values, expected)
+    this.redraw()
+  }
+}
 
 const minBeats = 1 / 16,
   maxBeats = 256
@@ -111,10 +204,14 @@ function timeTrace(p: Patch, peaks: Float32Array | undefined, anchor: number, ta
 export function timeControls(
   p: Patch,
   length: number,
-  change: (p: Patch) => void,
+  save: (p: Patch) => void,
   peaks?: Float32Array,
   tempo?: number,
+  gesture?: ReturnType<WarpGesture['bind']>,
 ): TemplateResult {
+  const change = (values: Patch) => {
+    if (!gesture?.stage(values)) save(values)
+  }
   const mode = p.warp ?? 0
   const beats = p.warpBeats ?? 4
   const source = ((length / toneRate) * ((p.end ?? 100) - (p.start ?? 0))) / 100
@@ -227,7 +324,8 @@ export function timeControls(
     </label>`
   }
 
-  return html`<div class="ow-time" role="group" aria-label="Warp" ?data-on=${mode !== 0}>
+  return html`<div class="ow-time" role="group" aria-label="Warp" ?data-on=${mode !== 0}
+      @pointerdown=${gesture?.begin}>
     <div class="wt-row">
       <label class="wt-mode"><i></i>Warp
         ${choiceMenu(
@@ -318,7 +416,7 @@ export function timeControls(
         </div>
       </div>
       <div class="wt-map">
-        ${timeTrace(p, peaks, anchor, target)}
+        ${guard([peaks, p.start, p.end, p.reverse, anchor, target], () => timeTrace(p, peaks, anchor, target))}
         ${marker(true)}${marker(false)}
         <button type="button" class="wt-reset" aria-label="Reset markers" title="Center both timing markers"
           ?disabled=${anchor === 50 && target === 50}

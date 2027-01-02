@@ -233,12 +233,15 @@ export class Wf33Receiver extends EventTarget {
   editBase() {
     return this.withProgram(draftFrame(this.patch))
   }
-  private withProgram(frame: Settings) {
+  get currentSound() {
     const pc = this.input ? this.sequence.channel(this.input).program : this.patch.audioWf33Sound
+    return pc < wf33Sounds.length ? pc : this.patch.audioWf33Sound
+  }
+  private withProgram(frame: Settings) {
     return Object.assign(frame, {
       tempo: this.sequence.tempo,
       audioTempo: this.sequence.tempo,
-      audioWf33Sound: pc < wf33Sounds.length ? pc : this.patch.audioWf33Sound,
+      audioWf33Sound: this.currentSound,
     })
   }
   /** Share the full routing matrix with a desk. Individual edit methods
@@ -340,7 +343,10 @@ export class Wf33Receiver extends EventTarget {
   /** `tail` is how many seconds of release to keep after the pattern. */
   render(sidechain?: AudioBuffer, scene = this.settings, beforeMixer = false, tail = 1.5) {
     const score = this.sequence
-    const { volume, expression, expressionChanges, pan, notes } = decodePart(this.input, score.messages())
+    const { volume, expression, expressionChanges, pan, notes } = decodePart(
+      this.input,
+      this.input ? score.midiSchedule().channel(this.input) : [],
+    )
     const s = scene
     const sixteenth = 15 / score.tempo
     const length = Math.ceil(((score.seconds + tail) * rate) / block) * block

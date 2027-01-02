@@ -504,3 +504,46 @@ test('an effect that fails twice leaves the scene and the graphics alone', async
     app.end()
   }
 })
+
+test('the first terrain guess can skip shaders without disabling the next selection', async t => {
+  const app = await started()
+  t.after(app.end)
+  const { lab } = app
+  const next = preset(scene('Through the Spokes'))
+  const calls = []
+  t.mock.method(landscapes, 'prefetch', s => { if (s === next) calls.push('terrain') })
+  t.mock.method(lab.renderer, 'compileScene', () => { calls.push('shader') })
+  t.mock.method(lab.stage, 'compileBetween', () => { calls.push('blend') })
+  lab.suggestedScene = () => next
+  lab.skipOpeningGuess = true
+  lab.lastPrefetch = ''
+  lab.report = 0
+  await app.frame()
+  assert.deepEqual(calls, ['terrain'])
+  lab.lastPrefetch = ''
+  lab.report = 0
+  await app.frame()
+  assert.deepEqual(calls, ['terrain', 'terrain', 'shader', 'blend'])
+})
+
+test('a lightweight Firefox session skips guesses but can still prepare a tour', async t => {
+  const app = await started()
+  t.after(app.end)
+  const { lab } = app
+  delete lab.lookAhead
+  lab.fit = undefined
+  lab.liteStart = lab.serialStartup = true
+  const next = preset(scene('First Snow'))
+  lab.comingScenes = () => [next]
+  const compiled = []
+  t.mock.method(lab.renderer, 'compileAhead', settings => { compiled.push(settings.flow) })
+  lab.lookAhead()
+  assert.deepEqual(compiled, [])
+  Object.defineProperty(lab.renderer, 'quick', { configurable: true, value: true })
+  lab.lookAhead(true)
+  assert.deepEqual(compiled, [next.flow])
+  delete lab.renderer.quick
+  lab.liteStart = false
+  lab.lookAhead()
+  assert.ok(compiled.length > 1)
+})

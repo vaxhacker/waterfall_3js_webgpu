@@ -7,7 +7,7 @@ import { choosePlayback, chooseSpeaker, outputFailed, startOutput } from '@water
 import { playbackContext, playbackStats, watchBlends } from '@waterfallsim/studio/scene/audio-playback'
 import type { AudioChoice } from '@waterfallsim/studio/scene/audio-preferences'
 import { prepareRooms } from '@waterfallsim/studio/scene/reverb-tail'
-import { watchPlayback } from '@waterfallsim/studio/scene/audio-lifecycle'
+import { drainCaptures, watchPlayback } from '@waterfallsim/studio/scene/audio-lifecycle'
 import { afterFade } from '@waterfallsim/studio/scene/audio-timing'
 import type { KeyReader } from '@waterfallsim/studio/scene/bus-glue'
 import type { EdgeReader } from '@waterfallsim/studio/scene/scene-sensors'
@@ -196,10 +196,13 @@ export class FallsAudio {
     if (!this.enabled || !this.studio) return undefined
     const { ctx, timing } = this.studio
     const stats = playbackStats(ctx)
+    // On Linux Firefox, reading outputLatency during playback can block
+    // the main thread indefinitely. Even a probe would make that same call.
+    const linuxFirefox = /\bLinux\b.*\bFirefox\//.test(globalThis.navigator?.userAgent ?? '')
     return {
       rate: ctx.sampleRate,
       base: ctx.baseLatency,
-      output: ctx.outputLatency,
+      output: linuxFirefox ? undefined : ctx.outputLatency,
       underruns: stats?.underrunEvents,
       underrunDuration: stats?.underrunDuration,
       worklets: !!ctx.audioWorklet,
@@ -222,6 +225,13 @@ export class FallsAudio {
     this.routing = next
   }
   input(bus: Bus) { return this.enabled ? this.studio?.input(bus) : undefined }
+  /** A validated host edit on the current graph. Never wakes a silent desk. */
+  manualMix(key: string, value: number) {
+    return this.enabled && this.studio?.manualMix(key, value) === true
+  }
+  masterTap() {
+    return this.enabled ? this.studio?.masterTap() : undefined
+  }
   tap(bus: Bus, stage: StripTapStage) {
     return this.enabled ? this.studio?.tap(bus, stage) : undefined
   }
@@ -301,7 +311,7 @@ export class FallsAudio {
   private startPlayback(start: AbortController, choice?: AudioChoice) {
     if (this.studio) {
       // A reused mixer may still have a separate stream route.
-      if (!this.enabled) this.studio.levels.route(undefined, false)
+      if (!this.enabled) this.studio.levels.route(undefined, this.monitorMuted)
       // The speaker can have been chosen, or plugged in again, since it opened.
       if (choice) chooseSpeaker(this.studio.ctx, choice.speaker?.id)
       return startOutput(this.studio.ctx, start.signal)
@@ -316,6 +326,7 @@ export class FallsAudio {
       // mixer available in this gesture so it can accept the first note.
       opening = startOutput(ctx, start.signal)
       this.studio = new SoundMixer(ctx, this.sample, this.key, this.edge, () => this.ceiling, watchBlends(ctx), this.patchSources)
+      if (this.monitorMuted) this.studio.levels.route(undefined, true, true)
       if (this.routing) this.studio.submix(...this.routing)
       return opening
     } catch (error) {
@@ -399,6 +410,14 @@ export class FallsAudio {
     this.studio.levels.adjust(Math.min(level, other, this.ceiling ?? 100))
   }
 
+  // A recorder can replace the local monitor without changing a mix or an
+  // offline render. Reopening the output must preserve the listener's choice.
+  private monitorMuted = false
+  muteMonitor(muted: boolean) {
+    this.monitorMuted = muted
+    this.studio?.levels.route(undefined, muted, !this.enabled)
+  }
+
   routeStream(level: number | undefined, muted: boolean) {
     this.studio?.levels.route(level, muted, !this.enabled)
   }
@@ -442,9 +461,17 @@ export class FallsAudio {
     this.stopPlaybackWatch()
     this.cancelRetire?.()
     this.cancelRetire = undefined
+    const ctx = this.studio?.ctx
+    const pending = ctx && drainCaptures(ctx)
+    // Stop sound and detach synchronously. Only the old context's final
+    // close waits for pending recording messages, never the next Play.
     this.studio?.close()
-    if (this.studio && this.studio.ctx.state !== 'closed') void this.studio.ctx.close()
     this.studio = undefined
     this.enabled = false
+    if (ctx) {
+      const close = () => { if (ctx.state !== 'closed') void ctx.close() }
+      if (pending) void pending.then(close)
+      else close()
+    }
   }
 }

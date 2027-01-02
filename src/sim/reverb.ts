@@ -243,7 +243,10 @@ function spaces(
     const old = current
     if (old) {
       set(old.level.gain, 0)
-      retiring.set(old, afterFade(ctx, 0.23, () => disconnect(old)))
+      retiring.set(old, afterFade(ctx, 0.23, () => {
+        disconnect(old)
+        next()
+      }))
     }
     current = { room, convolver, level, tail }
     return tail?.loaded
@@ -320,8 +323,11 @@ function spaces(
   }
   // A moving Size asks for rooms faster than a long one can be made. Finish
   // the one in hand and then make the newest, or none would ever be heard.
-  // Another room does not wait.
+  // An ordinary room change is immediate. During a burst, let the oldest
+  // fade finish before allocating another live convolver. Only the latest
+  // request waits. Offline suspensions must still hear every room on time.
   function next() {
+    if (audioClockRooms && !offlineClock && retiring.size >= 4) return
     if (changed && !resting && making !== room) select()
   }
   function choose(index: number, stretch: number) {
@@ -409,9 +415,11 @@ export function createReverb(
   onProcessorFailure?: () => void,
   /** In a song, the strip whose held sounds outlive this output. */
   strip?: string,
+  /** A further copy on that strip keeps its own. */
+  name = strip,
 ) {
   const { ctx, gain, filter, set, oscillator } = nodes
-  const shelves = strip && hasSong(ctx) ? irShelves(ctx, strip) : undefined
+  const shelves = name && hasSong(ctx) ? irShelves(ctx, name, strip) : undefined
   const split = ctx.createChannelSplitter(2)
   const merge = ctx.createChannelMerger(2)
   const cut = filter('highpass', 0),

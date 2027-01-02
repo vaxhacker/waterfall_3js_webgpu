@@ -67,7 +67,14 @@ export class SongSlider extends LitElement {
   private discarded = false
   private asked = false
   private whole = -1
-  private readonly fast = new Fast(this, () => this.draw())
+  private readonly fast = Fast.parts(
+    this,
+    () => ({
+      carrier: this.renderRoot.querySelector<HTMLElement>('.carrier')!,
+      played: this.renderRoot.querySelector<HTMLElement>('.played')!,
+    }),
+    ({ carrier, played }) => this.draw(carrier, played),
+  )
   private readonly size = new ResizeObserver(() => {
     this.width = this.clientWidth - 20
   })
@@ -109,11 +116,10 @@ export class SongSlider extends LitElement {
     this.whole = -1
     this.fast.mark()
   }
-  private draw() {
+  private draw(carrier: HTMLElement, played: HTMLElement) {
     const share = clamp(this.at / this.length)
-    const part = (name: string) => this.renderRoot.querySelector<HTMLElement>(name)!
-    part('.carrier').style.transform = `translateX(${(share * 100).toFixed(3)}%)`
-    part('.played').style.transform = `scaleX(${share.toFixed(5)})`
+    carrier.style.transform = `translateX(${(share * 100).toFixed(3)}%)`
+    played.style.transform = `scaleX(${share.toFixed(5)})`
     // The native slider only follows from beat to beat, as its thumb needs
     // layout. With the focus on it a screen reader would read out every beat.
     const whole = Math.floor(this.at + 1e-6)
@@ -231,6 +237,7 @@ export class SongSlider extends LitElement {
   }
   private readonly drop = (event?: PointerEvent) => {
     if (!this.pull || (event && this.pull.id !== event.pointerId)) return
+    if (this.loop && event?.type === 'pointerup') this.drag(event)
     const { draft } = this
     this.pull = this.draft = undefined
     if (!draft) return

@@ -116,7 +116,7 @@ function rack(t, { fallback = false, offline = false, fail = false, foldTail = f
     ctx, clock, paths, slot, mount, run, cue, release, reject, nodes, scripts,
     get attempts() { return attempts },
     get loads() { return loads },
-    get trace() { return live.readTrace(ctx) },
+    get trace() { return live.readTrace(slot.patch) },
   }
 }
 

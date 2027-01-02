@@ -1,7 +1,7 @@
 import { html, LitElement, nothing } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { repeat } from 'lit/directives/repeat.js'
-import { isTrigger, hostDial, hostName, type ControllerTargets, output, slider, type Route } from '@waterfallsim/studio/controls/bindings'
+import { isTrigger, isNote, hostDial, hostName, type ControllerTargets, output, slider, type Route } from '@waterfallsim/studio/controls/bindings'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { curve, type SceneBindings } from '@waterfallsim/studio/ui/binding-curve'
 import { emit } from '@waterfallsim/studio/ui/events'
@@ -42,7 +42,7 @@ export class BindingOutputs extends LitElement {
       <signal-plot .label=${`${this.targets ? hostName(link.target, this.targets) : this.sceneFields!.outputName(link.target, this.base)} · ${link.shape} response`}
         .response=${guard([link], () => (x: number) => output(link, x))}
         .stepped=${command || link.shape === 'Gate'} .input=${this.input} .output=${signal}></signal-plot>
-      <small>${command ? `Fires at ${link.amount}% after shaping. Release to rearm.` :
+      <small>${isNote(link.target) ? 'Velocity at press. Release ends this note.' : command ? `Fires at ${link.amount}% after shaping. Release to rearm.` :
         'The dot shows the live signal. The line shows the settled response.'}</small>
     </figure>`
   }
@@ -50,14 +50,14 @@ export class BindingOutputs extends LitElement {
     const { target, amount, shape, mode, attack, release } = link
     const field = slider(target)
     const command = isTrigger(target)
-    const type = field || hostDial(target) ? mode : command ? 'Press' : 'Motion'
+    const type = isNote(target) ? 'Hold to play' : field || hostDial(target) ? mode : command ? 'Press' : 'Motion'
     const name = this.targets ? hostName(target, this.targets) : this.sceneFields!.outputName(target, this.base)
     return html`<button class="output" aria-label=${`Edit ${name}`} ?data-live=${!!signal}
       @click=${() => emit(this, 'edit-output', index)}>
       <span class="cable"></span>
       <span class="graph">${curve(shape, command ? this.input : envelope)}<span>${shape}</span></span>
       <span class="details"><b>${name}</b>
-        <span>${type}${command ? ' · fires once' : mode === 'Absolute' ? ' · position' : ` · ${attack} / ${release} ms`}</span>
+        <span>${type}${isNote(target) ? ' · velocity' : command ? ' · fires once' : mode === 'Absolute' ? ' · position' : ` · ${attack} / ${release} ms`}</span>
         ${field && this.base ? this.sceneFields!.routeReading(field, this.base, this.live ?? this.base) : nothing}
       </span>
       <span class="amount"><b>${command ? '≥' : target.startsWith('-') ? '−' : ''}${amount}%</b>
@@ -70,7 +70,8 @@ export class BindingOutputs extends LitElement {
     return html`<div class="outputs">
       ${repeat(rows, row => row.link.target, (row, index) => this.row(row, index))}
       ${rows.length === 1 && rows[0] ? this.transfer(rows[0]) : nothing}
-      ${!rows.length ? html`<p>This input is free. Connect it to a slider, camera movement or command.</p>` : nothing}
+      ${!rows.length ? html`<p>${this.targets?.notes ? 'Free input · add a note, dial or command.' :
+        this.targets ? 'Free input · add a dial or command.' : 'This input is free. Connect it to a slider, camera movement or command.'}</p>` : nothing}
     </div>`
   }
 }

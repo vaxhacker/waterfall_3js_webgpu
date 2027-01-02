@@ -1,5 +1,6 @@
 import { Euler, Matrix4, Vector3 } from 'three'
 import geometry from '../materials/field.bin'
+import { takeScanDownload } from '@waterfallsim/studio/graphics/first-device'
 import { hasBranches } from '@waterfallsim/studio/scene/branches'
 import { forgePit } from '@waterfallsim/studio/scene/forge'
 import { foundryTerrain } from '@waterfallsim/studio/scene/foundry'
@@ -120,7 +121,7 @@ export const poolPlace = (s: Settings) =>
     ? [sceneBase(s), s.resortEnabled, s.basin, s.space === 'Gorge'].join('/')
     : [s.region, s.basin, s.riverEnabled, s.space === 'Gorge'].join('/')
 
-function decode(geometry: Uint8Array) {
+export function decode(geometry: Uint8Array) {
   const stream = new DataView(geometry.buffer, geometry.byteOffset, geometry.byteLength)
   const meshes = []
   let offset = 0,
@@ -208,6 +209,14 @@ export function fieldScans() {
 export const hasScans = () => !!scans
 async function download() {
   if (typeof geometry !== 'string') throw Error('Missing landscape scans.')
+  // The speculative request may have failed before the app even loaded.
+  // Give the live request the same chance it has without the early script.
+  const pending = takeScanDownload(geometry)
+  const early = pending && (await pending.catch(() => undefined))
+  if (early) {
+    scans = decode(new Uint8Array(early))
+    return
+  }
   const response = await fetch(geometry)
   if (!response.ok) throw Error('Unable to load landscape scans.')
   scans = decode(new Uint8Array(await response.arrayBuffer()))

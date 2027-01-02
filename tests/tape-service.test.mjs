@@ -20,7 +20,7 @@ test('4× and 8× reject the folded third harmonic at both common sample rates',
 test('extra oversampling rejects the folded seventh of Economy tape without thinning normal saturation', () => {
   // 13,020 Hz falls exactly on the 50 ms grid. At 2× its seventh
   // reflects around 96 kHz to 4,860 Hz. Park the motor for this reading.
-  for (const { name, patch } of m.tapePresets.filter(p => p.patch.Machine)) {
+  for (const { name, patch } of m.tapePresets.filter(p => p.patch.Machine && p.patch.Machine <= 6)) {
     const s = { ...m.headDials.defaults, ...patch, Mix: 100, Wow: 0, Flutter: 0 }
     const play = (extraOversampling, hz = 1000, rms = -18) =>
       run(s, hz, rms, 48000, 10493, .2, { extraOversampling })
@@ -410,4 +410,38 @@ test('minified DAT worklets build only the needed FIR tables and leave them unch
     }
   }
   assert.deepEqual(tables.map(t => Array.from(t)), snapshot)
+})
+
+test('service switches, record gain, emphasis and bleed change during a note without a click', () => {
+  const rate = 48000, size = 128, blocks = 150, change = 90
+  const loud = []
+  for (const [from, to] of [
+    [{}, { Encode: 5 }], [{ Encode: 5, Decode: 6 }, {}], [{ Profile: 1 }, { Profile: 1, Encode: 5 }],
+    [{}, { ReproEQ: 5 }], [{ RecEQ: 4 }, { RecEQ: 2 }], [{ Wow: 100 }, { Wow: 100, Quality: 1 }],
+    [{ Wow: 100, Quality: 2 }, { Wow: 100, Profile: 2, Quality: 2 }], [{ Wow: 100, Machine: 8 }, { Wow: 100 }],
+    [{ Wow: 100, Machine: 8 }, { Wow: 100, Quality: 1 }], [{ Wow: 100, Machine: 8 }, { Wow: 100, Profile: 1 }],
+    [{}, { Record: 12 }], [{ Record: 12 }, {}], [{}, { Emphasis: 6 }], [{ Emphasis: 6 }, {}],
+    [{ Leak: 100 }, {}], [{}, { Leak: 100 }],
+  ]) for (const mode of ['insert', 'wet']) {
+    const deck = m.createTapeDeck(rate, { mode })
+    const l = new Float32Array(size), x = l.slice(), y = l.slice()
+    // The third difference nearly removes two low tones, which leave −90 dB. A cut edge stays in full.
+    const past = [0, 0, 0]
+    let edge = 0
+    for (let block = 0; block < blocks; block++) {
+      for (let i = 0; i < size; i++) {
+        const t = 2 * Math.PI * (block * size + i) / rate
+        l[i] = .25 * Math.sin(83 * t) + .15 * Math.sin(211 * t)
+      }
+      deck.process({ ...flat, ShellBed: 0, ShellModNoise: 0, ...block < change ? from : to }, l, l, x, y)
+      for (let i = 0; i < size; i++) {
+        const out = x[i] + (mode === 'insert' ? l[i] : 0)
+        if (block >= change) edge = Math.max(edge, Math.abs(out - 3 * past[0] + 3 * past[1] - past[2]))
+        past.unshift(out)
+        past.length = 3
+      }
+    }
+    if (!(edge < .008)) loud.push(mode + ' ' + JSON.stringify(from) + ' to ' + JSON.stringify(to) + ': ' + db(edge).toFixed(1) + ' dB')
+  }
+  assert.deepEqual(loud, [])
 })

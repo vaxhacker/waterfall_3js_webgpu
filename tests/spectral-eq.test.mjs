@@ -69,6 +69,21 @@ function difference(output, input, late, from = late) {
   return worst
 }
 
+test('a right-channel tail that passed during mono cannot replay when stereo returns', () => {
+  for (const fs of [44100, 48000, 96000]) {
+    const eq = spectralEQ(fs, [])
+    const n = spectralDelay(fs)
+    const zero = new Float32Array(n), hit = zero.slice()
+    hit[0] = .5
+    eq.process([zero, hit], [zero.slice(), zero.slice()])
+    eq.process(undefined, [new Float32Array(n - 1)])
+    eq.process(undefined, [new Float32Array(1)])
+    const right = zero.slice()
+    eq.process(undefined, [zero.slice(), right])
+    assert.deepEqual(right, zero)
+  }
+})
+
 test('with nothing to move the output is the input after one constant delay', () => {
   assert.deepEqual([22050, 44100, 48000, 88200, 96000, 192000].map(spectralDelay), [1024, 2048, 2048, 4096, 4096, 8192])
   for (const fs of [44100, 48000, 96000]) for (const block of [1, 77, 128, 1021, 5000]) {
@@ -370,6 +385,51 @@ test('readings give the largest move of every band', () => {
   const [loud, still] = dsp.read()
   assert.ok(loud[0] < -10 && loud[0] >= -24 && Math.abs(loud[1] - db(.25)) < 3 && loud[2] === -40, String(loud))
   assert.equal(Math.abs(still[0]), 0)
+})
+
+test('a bass band matches full-spectrum detection through retunes between hops', () => {
+  const low = { ...bell, hz: 240, q: 4, threshold: 'auto' }
+  // Force the reference detector through Nyquist. Its second band has zero
+  // attack coefficient, so it never contributes any gain.
+  const witness = { ...low, shape: 'highshelf', hz: 15000, attack: Number.MAX_VALUE }
+  const high = { ...low, hz: 15000, q: 12 }
+  const input = [add(sine(delay * 4, 240, .3), noise(delay * 4, .2, 16)), noise(delay * 4, .05, 17)]
+  for (const manual of [false, true]) {
+    const narrow = spectralEQ(rate, [low]), full = spectralEQ(rate, [low, witness])
+    assert.deepEqual(render(narrow, input), render(full, input))
+    assert.deepEqual(narrow.read()[0], full.read()[0])
+    assert.deepEqual(narrow.state()[0], full.state()[0])
+    if (manual) {
+      const fixed = { ...low, threshold: -30 }
+      for (const eq of [narrow, full]) eq.update([fixed])
+      assert.deepEqual(render(narrow, [input[1]]), render(full, [input[1]]))
+    }
+    for (const eq of [narrow, full]) eq.update([high])
+    // The new high band should already have the previous frame's level
+    // and the most recent automatic threshold, before processing more input.
+    assert.deepEqual(narrow.read()[0], full.read()[0])
+    assert.deepEqual(render(narrow, input), render(full, input))
+  }
+})
+
+test('a sparse resonance uses the full averaging width at both ends of its movement', () => {
+  const band = { ...bell, shape: 'lowshelf', hz: 20000, width: .5, threshold: -20, attack: 0, release: 0 }
+  const eq = spectralEQ(rate, [band])
+  render(eq, [sine(delay * 3, 3000, .5)])
+  const { share } = eq.state()[0], half = share.length - 1
+  const ratio = 2 ** (band.width / 2)
+  const near = k => Math.max(0, Math.min(k - 2, Math.round(k / ratio)))
+  const far = k => Math.min(half, Math.max(k + 2, Math.round(k * ratio)))
+  const sums = new Float64Array(half + 2)
+  for (let k = 0; k <= half; k++) sums[k + 1] = sums[k] + Math.max(...share.subarray(near(k), far(k) + 1))
+  let largest = 0
+  for (let k = 0; k <= half; k++) {
+    const from = near(k), to = far(k) + 1
+    const moved = band.range * spectralWeight(band, k * rate / delay) * (sums[to] - sums[from]) / (to - from)
+    if (Math.abs(moved) > Math.abs(largest)) largest = moved
+  }
+  assert.ok(largest < -1)
+  assert.equal(eq.read()[0][0], largest)
 })
 
 test('a cut that becomes a boost does not play its movement as a boost', () => {

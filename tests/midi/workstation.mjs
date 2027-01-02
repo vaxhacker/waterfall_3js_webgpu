@@ -11,7 +11,7 @@ const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 export const sdkAlias = Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]))
 const { outputFiles } = await build({
   stdin: {
-    contents: ['chain-place', 'chain-signal', 'channel-title', 'controllers', 'device-launcher', 'documents', 'gates', 'midi-meter', 'project', 'receiver', 'returns', 'return-strips', 'sampler', 'script', 'devices/stereo-pan', 'devices/audio', 'track-devices', 'transport']
+    contents: ['automation', 'chain-place', 'chain-signal', 'channel-title', 'controllers', 'device-launcher', 'documents', 'gates', 'midi-meter', 'project', 'receiver', 'returns', 'return-strips', 'script', 'devices/stereo-pan', 'devices/audio', 'track-devices', 'transport']
       .map(name => "export * from '@waterfallmusic/sdk/" + name + "'")
       .concat(
         "export { MusicHistory } from '@waterfallmusic/sdk/history'",
@@ -79,16 +79,16 @@ export function stemPlans(project: MusicProject, printed: readonly Bus[]) {
   footer: { js: '//# sourceURL=midi-workstation.js' },
 })
 export const {
-  MusicHistory, studioApp, takeOff, savedPatch,
-  addable, addTo, canBypass, canRemove, isSource, programSource, programsFor, stepProgram, instruments,
+  musicAutomation, musicCommands, musicSongCommands, MusicHistory, studioApp, takeOff, savedPatch,
+  addable, addTo, canBypass, canRemove, canShowSource, deviceReader, isSource, programSource, programsFor, stepProgram, instruments,
   presetSheet, presetTags, presetWords,
   loopCeiling, loopGrowth, loopKnee, loopLimit, resetSends, returnSendTop, returnState, returnStrips, sendsOf, stripState,
   spareStrips, createInsert, createMixer, checkedMixRouting, checkedReturns, mixerBuses, mixKey, mixTiming, audioNodes, defaults,
   controls, deviceKeys, avenueDials, midiControls, holeName, freezeName, ownSounds, soundShelf,
-  StepSequence, MusicProject, MusicTransport, MusicDocuments, SongFiles, MidiSampler, Wf33Receiver,
+  StepSequence, MusicProject, MusicTransport, MusicDocuments, SongFiles, Wf33Receiver,
   createMusicControllers, MidiGates, gateEnvelope, MidiInputs, MusicScript, midiPan, panGains,
   renderDevices, blendSeam, renderOn, renderParts, catalog, trackDevices, effectCount, addDevice, noteSources, ownSound, ChainLevels, deviceNames, devicesOn, placeExists,
-  placeLabel, laneOf, stripOf, stripDevices, addStripDevice, addableDevices, deviceBank,
+  placeLabel, stripPlaces, laneOf, stripOf, stripDevices, addStripDevice, addableDevices, deviceBank,
   generatorInput, generators, constellation, fresh, availableEffects, vintageUnits, appDirectory, findDevices,
   indexDevices, presetFinder, synonyms, deviceStories, busAudible, canMoveTo, deviceOutput,
   channelTitle, channelHeading, stripTitle, stripHeading, players, TrackLevels, audioTrackLimit, renderSong, renderStrips, onlyStrip,
@@ -96,7 +96,7 @@ export const {
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 /** A graph with enough Web Audio to follow a signal from a strip to Main. */
-export function mixerGraph(stripOutputs = true) {
+export function mixerGraph(stripOutputs = true, sampleRate = 48000) {
   let gains = 0
   const param = () => {
     const set = function (x) { this.value = x }
@@ -108,7 +108,7 @@ export function mixerGraph(stripOutputs = true) {
     disconnect(to) { if (!to) this.targets.clear(); else if (!this.targets.delete(to)) throw Error('Missing mixer connection') },
   })
   const ctx = {
-    state: 'running', currentTime: 0, sampleRate: 48000,
+    state: 'running', currentTime: 0, sampleRate,
     createGain() { gains++; return node({ gain: param() }) },
     createStereoPanner: () => node({ pan: param() }),
     createDelay: () => node({ delayTime: param() }),
@@ -122,7 +122,7 @@ export function mixerGraph(stripOutputs = true) {
   const aux = () => {
     const post = node({}), balance = node({}), output = node({ gain: param() })
     post.connect(balance).connect(output).connect(main)
-    return { input: node(), post, balance, output, insert: { align() {} } }
+    return { input: node(), post, balance, output, insert: { align() {}, whenRetimed() {} } }
   }
   const main = node()
   const tape = { a: aux(), b: aux(), solo: s => s.audioTapeASolo || s.audioTapeBSolo, update: (_, ...sent) => seen.push(sent) }

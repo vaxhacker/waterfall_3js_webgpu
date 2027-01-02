@@ -241,6 +241,29 @@ test('a Size pulse reaches the exact 320 ms suspension at each Music export phas
   })
 })
 
+test('a live burst bounds fading rooms and installs the last request when space opens', async t => {
+  const { ctx, unit, installed } = insertGraph(t)
+  const markers = []
+  const create = ctx.createConstantSource
+  ctx.createConstantSource = () => {
+    const marker = create()
+    marker.stop = at => { if (at) markers.push({ marker, at }) }
+    return marker
+  }
+  for (let i = 0; i < 13; i++) {
+    ctx.currentTime = i * .015
+    unit.update({ ...musicRoom, audioRoom: 1 + i % 2 }, true)
+    await unit.ready
+  }
+  assert.equal(installed.length, 5)
+  assert.equal(installed.at(-1), 'audio/hall.wav')
+  ctx.currentTime = .24
+  for (const { marker, at } of markers) if (at <= ctx.currentTime) marker.onended?.()
+  await new Promise(done => setImmediate(done))
+  assert.equal(installed.length, 6)
+  assert.equal(installed.at(-1), 'audio/forest.wav')
+})
+
 test('live Music changes room immediately and coalesces Size on the new timer', async t => {
   const { ctx, unit, installed } = insertGraph(t)
   const timers = new Map()

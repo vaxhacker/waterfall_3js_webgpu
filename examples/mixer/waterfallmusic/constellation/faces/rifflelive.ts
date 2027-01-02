@@ -90,13 +90,13 @@ function sequencePeaks({ input, rows, hold }: Trace, lane: number) {
   return peaks
 }
 
-export const face: Draw = ({ patch: p, readPatch = () => p, change, context, running }) => {
+export const face: Draw = ({ patch: p, readPatch = () => p, change, running }) => {
   if (typeof customElements !== 'undefined') {
     registerSliceScope()
     registerStepLane()
     registerStepRules()
   }
-  const t = running ? readTrace(context) : undefined
+  const t = running ? readTrace(p) : undefined
   const steps = p.steps!,
     slot = p.slot!,
     chosen = p.lane!,

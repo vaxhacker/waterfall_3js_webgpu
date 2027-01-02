@@ -62,22 +62,20 @@ function survey([b0, b1, b2, a0, a1, a2]: Biquad, own: SectionTerms, over: numbe
     wanted[looks++] = Math.log(Math.max(1e-60, top) / Math.max(1e-60, below)) / 2
   }
   for (const x of even) look(x)
-  for (const step of octaves) look(Math.exp(2 * values[0]!) * step)
-  for (const j of [0, 2]) for (const step of widths) {
-    look(Math.exp(2 * values[j]! + 2 * Math.asinh(step * Math.min(2, Math.exp(values[j + 1]!)) / 2)))
-    // Half the angle here. Over the top of this rate there is nothing to see.
-    const angle = Math.atan(own[j]! * Math.exp(Math.asinh(step * Math.min(2, own[j + 1]!) / 2))) * over
-    if (angle < Math.PI / 2) look(Math.tan(angle) ** 2)
+  const center = Math.exp(2 * values[0]!)
+  for (const step of octaves) look(center * step)
+  for (const j of [0, 2]) {
+    const width = Math.min(2, Math.exp(values[j + 1]!))
+    for (const step of widths) {
+      look(Math.exp(2 * values[j]! + 2 * Math.asinh(step * width / 2)))
+      // Half the angle here. Over the top of this rate there is nothing to see.
+      const angle = Math.atan(own[j]! * Math.exp(Math.asinh(step * Math.min(2, own[j + 1]!) / 2))) * over
+      if (angle < Math.PI / 2) look(Math.tan(angle) ** 2)
+    }
   }
   // The very bottom, where a shelf has to end at the right level.
   look(3e-10)
   if (heard === Infinity) for (const x of edge) look(x)
-}
-
-/** The level of five logarithms at one place, in nepers. */
-function level(v: Float64Array, x: number) {
-  const p = Math.exp(2 * v[0]!), z = Math.exp(2 * v[2]!)
-  return v[4]! + Math.log(((z - x) ** 2 + z * Math.exp(2 * v[3]!) * x) / ((p - x) ** 2 + p * Math.exp(2 * v[1]!) * x)) / 2
 }
 
 function error(v: Float64Array, near: Float64Array) {
@@ -153,7 +151,16 @@ function step(damping: number) {
 /** The largest miss at the places of the last survey that can be heard. */
 function miss(heard: number) {
   let worst = 0
-  for (let i = 0; i < looks; i++) if (places[i]! <= heard) worst = Math.max(worst, Math.abs(level(values, places[i]!) - wanted[i]!))
+  // The fit is constant for all the frequencies in this survey.
+  const p = Math.exp(2 * values[0]!), k = p * Math.exp(2 * values[1]!)
+  const z = Math.exp(2 * values[2]!), d = z * Math.exp(2 * values[3]!)
+  for (let i = 0; i < looks; i++) {
+    const x = places[i]!
+    if (x <= heard) {
+      const level = values[4]! + Math.log(((z - x) ** 2 + d * x) / ((p - x) ** 2 + k * x)) / 2
+      worst = Math.max(worst, Math.abs(level - wanted[i]!))
+    }
+  }
   return worst
 }
 

@@ -46,6 +46,14 @@ const clipped = [
   scope('M5 25L11 10H35L49 40H73L79 25'),
   scope('M5 25V8H37V39H65V33H75V25H79'),
 ]
+function conversion(mode: number) {
+  if (mode === 2) return scope('M6 28H20Q25 28 27 31T33 24L36 35L42 6L48 35L51 24Q55 34 59 30T65 28H78')
+  // Dry and wet pulses line up. Denser ticks show the extra oversampling.
+  return tile(svg`<path d="M6 24H78" stroke="#34505a"/>
+    <path d="M6 19H34L42 5L50 19H78" stroke=${mint} stroke-width="2.5"/>
+    <path d="M6 43H34L42 29L50 43H78" stroke=${gold} stroke-width="2.5"/>
+    <path d="M6 24H78" stroke="#c9d7dd" stroke-width="3" stroke-dasharray=${mode === 1 ? '2 4' : '2 10'}/>`)
+}
 function amp(index: number) {
   const fill = ['#495967', '#c38a45', '#2e3539', '#704331', '#252425'][index]
   const panel = ['#d6e1db', '#412714', '#131112', '#bd8150', '#dda549'][index]
@@ -266,6 +274,20 @@ function options(key: Choice, variant: number) {
   const labels = rigOptions[key]
   const list = (draw: (i: number) => [Art, Art]) => labels.map((name, i) => choice(i, name, ...draw(i)))
   switch (key) {
+    case 'audioAmpQuality':
+    case 'audioPedalQuality':
+      return list(i => [conversion(i), pill(['Shared', 'More CPU', 'Aligned'][i]!)])
+    case 'audioAmpInput':
+      return list(i => [
+        tile(svg`<path d=${i ? 'M7 25H77' : 'M7 25H37M37 12V38M47 12V38M47 25H77'} stroke="currentColor" stroke-width="3"/>
+          <g fill=${mint}><circle cx="8" cy="25" r="4"/><circle cx="76" cy="25" r="4"/></g>`),
+        pill(i ? 'Resistor' : 'Capacitor'),
+      ])
+    case 'audioAmpOutputModel':
+      return list(i => [
+        i ? scope('M5 35H12C20 35 19 7 28 7S34 35 45 35Q65 35 78 19', gold) : scope('M5 28H79', gold),
+        pill(i ? 'Speaker' : '8 Ω'),
+      ])
     case 'audioPedalValve':
     case 'audioAmpValve2':
     case 'audioAmpValve':

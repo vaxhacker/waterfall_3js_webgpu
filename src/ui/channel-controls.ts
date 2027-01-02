@@ -17,7 +17,7 @@ export function trackControls(
       ?disabled=${!add || count >= capacity} @click=${add}>+</button>
     <span aria-live="polite" aria-label=${one + 's'}>${count}/${capacity}</span>
     <button type="button" aria-label=${'Remove ' + one}
-      title=${selected ? 'Remove ' + selected : 'Select a ' + one + ' to remove'}
+      title=${selected ? 'Remove ' + selected : `Select ${kind === 'audio' ? 'an' : 'a'} ${one} to remove`}
       ?disabled=${!selected} @click=${remove}>−</button>`
 }
 

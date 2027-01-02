@@ -183,6 +183,84 @@ test('Play waits for a band that only a route opens, and tells when it cannot', 
   song.close()
 })
 
+test('Play waits for a speaker selected while the first EQ loads without a rack', async t => {
+  const { window: before, AudioBuffer: buffer } = globalThis
+  Object.assign(globalThis, { window: { setInterval: () => 1, setTimeout: () => 2 }, AudioBuffer: Sound })
+  t.after(() => Object.assign(globalThis, { window: before, AudioBuffer: buffer }))
+  const { ctx } = studio(rate, () => [1, 0, 0, 0, 0]), install = ctx.audioWorklet.addModule
+  delete ctx.startRendering
+  ctx.addEventListener = nothing
+  const song = new MusicProject(), seen = []
+  song.tune({ effectChains: { Master: ['EQ'], TapeA: [], TapeB: [] }, audioEqCRange: -12 })
+  song.audio = { context: ctx, resume: async () => {}, close: nothing, input: () => ctx.createGain(),
+    playbackWindow: at => { if (at < 60) seen.push('sound') } }
+  t.mock.method(song, 'update', nothing)
+  const transport = new MusicTransport(song)
+  t.after(() => { transport.close(); song.close() })
+  ctx.setSinkId = async () => {
+    await new Promise(setImmediate)
+    seen.push('speaker')
+  }
+  ctx.audioWorklet.addModule = async url => {
+    await install(url)
+    transport.speakerChosen()
+  }
+  await transport.play()
+  assert.equal(transport.playing, true, transport.error)
+  assert.deepEqual(seen, ['speaker', 'sound'])
+})
+
+/** Play a song of its own with a moving EQ on the Master. Each processor waits
+ * in `loads` until the test lets it through or refuses it. */
+function starting(t, eq = {}) {
+  const { window: before, AudioBuffer: buffer } = globalThis
+  Object.assign(globalThis, { window: { setInterval: () => 1, setTimeout: () => 2 }, AudioBuffer: Sound })
+  const { ctx } = studio(rate), install = ctx.audioWorklet.addModule, seen = [], loads = []
+  delete ctx.startRendering
+  ctx.createStereoPanner = () => Object.assign(ctx.createGain(), { pan: ctx.createGain().gain })
+  ctx.addEventListener = nothing
+  ctx.audioWorklet.addModule = async url => {
+    const code = await (await fetch(url)).text()
+    const works = await new Promise(done => loads.push({ spectral: code.includes(m.spectralProcessor), go: done }))
+    if (!works) throw Error('no')
+    await install(url)
+  }
+  const song = new MusicProject()
+  song.tune({ effectChains: { Master: ['EQ'], TapeA: [], TapeB: [] }, audioEqCRange: -12, ...eq })
+  song.audio = { context: ctx, resume: async () => {}, close: nothing, input: () => ctx.createGain(),
+    // Only a window with an end lets sound through.
+    playbackWindow: (_, end) => { if (end !== undefined) seen.push('sound') }, updateScene: nothing }
+  const transport = new MusicTransport(song)
+  t.after(() => {
+    transport.close()
+    song.close()
+    Object.assign(globalThis, { window: before, AudioBuffer: buffer })
+  })
+  const turn = async () => { for (let i = 0; i < 4; i++) await new Promise(setImmediate) }
+  return { song, transport, seen, loads, turn }
+}
+
+for (const [what, edit, kept] of [
+  ['the EQ', { effectChains: { Master: [], TapeA: [], TapeB: [] } }, []],
+  ['its spectral band', { audioEqCSpectral: 0 }, ['whole']],
+  ['nothing', {}, undefined],
+]) test('a processor that fails after ' + what + ' was removed ' + (kept ? 'lets the song play' : 'is reported'), async t => {
+  const { song, transport, seen, loads, turn } = starting(t, { audioEqCSpectral: 1 })
+  const playing = transport.play()
+  await turn()
+  assert.deepEqual(loads.map(load => load.spectral), [false, true])
+  song.tune(edit)
+  const [whole, spectral] = loads
+  spectral.go(false)
+  await turn()
+  // What is still needed can load longer than the other one took to fail.
+  if (kept?.length) assert.deepEqual([transport.starting, seen], [true, []])
+  whole.go(!kept || kept.length > 0)
+  await playing
+  assert.deepEqual([seen, transport.playing, transport.error],
+    kept ? [['sound'], true, ''] : [[], false, 'The EQ could not load'])
+})
+
 test('Play waits for a band that opens while the speaker changes', async t => {
   // The EQ was looked at before the speaker, and not again. This cut then
   // missed the first notes, or all of them when its processor could not load.

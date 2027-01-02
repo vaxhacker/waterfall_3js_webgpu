@@ -42,6 +42,8 @@ export interface DesktopApp {
   description?: string
   icon: Icon
   width: number
+  /** A solid face only needs the desktop blur behind its title bar. */
+  opaque?: boolean
   /** A launcher folds the apps that share a group. Search still finds them. */
   group?: string
   /** Windows that share a name here also share the size a person gave one of them. */
@@ -163,7 +165,7 @@ export class Desktop {
       return html`<desktop-window id=${'desktop-' + id} class="desktop-app" .heading=${title}
         ?data-guest=${guest} ?data-titled=${!!app.titlebar} data-size=${size ?? nothing}
         style=${styleMap({ '--desktop-width': width + 'px', '--desktop-slot': String(slot) })}
-        ?hidden=${hidden} ?front=${this.front === id}
+        ?opaque=${!!app.opaque} ?hidden=${hidden} ?front=${this.front === id}
         @pointerdown=${raise} @focusin=${raise} @dismiss=${() => this.close(id)}>
         <span slot="wordmark">${icon(glyph, 17)} ${title}</span>
         ${app.titlebar ? html`<span slot="titlebar">${app.titlebar()}</span>` : nothing}

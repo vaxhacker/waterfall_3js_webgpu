@@ -50,12 +50,21 @@ const apart = [
   // Each bundles its own copy of the shared Music controls.
   'sdk-music.test.mjs', 'sdk-music-bindings.test.mjs', 'sdk-music-catalog.test.mjs',
   'sdk-music-recall.test.mjs', 'sdk-music-scheduler.test.mjs', 'sdk-generators.test.mjs',
+  // Its tests replace parts of the page with their own, each for one device.
+  'sdk-music-devices.test.mjs',
   // These play a desk into memory and put its audio classes in the global scope.
-  'sdk-music-loop.test.mjs', 'sdk-music-running-edit.test.mjs', 'sdk-music-song-time.test.mjs',
-  'sdk-music-held-sound.test.mjs', 'sdk-music-export.test.mjs', 'sdk-music-rendering.test.mjs',
+  'sdk-music-loop.test.mjs', 'sdk-music-running-edit.test.mjs', 'sdk-music-edit-worker.test.mjs', 'sdk-music-song-time.test.mjs',
+  'sdk-music-held-sound.test.mjs', 'sdk-music-export.test.mjs', 'sdk-music-render-completion.test.mjs', 'sdk-music-rendering.test.mjs',
   // These still hold 0.9 to 2.5 GB when they are done, windows and songs that Node keeps until
   // the process ends. Two of them in one process passed the 4 GB that it may use on GitHub.
   'sdk-music-transport-bar.test.mjs', 'sdk-music-tracks.test.mjs', 'sdk-music-device-facts.test.mjs',
+  'sdk-music-explorer-coverage.test.mjs',
+  'sdk-music-explorer-details.test.mjs',
+  'sdk-music-explorer-folders.test.mjs',
+  'sdk-music-explorer-jumps.test.mjs',
+  'sdk-music-explorer-search.test.mjs',
+  'sdk-music-explorer-values.test.mjs',
+  'sdk-music-explorer-workspace.test.mjs',
   'sdk-music-explorer.test.mjs', 'sdk-music-elements.test.mjs', 'sdk-music-catalog-stage.test.mjs',
   'sdk-music-device-windows.test.mjs',
 ]

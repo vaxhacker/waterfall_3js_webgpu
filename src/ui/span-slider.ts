@@ -2,6 +2,7 @@ import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement } from 'lit'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { controlStyles } from '@waterfallsim/studio/ui/control-styles'
+import { slideKey } from '@waterfallsim/sdk/input/slider'
 import spanSlider from './styles/span-slider.css'
 
 type Handle = 'from' | 'to'
@@ -88,21 +89,8 @@ export class SpanSlider extends LitElement {
       aria-valuetext=${percent(value) + '%'}
       aria-description="Use arrows for 0.1%, Shift and arrows for 1%, or Page Up and Page Down for 5%."
       @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
-        const step = e.shiftKey ? 10 : 1
-        const keys: Record<string, number> = {
-          ArrowRight: value + step,
-          ArrowUp: value + step,
-          ArrowLeft: value - step,
-          ArrowDown: value - step,
-          Home: min,
-          End: max,
-          PageUp: value + 50,
-          PageDown: value - 50,
-        }
-        if (!Object.hasOwn(keys, e.key)) return
-        e.stopPropagation()
-        e.preventDefault()
-        this.setEdge(which, keys[e.key]!)
+        const to = slideKey(e, value, min, max, { page: 50 })
+        if (to !== undefined) this.setEdge(which, to)
       })}
     ></span>`
   }

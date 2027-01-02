@@ -13,7 +13,6 @@ import { series as s12 } from '@waterfallmusic/sdk/constellation/faces/series12'
 import { surface as rainradar } from '@waterfallmusic/sdk/constellation/faces/rainradar'
 import { surface as junglegym } from '@waterfallmusic/sdk/constellation/faces/junglegym'
 import { surface as notemotel } from '@waterfallmusic/sdk/constellation/faces/notemotel'
-import { surface as darwin } from '@waterfallmusic/sdk/constellation/faces/darwin'
 import { surface as chopmarina } from '@waterfallmusic/sdk/constellation/faces/chopmarina'
 import { surface as wetheaven } from '@waterfallmusic/sdk/constellation/faces/wetheaven'
 const layouts: Record<string, Surface> = {
@@ -24,12 +23,9 @@ const layouts: Record<string, Surface> = {
       <div class="rf-mix">${dials('smooth gain $level', 'slide')}</div>
     </section>`,
   rainradar,
-  rainradarbox: rainradar,
   junglegym,
-  junglegymbox: junglegym,
   notemotel,
   notemotelbox: notemotel,
-  darwin,
   chopmarina,
   wetheaven,
 
@@ -125,16 +121,18 @@ export function instrumentSurface(s: SurfaceState) {
     outlets: s.outlets ?? null,
     performance: s.performance ?? null,
     dials(keys, mode = 'slide') {
+      // A dial that is not in use leaves its place empty. Lit tells the dials apart by their
+      // place, and would otherwise hand the one under the pointer to its neighbour.
       const items = keys
         .trim()
         .split(/\s+/)
-        .flatMap(key => {
+        .map(key => {
           if (key === '$level' && level)
-            return [control(level.dial, level.value, level.change, wiring, true, mode)]
+            return control(level.dial, level.value, level.change, wiring, true, mode)
           const d = dials.get(key)
-          return d && !menus.has(key) ? [make(d, mode)] : []
+          return d && !menus.has(key) ? make(d, mode) : null
         })
-      return items.length ? html`<div class="cluster" data-style=${mode}>${items}</div>` : null
+      return items.some(Boolean) ? html`<div class="cluster" data-style=${mode}>${items}</div>` : null
     },
   })
   return html`<article data-instrument=${spec.id} aria-label=${spec.title} style=${deviceFinish(spec)}>${face}<div class="casting" aria-hidden="true">${waterfallMark}</div></article>`

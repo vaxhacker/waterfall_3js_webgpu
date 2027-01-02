@@ -5,6 +5,7 @@ import { mixerBuses, type Bus } from '@waterfallsim/studio/scene/mixer'
 import {
   type LoopClock,
   recallAfter,
+  renderAhead,
   songTime,
   soundingLap,
   soundingLaps,
@@ -25,7 +26,10 @@ export function gateEnvelope(
   messages: readonly MidiEvent[],
   returning?: { tick: number; turn: number },
 ): Edge[] {
-  const part = decodePart(channel, messages)
+  return envelope(decodePart(channel, messages), returning)
+}
+
+function envelope(part: ReturnType<typeof decodePart>, returning?: { tick: number; turn: number }): Edge[] {
   const { notes, volume, expressionChanges } = part
   let expression = part.expression
   const events = [
@@ -89,6 +93,15 @@ export class InstrumentInputs {
     const path = this.paths.get(strip)
     if (!path) throw Error('Missing instrument input')
     if (path.destination !== destination) {
+      if (!path.destination) {
+        // A source that joins stays shut until its gate opens it. After an edit that is one
+        // handover later (16 ms), and an instrument can sound without a note, as the breath
+        // of the Choir does. Shut it first: the device plays on between two calls.
+        const { gain } = path.source
+        const now = strip.context.currentTime
+        gain.cancelScheduledValues(now)
+        gain.setValueAtTime(0, now)
+      }
       path.source.disconnect()
       path.pan?.disconnect()
       delete path.pan
@@ -122,7 +135,10 @@ export class MidiGates {
   private routed = new Set<InputId>()
   // One envelope per lap until every delayed note has come round. The last repeats.
   private strips = new Map<AudioParam, GateSchedule>()
+  private timing: { tempo: number; length: number; bars: number; seconds: number } | undefined
+  private heard = 0
   private until = 0
+  private committed = 0
   private dirty = true
   private loopVersion = 0
   private invalidate = () => {
@@ -150,9 +166,13 @@ export class MidiGates {
     this.strips.clear()
   }
   /** An edit leaves all edges before the audio handover in place. */
-  schedule(now = this.context.currentTime) {
+  schedule(now = this.context.currentTime, force = false, heardAt = now) {
+    // Another edit can arrive before the booked handover sounds.
+    this.committed = Math.max(now, this.committed)
+    now = this.committed
+    const at = Math.max(this.start, heardAt)
     const { sequence } = this.project
-    if (this.dirty || this.loopVersion !== (this.loop?.version ?? 0)) {
+    if (force || this.dirty || this.loopVersion !== (this.loop?.version ?? 0)) {
       this.release(now)
       this.dirty = false
       this.loopVersion = this.loop?.version ?? 0
@@ -164,8 +184,13 @@ export class MidiGates {
       }
       this.routed = new Set(routes.keys())
       if (!routes.size) return
-      const read = () => sequence.laps(() => sequence.messages())
-      const laps = sequence.currentLap(songTime(this, sequence, Math.max(this.start, now)), read)
+      // Keep both the lap size and the page boundary with the outgoing envelopes.
+      // Auto can resize the song, and a booked handover can lie beyond a recall.
+      const { tempo, length, bars, seconds } = sequence
+      this.timing = { tempo, length, bars, seconds }
+      this.heard = recallAfter(this, sequence, at, soundingLap(this, sequence, at).id)
+      const read = () => sequence.laps(() => sequence.midiSchedule())
+      const laps = sequence.currentLap(songTime(this, sequence, at), read)
       const upcoming = sequence.nextLap(read)
       const range = this.loop?.bounce
       const tick = 15 / sequence.tempo
@@ -178,44 +203,70 @@ export class MidiGates {
         if (!strip || (bus && !destination)) throw Error('No input on ' + id)
         const { pan } = sequence.channel(ch)
         const gain = this.project.instruments.connect(strip, destination, pan)
-        const plan = (messages: readonly MidiEvent[]) => ({
-          edges: gateEnvelope(ch, messages),
-          returning: back && gateEnvelope(ch, messages, back),
-        })
+        const plans = new Map<(typeof laps)[number], GateLap>()
+        const plan = (schedule: (typeof laps)[number]) => {
+          const saved = plans.get(schedule)
+          if (saved) return saved
+          const part = decodePart(ch, schedule.channel(ch))
+          const lap = { edges: envelope(part), returning: back && envelope(part, back) }
+          plans.set(schedule, lap)
+          return lap
+        }
         const edges = cache.get(ch) ?? { current: laps.map(plan), next: upcoming?.map(plan) }
         cache.set(ch, edges)
         this.strips.set(gain, edges)
         gain.setValueAtTime(0, now)
       }
     }
-    if (!this.strips.size || this.until > now + 0.4) return
+    if (this.until <= now + 0.4) this.fill(now, 0.8)
+  }
+  /** Extend the outgoing envelopes without reading the pending notes or routes.
+   * The handover cancels only the portion that has yet to sound. */
+  beforeRender() {
+    if (this.loopVersion !== (this.loop?.version ?? 0)) return
+    const now = Math.max(this.context.currentTime, this.committed)
+    this.fill(now, renderAhead)
+  }
+  private fill(now: number, duration: number) {
+    const sequence = this.timing
+    if (!sequence || !this.strips.size) return
     const from = Math.max(this.origin, this.start, this.until, now)
-    const end = Math.min(this.stop, now + 0.8)
+    const end = Math.min(this.stop, now + duration)
     if (from >= end) return
-    const at = Math.max(this.start, now)
-    const heard = recallAfter(this, sequence, at, soundingLap(this, sequence, at).id)
     const ahead = [...soundingLaps(this, sequence, from, end)].filter(
       ({ base, from: opens, to }) => base + opens < end && base + to > from,
     )
     for (const [gain, envelope] of this.strips) {
       for (const { id, lap, base, from: opens, to, returning } of ahead) {
-        const laps = id > heard && envelope.next ? envelope.next : envelope.current
+        const laps = id > this.heard && envelope.next ? envelope.next : envelope.current
         const plan = laps[Math.min(lap, laps.length - 1)]!
         const edges = returning && plan.returning ? plan.returning : plan.edges
         // Restore the velocity that is held here, after a seek, an edit, a late
         // refill or a jump into the middle of a note.
         const begin = Math.max(from, base + opens)
-        let current = 0
-        for (const { seconds, level } of edges) {
-          const at = base + seconds
-          if (at > begin + (returning ? 1e-9 : 0) || seconds >= to) break
-          current = level
+        let first = 0
+        let high = edges.length
+        while (first < high) {
+          const mid = (first + high) >> 1
+          const { seconds } = edges[mid]!
+          if (base + seconds <= begin && seconds < to) first = mid + 1
+          else high = mid
         }
+        let current = edges[first - 1]?.level ?? 0
+        // Match the clock tolerance at a reversal without swallowing any
+        // actual edge just after the opening.
+        if (returning)
+          for (let i = first; i < edges.length; i++) {
+            const { seconds, level } = edges[i]!
+            if (base + seconds > begin + 1e-9 || seconds >= to) break
+            current = level
+          }
         gain.setValueAtTime(current, begin)
-        for (const { seconds, level } of edges) {
+        for (let i = first; i < edges.length; i++) {
+          const { seconds, level } = edges[i]!
           const at = base + seconds
           if (at >= end || seconds >= to) break
-          if (at > begin) gain.setValueAtTime(level, at)
+          gain.setValueAtTime(level, at)
         }
       }
       if (end === this.stop) gain.setValueAtTime(0, end)

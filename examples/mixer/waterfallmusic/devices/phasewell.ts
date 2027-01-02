@@ -1,6 +1,7 @@
 import { choiceMenu, keyButton } from '@waterfallmusic/sdk/choice'
-import { playerNotes, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
+import { playerNotes, slotKey, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
 import type { AudioFrame, Device, Dial, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { followPointer } from '@waterfallsim/sdk/input/pointer'
 
 const circuits = ['Loop', 'Intake', 'Arc', 'Cavity', 'Morph', 'Sum']
 const paths = [
@@ -855,8 +856,8 @@ function rememberTrace(p: Patch, frame: AudioFrame & { player?: EventTarget }) {
   const rank = open ? 2 : frame.loop ? 1 : 0
   // A stand-alone preview has no player to identify it. A closed render
   // cannot replace the repeating pass, even at another tuning.
-  const channels = traces(player)
-  const shown = channels.get(channel)
+  const slots = traces(player)
+  const shown = slots.get(slotKey(frame))
   if (!player && shown?.sound === sound && shown.rank > rank) return
   // An open frame holds the first pass, any that nobody hears and the one that
   // repeats, which the panel shows.
@@ -876,7 +877,7 @@ function rememberTrace(p: Patch, frame: AudioFrame & { player?: EventTarget }) {
     }
     return strip
   })
-  channels.set(channel, { player, channel, sound, rank, root: frame.root, bars, strips })
+  slots.set(slotKey(frame), { player, channel, sound, rank, root: frame.root, bars, strips })
 }
 
 // Before the first pass, plot the unprocessed carriers against a common
@@ -902,7 +903,7 @@ function scope(f: Face) {
   // Only a playing song has an output, and only the sound of this very patch is it.
   const playing = (f.now?.() ?? tick) >= 0
   const player = f.audition?.events
-  const last = traces(player).get(f.channel)
+  const last = traces(player).get(slotKey(f))
   const live =
     playing && last?.sound === soundOf(p, f) && (!f.audition || f.audition.root === last.root)
       ? last
@@ -1032,7 +1033,6 @@ function keyEdit(f: Face, key: string, v: number, e: KeyboardEvent) {
 }
 
 function draw(f: Face, key: string, start: PointerEvent) {
-  if (start.button !== 0 || !start.isPrimary) return
   const p = f.patch,
     field = start.currentTarget as HTMLElement
   const box = field.getBoundingClientRect()
@@ -1044,11 +1044,8 @@ function draw(f: Face, key: string, start: PointerEvent) {
   let last = column(start.clientX)
   let height = Math.round(100 * clip((box.bottom - start.clientY) / box.height))
   const expected = { ...p }
-  field.setPointerCapture(start.pointerId)
   const focus = field.children[last - 1] as HTMLElement | undefined
-  focus?.focus({ preventScroll: true })
   function move(event: PointerEvent) {
-    if (event.pointerId !== start.pointerId) return
     const v = column(event.clientX)
     const y = Math.round(100 * clip((box.bottom - event.clientY) / box.height))
     // Reflect the original drawing. A bar that bounced off a boundary
@@ -1071,18 +1068,8 @@ function draw(f: Face, key: string, start: PointerEvent) {
     f.change(patch, { ...expected })
     Object.assign(expected, patch)
   }
-  function finish(event: PointerEvent) {
-    if (event.pointerId !== start.pointerId) return
-    field.removeEventListener('pointermove', move)
-    field.removeEventListener('pointerup', finish)
-    field.removeEventListener('pointercancel', finish)
-    field.removeEventListener('lostpointercapture', finish)
-    if (field.hasPointerCapture(start.pointerId)) field.releasePointerCapture(start.pointerId)
-  }
-  field.addEventListener('pointermove', move)
-  field.addEventListener('pointerup', finish)
-  field.addEventListener('pointercancel', finish)
-  field.addEventListener('lostpointercapture', finish)
+  if (!followPointer(start, move)) return
+  focus?.focus({ preventScroll: true })
   move(start)
 }
 
@@ -1092,7 +1079,7 @@ function editor(f: Face) {
   const tool = !paired && p.tool === 2 ? 0 : p.tool
   const picksVoice = p.engine === 3 || p.engine === 4
   const off = p.engine === 2 || p.engine === 5
-  const root = f.audition?.root ?? traces().get(f.channel)?.root
+  const root = f.audition?.root ?? traces().get(slotKey(f))?.root
   const title = (i: number) => {
     if (picksVoice && i === 2) return 'FM voice'
     if (picksVoice && i === 3) return 'AM voice'

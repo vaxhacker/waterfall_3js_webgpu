@@ -24,7 +24,7 @@ const circuits = inserts.filter(d => d.key.startsWith('strip:EQ+:'))
 const banks = ['chain:', 'generator:', 'constellation:', 'studio:', 'strip:'].map(prefix =>
   choices.filter(d => d.key.startsWith(prefix)))
 const [processors, generators] = banks
-const special = choices.filter(d => ['wf33', 'sampler', 'px', 'constellation:cascade8'].includes(d.key))
+const special = choices.filter(d => ['wf33', 'px', 'constellation:cascade8'].includes(d.key))
 
 function random(seed) {
   return n => {
@@ -93,7 +93,7 @@ function opening(seed, roll) {
         ['midi'], ['audio'], ['audio'], ['audio'], ['audioTo', 1, a], ['rename', b, pick(names)],
         ['listen', b, a, pick(['pre', 'post', 'mixer'])], ['strip', b, c],
         ['mix', c, 'Dry', -roll(61)], ['add', a, key], ['add', 1, 'strip:EQ'],
-        ['move', a, uid, 1], ['bypass', a, uid], ['remove', a, uid], ['undo'],
+        ['add', a, key], ['move', a, uid, 1], ['bypass', a, uid], ['remove', a, uid], ['undo'],
         ['removeTrack', b], ['undo'], ['load'], ['swap'],
       ]
     }
@@ -332,13 +332,13 @@ const finished = [
     s.launch(b, 3)
     s.setNotes(c, s.written(c))
     s.setRouting(b, { ...s.routing(b), feed: { source: c, stage: 'post', onStrip: true } })
-    // One roll follows the monitor. The other plays beside a generator with its PX removed.
+    // An empty roll shares a monitored lane. The other plays beside a generator with its PX removed.
     addTo(p, b, 'roll')
     addTo(p, c, 'generator:millrace')
     devicesOn(p, c).find(d => d.entry.key === 'px').remove()
     s.setChannel(c, { solo: true })
     addTo(p, a, 'wf33')
-    addTo(p, b, 'sampler')
+    addTo(p, b, 'chain:onewave')
     p.addAudioTrack()
   },
 ].map(write => {
@@ -407,8 +407,9 @@ function edit(state, [op, at, key, value, ...rest]) {
     case 'layers': return s.setLayers(at, key)
     case 'layerSteps': return s.setGenerator(at, { ...s.generator(at), layer: !s.generator(at).layer })
     case 'part': return s.setChannel(at, { [key]: value })
-    // Draw one note more over what the track plays, as the first edit in the piano roll does.
+    // Draw in the device without copying upstream patterns into the grid.
     case 'roll': {
+      if (!s.hasRoll(at)) s.installRoll(at)
       const { length, notes } = s.written(at)
       return s.setNotes(at, { length, notes: [...notes.slice(0, 511), { at: 0, length: 1, note: key, velocity: 100 }] })
     }
@@ -492,7 +493,6 @@ function inventory(p, rows, song) {
     placed.set(key, track)
     need(track, key)
   }
-  need(song.samplerChannel, 'sampler')
   need(song.inputs.Wf33, 'wf33')
   for (const { key } of choices) {
     const [bank, id] = key.split(':')
@@ -515,7 +515,15 @@ function inventory(p, rows, song) {
     for (const id of order) wanted.add('strip:' + bus + ':' + id)
   // Avenue has a bank of its own, behind the other effects of a strip.
   for (const bus of Object.keys(song.settings.avenue ?? {})) wanted.add('strip:' + bus + ':Avenue')
+  for (const [uid, copy] of Object.entries(song.copies ?? {})) {
+    const row = rows.find(d => d.uid === uid)
+    const key = copy.module ? 'constellation:' + copy.module : 'strip:' + copy.effect
+    if (row?.bus !== copy.strip || row.index !== copy.index || row.entry.key !== key)
+      throw Error('Wrong effect copy or position for ' + uid)
+    wanted.add(uid)
+  }
   for (const uid of wanted) {
+    if (uid.startsWith('copy:')) continue
     if (uid.startsWith('constellation:')) continue
     const [place, bus] = uid.split(':')
     if (owners.get(uid) !== (place === 'strip' ? bus : Number(place))) throw Error('Missing owner of ' + uid)

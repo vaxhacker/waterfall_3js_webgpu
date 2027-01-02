@@ -1,5 +1,6 @@
 import meterStyles from './styles/stereo-meter.css'
-import { html, LitElement, nothing } from 'lit'
+import { html, LitElement, nothing, type PropertyValues } from 'lit'
+import { guard } from 'lit/directives/guard.js'
 import type { MeterId, MeterReader, MeterStage } from '@waterfallsim/studio/scene/mixer'
 import { requiredElements } from '@waterfallsim/sdk/dom'
 import { peakDb, sampleTogether, VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
@@ -32,11 +33,15 @@ export class StereoMeter extends LitElement {
   private rails: { rail: HTMLElement, fill: HTMLElement, hold: HTMLElement, value?: string }[] = []
   private paintedPeak: number | undefined
   private readout: HTMLElement | null = null
+  private meter?: VisibleMeter
 
   static override styles = [meterStyles]
-  constructor() {
-    super()
-    new VisibleMeter(this, 33, () => !!this.reader, () => this.tick(performance.now()), () => {
+  protected override willUpdate() {
+    // A desk often opens paused. Start watching the window only once a
+    // reader arrives, then keep its visibility known for immediate resume.
+    if (!this.reader) return
+    this.meter ??= new VisibleMeter(this, 33, () => !!this.reader, () => this.tick(performance.now()), () => {
+      if (this.paintedPeak === floor) return
       this.removeAttribute('data-active')
       this.paintedPeak = undefined
     }, sampleTogether)
@@ -47,14 +52,16 @@ export class StereoMeter extends LitElement {
       rail, fill: element('.fill', rail), hold: element('.hold', rail),
     }))
   }
-  protected override updated() {
+  protected override updated(changed: PropertyValues<this>) {
     this.readout = this.vertical || this.hasAttribute('compact') ? null : this.renderRoot.querySelector<HTMLElement>('.db')
     this.holds.fill(floor)
     this.previous = 0
-    if (!this.reader) this.tick(performance.now())
+    if (changed.has('vertical')) this.paintedPeak = undefined
+    if (!this.reader && this.paintedPeak !== floor) this.tick(performance.now())
   }
   private tick(now: number) {
-    const first = !this.previous
+    // A silent pair is already in its reset position on resume.
+    const first = !this.previous && this.paintedPeak !== floor
     // Five seconds at 38 dB/s exceeds the full 66 dB scale. The first reading can
     // therefore clear even a maximum level left over from the previous source.
     const elapsed = first ? 5 : (now - this.previous) / 1000
@@ -85,7 +92,7 @@ export class StereoMeter extends LitElement {
       const empty = 100 - percent(level)
       fill.style.clipPath = this.vertical ? `inset(${empty}% 0 0 0)` : `inset(0 ${empty}% 0 0)`
       const value = level.toFixed(1)
-      if (first || value !== bar.value || level === floor || this.levels[i] === floor) {
+      if (value !== bar.value || (level === floor) !== (this.levels[i] === floor)) {
         bar.value = value
         rail.setAttribute('aria-valuenow', value)
         rail.setAttribute('aria-valuetext', level <= floor ? 'Silent' : `${value} dBFS`)
@@ -109,7 +116,7 @@ export class StereoMeter extends LitElement {
     }
   }
   protected override render() {
-    return html`
+    return guard([this.label, this.vertical, this.graduated], () => html`
       <div class="rows">
         ${['left', 'right'].map(
           (side) => html`
@@ -128,7 +135,7 @@ export class StereoMeter extends LitElement {
         )}
       </div>
       ${this.vertical ? nothing : html`<span class="db" aria-hidden="true">−∞</span>`}
-      ${this.graduated ? scale : nothing}`
+      ${this.graduated ? scale : nothing}`)
   }
 }
 customElements.define('stereo-meter', StereoMeter)

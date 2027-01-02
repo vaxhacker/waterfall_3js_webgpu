@@ -35,7 +35,10 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
     if (owner?.device !== 'SPACEDUB' || this.effect !== 'SPACEDUB' || owner.id !== this.track) return
     const tape = Math.round(this.settings[this.keys.audioDubModel]) === 2
     const common = ['audioDubMix', 'audioDubModel', 'audioDubBypass', 'audioDubCut']
-    this.inspectBoth = !common.includes(owner.key) && owner.key.startsWith('audioEcho') !== tape
+    const phase = tape && Math.round(this.settings[this.keys.audioEchoMachine]) === 7
+    const sweep = ['audioEchoMachine', 'audioEchoClock', 'audioEchoTime', 'audioDubCenter',
+      'audioEchoAge', 'audioEchoFlutter', 'audioEchoCross', 'audioEchoFeedback']
+    this.inspectBoth = !common.includes(owner.key) && (phase ? !sweep.includes(owner.key) : owner.key.startsWith('audioEcho') !== tape)
   }
   private get caption() {
     const s = this.settings, k = this.keys
@@ -44,6 +47,7 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
     if (model !== 2) return dubModels[model]
     const circuit = Math.round(s[k.audioEchoMachine])
     const ms = echoTime(s[k.audioEchoTime], s[k.audioEchoClock], s.audioTempo, circuit)
+    if (circuit === 7) return 'Phaser · ' + (1000 / ms).toFixed(2) + ' Hz · ' + Math.round(s[k.audioDubCenter]) + ' Hz centre'
     const mode = Math.round(s[k.audioEchoMode])
     const times = headPositions(s, k)
     const arrival = (n: number) => times ? times[n - 1]! * 1000 : ms * n
@@ -83,7 +87,9 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
     const label = spaceLabels[id], comb = id === 'Comb'
     const tape = !comb && Math.round(s[k.audioDubModel]) === 2
     const both = !comb && this.inspectBoth
-    const chorus = !comb && Math.round(s[k.audioEchoMachine]) >= 5
+    const circuit = Math.round(s[k.audioEchoMachine])
+    const phase = tape && circuit === 7 && !both
+    const chorus = circuit === 5 || circuit === 6
     const status = this.status
     return html`<section class="chassis" aria-label=${label} data-effect=${id}>
       ${this.strip(label, spacePresets[id], comb ? nothing : this.latch('audioDubCut'))}
@@ -97,9 +103,10 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
         ${comb ? this.model('audioCombVoice', chordMenu) : this.model('audioDubModel', dubMenu)}
         ${tape || both ? html`
           ${this.choice('audioEchoMachine', 'Delay circuit')}
-          ${this.model('audioEchoModel', deckMenu)}
-          ${this.model('audioEchoMode', headMenu)}
-          ${this.beatStrip(k.audioEchoClock, spaceControls.audioEchoClock[0])}` : nothing}
+          ${phase ? nothing : html`
+            ${this.model('audioEchoModel', deckMenu)}
+            ${this.model('audioEchoMode', headMenu)}`}
+          ${this.beatStrip(k.audioEchoClock, phase ? 'Sweep step × 8' : spaceControls.audioEchoClock[0])}` : nothing}
       </div>
       <space-pad class="display-picture" .scene=${this.editVisit} .track=${this.track} .effect=${id} .settings=${this.base ?? s} .live=${s}
         .sample=${this.sample} .active=${this.active}></space-pad>
@@ -108,7 +115,13 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
           ${this.knob('audioCombPitch')}
           <output>${pitchName(noteHz(s[k.audioCombPitch]))} · ${(noteHz(s[k.audioCombPitch]) * this.tuning() / 440).toFixed(1)} Hz</output>
         </div>${this.knobs('audioCombRing', 'audioCombDamp', 'audioCombSpread')}` : nothing}
-        ${tape || both ? html`
+        ${phase ? html`
+          ${this.knob('audioDubCenter', 'Centre')}
+          ${this.knob('audioEchoTime', 'Free step')}
+          ${this.knob('audioEchoAge', 'Depth')}
+          ${this.knob('audioEchoFlutter', 'Drift')}
+          ${this.knob('audioEchoCross', 'Spread')}
+          ${this.knob('audioEchoFeedback')}` : tape || both ? html`
           ${this.knobs('audioEchoTime', 'audioEchoFeedback', 'audioEchoDrive')}
           ${this.knob('audioEchoAge', chorus ? 'Depth' : 'Age')}
           ${this.knobs('audioEchoBass', 'audioEchoTreble', 'audioEchoCross', 'audioEchoSpring', 'audioEchoDuck',
@@ -117,7 +130,7 @@ class SpaceDevice extends MeteredInsert<SpaceKey> {
           this.knobs('audioDubSize', 'audioDubDecay', 'audioDubCenter', 'audioDubDrift', 'audioDubRegen', 'audioDubSwing') : nothing}
         ${this.knob(spaceMix[id])}
       </div>
-      ${tape || both ? this.recorder() : nothing}
+      ${(tape && !phase) || both ? this.recorder() : nothing}
     </section>`
   }
 }

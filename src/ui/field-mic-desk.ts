@@ -183,11 +183,13 @@ class FieldMicDesk extends InstrumentPanel {
     // the same capsule. Keep the first restore point across comparisons.
     this.trial ??= new MicTrial(this.scene, this.selected)
     this.trial.guide = follow ? {} : undefined
-    Object.assign(this.trial.after, mix, { audioFieldTake: this.own.audioFieldTake })
+    // Keep the selected response while comparing positions and arrangements.
+    const audition = { ...mix, audioFieldRigResponse: this.own.audioFieldRigResponse }
+    Object.assign(this.trial.after, audition, { audioFieldTake: this.own.audioFieldTake })
     this.choose(1)
     this.cabinet = false
     this.page = 'Position'
-    this.play(mix)
+    this.play(audition)
   }
 
   private finish(restore: boolean) {
@@ -254,7 +256,7 @@ class FieldMicDesk extends InstrumentPanel {
     const picker = e.currentTarget as HTMLSelectElement
     if (picker.selectedIndex < 1) return
     this.trial = undefined
-    this.editOwn(arrange(picker.selectedIndex - 1))
+    this.editOwn({ ...arrange(picker.selectedIndex - 1), audioFieldRigResponse: this.own.audioFieldRigResponse })
     this.choose(1)
     this.cabinet = false
     this.page = 'Position'
@@ -264,7 +266,8 @@ class FieldMicDesk extends InstrumentPanel {
     const s = this.settings
     const current = mode(s)
     const base = this.own
-    const matches = (mix: FieldMix) => micKeys.every(key => key === 'audioFieldRigEnable' || base[key] === mix[key])
+    const matches = (mix: FieldMix) => micKeys.every(key =>
+      key === 'audioFieldRigEnable' || key === 'audioFieldRigResponse' || base[key] === mix[key])
     const setup = setups.findIndex(({ mix }) => matches(mix))
     const custom = this.trial?.guide ? railSounds[Math.round(base.audioFieldMic1Rail)]?.label
       : matches(fieldMics.defaults) ? 'Studio condenser' : 'Custom setup'
@@ -413,6 +416,10 @@ class FieldMicDesk extends InstrumentPanel {
       <section class="blend" aria-label="Perspective">
         ${micRange(this.settings, this.own, this.ranges, 'audioFieldRigWet', 'Room', patch => this.edit(patch))}
         ${micRange(this.settings, this.own, this.ranges, 'audioFieldRigMix', 'Blend', patch => this.edit(patch))}
+        ${toggleButton({
+          text: 'Studio response', setting: 'audioFieldRigResponse', pressed: this.own.audioFieldRigResponse >= .5,
+          hint: fieldMics.advice.audioFieldRigResponse,
+        }, () => this.edit({ audioFieldRigResponse: this.own.audioFieldRigResponse >= .5 ? 0 : 1 }))}
       </section>
       ${this.pins ? html`<div class="routes">
         <span>Map · ${controls[this.routeKey][0]}</span>

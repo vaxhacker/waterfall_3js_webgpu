@@ -125,4 +125,16 @@ export const undertowPresets = {
     audioTow2Type: 3, audioTow2Gain: 8, audioTow2Mix: 40, audioTow2Strike: 12, audioTow2Bite: 3 },
   'Side light': { ...clean, audioTow4Side: 1, audioTow4Pan: 22, audioTow4Type: 1,
     audioTow4Mix: 55, audioTow4Air: 4, audioTowHigh: 2500, audioTowTrim: -2 },
+  'Amber seam': { ...clean, audioTowLow: 155, audioTowMid: 950, audioTowHigh: 5400,
+    audioTow2Type: 1, audioTow2Gain: 7, audioTow2Bias: 14, audioTow3Type: 1, audioTow3Gain: 5,
+    audioTow3Bias: 8, audioTow3Bite: -2.4, audioTow3Air: -2, audioTowMix: 65, audioTowTrim: -3 },
+  // A diode in the middle with a soft bend on both sides of it, and a little less air.
+  'Copper bend': { ...clean, audioTowLow: 210, audioTowMid: 1300, audioTowHigh: 6200,
+    audioTow1Type: 1, audioTow1Gain: 8, audioTow1Bias: 12, audioTow2Type: 7, audioTow2Gain: 13,
+    audioTow2Alt: 42, audioTow2Bias: 18, audioTow2Mix: 70, audioTow2Mid: 2, audioTow3Type: 3,
+    audioTow3Gain: 9, audioTow3Bite: -3, audioTow4Level: -3, audioTowMix: 76, audioTowTrim: -3 },
+  'Wire lead': { ...clean, audioTowLow: 360, audioTowMid: 2700, audioTowHigh: 7800,
+    audioTow1Level: -9, audioTow2Type: 2, audioTow2Family: 1, audioTow2Gain: 21, audioTow2Alt: 28,
+    audioTow2Mid: 3, audioTow3Type: 3, audioTow3Gain: 24, audioTow3Bite: 4, audioTow4Level: -6,
+    audioTowMix: 88, audioTowTrim: -4 },
 }

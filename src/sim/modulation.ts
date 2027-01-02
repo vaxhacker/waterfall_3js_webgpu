@@ -520,10 +520,21 @@ function unrouted(base: Settings, input: ChainSignal, copy: (scene: Settings) =>
   return respectSourcePower(base, out)
 }
 
-export function modulate(base: Settings, t: number, input: ChainSignal = 0, pace = running) {
+function modulated(base: Settings, t: number, input: ChainSignal, pace: typeof running, copy: (s: Settings) => Settings) {
   const keys = Object.keys(base.routes) as Parameter[]
-  if (!keys.length && !base.octopus?.mix && !base.px24?.on && t >= base.lfoClock.time) return unrouted(base, input, copySettings)
-  return sample(base, t, routesFor(base, keys), input, undefined, pace)
+  if (!keys.length && !base.octopus?.mix && !base.px24?.on && t >= base.lfoClock.time) return unrouted(base, input, copy)
+  return sample(base, t, routesFor(base, keys), input, copy(base), pace)
+}
+
+export function modulate(base: Settings, t: number, input: ChainSignal = 0, pace = running) {
+  return modulated(base, t, input, pace, copySettings)
+}
+
+/** Writable changes over a stable patch for the audio clock. Keep this
+ * view internal and materialize it before passing it to editors or workers. */
+export function modulationFrame(base: Settings, t: number, input: ChainSignal) {
+  const result = modulated(base, t, input, running, draftFrame)
+  return result === base ? draftFrame(base) : result
 }
 
 // Only the freshly sampled settings belong to this frame. Reuse them for

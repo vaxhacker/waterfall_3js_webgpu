@@ -8,7 +8,9 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
       export { LandscapeWorker } from './src/gpu/landscape-worker'
-      export { fieldKey } from './src/gpu/field'
+      export { fieldKey, loadScans } from './src/gpu/field'
+      export { startScanDownload } from './src/gpu/first-device'
+      export { default as fieldUrl } from './src/materials/field.bin'
       export { validateSettings } from './src/sim/config'
       export { modulate } from './src/sim/modulation'
       export { preset } from './src/sim/settings'
@@ -164,4 +166,66 @@ test('a worker that breaks is not tried again', async (t) => {
   delete Worker.prototype.broken
   assert.equal(await worker.build(preset(0), false), undefined)
   assert.equal(workers.length, 1)
+})
+
+test('streamed terrain matches a normal build and never supplies a changed selection', async () => {
+  const { openingLand } = await import('../build/opening-land.mjs')
+  const settings = await openingLand({ includeSound: true })
+  const seed = await openingLand()
+  assert.ok(Object.keys(settings).some(key => key.startsWith('audio')))
+  assert.ok(!Object.keys(seed).some(key => key.startsWith('audio')))
+  const { outputFiles } = await build({
+    stdin: {
+      resolveDir: process.cwd(),
+      contents: `
+        import './src/gpu/prepare-worker'
+        export { decode } from './src/gpu/field'
+        export const worker = self
+      `,
+    },
+    banner: { js: 'const self = {}' },
+    define: { __openingLand: JSON.stringify(seed) },
+    bundle: true, write: false, format: 'esm', loader: { '.bin': 'empty' },
+  })
+  const source = Buffer.from(outputFiles[0].contents).toString('base64')
+  async function run(early, requested) {
+    const { worker, decode } = await import(`data:text/javascript;base64,${source}#${++copies}`)
+    let result
+    worker.postMessage = data => { result = data }
+    if (early) {
+      worker.onmessage({ data: { landscape: landed().body } })
+      await new Promise(resolve => setImmediate(resolve))
+      assert.equal(result, undefined, 'preparation cannot publish a selection')
+    }
+    worker.onmessage({ data: { scans: decode(scans) } })
+    worker.onmessage({ data: { id: 1, settings: requested, miniature: false } })
+    return result
+  }
+  const normal = await run(false, settings)
+  const cached = await run(true, settings)
+  assert.equal(normal.reusedOpening, false)
+  assert.equal(cached.reusedOpening, true)
+  assert.deepEqual(cached.vertices, normal.vertices)
+  assert.deepEqual(cached.heights, normal.heights)
+  assert.deepEqual(cached.field.values, normal.field.values)
+  const changed = await run(true, { ...settings, terrainSeed: settings.terrainSeed + 1 })
+  assert.equal(changed.reusedOpening, false)
+})
+
+test('a failed speculative scan does not fail startup when the app can fetch it', async t => {
+  const before = Object.getOwnPropertyDescriptor(globalThis, 'waterfallOpening')
+  Object.defineProperty(globalThis, 'waterfallOpening', { value: {}, configurable: true })
+  t.after(() => {
+    if (before) Object.defineProperty(globalThis, 'waterfallOpening', before)
+    else delete globalThis.waterfallOpening
+  })
+  const calls = []
+  browser(t, async url => {
+    calls.push(url)
+    return calls.length === 1 ? new Response(null, { status: 503 }) : landed()
+  })
+  const { fieldUrl, loadScans, startScanDownload } = await page()
+  startScanDownload(fieldUrl)
+  await Promise.all([loadScans(), loadScans()])
+  assert.deepEqual(calls, [fieldUrl, fieldUrl])
 })

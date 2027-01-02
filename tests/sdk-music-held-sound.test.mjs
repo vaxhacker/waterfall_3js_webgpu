@@ -13,6 +13,7 @@ const m = await modules({
   design: '@waterfallsim/studio/scene/blkhole-design',
   sluice: 'constellation/sluice', rifflelive: 'constellation/rifflelive', prismist: 'constellation/prismist',
   highmist: 'constellation/highmist', frosthold: 'constellation/frosthold',
+  strips: 'constellation/inserts', bank: 'constellation/bank', copies: 'effect-copies',
 })
 const tempo = 120, sixteenth = 15 / tempo // seconds
 
@@ -26,7 +27,13 @@ globalThis.origin = 'null'
 globalThis.AudioWorkletNode = class {
   constructor(ctx, name, options = {}) {
     const inside = { postMessage: data => outside.onmessage?.({ data: structuredClone(data) }) }
-    const outside = { close() {}, postMessage: data => inside.onmessage?.({ data: structuredClone(data) }) }
+    const outside = {
+      close() {},
+      postMessage(data) {
+        inside.onmessage?.({ data: structuredClone(data) })
+        ctx.received?.()
+      },
+    }
     ctx.nextPort = inside
     ctx.enter()
     ctx.unit = new (ctx.processors.get(name))(structuredClone(options))
@@ -154,6 +161,12 @@ const devices = {
   'Spectral freeze': reverb('audioIRFreeze'),
 }
 const level = x => db(rms(x))
+/** The largest move from one sample to the next. */
+function step(x) {
+  let most = 0
+  for (let i = 1; i < x.length; i++) most = Math.max(most, Math.abs(x[i] - x[i - 1]))
+  return most
+}
 
 /** The loudest whole frequency near 440 Hz. */
 function pitch(x, rate) {
@@ -203,6 +216,24 @@ for (const [name, open] of Object.entries(devices)) {
     assert.ok(level(other.play(2)) < -90)
   })
 
+  // A page that closes before the disk has the song packs the samples itself and writes
+  // everything else about a recording as JSON.
+  test(name + ' goes on from the copy that a closing page leaves', async () => {
+    const song = {}, { before } = await holdTone(open, song), heard = []
+    const copy = new Map(Array.from(m.shelf.heldSounds(song), ([key, { parts, ...rest }]) =>
+      [key, { ...JSON.parse(JSON.stringify(rest)), parts }]))
+    const reloaded = {}
+    m.shelf.restoreHeldSounds(reloaded, copy)
+    for (const scene of [song, reloaded]) {
+      const unit = await open(openOutput(scene, 48000), true, 'Wf33')
+      unit.play(.5)
+      heard.push(level(unit.play(2)))
+      unit.close()
+    }
+    assert.ok(Math.abs(heard[1] - before) < 1.5, `${heard[1]} dB, was ${before}`)
+    assert.ok(Math.abs(heard[1] - heard[0]) < .01, `${heard[1]} dB, without a reload ${heard[0]}`)
+  })
+
   test(name + ' forgets its sound once the hold is off', async () => {
     const song = {}
     await holdTone(open, song)
@@ -211,6 +242,39 @@ for (const [name, open] of Object.entries(devices)) {
     released.close()
     const again = await open(openOutput(song, 48000), true, 'Wf33')
     assert.ok(level(again.play(3)) < -90)
+  })
+
+  // Undo puts the recording back on the shelf while the same processor plays on. It has to
+  // take that one, not hold what it hears at this moment.
+  test(name + ' plays its held sound again when Undo brings it back', async () => {
+    const song = {}, ctx = openOutput(song, 48000), unit = await open(ctx, false, 'Wf33')
+    unit.play(4.5, 440)
+    unit.hold(true)
+    unit.play(1.5)
+    const heard = unit.play(2), before = level(heard)
+    const original = m.shelf.heldSounds(song)
+    assert.ok(original?.size)
+    unit.hold(false)
+    const live = unit.play(4.5, 470)
+    m.shelf.restoreHeldSounds(song, original)
+    // The audio thread does not wait for the host. A block runs after each message.
+    const between = []
+    ctx.received = () => between.push(...ctx.play(128 / 48000, 470))
+    // The transport updates a device on every tick. A captured room can wait for the next one.
+    unit.hold(true)
+    ctx.received = undefined
+    const seam = [...between, ...unit.play(.5, 470)]
+    unit.hold(true)
+    unit.play(1)
+    const again = unit.play(2)
+    // No click where the old sound comes in. Hold capture crossfades convolvers, which are
+    // only stand-ins here.
+    if (name !== 'Hold capture')
+      assert.ok(step([live.at(-1), ...seam]) < 4 * Math.max(step(live), step(again)), 'step ' + step([live.at(-1), ...seam]))
+    assert.ok(Math.abs(level(again) - before) < 1.5, `${level(again)} dB, was ${before}`)
+    assert.ok(Math.abs(pitch(again, 48000) - pitch(heard, 48000)) <= 3, `${pitch(again, 48000)} Hz, was ${pitch(heard, 48000)}`)
+    assert.equal(m.shelf.heldSounds(song), original)
+    unit.close()
   })
 
   test(name + ' begins an export with what it holds, in one file only', async () => {
@@ -237,6 +301,111 @@ for (const [name, open] of Object.entries(devices)) {
     assert.deepEqual(plain.play(1), fresh.play(1))
   })
 }
+
+/** Two devices of a kind in one song, as its strips mount them: the first one and a further
+ * copy. Each plays in an output of its own here, as only one worklet runs in each. */
+function pair(name, song, places) {
+  const studio = { BLKH0LE: 'BLKH0LE', 'Hold capture': 'Reverb', 'Spectral freeze': 'Reverb' }[name]
+  const latch = name === 'Hold capture' ? 'audioIRHold' : name === 'BLKH0LE' ? 'audioHoleHold' : 'audioIRFreeze'
+  const [id, dials] = {
+    sluice: ['sluice', [{ chance: 0 }, { lock: 1 }, { lock: 0 }]], riffle: ['rifflelive', [{}, { lock: 1 }, { lock: 0 }]],
+    prismist: ['prismist', [{}, { freeze: 1 }, { freeze: 0 }]], highmist: ['highmist', [{ limit: 0 }, { freeze: 1 }, { freeze: 0 }]],
+    frosthold: ['frosthold', [{}, { auto: 0 }, { auto: 1 }]],
+  }[name] ?? []
+  const held = [false, false]
+  const slot = index => studio ? studioCopy(index) : {
+    ...m.bank.fresh(id), on: true, level: 100, strip: places[index], index,
+    patch: { ...defaults(m[id].device), ...dials[0], ...dials[held[index] ? 1 : 2] },
+  }
+  function studioCopy(index) {
+    const copy = m.copies.newNative(places[index], index, studio), keys = m.inserts.deviceKeys(places[index])
+    const set = studio === 'Reverb' ? { audioReverbMix: 100, audioIRMode: 2 } : { audioHoleMix: 100, audioHolePre: 0 }
+    for (const [key, value] of Object.entries({ ...set, [latch]: +held[index] })) copy.patch[keys[key]] = value
+    return copy
+  }
+  const rack = () => studio ? {} : { [id]: slot(0) }
+  const copies = () => ({ 'copy:1': studio ? slot(1) : { module: id, ...slot(1) } })
+  return {
+    /** Open the output of a Play, or one of an export, for the first device or its copy. */
+    async open(index, on, rate = 48000, options) {
+      held[index] = on
+      const ctx = openOutput(song, rate, options)
+      const processors = new m.strips.StripProcessors(rack, () => ({ root: 110, tempo }), () => song, copies)
+      const clock = processors.clock(ctx), gorge = ctx.createBuffer(2, 64, rate)
+      clock.update({}, 110, tempo)
+      clock.begin(0)
+      // The first Studio effect of a strip sits in the strip's own path.
+      const unit = studio && !index
+        ? await { BLKH0LE: hole, Reverb: reverb(latch) }[studio](ctx, on, places[0])
+        : processors.order[places[index]].find(({ key }) => key === (index ? 'copy:1' : 'constellation:' + id))
+          .create(ctx.createGain(), undefined, { gorge, rooms: new Map(), read: async () => gorge })
+      const mounted = unit.hold ? undefined : unit
+      mounted?.update(true)
+      await mounted?.ready
+      let step = 0
+      return {
+        play(seconds, hz) {
+          const heard = ctx.play(seconds, hz, time => {
+            for (; step * sixteenth < time + .1; step++)
+              clock.pulse({ step, time: step * sixteenth, seconds: sixteenth, barSteps: 16, swing: 0, root: 110 }, {}, time)
+          })
+          if (name !== 'Hold capture') return heard
+          const room = ctx.convolvers.findLast(node => node.normalize === false && node.buffer)?.buffer.getChannelData(0)
+          return heard.map((_, i) => room ? room[i % room.length] : 0)
+        },
+        hold(on) {
+          held[index] = on
+          if (!mounted) return unit.hold(on)
+          mounted.update(true)
+          clock.update({}, 110, tempo)
+        },
+        close: () => unit.close(),
+      }
+    },
+  }
+}
+for (const name of Object.keys(devices).filter(name => !['pin', 'riffle step'].includes(name)))
+  for (const [where, places] of [['one strip', ['Wf33', 'Wf33']], ['two strips', ['Wf33', 'Falls']]])
+    // The strip matters to both banks in the same way for all their effects.
+    if (where === 'one strip' || ['highmist', 'BLKH0LE'].includes(name)) test(`two of a kind on ${where} each keep what they hold: ${name}`, async () => {
+      const song = {}, two = pair(name, song, places), tones = [440, 400]
+      const before = []
+      for (const [i, hz] of tones.entries()) {
+        const unit = await two.open(i, false)
+        unit.play(4.5, hz)
+        unit.hold(true)
+        unit.play(1.5)
+        before[i] = unit.play(2)
+        assert.ok(level(before[i]) > -45, 'held ' + level(before[i]))
+        unit.close()
+      }
+      /** Both go on with their own sound, each at its own level and pitch. */
+      const each = async (song, options) => {
+        for (const i of [0, 1]) {
+          const unit = await pairOf(song).open(i, true, 48000, options)
+          unit.play(.5)
+          const now = unit.play(2)
+          assert.ok(Math.abs(level(now) - level(before[i])) < 1.5, `${i}: ${level(now)} dB, was ${level(before[i])}`)
+          assert.ok(Math.abs(pitch(now, 48000) - pitch(before[i], 48000)) <= 4, `${i}: ${pitch(now, 48000)}, was ${pitch(before[i], 48000)}`)
+          unit.close()
+        }
+      }
+      const pairOf = song => pair(name, song, places)
+      assert.ok(Math.abs(pitch(before[0], 48000) - pitch(before[1], 48000)) > 10, 'they differ')
+      await each(song)
+      // An export begins with both.
+      const copy = {}
+      m.shelf.copyHeldSounds(song, copy)
+      await each(copy, { offline: true })
+      // One lets go and the other one holds on.
+      const free = await two.open(1, false)
+      free.play(.5)
+      free.close()
+      const first = await two.open(0, true)
+      first.play(.5)
+      assert.ok(Math.abs(level(first.play(2)) - level(before[0])) < 1.5, 'the first one holds on')
+      assert.ok(level((await two.open(1, true)).play(1)) < -90, 'the copy let go')
+    })
 
 test('Hold capture stays closed to what plays after Play, and a new hold takes the newest room', async () => {
   const song = {}, open = devices['Hold capture']
@@ -275,6 +444,31 @@ test('Spectral freeze is kept again after a release that was still fading', asyn
   unit.close()
   const next = await open(openOutput(song, 48000), true, 'Wf33')
   assert.ok(Math.abs(level((next.play(.5), next.play(2))) - before) < 1.5)
+})
+
+test('a live room that arrives after Undo does not replace the restored one', async () => {
+  const song = {}, ctx = openOutput(song, 48000), unit = await devices['Hold capture'](ctx, false, 'Wf33')
+  const { postMessage } = ctx.nextPort
+  let late
+  ctx.nextPort.postMessage = data => { late = structuredClone(data); postMessage(data) }
+  unit.play(4.5, 440)
+  unit.hold(true)
+  const before = pitch((unit.play(1.5), unit.play(2)), 48000)
+  const original = m.shelf.heldSounds(song)
+  unit.hold(false)
+  unit.play(4.5, 470)
+  m.shelf.restoreHeldSounds(song, original)
+  unit.hold(true)
+  postMessage(late)
+  // The transport updates a device on every tick, and the room waits for the next one.
+  unit.play(.5, 470)
+  unit.hold(true)
+  assert.ok(Math.abs(pitch((unit.play(1.5), unit.play(2)), 48000) - before) <= 3)
+  assert.equal(m.shelf.heldSounds(song), original)
+  // The next release captures live rooms again.
+  unit.hold(false)
+  assert.ok(Math.abs(pitch((unit.play(4.5, 470), unit.play(2, 470)), 48000) - 470) <= 3)
+  unit.close()
 })
 
 test('the Reverb keeps and sends nothing without a song, as in the simulator', async () => {
@@ -336,6 +530,38 @@ test('Riffle goes on at the same place in the bar', async () => {
   assert.equal(places[1], places[0])
 })
 
+test('BLKH0LE restores a freeze after Mix rests the tank within one file only', async () => {
+  for (const offline of [false, true]) {
+    const song = {}
+    const ctx = openOutput(song, 48000, { offline })
+    const markers = []
+    const create = ctx.createConstantSource
+    ctx.createConstantSource = () => {
+      const node = create()
+      node.stop = at => { if (at) markers.push({ node, at }) }
+      return node
+    }
+    const unit = m.hole.blkholeInsert(ctx.createGain(), 'Wf33')
+    const update = async (audioHoleHold, audioHoleMix) => {
+      unit.update({ ...m.design.blkhole.defaults, audioHoleBypass: 0, audioHolePre: 0, audioHoleHold, audioHoleMix }, true)
+      await unit.ready
+    }
+    await update(0, 100)
+    ctx.play(4.5, 440)
+    await update(1, 100)
+    assert.ok(rms(ctx.play(2)) > .01)
+    const before = ctx.unit
+    await update(1, 0)
+    ctx.play(.25)
+    for (const { node, at } of markers) if (ctx.currentTime >= at) node.onended?.()
+    await update(1, 100)
+    assert.notEqual(before, ctx.unit)
+    assert.ok(rms(ctx.play(2)) > .01)
+    unit.close()
+    assert.equal(!!m.shelf.heldSounds(song), !offline)
+  }
+})
+
 test('BLKH0LE keeps a quick Freeze through shutdown and replaces the early copy once settled', async () => {
   for (const rate of [44100, 48000, 96000]) for (const stop of [0, .12, .32]) {
     const song = {}, ctx = openOutput(song, rate), unit = await hole(ctx, false, 'Wf33')
@@ -355,5 +581,190 @@ test('BLKH0LE keeps a quick Freeze through shutdown and replaces the early copy 
     const again = await hole(openOutput(song, rate), true, 'Wf33')
     assert.ok(level(again.play(.25)) > -45)
     again.close()
+  }
+})
+
+// Keep the transfer and its message order, but choose when the host sees it.
+function delayPrism(ctx) {
+  const port = ctx.nextPort, send = port.postMessage, queued = []
+  port.postMessage = (data, transfer = []) => queued.push(structuredClone(data, { transfer }))
+  return () => {
+    assert.ok(queued.length > 0)
+    send(queued.shift())
+  }
+}
+
+function copyFreeze(song, signal) {
+  const copy = {}
+  m.shelf.copyHeldSounds(song, copy)
+  return { copy, ready: m.shelf.finishHeldCopy(song, copy, signal) }
+}
+
+const prismSound = song => m.shelf.heldSounds(song)?.get('prismist')
+const largePrism = device('prismist', [{ size: 3 }, { freeze: 1 }, { freeze: 0 }])
+
+test('Prismist hands an early Freeze to both orders of replacement and to exports during the move', async () => {
+  for (const first of ['open', 'close', 'two replacements']) {
+    const song = {}, ctx = openOutput(song, 48000)
+    const old = await devices.prismist(ctx, false, 'Wf33')
+    old.play(1.6, 440)
+    const deliver = delayPrism(ctx)
+    old.hold(true)
+    if (first !== 'close') old.play(512 / 48000)
+    const early = copyFreeze(song)
+    assert.ok(early.ready)
+    let next
+    if (first !== 'close') next = await largePrism(openOutput(song, 48000), true, 'Wf33')
+    old.close()
+    if (first === 'two replacements') {
+      next.close()
+      next = undefined
+    }
+    const retiring = copyFreeze(song)
+    assert.ok(retiring.ready)
+    const opening = next ?? largePrism(openOutput(song, 48000), true, 'Wf33')
+    assert.equal(prismSound(song), undefined)
+    deliver()
+    await Promise.all([early.ready, retiring.ready])
+    const restored = await opening
+    restored.play(.5)
+    assert.ok(rms(restored.play(.6)) > .01, first)
+    restored.close()
+    const original = prismSound(song)
+    assert.equal(original.size, 1024)
+    for (const { copy } of [early, retiring]) {
+      assert.equal(prismSound(copy), original)
+      const file = await devices.prismist(openOutput(copy, 48000, { offline: true }), true, 'Wf33')
+      file.play(.5)
+      assert.ok(rms(file.play(.6)) > .01)
+      file.close()
+    }
+  }
+})
+
+test('Prismist refits the same recording during and after capture without recapturing silence', async () => {
+  for (const rate of [48000, 96000]) for (const immediate of [false, true]) {
+    const song = {}, ctx = openOutput(song, rate)
+    const { device } = m.prismist
+    const unit = device.create(ctx, ctx.createGain(), 'Wf33')
+    const change = (freeze, size) => unit.update({ ...defaults(device), freeze, size }, 110, tempo)
+    change(0, 2)
+    await unit.ready
+    ctx.play(1.6, 440)
+    change(1, 2)
+    ctx.play(immediate ? 512 / rate : .2)
+    assert.equal(!!prismSound(song), !immediate)
+    change(1, 3)
+    const original = prismSound(song)
+    assert.equal(original.size, 1024)
+    ctx.play(.5)
+    assert.ok(rms(ctx.play(.6)) > .01)
+    assert.equal(prismSound(song), original)
+    unit.close()
+  }
+})
+
+test('Undo keeps its recording through both live and retiring Prismist replies', async () => {
+  for (const retire of [false, true]) {
+    const song = {}, ctx = openOutput(song, 48000)
+    const unit = await devices.prismist(ctx, false, 'Wf33')
+    unit.play(1.6, 440)
+    unit.hold(true)
+    unit.play(.2)
+    const original = m.shelf.heldSounds(song)
+    assert.ok(original)
+    const before = pitch(unit.play(1), 48000)
+    unit.hold(false)
+    unit.play(1.6, 660)
+    const deliver = delayPrism(ctx)
+    unit.hold(true)
+    unit.play(retire ? 512 / 48000 : .2)
+    if (retire) unit.close()
+    const pending = copyFreeze(song)
+    m.shelf.restoreHeldSounds(song, original)
+    deliver()
+    await assert.rejects(pending.ready, /Freeze changed/)
+    if (!retire) {
+      unit.hold(true)
+      unit.play(.5)
+      assert.ok(Math.abs(pitch(unit.play(1), 48000) - before) < 5)
+      unit.close()
+    }
+    assert.equal(m.shelf.heldSounds(song), original)
+    assert.equal(prismSound(pending.copy), undefined)
+  }
+})
+
+test('a slow Prismist port cannot replace a newer window or a second Freeze', async () => {
+  const song = {}, ctx = openOutput(song, 48000)
+  const old = await devices.prismist(ctx, false, 'Wf33')
+  old.play(1.6, 440)
+  const deliver = delayPrism(ctx)
+  old.hold(true)
+  old.play(.2)
+  old.hold(false)
+  old.play(1.6, 660)
+  old.hold(true)
+  deliver()
+  assert.equal(prismSound(song), undefined)
+  const next = await largePrism(openOutput(song, 48000), true, 'Wf33')
+  old.close()
+  next.play(1.6, 470)
+  const latest = prismSound(song)
+  assert.equal(latest.size, 2048)
+  deliver()
+  assert.equal(prismSound(song), latest)
+  next.close()
+})
+
+test('Freeze copies are atomic, cancellable and isolated from unrelated recordings', async () => {
+  const song = {}, ctx = openOutput(song, 48000)
+  const shelf = id => m.shelf.soundShelf(ctx, id)
+  const pcm = value => ({ parts: [Float32Array.of(value)] })
+  const record = id => shelf(id).capture(() => assert.fail('only one output'))
+  const a = record('prismist'), b = record('copy-1')
+  shelf('other').keep(pcm(3))
+  const abort = new AbortController()
+  const canceled = copyFreeze(song, abort.signal), saved = copyFreeze(song)
+  abort.abort()
+  await assert.rejects(canceled.ready, { name: 'AbortError' })
+  shelf('other').keep(pcm(4))
+  b.finish(pcm(2))
+  assert.equal(m.shelf.heldSounds(saved.copy).size, 1)
+  a.finish(pcm(1))
+  await saved.ready
+  const read = (copy, name) => m.shelf.heldSounds(copy).get(name).parts[0][0]
+  assert.deepEqual(['prismist', 'copy-1', 'other'].map(id => read(saved.copy, id)), [1, 2, 3])
+  assert.equal(m.shelf.heldSounds(canceled.copy).size, 1)
+  for (const reset of [
+    () => shelf('again').drop(),
+    () => m.shelf.restoreHeldSounds(song),
+    () => m.shelf.retireHeldSounds(song, ['again']),
+  ]) {
+    const late = record('again'), waiting = copyFreeze(song)
+    reset()
+    late.finish(pcm(5))
+    await assert.rejects(waiting.ready, /Freeze changed/)
+    assert.equal(shelf('again').read(), undefined)
+  }
+})
+
+test('Prismist settles a failed install, a close before launch and a dead retiring port', { timeout: 3000 }, async () => {
+  for (const failure of ['install', 'close', 'port']) {
+    const song = {}, ctx = openOutput(song, 48000)
+    if (failure === 'install') ctx.audioWorklet.addModule = async () => { throw Error('install failure') }
+    const { device } = m.prismist
+    const unit = device.create(ctx, ctx.createGain(), 'Wf33')
+    unit.update({ ...defaults(device), freeze: 1 }, 110, tempo)
+    const rejected = assert.rejects(copyFreeze(song).ready, /Freeze changed/)
+    if (failure === 'install') await assert.rejects(unit.ready, /install failure/)
+    if (failure === 'port') {
+      await unit.ready
+      ctx.nextPort.postMessage = () => {}
+    }
+    unit.close()
+    if (failure === 'close') await unit.ready
+    await rejected
+    assert.equal(copyFreeze(song).ready, undefined)
   }
 })

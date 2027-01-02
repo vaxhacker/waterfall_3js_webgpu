@@ -12,7 +12,7 @@ import {
 } from '@waterfallmusic/sdk/constellation/bank'
 import { chaseGesture } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import { copyWindow } from '@waterfallmusic/sdk/constellation/sounding'
-import type { InsertClock } from '@waterfallmusic/sdk/constellation/inserts'
+import type { InsertClock } from '@waterfallmusic/sdk/constellation/strips'
 import type { Attack, Frame, NoteGrid, Patch } from '@waterfallmusic/sdk/constellation/types'
 import { panGuard, type StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
 
@@ -62,6 +62,10 @@ const soon = 0.032
 // The same instant, reached by two different sums.
 const epsilon = 1e-9
 
+// Seconds in which a device that is switched off while it plays falls to 37%. After
+// 8 ms it is 35 dB down. After eight of these, at -69 dB, it can be let go.
+const fade = 0.002
+
 /** A key as a device plays it. */
 type Sound = { patch: Patch; frame: Frame }
 
@@ -100,7 +104,8 @@ export function prepareNotes(
   for (const [id, slot] of Object.entries(rack)) {
     const { midi, prepare } = devices[id]!
     if (!prepare || !midi || !slot?.on || !slot.channel) continue
-    for (const { at, note, gesture } of notes.channels.get(slot.channel) ?? []) {
+    const row = attack ? undefined : notes.atStep?.(slot.channel, step % notes.length)
+    for (const { at, note, gesture } of row ?? notes.channels.get(slot.channel) ?? []) {
       if (attack ? attack(at) === undefined : Math.floor(at) !== step % notes.length) continue
       const patch = atTick(step - (step % notes.length) + at)[id] ?? slot.patch
       const frame = { step, time, seconds, root, barSteps, swing, gesture, loopSteps: notes.length }
@@ -152,6 +157,8 @@ export function createRack(
     channel: number
     /** What was ready last for each key, on a device that prepares its notes. */
     last: Map<number, Sound>
+    /** When the fade of a device that was cut off is over, in seconds. */
+    faded?: number
   }
   const live = new Map<Id, Voice>()
   const tails = new Set<Voice>()
@@ -242,6 +249,9 @@ export function createRack(
   })
   /** Everything that was struck on a voice is over. */
   const silent = ({ playing, unit }: Voice) => !playing.size && (unit.lastSound?.() ?? 0) <= ctx.currentTime
+  /** Nothing is left of a voice that was taken out. */
+  const over = (voice: Voice) =>
+    voice.faded === undefined ? silent(voice) : voice.faded <= ctx.currentTime + epsilon
   /** Slow work waits for its turn. Better in time with the sound from before a
    * turn of a dial than late. */
   function send(call: Call) {
@@ -276,7 +286,7 @@ export function createRack(
         'ended',
         () => {
           voice.playing.delete(source)
-          if (tails.has(voice) && silent(voice)) release(voice)
+          if (tails.has(voice) && over(voice)) release(voice)
         },
         { once: true },
       )
@@ -332,7 +342,11 @@ export function createRack(
       if (s.channel && notes && spec.midi) {
         const phase = step % notes.length
         hits = []
-        for (const hit of notes.channels.get(s.channel) ?? []) {
+        // A swung jump can straddle two steps, and a chased key can be
+        // older still. Only ordinary pulses are confined to this bucket.
+        const row =
+          pulse.attack || (spec.sustains && pulse.chase) ? undefined : notes.atStep?.(s.channel, phase)
+        for (const hit of row ?? notes.channels.get(s.channel) ?? []) {
           const at = pulse.attack
             ? pulse.attack(hit.at)
             : Math.floor(hit.at) === phase
@@ -497,7 +511,16 @@ export function createRack(
     for (const { calls } of ahead)
       for (const call of calls) if (call.voice === voice && call.time >= now - epsilon) cancel(call)
     waiting = waiting.filter(call => call.voice !== voice)
-    if (silent(voice)) return release(voice)
+    if (silent(voice)) {
+      // This only knows of struck notes. A drone, or a pattern that a device plays by
+      // itself, still sounds and would click if it stopped between two samples.
+      unplug(voice)
+      voice.output.gain.cancelScheduledValues(now)
+      voice.output.gain.setTargetAtTime(0, now, fade)
+      voice.faded = now + 8 * fade
+      tails.add(voice)
+      return
+    }
     // Removing a layer retires its output after the last struck note.
     voice.envelope.gain.cancelScheduledValues(now)
     if (voice.unit.releaseKeys) {
@@ -544,7 +567,7 @@ export function createRack(
   ) {
     for (const voice of tails) {
       voice.tail?.()
-      if (silent(voice)) release(voice)
+      if (over(voice)) release(voice)
     }
     grid = notes
     if (!next && !rack) return
@@ -647,8 +670,12 @@ export function createRack(
     },
     loading() {
       const pending: Promise<void>[] = []
-      for (const { unit } of live.values()) if (unit.ready) pending.push(unit.ready)
-      if (pending.length) return Promise.all(pending)
+      for (const { unit } of live.values()) {
+        // Every reading can put a question to the processor.
+        const { ready } = unit
+        if (ready) pending.push(ready)
+      }
+      if (pending.length) return Promise.all(pending).then(() => {})
     },
     /** A removed track has no output for its tails. Its number may be reused. */
     drop(node: AudioNode) {
@@ -671,6 +698,18 @@ export function createRack(
       for (const call of calls) send(call)
       ahead = ahead.filter(({ calls }) => calls.some(call => call.time >= ctx.currentTime - epsilon))
       ahead.push({ count: rest?.count ?? step, heard, calls })
+    },
+    // Extending the queue for a slow edit is safe only if the host can
+    // undo each speculative pulse. Streams can commit audio immediately.
+    canReserve() {
+      if (!live.size) return false
+      for (const [id, voice] of live) {
+        const { reserve, prepare } = devices[id]!
+        // A later repeat can replace a waiting key before it is rendered.
+        if (voice.channel && prepare) return false
+        if (reserve !== 'both' && reserve !== (voice.channel ? 'midi' : 'pattern')) return false
+      }
+      return true
     },
     /** Whether the rack, as it is now, would send exactly what is still on
      * its way. A new strip level is no reason to take back an attack. */

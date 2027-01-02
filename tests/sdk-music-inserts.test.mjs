@@ -93,10 +93,15 @@ test('all twenty travel with their strip, interleave with native effects and kee
     assert.equal(row().bus, bus)
     assert.equal(row().bypassed, false)
     assert.ok(row().settings.factory.length >= spec.presets.length)
-    assert.throws(() => addStripDevice(project, bus, key), /already/)
-    assert.equal(addStripDevice(project, 'Master', key), uid)
-    assert.equal(row(), undefined)
-    assert.equal(addDevice(project, track, key), uid)
+    const second = addStripDevice(project, bus, key)
+    const third = addStripDevice(project, 'Master', key)
+    assert.equal(new Set([uid, second, third]).size, 3)
+    const copy = stripDevices(project, bus).find(d => d.uid === second)
+    copy.setBypassed(true)
+    copy.settings.write(copy.settings.factory.at(-1).patch)
+    assert.equal(row().bypassed, false)
+    assert.equal(stripDevices(project, 'Master').find(d => d.uid === third).bypassed, false)
+    copy.remove()
     const slot = project.constellation[spec.id]
     for (const field of ['source', 'destinations', 'input', 'output']) assert.ok(!(field in slot))
   }
@@ -334,6 +339,122 @@ test('an effect that keeps the start of the song knows when it gets there', t =>
   }
 })
 
+test('steady pulses share a frozen insert patch but refill catches in-place modulation', t => {
+  const { project } = desk(t)
+  const { ctx, mixer } = mixerGraph()
+  t.after(() => mixer.close())
+  const heard = [], cancelled = []
+  t.mock.method(constellation.chophouse, 'create', (_, out) => {
+    const input = ctx.createGain()
+    input.connect(out)
+    return {
+      input, update() {}, close() { input.disconnect() },
+      pulse(p, f) { heard.push(f.time) },
+      cancelPulses(time) { cancelled.push(time) },
+    }
+  })
+  addStripDevice(project, 'Master', 'constellation:chophouse')
+  const stage = project.inserts.order.Master[0].create(ctx.createGain())
+  t.after(() => stage.close())
+  stage.update(true)
+  const clock = project.inserts.clock(ctx)
+  const beat = (step, patch) => ({
+    frame: { step, time: 1 + step / 8, seconds: .125, root: 110 },
+    patches: { chophouse: patch },
+  })
+  let reads = 0
+  const stable = Object.freeze({ get depth() { reads++; return 30 } })
+  const queue = [beat(0, stable), beat(1, stable)]
+  for (const b of queue) clock.pulse(b.frame, b.patches, 0)
+  clock.refill(0, queue)
+  assert.equal(reads, 1)
+  assert.deepEqual(cancelled, [])
+  const moving = { depth: 30 }
+  queue[1] = beat(1, moving)
+  clock.refill(0, queue)
+  assert.deepEqual(cancelled, [])
+  moving.depth = 31
+  clock.refill(0, queue)
+  assert.deepEqual(cancelled, [1.125])
+  assert.deepEqual(heard, [1, 1.125, 1.125])
+})
+
+// Glue on D looks 10 ms ahead, 480 frames. C waits that long in its own Glue, in front of Wild
+// Rice. A return that feeds itself waits behind its sends instead, so the song comes at once.
+test('an effect that keeps the start of the song starts on time on a return that feeds itself', async t => {
+  const before = globalThis.AudioWorkletNode
+  t.after(() => { globalThis.AudioWorkletNode = before })
+  const ways = {
+    'no send back': [480, () => {}],
+    'to itself': [0, p => p.setSend('C', 'C', -12)],
+    'by way of D': [0, p => { p.setSend('C', 'D', -12); p.setSend('D', 'C', -12) }],
+    // All that plays into C waits for the track, which comes behind D.
+    'by way of D and a track': [480, (p, track) => { p.setSend('C', 'D', -12); p.routeReturn('D', track); p.setSend(track, 'C', -12) }],
+    // The mixer does not connect a send that lets nothing through. Then C waits in Glue as well.
+    'by way of D and a muted track': [960, (p, track) => {
+      p.setSend('C', 'D', -12); p.routeReturn('D', track); p.setSend(track, 'C', -12)
+      p.tune({ [mixKey(track, 'Mute')]: 1 })
+    }],
+  }
+  // Solo and Mute on each strip of the longest loop. They decide which sends the mixer connects.
+  // One that it has connected stays when Solo or Mute shuts it, and so does the loop.
+  const loop = ways['by way of D and a track'][1], ids = ['', 'source', 'track', 'C', 'D']
+  for (const played of [false, true]) for (const solo of ids) for (const mute of ids) {
+    // Nothing of the first track reaches C then.
+    if (solo === 'track' || mute === 'source' || mute === 'C') continue
+    const broken = !played && (mute === 'track' || (solo === 'source' && mute === 'D'))
+    const way = `solo ${solo || 'off'}, mute ${mute || 'off'}${played ? ', after the whole loop' : ''}`
+    ways[way] = [broken ? 960 : 480, loop, solo, mute, played]
+  }
+  for (const [way, [frames, connect, solo, mute, played]] of Object.entries(ways)) {
+    const { project } = desk(t)
+    const { ctx, mixer } = mixerGraph()
+    ctx.audioWorklet = { async addModule() {} }
+    globalThis.AudioWorkletNode = class {
+      constructor() { Object.assign(this, ctx.createGain(), { port: { postMessage() {}, close() {} } }) }
+    }
+    let input, heard
+    const { mock } = t.mock.method(constellation.wildrice, 'create', (_, out) => {
+      input = ctx.createGain()
+      input.connect(out)
+      return { input, update() {}, pulse() {}, close() {}, hear(from) { heard = from } }
+    })
+    const source = project.addAudioTrack(), track = project.addAudioTrack()
+    for (const [id, lookahead] of [[project.addReturn(), 0], [project.addReturn(), 2]]) {
+      const bus = project.returnChannel(id), key = addStripDevice(project, bus, 'strip:Glue')
+      stripDevices(project, bus).find(row => row.uid === key).settings.write({ audioGlueLookahead: lookahead, audioGlueMix: 100 })
+      project.setSend(source, id, 0)
+    }
+    const c = project.returnChannel('C')
+    addStripDevice(project, c, 'constellation:wildrice')
+    connect(project, track)
+    const open = project.frame(0, false, true), strips = { source, track, C: c, D: project.returnChannel('D') }
+    if (solo) project.tune({ [mixKey(strips[solo], 'Solo')]: 1 })
+    if (mute) project.tune({ [mixKey(strips[mute], 'Mute')]: 1 })
+    const frame = project.frame(0, false, true)
+    const routing = [project.submix, project.sendModes, project.stripFeeds, returnGraph(project.returnLanes)]
+    const clock = project.inserts.clock(ctx)
+    clock.wait = (strip, index, waits) => mixWait(frame, routing, strip, index, ctx.sampleRate, true, waits)
+    mixer.submix(...routing)
+    if (played) mixer.update(open)
+    mixer.update(frame)
+    clock.begin(0)
+    await mixer.ready
+    // Once around at most. The first sound takes the shortest way.
+    const arrivals = []
+    const follow = (node, seen, wait) => {
+      if (node === input) return arrivals.push(wait)
+      if (seen.includes(node) || node.gain?.value === 0) return
+      for (const next of node.targets) follow(next, [...seen, node], wait + Math.round((node.delayTime?.value ?? 0) * ctx.sampleRate))
+    }
+    follow(mixer.inputs[source], [], 0)
+    assert.equal(Math.min(...arrivals), frames, way)
+    assert.equal(Math.round(heard * ctx.sampleRate), frames, way + ', as Wild Rice is told')
+    mixer.close()
+    mock.restore()
+  }
+})
+
 test('idle monitoring applies the patch and bypass opens one smooth dry wire', t => {
   const { project } = desk(t)
   const { ctx, mixer } = mixerGraph()
@@ -533,4 +654,136 @@ test('Music selects its room processing when the strip worklets open and Sim kee
       rack.close()
     }
   }
+})
+
+test('a Three Weirs copy plays on a strip with no other inputs', t => {
+  const { project } = desk(t)
+  const a = project.addAudioTrack(), b = project.addAudioTrack()
+  for (const bus of [a, b]) addStripDevice(project, bus, 'constellation:threeweirs')
+  assert.deepEqual(project.routedStrips(), [a, b])
+  stripDevices(project, b)[0].setBypassed(true)
+  assert.deepEqual(project.routedStrips(), [a])
+})
+
+test('Riffle view changes in a copy preserve Redo just like the original', t => {
+  const { project, docs } = desk(t)
+  const bus = project.addAudioTrack()
+  addStripDevice(project, bus, 'constellation:rifflelive')
+  const copy = addStripDevice(project, bus, 'constellation:rifflelive')
+  const row = () => stripDevices(project, bus).find(d => d.uid === copy)
+  const history = songHistory(t, docs)
+  row().setBypassed(true)
+  history.look()
+  assert.ok(history.undo())
+  row().settings.write({ lane: 1 })
+  assert.equal(row().settings.read().lane, 1)
+  assert.equal(history.look(), false)
+  assert.ok(history.canRedo)
+})
+
+test('EQ, Glue, EQ retain independent addresses and settings through move, save, undo and removing the original', t => {
+  const { project, docs } = desk(t)
+  const track = project.addMidiTrack()
+  const first = addDevice(project, track, 'strip:EQ')
+  const bus = project.audioTo(track)
+  const glue = addStripDevice(project, bus, 'strip:Glue')
+  const second = addDevice(project, track, 'strip:EQ')
+  const hosted = addStripDevice(project, bus, 'constellation:chophouse')
+  const third = addStripDevice(project, bus, 'strip:EQ')
+  const order = (p = project) => stripDevices(p, bus).map(d => d.uid)
+  const row = (id, p = project) => stripDevices(p, bus).find(d => d.uid === id)
+  assert.deepEqual(order(), [first, glue, second, hosted, third])
+  row(first).settings.write({ audioEqTrim: -3 })
+  row(second).settings.write({ audioEqTrim: 6 })
+  row(third).settings.write({ audioEqTrim: -1 })
+  row(third).setBypassed(true)
+  row(third).moveTo(0)
+  assert.deepEqual(order(), [third, first, glue, second, hosted])
+  assert.equal(row(first).settings.read().audioEqTrim, -3)
+  assert.equal(row(second).settings.read().audioEqTrim, 6)
+  assert.equal(row(second).bypassed, false)
+  assert.equal(row(third).bypassed, true)
+  const before = docs.save()
+  const history = songHistory(t, docs)
+  row(first).remove()
+  history.look()
+  assert.deepEqual(order(), [third, glue, second, hosted])
+  const file = docs.save()
+  const reopened = desk(t)
+  reopened.docs.load(file)
+  assert.deepEqual(order(reopened.project), order())
+  assert.equal(row(second, reopened.project).settings.read().audioEqTrim, 6)
+  assert.equal(row(third, reopened.project).bypassed, true)
+  history.undo()
+  assert.equal(docs.save(), before)
+  history.redo()
+  assert.equal(docs.save(), file)
+  project.removeAudioTrack(bus)
+  assert.deepEqual(project.copies, {})
+  history.look()
+  history.undo()
+  assert.deepEqual(order(), [third, glue, second, hosted])
+  assert.equal(row(second).settings.read().audioEqTrim, 6)
+})
+
+test('reject invalid effect copies before changing the open song', t => {
+  const { project, docs } = desk(t)
+  addStripDevice(project, 'Master', 'strip:EQ')
+  const id = addStripDevice(project, 'Master', 'strip:EQ')
+  addStripDevice(project, 'Master', 'constellation:chophouse')
+  const file = docs.save()
+  for (const change of [c => c.index = 2, c => c.index = 20, c => c.index = -1, c => c.strip = 'Missing',
+    c => c.effect = 'Gate', c => c.patch.audioEqTrim = 999, c => c.patch.audioLevel = 22,
+    c => delete c.patch.audioEqBypass, c => c.patch.vintageFX = { Master: {} }]) {
+    const data = JSON.parse(file)
+    change(data.copies[id])
+    assert.throws(() => docs.load(JSON.stringify(data)), String(change))
+    assert.equal(docs.save(), file)
+  }
+})
+
+test('two copies add their processing times, and muting one leaves the other in place', t => {
+  const { project } = desk(t)
+  const bus = project.addAudioTrack()
+  const keys = ['constellation:icesieve', 'constellation:icesieve', 'strip:EQ', 'strip:EQ']
+  const order = keys.map(key => addStripDevice(project, bus, key))
+  const rows = () => stripDevices(project, bus)
+  const frames = () => Math.round(mixTiming(project.frame(0, true, true)).sources * 48000)
+  assert.equal(frames(), 2048)
+  rows()[1].settings.write({ size: 4 })
+  assert.equal(frames(), 5120)
+  rows()[2].settings.write({ audioEqEngine: 2, audioEqTrim: -2 })
+  const single = frames() - 5120
+  assert.ok(single > 0)
+  rows()[3].settings.write({ audioEqEngine: 2, audioEqTrim: 2 })
+  assert.equal(frames(), 5120 + single * 2)
+  rows()[2].setBypassed(true)
+  assert.equal(frames(), 5120 + single)
+  assert.deepEqual(rows().map(row => row.uid), order)
+})
+
+test('two amps on a MIDI track retain separate controls, order and bypass across song loads', t => {
+  const { project, docs } = desk(t)
+  const n = project.addMidiTrack()
+  const other = project.addMidiTrack()
+  addDevice(project, n, 'wf33')
+  const first = addDevice(project, n, 'chain:amp')
+  const pedal = addDevice(project, n, 'chain:pedal')
+  const second = addDevice(project, n, 'chain:amp')
+  const remote = addDevice(project, other, 'chain:amp')
+  const rows = (p = project) => devicesOn(p, n).filter(d => d.entry.key.startsWith('chain:'))
+  assert.deepEqual(rows().map(row => row.uid), [first, pedal, second])
+  rows()[0].settings.write({ audioAmpCircuit: 1 })
+  rows()[2].settings.write({ audioAmpCircuit: 4 })
+  rows()[2].setBypassed(true)
+  const next = desk(t)
+  next.docs.load(docs.save())
+  const pair = rows(next.project).filter(d => d.entry.key === 'chain:amp')
+  assert.deepEqual(pair.map(d => [d.uid, d.bypassed, d.settings.read().audioAmpCircuit]), [[first, false, 1], [second, true, 4]])
+  assert.equal(devicesOn(next.project, other).find(d => d.uid === remote).settings.read().audioAmpCircuit, 0)
+  pair[0].remove()
+  assert.equal(rows(next.project).at(-1).settings.read().audioAmpCircuit, 4)
+  pair[1].remove()
+  assert.deepEqual(rows(next.project).map(d => d.uid), [pedal])
+  desk(t).docs.load(next.docs.save())
 })

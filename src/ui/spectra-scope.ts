@@ -1,6 +1,7 @@
 import { formatDb } from '@waterfallsim/studio/ui/level-reading'
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { appTitles } from '@waterfallsim/studio/app/app-titles'
+import { sampleTogether } from '@waterfallsim/studio/ui/visible-meter'
 import { watchMeter } from '@waterfallsim/studio/ui/window-stack'
 import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { mixerBuses, type MeterId } from '@waterfallsim/studio/scene/mixer'
@@ -89,7 +90,9 @@ export class SpectraScope extends LitElement {
   private reader: ReturnType<typeof openSpectra> | undefined
   private frame: SpectraFrame | undefined
   private probe: Probe | undefined
-  private timer = 0
+  private timer: (() => void) | undefined
+  private cadence = 0
+  private analysisFailed = false
   private sourceMenuOpen() {
     return CSS.supports('appearance', 'base-select') && CSS.supports('selector(select:open)') &&
       this.renderRoot?.querySelector('select[data-bus]:open')
@@ -195,8 +198,8 @@ export class SpectraScope extends LitElement {
   private stop() {
     if (this.repaint !== undefined) cancelAnimationFrame(this.repaint)
     this.repaint = undefined
-    window.clearTimeout(this.timer)
-    this.timer = 0
+    this.timer?.()
+    this.timer = undefined
     this.release()
     if (!this.held) {
       this.frozen = undefined
@@ -222,8 +225,8 @@ export class SpectraScope extends LitElement {
     }
   }
   private readonly reset = () => {
-    window.clearTimeout(this.timer)
-    this.timer = 0
+    this.timer?.()
+    this.timer = undefined
     this.sync()
   }
   private readonly sync = () => {
@@ -234,25 +237,53 @@ export class SpectraScope extends LitElement {
       this.paint()
       return
     }
-    if (!this.timer && !(this.held && !this.reader)) this.tick()
+    if (!this.analysisFailed && !this.timer && !(this.held && !this.reader)) this.tick()
+  }
+  private stopAnalysis(cause: unknown) {
+    // A failed FFT stays failed. Retire this view once, including its meter
+    // worklet. Visibility, palette edits and new taps cannot restart polling.
+    this.analysisFailed = true
+    this.held = false
+    this.probe = undefined
+    this.stop()
+    this.paint()
+    console.error('SPECTRASCOPE analysis stopped', cause)
   }
   private readonly tick = () => {
     // The query can change while the browser is still painting the trace.
     // Read it on each pass in case that change event never reached this scope.
-    this.timer = window.setTimeout(this.tick, this.reduced.matches ? 250 : 50)
+    const cadence = this.reduced.matches ? 250 : 50
+    // Align the projection and window so their shared tap can reuse one
+    // FFT per audio timestamp. A failed first read must cancel its own tick.
+    if (!this.timer || cadence !== this.cadence) {
+      this.timer?.()
+      this.cadence = cadence
+      this.timer = sampleTogether(this.tick, cadence)
+    }
     const tap = this.audio?.state === 'running' ? this.audio.scopeTap(this.source) : undefined
     if (tap !== this.reader?.tap || (!tap && this.frame)) {
       this.release()
       this.held = false
       this.frozen = undefined
       if (tap) {
-        this.reader = openSpectra(tap)
+        try {
+          this.reader = openSpectra(tap)
+        } catch (cause) {
+          this.stopAnalysis(cause)
+          return
+        }
         this.syncMeter()
       }
       this.frame = undefined
       this.paint()
     }
-    if (this.held || !this.reader?.read()) return
+    if (this.held || !this.reader) return
+    try {
+      if (!this.reader.read()) return
+    } catch (cause) {
+      this.stopAnalysis(cause)
+      return
+    }
     const frame = this.reader.frame
     if (!this.frame && frame.levels.peak < 1e-7 && !this.measured) return
     this.frame = frame.levels.peak >= 1e-7 ? frame : undefined
@@ -260,6 +291,7 @@ export class SpectraScope extends LitElement {
   }
   private get measured() { return this.view === 'Levels' || this.view === 'Loudness' }
   private idleLabel() {
+    if (this.analysisFailed) return 'Analysis failed'
     if (!this.audible || !this.audio || this.audio.state === 'off') return 'Audio off'
     if (!this.playing || this.audio.state === 'suspended') return 'Paused'
     return sourceStatus(this.settings, this.source) || 'Silent'

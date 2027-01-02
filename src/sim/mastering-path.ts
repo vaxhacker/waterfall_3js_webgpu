@@ -1,3 +1,4 @@
+import { renderEnd as eqRenderEnd, listenWorklet } from '@waterfallsim/sdk/audio/render'
 import {
   doubleRateOutput, doubleRateSection, isLinearPhase, masterCorrection, masterKernel, naturalEngine,
   sectionCoefficients, type MasterSection,
@@ -44,11 +45,6 @@ export function masteringLane(
     right?.connect(node)
     return connect(left, node)
   }
-  function decimate(even: AudioNode, odd?: AudioNode) {
-    const taps = doubleRateOutput(rate)
-    const direct = convolve(even, taps.even)
-    return odd ? combine(direct, convolve(odd, taps.odd, odd === even ? 1 : 0)) : direct
-  }
 
   // Some engines estimate an IIR's tail using a unit impulse and a
   // 16-bit silence threshold. A narrow 20 Hz notch can fall below that
@@ -78,37 +74,64 @@ export function masteringLane(
       even = combine(u, v, scale)
       odd = x ? combine(x, y, scale) : y && combine(y, undefined, scale)
     }
-    return doubled ? decimate(even, odd) : even
+    return { even, odd }
   }
 
   // Natural phase needs the same filters twice. Fit them once.
   let fitted: ReturnType<typeof sectionCoefficients>[] | undefined
   const coefficients = () => fitted ??= sections.map(point => sectionCoefficients(point, rate, engine, doubled))
-  let processor: AudioWorkletNode | undefined
-  function render() {
-    if (isLinearPhase(engine)) return convolve(source, masterKernel(sections, rate, engine, doubled))
-    if (!sections.length || !installed.has(ctx)) return native()
+  let stop: (() => void) | undefined
+  const renderEnd = eqRenderEnd(ctx)
+  const live = !('startRendering' in ctx)
+  function worklet() {
+    if (!sections.length || !installed.has(ctx)) return
     try {
-      processor = new AudioWorkletNode(ctx, masteringProcessor, {
-        processorOptions: { sections: coefficients(), doubled },
+      return new AudioWorkletNode(ctx, masteringProcessor, {
+        processorOptions: { sections: coefficients(), doubled, renderEnd },
         numberOfOutputs: doubled ? 2 : 1,
         outputChannelCount: doubled ? [channels, channels] : [channels],
         channelCount: channels, channelCountMode: 'explicit',
       })
-    } catch {
-      return native()
+    } catch { return }
+  }
+  function render() {
+    if (isLinearPhase(engine)) return convolve(source, masterKernel(sections, rate, engine, doubled))
+    const processor = worklet()
+    const { even, odd } = processor ? { even: processor, odd: doubled ? processor : undefined } : native()
+    // Leave both decimation filters and the Natural correction in place
+    // across a swap. At 1× a single junction keeps the lane's fader wired.
+    const taps = doubled ? doubleRateOutput(rate) : undefined
+    const direct = taps ? convolve(even, taps.even) : processor && live ? connect(processor, ctx.createGain()) : even
+    const crossed = taps && odd ? convolve(odd, taps.odd, processor ? 1 : 0) : undefined
+    if (processor) {
+      stop = listenWorklet(ctx, processor, 'An EQ', () => {}, () => {
+        if (!live) return
+        // A processorerror leaves every output silent. Replace only this
+        // fixed cascade, preserving the upstream Mid/Side or L/R encoding.
+        // Build the native filters only on failure, never in parallel.
+        let replacement: ReturnType<typeof native>
+        try {
+          replacement = native()
+        } catch {
+          // Without native IIR support the even input still has the
+          // correct delay. The odd phase of an unfiltered lane is zero.
+          replacement = { even: source, odd: undefined }
+        }
+        processor.disconnect()
+        source.disconnect(processor)
+        replacement.even.connect(direct)
+        if (crossed) replacement.odd?.connect(crossed)
+        stop?.()
+      })
+      connect(source, processor)
     }
-    connect(source, processor)
-    return doubled ? decimate(processor, processor) : processor
+    return crossed ? combine(direct, crossed) : direct
   }
   // One short filter completes the phase of the whole cascade.
   const end = render()
   return {
     end: engine === naturalEngine ? convolve(end, masterCorrection(sections, rate, coefficients())) : end,
     update() {},
-    close() {
-      processor?.port.postMessage('close')
-      processor?.port.close()
-    },
+    close() { stop?.() },
   }
 }

@@ -1,3 +1,4 @@
+import { streamOutput } from '@waterfallmusic/sdk/constellation/fourotters'
 import { matchedShifter } from '@waterfallmusic/sdk/constellation/opalfall'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 import { type MasterSection, masterCoefficients, masterResponse } from '@waterfallsim/sdk/audio/mastering'
@@ -99,7 +100,9 @@ type Room = ReturnType<typeof roomPlan>
 
 /** The same sample loop runs in the worklet, the offline adapter and numerical tests.
  * All rings are per processor. No allocation or clock lookup in the sample loop. */
-export function mistKernel(rate: number, shifter = matchedShifter, inOrder = unroll) {
+export function mistKernel(rate: number, shifter = matchedShifter, inOrder = unroll, output = streamOutput) {
+  const leftOut = output(rate),
+    rightOut = output(rate)
   const frames = (ms: number) => Math.round((rate * ms) / 1000)
   const stereo = (ms: number) => [new Float32Array(frames(ms) + 2), new Float32Array(frames(ms) + 2)] as const
   const pre = stereo(1000)
@@ -183,8 +186,11 @@ export function mistKernel(rate: number, shifter = matchedShifter, inOrder = unr
       motion = gate * next.motion
       send = gate * next.send
     } else if (plan.filters.length !== next.filters.length) {
+      // The other filters start from silence, in the middle of a wave.
       eqL = equalizer()
       eqR = equalizer()
+      leftOut.switchMode()
+      rightOut.switchMode()
     }
     if (!next.freeze) {
       capture = 0
@@ -289,8 +295,8 @@ export function mistKernel(rate: number, shifter = matchedShifter, inOrder = unr
         side = (u - v) * 0.5 * width
       const peak = Math.max(Math.abs(mid + side), Math.abs(mid - side))
       pressure = Math.min(pressure + release * (1 - pressure), 0.94 / Math.max(peak, 0.94))
-      left[n] = (mid + side) * (p.limit ? pressure : 1)
-      right[n] = (mid - side) * (p.limit ? pressure : 1)
+      left[n] = leftOut.sample((mid + side) * (p.limit ? pressure : 1))
+      right[n] = rightOut.sample((mid - side) * (p.limit ? pressure : 1))
     }
   }
   /** What goes round in the frozen room, once for each freeze: the last delay length of
@@ -320,12 +326,12 @@ const makeRoom = ${mistKernel.toString()}
 registerProcessor('wf-highmist', class extends AudioWorkletProcessor {
   constructor() {
     super()
-    this.room = makeRoom(sampleRate, ${matchedShifter.toString()}, ${unroll.toString()})
+    this.room = makeRoom(sampleRate, ${matchedShifter.toString()}, ${unroll.toString()}, ${streamOutput.toString()})
     this.open = true
     this.port.onmessage = ({data}) => {
-      if (data?.held) this.room.load(data.held)
-      else if (data) this.room.update(data)
-      else this.open = false
+      if (!data) return void (this.open = false)
+      this.room.update(data.room)
+      if (data.held) this.room.load(data.held)
     }
   }
   process(inputs, outputs) {
@@ -359,7 +365,12 @@ export function spectra(patch: Patch) {
   return choices.length === 1 ? choices[0]!() : undefined
 }
 
-export function create(ctx: BaseAudioContext, output: AudioNode, strip?: string): Processor {
+export function create(
+  ctx: BaseAudioContext,
+  output: AudioNode,
+  strip?: string,
+  address = 'highmist',
+): Processor {
   const input = ctx.createGain(),
     wet = ctx.createGain()
   wet.connect(output)
@@ -371,13 +382,15 @@ export function create(ctx: BaseAudioContext, output: AudioNode, strip?: string)
   let closed = false
   let unavailable = false
   let node: AudioWorkletNode | undefined, fallback: ScriptProcessorNode | undefined
-  type Message = Room | { held: readonly Float32Array[] }
+  type Message = { room: Room; held: readonly Float32Array[] | undefined }
   let send: ((message: Message) => void) | undefined
-  const shelf = soundShelf(ctx, 'highmist', strip)
-  /** A frozen room outlives the processor that it began in. */
-  function restore() {
-    const sound = current?.freeze ? shelf.read() : undefined
-    if (sound) send?.({ held: atRate(sound, ctx.sampleRate) })
+  const shelf = soundShelf(ctx, address, strip)
+  /** The settings, and with `recall` also the frozen room, which outlives the processor that
+   * it began in. Both go in one message. A block between two of them could report the room
+   * that is heard now, and the shelf would lose the old one. */
+  function message(p: Patch, recall: boolean): Message {
+    const sound = recall && p.freeze ? shelf.read() : undefined
+    return { room: roomPlan(p, ctx.sampleRate), held: sound && atRate(sound, ctx.sampleRate) }
   }
 
   function measure() {
@@ -400,10 +413,7 @@ export function create(ctx: BaseAudioContext, output: AudioNode, strip?: string)
   requests.addEventListener('mist', inspect)
   function attach(unit: AudioNode, post: (message: Message) => void) {
     send = post
-    if (current) {
-      send(roomPlan(current, ctx.sampleRate))
-      restore()
-    }
+    if (current) send(message(current, true))
     input.connect(unit)
     unit.connect(wet)
   }
@@ -426,7 +436,10 @@ export function create(ctx: BaseAudioContext, output: AudioNode, strip?: string)
         throw error
       }
     }
-    attach(fallback, message => ('held' in message ? kernel.load(message.held) : kernel.update(message)))
+    attach(fallback, ({ room, held }) => {
+      kernel.update(room)
+      if (held) kernel.load(held)
+    })
   }
   let ready: Promise<void> | undefined
   if (!ctx.audioWorklet) offline()
@@ -451,7 +464,9 @@ export function create(ctx: BaseAudioContext, output: AudioNode, strip?: string)
     update(p) {
       if (closed) return
       current = p
-      if (previous && dials.every(d => previous![d.key] === p[d.key])) return
+      // Undo can bring back another room without moving a dial.
+      const restored = !!p.freeze && shelf.restored()
+      if (previous && !restored && dials.every(d => previous![d.key] === p[d.key])) return
       if (!p.dry) {
         original?.disconnect()
         original = undefined
@@ -460,9 +475,8 @@ export function create(ctx: BaseAudioContext, output: AudioNode, strip?: string)
         treated?.disconnect()
         treated = undefined
       }
-      send?.(roomPlan(p, ctx.sampleRate))
+      send?.(message(p, !previous || restored))
       if (!p.freeze) shelf.drop()
-      else if (!previous) restore()
       previous = { ...p }
     },
     close() {

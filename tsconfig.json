@@ -51,6 +51,9 @@
       "@waterfallsim/sdk/audio/fourier": [
         "./src/audio/fourier.ts"
       ],
+      "@waterfallsim/sdk/audio/kernel": [
+        "./src/audio/kernel.ts"
+      ],
       "@waterfallsim/sdk/audio/mastering": [
         "./src/audio/mastering.ts"
       ],
@@ -59,6 +62,9 @@
       ],
       "@waterfallsim/sdk/audio/module": [
         "./src/sim/audio-module.ts"
+      ],
+      "@waterfallsim/sdk/audio/render": [
+        "./src/sim/audio-render.ts"
       ],
       "@waterfallsim/sdk/audio/nodes": [
         "./src/sim/audio-nodes.ts"
@@ -107,6 +113,12 @@
       ],
       "@waterfallsim/sdk/input/focus": [
         "./src/controls/focused-key.ts"
+      ],
+      "@waterfallsim/sdk/input/pointer": [
+        "./src/controls/pointer-hold.ts"
+      ],
+      "@waterfallsim/sdk/input/slider": [
+        "./src/controls/slide-key.ts"
       ],
       "@waterfallsim/sdk/input/gamepads": [
         "./src/controls/gamepads.ts"

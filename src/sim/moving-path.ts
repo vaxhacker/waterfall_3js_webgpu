@@ -1,4 +1,6 @@
-import { dynamicProcessor, dynamicSource, dynamicTable, sectionTerms, type DynamicBand, type DynamicReading, type DynamicSetup, type DynamicTable } from '@waterfallsim/sdk/audio/dynamic-eq'
+import { checkAudioRender, listenWorklet, renderEnd } from '@waterfallsim/sdk/audio/render'
+import { dynamicNode, dynamicSource, dynamicTable, prepareEQ, sectionTerms, type DynamicBand, type DynamicReading, type DynamicSetup, type DynamicTable } from '@waterfallsim/sdk/audio/dynamic-eq'
+import { fourierNode, prepareFourier } from '@waterfallsim/sdk/audio/fourier'
 import { masterCoefficients } from '@waterfallsim/sdk/audio/mastering'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { movingTerms } from '@waterfallsim/sdk/audio/section-fit'
@@ -6,7 +8,12 @@ import { spectralDelay, spectralProcessor, spectralSource, type SpectralBand } f
 import { bands as places, movingSections, spectralShape, type eqPlan, type MovingBand } from '@waterfallsim/sdk/audio/eq/bands'
 
 type Plan = ReturnType<typeof eqPlan>
-const installs = { whole: audioModule(dynamicSource), spectral: audioModule(spectralSource) }
+const installWhole = audioModule(dynamicSource)
+const installSpectral = audioModule(spectralSource)
+const installs = {
+  whole: (ctx: BaseAudioContext) => Promise.all([installWhole(ctx), prepareEQ()]),
+  spectral: (ctx: BaseAudioContext) => Promise.all([installSpectral(ctx), prepareFourier()]),
+}
 const installed = { whole: new WeakSet<BaseAudioContext>(), spectral: new WeakSet<BaseAudioContext>() }
 type Kind = keyof typeof installs
 
@@ -108,6 +115,10 @@ const describe = ({ mode, engine, oversample, lanes }: Plan) => JSON.stringify([
 let paths = 0
 
 export const eqFailure = 'The EQ could not load'
+
+// Preserve the original entry points for clients of the EQ SDK.
+export { checkAudioRender as checkMovingRender, finishAudioRender as finishMovingRender } from '@waterfallsim/sdk/audio/render'
+
 /** Load the processors and design the filters of these plans. Everything that
  * sets a start time waits for this first, or the first notes play without
  * their movement and many steep bands eat into the time before them. A dial can
@@ -116,6 +127,7 @@ export const eqFailure = 'The EQ could not load'
 export async function readyToMove(ctx: BaseAudioContext, read: () => readonly Plan[]) {
   let waited = false
   for (;;) {
+    checkAudioRender(ctx)
     const plans = read().filter(isMovingPlan)
     if (plans.length && !ctx.audioWorklet) throw Error(eqFailure)
     const loads = plans.flatMap(plan => prepareMoving(ctx, plan) ?? [])
@@ -162,29 +174,34 @@ export function movingPath(
   const readings = new Map(before?.readings)
   /** Readings come by lane and place. One can still arrive after its band has gone. */
   function show(kind: 'moving' | 'spectral', data: readonly (DynamicReading | undefined)[], from: 0 | 1 = 0) {
-    if (!watched) return
+    if (!watched || failed || closed) return
     data.forEach((reading, i) => {
       const { id } = places[i % places.length]!
       const band = latest.lanes[from + Math.floor(i / places.length) as 0 | 1][kind].find(item => item.id.endsWith(id))
       if (band && reading) readings.set(band.id, reading)
     })
   }
-  const processor = new AudioWorkletNode(ctx, dynamicProcessor, {
-    processorOptions: { setup: whole(plan), id, after },
+  const end = renderEnd(ctx)
+  const retire: (() => void)[] = []
+  function listen(node: AudioWorkletNode, kind: 'moving' | 'spectral', lane: 0 | 1 = 0) {
+    retire.push(listenWorklet<readonly (DynamicReading | undefined)[]>(ctx, node, 'An EQ', data => show(kind, data, lane), fail))
+  }
+  const processor = dynamicNode(ctx, {
+    processorOptions: { setup: whole(plan), id, after, renderEnd: end },
     outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit',
   })
-  processor.port.onmessage = ({ data }: MessageEvent<DynamicReading[]>) => { show('moving', data) }
+  listen(processor, 'moving')
   input.connect(processor)
   const nodes: AudioNode[] = [processor], workers = [processor]
   const spectral: { node: AudioWorkletNode; lane: 0 | 1 }[] = []
   let output: AudioNode = processor
   if (isSpectralPlan(plan)) {
     const create = (lane: 0 | 1, channels: number) => {
-      const node = new AudioWorkletNode(ctx, spectralProcessor, {
-        processorOptions: { bands: single(plan.lanes[lane].spectral), id: id + '/' + lane, after: after + '/' + lane },
+      const node = fourierNode(ctx, spectralProcessor, {
+        processorOptions: { bands: single(plan.lanes[lane].spectral), id: id + '/' + lane, after: after + '/' + lane, renderEnd: end },
         outputChannelCount: [channels], channelCount: channels, channelCountMode: 'explicit',
       })
-      node.port.onmessage = ({ data }: MessageEvent<DynamicReading[]>) => { show('spectral', data, lane) }
+      listen(node, 'spectral', lane)
       spectral.push({ node, lane })
       nodes.push(node)
       workers.push(node)
@@ -203,6 +220,16 @@ export function movingPath(
     } else output = processor.connect(create(0, 2))
   }
   let watched = false, known = describe(plan)
+  let failed = false, closed = false
+  const listeners = new Set<() => void>()
+  function fail() {
+    if (failed || closed) return
+    failed = true
+    readings.clear()
+    // A retiring filter and its successor may still share these processors.
+    for (const fallback of listeners) fallback()
+    listeners.clear()
+  }
   function forget(next: Plan) {
     const ids = new Set<string>()
     for (const { moving } of next.lanes) for (const band of moving) ids.add(band.id)
@@ -214,9 +241,16 @@ export function movingPath(
   return {
     id, mode: plan.mode, output, readings, frames: spectral.length ? spectralDelay(rate) : 0,
     /** Whether a still path of this plan can listen here. */
-    plays: (next: Plan) => describe(next) === known,
+    plays: (next: Plan) => !failed && describe(next) === known,
+    get failed() { return failed },
+    onFailure(fallback: () => void) {
+      if (failed) fallback()
+      else listeners.add(fallback)
+      return () => listeners.delete(fallback)
+    },
     /** The same mode, and spectral bands only where there were some. */
     update(next: Plan) {
+      if (failed || closed) return
       const state = describe(next)
       if (state === known) return
       known = state
@@ -226,18 +260,17 @@ export function movingPath(
       for (const { node, lane } of spectral) node.port.postMessage(single(next.lanes[lane].spectral))
     },
     watch(on: boolean) {
-      if (on === watched) return
+      if (failed || closed || on === watched) return
       watched = on
       for (const { port } of workers) port.postMessage(on)
       if (!on) readings.clear()
     },
     close() {
+      closed = true
+      listeners.clear()
       input.disconnect(processor)
       for (const node of nodes) node.disconnect()
-      for (const { port } of workers) {
-        port.postMessage('close')
-        port.close()
-      }
+      for (const close of retire) close()
     },
   }
 }

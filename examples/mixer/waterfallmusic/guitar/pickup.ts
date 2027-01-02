@@ -14,7 +14,7 @@ export interface PickupMic {
 
 // Match the Field Recorder pickup matrix without loading a worklet.
 // Quad L/R rows occupy 0..7 and stereo L/R rows occupy 8..11.
-export function channelWeights(t: Float64Array, mic: PickupMic, gain: number) {
+export function channelWeights(t: Float64Array, mic: PickupMic, gain: number, shade = 0) {
   const { model: m, x, depth, height, aim, tilt, pan, width } = mic
   const rad = Math.PI / 180
   const limit = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x))
@@ -55,6 +55,12 @@ export function channelWeights(t: Float64Array, mic: PickupMic, gain: number) {
         -1,
         1,
       )
+      // Lateral sound loses treble gradually. A ribbon has two equal
+      // faces. A single-ended capsule keeps the shading behind it.
+      if (count === 4 && t.length >= 22) {
+        const face = m.pattern === 'eight' ? Math.abs(dot) : Math.max(0, dot)
+        t[18 + j] = 10 ** ((-shade * (1 - face) ** 2) / 20) - 1
+      }
       let polar = 1
       // The two lobes of a ribbon have opposite polarity and a side null.
       if (m.pattern === 'eight') polar = dot

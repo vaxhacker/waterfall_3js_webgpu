@@ -1,3 +1,4 @@
+import { rangeKey } from '@waterfallsim/studio/ui/knob-response'
 import { html, LitElement, nothing, svg, type PropertyValues } from 'lit'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
@@ -343,7 +344,7 @@ export class VintagePanel extends LitElement {
         </i><dial-picker .label=${name} .value=${String(x)} .options=${vintageChoices(d, format)}
           @choose=${(e: CustomEvent<string>) => set(Number(e.detail))}></dial-picker></div>`
           : html`<label class="pot"><i style=${'--turn:' + (pos * 270 - 135) + 'deg'}></i>
-        <input type="range" min=${min} max=${max} step=${d.step} .value=${String(value)} aria-label=${name}
+        <input type="range" data-knob-unit=${d.unit ?? nothing} @keydown=${focusedKey(rangeKey)} min=${min} max=${max} step=${d.step} .value=${String(value)} aria-label=${name}
           aria-valuetext=${format(d, readout)} @input=${change}
           @pointerdown=${(e: PointerEvent) => this.drag.start(e, value)}
           @pointermove=${(e: PointerEvent) => this.drag.move(e)}

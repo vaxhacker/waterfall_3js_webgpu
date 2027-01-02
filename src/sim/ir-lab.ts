@@ -1,7 +1,7 @@
 import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
 import { afterFade, type audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import { atRate, type HeldSound, soundShelf } from '@waterfallsim/studio/scene/held-sound'
-import { irSource, type IrStart, type IrState } from '@waterfallsim/studio/scene/ir-processor'
+import { type IrChange, irSource, type IrStart, type IrState } from '@waterfallsim/studio/scene/ir-processor'
 import type { ReverbSettings } from '@waterfallsim/studio/scene/reverb-design'
 
 const load = audioModule(irSource)
@@ -36,16 +36,17 @@ export function cutImpulse(ctx: BaseAudioContext, input: AudioBuffer, position: 
   return out
 }
 
-/** The name of a strip's Spectral freeze among the held sounds of a song. */
+/** The name of a strip's Spectral freeze among the held sounds of a song. A further copy
+ * of the Reverb gives its own name in place of the strip, here and for Hold capture. */
 export const freezeName = (strip: string) => 'Reverb freeze ' + strip
 export const captureName = (strip: string) => 'Reverb capture ' + strip
 
-/** Where the Reverb of a strip keeps both sounds, so that they outlive this output. */
-export function irShelves(ctx: BaseAudioContext, strip: string) {
+/** Where a Reverb keeps both sounds, so that they outlive this output. */
+export function irShelves(ctx: BaseAudioContext, name: string, strip?: string) {
   // Every file of an export needs the captured room, for its own sound to go through. So
   // this one does not name its strip, which would make it silent in the others.
-  const room = soundShelf(ctx, captureName(strip))
-  const freeze = soundShelf(ctx, freezeName(strip), strip)
+  const room = soundShelf(ctx, captureName(name))
+  const freeze = soundShelf(ctx, freezeName(name), strip)
   return {
     room, freeze,
     /** Forget what these settings no longer hold. Evolving IR on Off ends both. */
@@ -89,6 +90,8 @@ export function evolvingIR(nodes: Rack, source: AudioNode, primary: GainNode, mo
   let calibration: Pick<Impulse, 'normalize' | 'volume'> | undefined
   // The newest captured room, if it can go on a shelf.
   let captured: readonly Float32Array[] | undefined
+  // Undo brought back the room that Hold plays. It stays until the release.
+  let recalled = false
   let processor: AudioWorkletNode | undefined, state: IrState | undefined
   let installing: Promise<void> | undefined, reading: Promise<void> | undefined
   const failure = sceneFailure(ctx)
@@ -208,7 +211,8 @@ export function evolvingIR(nodes: Rack, source: AudioNode, primary: GainNode, mo
         if (state?.freeze) shelves?.freeze.keep({ parts: data.frozen })
         return
       }
-      if (mode !== 2) return
+      // A live room can still be on its way when Undo brings an older one back.
+      if (mode !== 2 || recalled) return
       if (shelves) {
         captured = data
         if (state?.hold) shelves.room.keep({ parts: data })
@@ -257,6 +261,7 @@ export function evolvingIR(nodes: Rack, source: AudioNode, primary: GainNode, mo
       impulse = undefined
       calibration = undefined
       captured = undefined
+      recalled = false
       // The last output closed with its convolver. Its captured room goes on here.
       const sound = live && hold ? shelves?.room.read() : undefined
       if (sound) {
@@ -284,10 +289,24 @@ export function evolvingIR(nodes: Rack, source: AudioNode, primary: GainNode, mo
     }
     idle?.()
     idle = undefined
-    if (!state || live !== state.live || hold !== state.hold || freeze !== state.freeze) {
-      if (state && captured && hold && !state.hold) shelves?.room.keep({ parts: captured })
+    // Undo can put an earlier room or freeze on the shelf. Go on with that one.
+    const room = state && live && hold && shelves?.room.restored() ? shelves.room.read() : undefined
+    recalled = hold && (recalled || !!room)
+    const frozen = processor && freeze && shelves?.freeze.restored() ? shelves.freeze.read() : undefined
+    if (room) {
+      captured = atRate(room, ctx.sampleRate)
+      impulse = roomOf(captured)
+      changed = true
+    }
+    if (!state || live !== state.live || hold !== state.hold || freeze !== state.freeze || room || frozen) {
+      if (state && captured && hold && !state.hold && !room) shelves?.room.keep({ parts: captured })
       state = { live, hold, freeze }
-      processor?.port.postMessage(state)
+      const change: IrChange = {
+        ...state,
+        ...(room && { captured: true }),
+        ...(frozen && { frozen: refit(frozen, ctx.sampleRate) }),
+      }
+      processor?.port.postMessage(change)
     }
     if (!processor && !installing) {
       if (failure.lasts) checkProcessor()

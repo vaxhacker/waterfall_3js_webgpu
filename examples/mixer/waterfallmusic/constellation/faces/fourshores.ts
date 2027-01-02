@@ -16,6 +16,7 @@ import {
   weights,
 } from '@waterfallmusic/sdk/constellation/fourshores'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
+import { holdPointer } from '@waterfallsim/sdk/input/pointer'
 
 const cream = '#fff4d5'
 const peach = '#ff956f'
@@ -83,11 +84,7 @@ function steer({ change, patch, tick }: Face) {
   const point = position(patch, tick)
   const drag = (e: PointerEvent) => {
     const pad = e.currentTarget as HTMLElement
-    if (e.type === 'pointerdown') {
-      if (!e.isPrimary || e.button !== 0) return
-      pad.setPointerCapture(e.pointerId)
-      pad.focus({ preventScroll: true })
-    } else if (!pad.hasPointerCapture(e.pointerId)) return
+    if (!holdPointer(e, { focus: true })) return
     // Keep the full life ring draggable when its center reaches the edge.
     const rect = pad.firstElementChild!.getBoundingClientRect()
     if (rect.width && rect.height)

@@ -1,3 +1,4 @@
+import { cassettePicture } from '@waterfallsim/studio/ui/cassette-picture'
 import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import { html, LitElement, svg } from 'lit'
 import type { FallsAudio } from '@waterfallsim/studio/scene/sound'
@@ -58,7 +59,7 @@ export class TapeMeters extends LitElement {
   static override properties = {
     reference: { type: Number }, lane: {}, speed: { type: Number }, pre: { type: Number }, post: { type: Number },
     reader: { attribute: false }, running: { type: Boolean }, status: {},
-    input: { state: true },
+    input: { state: true }, stock: {type:Number}, pack: {type:Number}, eq: {type:Number},
   }
   static override styles = [...foundation, styles]
   declare reference: number
@@ -66,6 +67,9 @@ export class TapeMeters extends LitElement {
   declare pre: number
   declare post: number
   declare speed: number
+  declare stock: number
+  declare pack: number
+  declare eq: number
   declare running: boolean
   declare status: string
   declare reader?: FallsAudio['tapeMeter']
@@ -89,13 +93,15 @@ export class TapeMeters extends LitElement {
       : m?.state === 'unavailable' ? 'AudioWorklet unavailable · dry'
       : !m ? 'Waiting for signal'
       : 'Pitch ' + (m.cents > 0 ? '+' : '') + m.cents.toFixed(1) + ' ct')
-    return html`<div class="metering" ?data-on=${live} style=${'--cycle:' + 16 / this.speed + 's'}>
-      ${reel('l')}${valve('PRE', this.pre)}
+    const compact = this.stock >= 0
+    return html`<div class="metering" ?data-compact=${compact} ?data-on=${live} style=${'--cycle:' + 16 / this.speed + 's'}>
+      ${compact ? cassettePicture(this.stock, m?.winding ?? this.pack, this.speed, this.eq)
+        : html`${reel('l')}${valve('PRE', this.pre)}`}
       <div class="glass-pair">
         ${this.face('Left', (this.input ? m?.inputL : m?.outputL) ?? 0, this.input ? 0 : m?.peakL ?? 0)}
         ${this.face('Right', (this.input ? m?.inputR : m?.outputR) ?? 0, this.input ? 0 : m?.peakR ?? 0)}
       </div>
-      ${valve('POST', this.post)}${reel('r')}
+      ${compact ? '' : html`${valve('POST', this.post)}${reel('r')}`}
     </div>
     <div class="scale">
       <button type="button" aria-pressed=${!!this.input} aria-label="Meter tape input"

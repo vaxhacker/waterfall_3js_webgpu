@@ -7,6 +7,23 @@ const { bank, tape } = await modules({ bank: 'devices/bank', tape: 'devices/tape
 const device = id => bank.deviceBank.get(id)
 const sources = Array.from({ length: 16 }, (_, i) => tape.recording(i + 1))
 
+test('Ion Bath keeps a resonant low pass smooth through compressor attacks', t => {
+  const d = device('ionbath')
+  const patch = { mode: 0, slot: 92, effect: 0, space: 0, filter: 1, cut: 18, peak: 100, compress: 1 }
+  for (const rate of [44100, 48000, 96000]) {
+    const blank = () => new Float32Array(rate / 4)
+    const { left, right } = render(d, patch, { length: 2, rate, left: blank(), right: blank() })
+    // At 179 Hz a sudden change in slope is easy to distinguish from the wave itself.
+    let corner = 0
+    for (let i = 2; i < left.length; i++)
+      corner = Math.max(corner, Math.abs(left[i] - 2 * left[i - 1] + left[i - 2]))
+    t.diagnostic(rate + ' Hz, largest change of slope ' + corner)
+    assert.ok(corner < 0.0006)
+    assert.ok(rms(left) > 0.06 && left.every(x => Math.abs(x) < 0.3))
+    assert.deepEqual(right, left)
+  }
+})
+
 test('Turnstile does not keep restarting its seam fade during fast Scrub', t => {
   const p = { cellA: 3, hold: 8, returnLevel: 0, mix: 100, speed: 200, direction: 0,
     capture: 0, lookback: 0, window: 4, bend: 100, travel: 4, curve: 2, seam: 5 }

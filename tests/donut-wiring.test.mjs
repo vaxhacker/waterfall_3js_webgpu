@@ -15,7 +15,7 @@ const studio = {
 }
 // Stand-ins for the browser, inside the bundle only. Other suites share this process.
 const page = `
-class HTMLElement extends EventTarget {
+class HTMLElement extends globalThis.EventTarget {
   static observedAttributes = []
   constructor(tag = '', type = '') { super(); this.tag = tag; this.type = type; this.isContentEditable = false }
   matches(list) { return list.split(',').includes(this.tag) }

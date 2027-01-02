@@ -17,6 +17,8 @@ import {
   slots,
   type Lane,
 } from '@waterfallmusic/sdk/constellation/millwheel'
+import { followPointer, holdPointer } from '@waterfallsim/sdk/input/pointer'
+import { slideKey } from '@waterfallsim/sdk/input/slider'
 
 const number = (i: number) => String(i + 1).padStart(2, '0')
 const clamp = (v: number, max: number) => Math.min(max, Math.max(0, v))
@@ -145,30 +147,13 @@ function column(event: PointerEvent, box: DOMRect) {
 function lengthStrip({ patch: p, change }: Face, index: number) {
   const point = (e: PointerEvent) => {
     const row = e.currentTarget as HTMLElement
-    if (e.type === 'pointerdown' && e.isPrimary && e.button === 0) {
-      row.focus({ preventScroll: true })
-      row.setPointerCapture(e.pointerId)
-    }
-    if (!row.hasPointerCapture(e.pointerId)) return
+    if (!holdPointer(e, { focus: true })) return
     const length = 1 + column(e, row.getBoundingClientRect())
     if (length !== p.length) change({ length })
   }
   const key = (e: KeyboardEvent) => {
-    const value = p.length!
-    const next: Record<string, number> = {
-      ArrowRight: value + 1,
-      ArrowLeft: value - 1,
-      ArrowUp: value + 1,
-      ArrowDown: value - 1,
-      Home: 1,
-      End: 16,
-      PageUp: value + 4,
-      PageDown: value - 4,
-    }
-    if (!Object.hasOwn(next, e.key)) return
-    e.preventDefault()
-    e.stopPropagation()
-    change({ length: 1 + clamp(next[e.key]! - 1, 15) })
+    const length = slideKey(e, p.length!, 1, 16, { shift: 1, page: 4 })
+    if (length !== undefined) change({ length })
   }
   return html`<div role="slider" tabindex="0" aria-label="Last step" title=${'Loop end · ' + p.length}
     aria-valuemin="1" aria-valuemax="16" aria-valuenow=${p.length}
@@ -251,14 +236,10 @@ function track({ patch: p, change }: Face, lane: Lane, index: number) {
     e.stopPropagation()
   }
   const start = (e: PointerEvent) => {
-    if (e.button !== 0 || !e.isPrimary) return
-    e.preventDefault()
     const row = e.currentTarget as HTMLElement
-    row.setPointerCapture(e.pointerId)
     const bounds = row.getBoundingClientRect()
     let previous: Point | undefined
     const draw = (move: PointerEvent) => {
-      if (move.pointerId !== e.pointerId) return
       const i = column(move, bounds)
       const y = (100 * (move.clientY - bounds.top)) / bounds.height
       const point = { index: i, value: Math.round(clamp(((93 - y) * max) / 86, max)) }
@@ -269,16 +250,12 @@ function track({ patch: p, change }: Face, lane: Lane, index: number) {
       change(stroke(lane, previous ?? point, point))
       previous = point
     }
-    row.addEventListener('pointermove', draw)
-    row.addEventListener(
-      'lostpointercapture',
-      () => {
-        row.removeEventListener('pointermove', draw)
-        if (previous) (row.children[previous.index] as HTMLElement).blur()
-        inspect(row, '')
-      },
-      { once: true },
-    )
+    const end = () => {
+      if (previous) (row.children[previous.index] as HTMLElement).blur()
+      inspect(row, '')
+    }
+    if (!followPointer(e, draw, end)) return
+    e.preventDefault()
     draw(e)
   }
 

@@ -1,6 +1,7 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { atRate, type HeldSound, soundShelf } from '@waterfallsim/studio/scene/held-sound'
-import type { Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import type { Module, Patch } from '@waterfallmusic/sdk/constellation/types'
+import type { StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
 import {
   captureKernel,
   type Command,
@@ -9,10 +10,9 @@ import {
 } from '@waterfallmusic/sdk/constellation/riffle-kernel'
 import { dials, livePlan, presets, roll, samePlayback } from '@waterfallmusic/sdk/constellation/riffle-map'
 
-const traces = new WeakMap<BaseAudioContext, { value?: Trace }>()
-export function readTrace(ctx?: BaseAudioContext | null) {
-  return ctx ? traces.get(ctx)?.value : undefined
-}
+// A window draws one device and knows it by its patch, as every copy has a patch of its own.
+const traces = new WeakMap<Patch, { value?: Trace }>()
+export const readTrace = (patch: Patch) => traces.get(patch)?.value
 export const workletSource = () => `
 const capture=${captureKernel.toString()}
 const dice=${roll.toString()}
@@ -34,10 +34,16 @@ registerProcessor('wf-riffle',class extends AudioWorkletProcessor{
 })
 `
 const install = audioModule(workletSource)
-/** What was recorded from one strip is not for another one. */
-type Held = HeldSound & Page & { strip?: string | undefined }
+/** What was recorded from one strip is not for another one. A page that closes before the disk
+ * has the song writes this as JSON, which keeps a list of numbers but not a typed array. */
+type Held = HeldSound & { offsets: readonly number[]; strip?: string | undefined }
 
-function create(ctx: BaseAudioContext, output: AudioNode, strip?: string): Processor {
+function create(
+  ctx: BaseAudioContext,
+  output: AudioNode,
+  strip?: string,
+  address = 'rifflelive',
+): StreamPlayer {
   const input = ctx.createGain()
   input.channelCount = 2
   input.channelCountMode = 'explicit'
@@ -46,11 +52,11 @@ function create(ctx: BaseAudioContext, output: AudioNode, strip?: string): Proce
     closed = false
   const offline = 'startRendering' in ctx
   const meter: { value?: Trace } = {}
-  if (!offline) traces.set(ctx, meter)
   const report = (trace: Trace) => {
     meter.value = trace
   }
-  const shelf = soundShelf<Held>(ctx, 'rifflelive', strip)
+  const shelf = soundShelf<Held>(ctx, address, strip)
+  const keep = ({ parts, offsets }: Page) => shelf.keep({ parts, offsets: [...offsets], strip })
   const queue: Command[] = []
   let send = (m: Command) => {
     queue.push(m)
@@ -71,7 +77,7 @@ function create(ctx: BaseAudioContext, output: AudioNode, strip?: string): Proce
         e.playbackTime - a.length / ctx.sampleRate,
       )
       const page = kernel.held()
-      if (page) shelf.keep({ ...page, strip })
+      if (page) keep(page)
     }
     input.connect(script)
     script.connect(output)
@@ -90,7 +96,7 @@ function create(ctx: BaseAudioContext, output: AudioNode, strip?: string): Proce
         })
         node = processor
         processor.port.onmessage = ({ data }: MessageEvent<Trace | { held: Page }>) => {
-          if ('held' in data) shelf.keep({ ...data.held, strip })
+          if ('held' in data) keep(data.held)
           else report(data)
         }
         send = m => processor.port.postMessage(m)
@@ -102,7 +108,6 @@ function create(ctx: BaseAudioContext, output: AudioNode, strip?: string): Proce
         // not keep accumulating scheduler messages for a node that never ran.
         queue.length = 0
         send = () => {}
-        if (traces.get(ctx) === meter) traces.delete(ctx)
         throw error
       })
   let tempo = 0,
@@ -110,23 +115,30 @@ function create(ctx: BaseAudioContext, output: AudioNode, strip?: string): Proce
   return {
     input,
     ready,
+    stream(_song, device) {
+      if (!offline) traces.set(device, meter)
+    },
     update(p, _root, bpm) {
-      if (tempo === bpm && previous && samePlayback(previous, p)) return
+      // Undo can bring back another page without moving a dial.
+      const restored = shelf.restored()
+      if (tempo === bpm && previous && !restored && samePlayback(previous, p)) return
       const first = !previous
       tempo = bpm
       previous = p
       const plan = livePlan(p)
-      send({ plan, tempo: bpm })
+      let held: Page | undefined
       if (!plan.lock && plan.hold < 0) shelf.drop()
-      else if (first) {
+      else if (first || restored) {
         // The last output closed with its processor. Its page plays on.
         const sound = shelf.read()
         const scale = ctx.sampleRate / (sound?.rate ?? 1)
         if (sound && sound.strip === strip)
-          send({
-            held: { parts: atRate(sound, ctx.sampleRate), offsets: sound.offsets.map(n => n * scale) },
-          })
+          held = {
+            parts: atRate(sound, ctx.sampleRate),
+            offsets: Float64Array.from(sound.offsets, n => n * scale),
+          }
       }
+      send({ plan, tempo: bpm, held })
     },
     foldTail() {
       send({ foldTail: true })
@@ -148,7 +160,7 @@ function create(ctx: BaseAudioContext, output: AudioNode, strip?: string): Proce
     },
     close() {
       closed = true
-      if (traces.get(ctx) === meter) traces.delete(ctx)
+      delete meter.value
       input.disconnect()
       if (node) {
         node.port.onmessage = null
@@ -176,4 +188,6 @@ export const device: Module = {
   create,
   bufferFrames: 512,
   initialMix: 100,
+  // What came at the start of a page of up to 30 s can be the last slice of the next one.
+  longestEcho: (p, tempo) => 2 * Math.min(30, (60 * livePlan(p).beats) / tempo),
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { audioTrackLimit, mixerBuses, songHistory, MusicDocuments, SongFiles, MusicProject, MusicTransport, createMusicControllers, renderSong } from './midi/workstation.mjs'
+import { addDevice, audioTrackLimit, mixerBuses, songHistory, MusicDocuments, SongFiles, MusicProject, MusicTransport, createMusicControllers, renderSong } from './midi/workstation.mjs'
 
 function desk(t) {
   const project = new MusicProject()
@@ -26,7 +26,7 @@ test('reopening the same file preserves position, holds and the only Swap back c
   const first = docs.save()
   docs.load(file)
   const opened = docs.save()
-  assert.equal(project.sampler.routing.channel, 7)
+  assert.equal('samplerChannel' in JSON.parse(opened), false)
   assert.equal(sequence.routing(3).to, 5)
   transport.seek(0.2)
   sequence.hold([{ channel: 16, field: 'volume', value: 11 }])
@@ -48,6 +48,26 @@ test('reopening the same file preserves position, holds and the only Swap back c
   assert.equal(docs.save(), opened)
   docs.revert()
   assert.equal(docs.save(), edited)
+})
+
+test('a file without a word on the No Output of an instrument opens again without a change', t => {
+  const docs = desk(t)
+  const { project, transport } = docs
+  const n = project.addMidiTrack()
+  addDevice(project, n, 'chain:driftbank')
+  project.routeAudio(n, 'off')
+  // Only a track on which nothing plays needs its choice written down. Without the
+  // list, an instrument still stays off, so this is the same song.
+  const { noOutput: _, ...song } = JSON.parse(docs.save())
+  const file = JSON.stringify(song)
+  docs.clear()
+  const before = docs.save()
+  docs.load(file)
+  transport.seek(0.2)
+  docs.load(file)
+  assert.equal(transport.position, 0.2, 'It goes on where it was')
+  docs.revert()
+  assert.equal(docs.save(), before, 'Swap back still has the song from before')
 })
 
 for (const action of ['load', 'revert', 'undo', 'double swap', 'undo and redo']) test(`a slow song read loses to a later ${action}`, async t => {
@@ -246,10 +266,8 @@ test('optional mixer tracks start empty, keep addresses and release attached rou
   s.setStep(2, 1, {note:65, velocity:87})
   s.setRouting(1, { to: 2 })
   p.receive('Wf33', 2)
-  p.sampler.route({channel:2})
   p.removeMidiTrack(2)
   assert.equal(p.receiver.channel, 0)
-  assert.equal(p.sampler.routing.channel, 0)
   assert.deepEqual(s.routing(1), {})
   assert.deepEqual(s.messages().filter(e => (e.bytes[0] & 240) === 144), [])
   assert.equal(s.channelName(3), 'Lead')
@@ -412,7 +430,6 @@ test('undo brings a removed MIDI track back with its notes, devices and connecti
   s.setRouting(1, { to: 2 })
   s.setRouting(3, { feed: { source: 2, stage: 'post' } })
   p.receive('Wf33', 2)
-  p.sampler.route({ channel: 2 })
   p.receiveConstellation(p.constellationReceivers()[0].id, 2)
   p.routeTrigger(p.constellationTriggers()[0].id, 2)
   p.routeAudio(2, p.tracks.audio[0], false)

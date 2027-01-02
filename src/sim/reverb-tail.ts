@@ -1,10 +1,10 @@
+import { fourierNode, hostFourier, prepareFourier } from '@waterfallsim/sdk/audio/fourier'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { fourier, roomHead, roomName, roomSlice, roomSource, separate } from '@waterfallsim/studio/audio/reverb-processor'
 
 const install = audioModule(roomSource)
 // Below about 2.4 s the browser's convolver is no slower.
 const shortest = 28 * roomSlice
-let transform: ReturnType<typeof fourier> | undefined
 
 /** Load the module before the first sound. A browser starts its sound thread
  * again for the first module, which cut a hole of up to 0.19 s in the music. */
@@ -33,18 +33,19 @@ const kept = new WeakMap<AudioBuffer, Promise<Parts | undefined>>()
 export async function splitRoom(ctx: BaseAudioContext, room: AudioBuffer, normalize: boolean, wanted?: () => boolean) {
   if (room.numberOfChannels > 2 || room.length < shortest || !ctx.audioWorklet) return
   try {
-    await install(ctx)
+    await Promise.all([install(ctx), prepareFourier()])
   } catch {
     return
   }
-  if (wanted) return split(ctx, room, normalize, wanted)
-  const parts = kept.get(room) ?? split(ctx, room, normalize)
+  const roomFFT = hostFourier(2 * roomSlice)
+  if (wanted) return split(ctx, room, normalize, roomFFT, wanted)
+  const parts = kept.get(room) ?? split(ctx, room, normalize, roomFFT)
   kept.set(room, parts)
   return parts
 }
 
 async function split(
-  ctx: BaseAudioContext, room: AudioBuffer, normalize: boolean, wanted?: () => boolean,
+  ctx: BaseAudioContext, room: AudioBuffer, normalize: boolean, transform: ReturnType<typeof fourier>, wanted?: () => boolean,
 ): Promise<Parts | undefined> {
   let until = performance.now() + 4
   async function breathe() {
@@ -52,7 +53,6 @@ async function split(
     await new Promise<void>((resolve) => setTimeout(resolve, 0))
     until = performance.now() + 4
   }
-  transform ??= fourier(2 * roomSlice)
   const gain = normalize ? roomGain(room) : 1
   const left = room.getChannelData(0), right = room.getChannelData(room.numberOfChannels - 1)
   const head = ctx.createBuffer(2, roomHead, room.sampleRate)
@@ -87,12 +87,12 @@ export function roomTail(ctx: BaseAudioContext, { slices, spectra }: Parts) {
   const loaded = new Promise<void>((resolve) => { settle = resolve })
   let pending: AudioWorkletNode | undefined
   try {
-    pending = new AudioWorkletNode(ctx, roomName, {
+    pending = fourierNode(ctx, roomName, {
       numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
       channelCount: 2, channelCountMode: 'explicit', processorOptions: { slices },
     })
     pending.port.onmessage = settle
-    // Copy it here. The audio thread has no time for that.
+    // Keep the cached spectra intact. Only transfer this node's own copy.
     const own = spectra.slice()
     pending.port.postMessage(own, [own.buffer])
   } catch {

@@ -7,6 +7,7 @@ import { vintageTone, voicings } from '@waterfallmusic/sdk/guitar/circuits'
 import { outputIron } from '@waterfallmusic/sdk/guitar/iron'
 import { powerPair } from '@waterfallmusic/sdk/guitar/power'
 import { cascade } from '@waterfallmusic/sdk/guitar/preamp'
+import { reactiveOutput } from '@waterfallmusic/sdk/guitar/reactive'
 
 // Original voice, one fixed network per pass. The matrix advances all
 // four reactive histories simultaneously from the previous sample.
@@ -94,32 +95,37 @@ export function ampStage(rate: number, f: RigFilter, s: RigFrame) {
   const bass = s.audioAmpBass,
     mid = s.audioAmpMid,
     treble = s.audioAmpTreble
-  const pre =
+  const recovery = (s.audioAmpRecovery ?? 0) / 100
+  const tubes =
     profile && !s.audioAmpPreamp
-      ? cascade(
-          rate,
-          family,
-          s.audioAmpValve,
-          s.audioAmpGrid,
-          s.audioAmpCathode / 100,
-          s.audioAmpSag / 100,
-          s.audioAmpCascade / 100,
-        )
+      ? [
+          cascade(
+            rate,
+            family,
+            s.audioAmpValve,
+            s.audioAmpGrid,
+            s.audioAmpCathode / 100,
+            s.audioAmpSag / 100,
+            s.audioAmpCascade / 100,
+            recovery,
+            s.audioAmpInput === 1,
+          ),
+        ]
       : originalPreamp()
   function originalPreamp() {
-    const valve = triode(rate)
+    const valve = triode(rate, recovery)
     valve.set(1 + s.audioAmpValve, s.audioAmpGrid, s.audioAmpCathode / 100, s.audioAmpSag / 100)
-    if (s.audioAmpPreamp !== 2) return valve
+    if (s.audioAmpPreamp !== 2) return [valve]
     // The triode solver owns the coupling and load of each independent
     // socket. Cascade sets the drive into V2. Only Stock shares a supply.
-    const second = triode(rate)
+    const second = triode(rate, recovery)
     second.set(
       s.audioAmpValve2 || 1 + s.audioAmpValve,
       0.24 * s.audioAmpCascade,
       s.audioAmpCathode / 100,
       s.audioAmpSag / 100,
     )
-    return { tick: (x: number) => second.tick(valve.tick(x)) }
+    return [valve, second]
   }
   const tone = profile
     ? vintageTone(rate, family, bass / 100, mid / 100, treble / 100)
@@ -131,8 +137,9 @@ export function ampStage(rate: number, f: RigFilter, s: RigFrame) {
   const attack = -Math.expm1(-1 / (0.004 * rate)),
     release = -Math.expm1(-1 / (0.105 * rate))
   let envelope = 0
+  const tube = s.audioAmpPower === 0 ? family : s.audioAmpPower - 1
   function vintage() {
-    const pair = powerPair(rate, family, s.audioAmpPower === 0 ? family : s.audioAmpPower - 1)
+    const pair = powerPair(rate, family, tube)
     const iron = outputIron(rate, family, s.audioAmpIron / 100)
     return (drive: number) => iron.tick(pair.tick(drive, speaker.current))
   }
@@ -153,14 +160,34 @@ export function ampStage(rate: number, f: RigFilter, s: RigFrame) {
       return leakage.tick(pair + 0.32 * (0.5 * Math.tanh(2 * flux) - flux))
     }
   }
-  const output = profile ? vintage() : original()
-  function tick(x: number) {
+  function outputStage() {
+    // The reactive solve already includes transformer loss, source impedance
+    // and speaker motion. Its output is the speaker terminal voltage.
+    if (profile && s.audioAmpOutputModel === 1)
+      return reactiveOutput(rate, family, tube, s.audioAmpIron / 100, s.audioAmpLoad, stiffness).tick
+    const drive = profile ? vintage() : original()
+    return (x: number) => speaker.tick(drive(x), s.audioAmpLoad, stiffness)
+  }
+  const output = outputStage()
+  // Nothing behind the preamp feeds back into it, so each of the three
+  // parts can take a whole block before the next one starts.
+  function driveInput(x: number) {
     const v = input.tick(x),
       level = Math.abs(v)
     envelope += (level > envelope ? attack : release) * (level - envelope)
     const depth = s.audioAmpFollow * 0.01 * Math.min(1, 3 * envelope)
-    const y = pre.tick(v * (1 + 0.86 * depth))
-    return speaker.tick(output(master * presence.tick(tone.tick(y))), s.audioAmpLoad, stiffness)
+    return v * (1 + 0.86 * depth)
   }
-  return { tick }
+  const before = (x: number) => (Number.isFinite(Math.fround(x)) ? driveInput(x) : 0)
+  const after = (x: number) => output(master * presence.tick(tone.tick(x)))
+
+  // SDK callers can still play one sample at a time. Reject a malformed
+  // sample before advancing any of the filters or the tube histories.
+  function tick(x: number) {
+    if (!Number.isFinite(Math.fround(x))) return 0
+    let y = driveInput(x)
+    for (const socket of tubes) y = socket.tick(y)
+    return after(y)
+  }
+  return { tick, before, tubes, after }
 }

@@ -4,7 +4,7 @@ import { recording } from '@waterfallmusic/sdk/devices/tape'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
 import { channelNumbers } from '@waterfallmusic/sdk/sequence'
-import { defaultsFor, deviceBank } from '@waterfallmusic/sdk/devices/bank'
+import { defaultsFor, chainDevice, copyOf } from '@waterfallmusic/sdk/devices/bank'
 import { chainCycles, type MidiChain } from '@waterfallmusic/sdk/midi-effects'
 import {
   inputNotes,
@@ -31,25 +31,10 @@ export interface RenderedPart {
 const rate = 48000
 /** Room for the dry sound of a few long cycles, in bytes for each project. */
 const roomForRenders = 64 * 1024 * 1024
-type Render = { key: string; passes: Stereo[]; bytes: number; used: boolean; pads?: number }
+type Render = { key: string; passes: Stereo[]; bytes: number; used: boolean }
 // Only the transport supplies its previous voices. A key does not keep a
 // buffer alive, and public renders and exports never borrow a player's PCM.
 const playbackKeys = new WeakMap<AudioBuffer, string>()
-const padBanks = new WeakMap<readonly Source[], number>()
-let nextBank = 0
-/** Only loaded pads override the bundled recordings. Keep all 16 stable IDs.
- * The immutable bank changes when a pad is replaced, trimmed or cleared. */
-function linkedPads(song: MusicProject, fallback: readonly Source[]) {
-  const bank = song.rackPadSources
-  if (!bank?.length) return
-  let version = padBanks.get(bank)
-  if (version === undefined) {
-    version = ++nextBank
-    padBanks.set(bank, version)
-  }
-  const sources = fallback.map(original => bank.find(x => x.id === original.id) ?? original)
-  return { sources, version }
-}
 let rackSounds: readonly Source[] | undefined
 const renders = new WeakMap<MusicProject, Map<string, Render>>()
 
@@ -113,7 +98,7 @@ function settle(pass: Float32Array, cut = Infinity) {
   for (let i = 0; i < count; i++) pass[i] = pass[i]! * (1 - (drop / level) * ease(i, count))
 }
 
-/** An instrument starts each pass from rest, but a WF-33 or Sampler part can be
+/** An instrument starts each pass from rest, but a WF-33 part can be
  * cut to the length of the loop. That sound bends no more at the loop than it
  * does on both sides, and a fade would only put a hole in it. */
 function runsOn(pass: Float32Array) {
@@ -130,7 +115,7 @@ function runsOn(pass: Float32Array) {
 
 /** Half a wave at 20 Hz in samples. Even a bass note reaches a peak in it. */
 const halfWave = Math.round(rate * 0.025)
-/** Settle the sound of WF-33 or the Sampler. An attack that follows silence is
+/** Settle the sound of WF-33. An attack that follows silence is
  * no fault of the loop, so it loses no more than the level heard just before. */
 function settleReceiver(pass: Float32Array) {
   if (runsOn(pass)) return
@@ -439,13 +424,20 @@ const near = (a: unknown, b: unknown) =>
  * first frames of its passes. All but the last are heard once, and that one
  * fills the rest of the cycle and repeats. Returns the first frames of the
  * cycles in the same way. Without a loop there is just one, up to a short fade. */
-function tile(buffer: AudioBuffer, starts: readonly number[], own: number, rounds: number, loop: boolean) {
+function tile<B extends Channels>(
+  buffer: B,
+  starts: readonly number[],
+  own: number,
+  rounds: number,
+  loop: boolean,
+  allocate: (length: number) => B,
+) {
   const once = starts.length - 1
   const cycles = loop ? Math.ceil(once / rounds) : 0
   const frame = (pass: number) => Math.round(pass * own * rate)
   const last = frame(cycles * rounds)
   const length = last + Math.ceil(rounds * own * rate)
-  const long = new AudioBuffer({ length, numberOfChannels: 2, sampleRate: rate })
+  const long = allocate(length)
   for (const side of [0, 1]) {
     const from = buffer.getChannelData(side)
     const to = long.getChannelData(side)
@@ -494,19 +486,24 @@ function processorsOf(chain: MidiChain) {
   // A completely dry insert must not force a new loop join or sum the dry buses.
   return chain.order.filter(id => {
     const patch = chain.patches?.[id]
-    if (chain.bypassed.includes(id) || !deviceBank.get(id)?.render) return false
-    if (id === 'bufferbend' && patch?.mode === 0 && patch.amount === 0) return false
-    return !guitarBypassed(id, patch)
+    if (chain.bypassed.includes(id) || !chainDevice(id)?.render) return false
+    const model = chainDevice(id)!.id
+    if (model === 'bufferbend' && patch?.mode === 0 && patch.amount === 0) return false
+    // At zero wet Slipgate returns the input unchanged. Keeping that
+    // no-op in the list would still apply an 8 ms join to ringing drums
+    // and replace their natural slope at the start of every repeat.
+    if (model === 'slipgate' && patch?.mix === 0) return false
+    return !guitarBypassed(model, patch)
   })
 }
-const patchOf = (chain: MidiChain, id: string) => chain.patches?.[id] ?? defaultsFor(deviceBank.get(id)!)
+const patchOf = (chain: MidiChain, id: string) => chain.patches?.[id] ?? defaultsFor(chainDevice(id)!)
 const cacheOf = (song: MusicProject) => {
   const cache = renders.get(song) ?? new Map<string, Render>()
   renders.set(song, cache)
   return cache
 }
 
-/** Keep one signal per receiver through the effect chain: WF-33, the sampler and
+/** Keep one signal per receiver through the effect chain: WF-33 and
  * the instruments of the chain. Each has an effect chain to itself. */
 export function renderDevices(
   song: MusicProject,
@@ -530,13 +527,7 @@ export function renderDevices(
     if (!sequence.channelAudible(channel)) continue
     const chain = sequence.chain(channel)
     const processors = processorsOf(chain)
-    const effects = processors.some(id => deviceBank.get(id)!.kind === 'effect')
-    // Without an effect the sampler's own buffer is what repeats. WF-33 already
-    // brings its release along in a part of its own.
-    if (loop && !effects)
-      for (const item of parts)
-        if (item.channel === channel && item.source === 'Grains')
-          for (const side of [0, 1]) settleReceiver(item.buffer.getChannelData(side))
+    const effects = processors.some(id => chainDevice(id)!.kind === 'effect')
     if (!processors.length) continue
     const { first: _, ...score } = sequence.score(channel)
     const inputs: RenderedPart[] = []
@@ -549,14 +540,24 @@ export function renderDevices(
     if (
       lap &&
       processors.some(id => {
-        const d = deviceBank.get(id)!
+        const d = chainDevice(id)!
         return (!score.part && d.followsLaps) || d.carries?.(patchOf(chain, id))
       })
     )
       lap.takes.set(channel, take)
-    else parts.push(...renderChannel(song, channel, processors, [take], loop, fed, lap, previous))
+    else parts.push(...renderChannel(song, channel, chain, processors, [take], loop, fed, lap, previous))
   }
   return parts
+}
+
+/** A ringing instrument needs space for an opening even when the last
+ * strike finishes before the turn. Compare both ears before an effect
+ * that starts from rest, including the sign of zero. */
+function samePass(a: Stereo, b: Stereo) {
+  if (a.left.length !== b.left.length) return false
+  for (let i = 0; i < a.left.length; i++)
+    if (!Object.is(a.left[i], b.left[i]) || !Object.is(a.right[i], b.right[i])) return false
+  return true
 }
 
 /** An edit can invalidate the score for all receivers while leaving one
@@ -591,20 +592,179 @@ export function renderLaps(song: MusicProject, laps: readonly Lap['takes'][]): R
   return [...laps[0]!.keys()].flatMap(channel => {
     const takes = laps.map(lap => lap.get(channel)!)
     while (takes.length > 1 && sameTake(takes.at(-2)!, takes.at(-1)!)) takes.pop()
-    return renderChannel(
-      song,
-      channel,
-      processorsOf(song.sequence.chain(channel)),
-      takes,
-      true,
-      takes[0]!.fed,
-    )
+    const chain = song.sequence.chain(channel)
+    return renderChannel(song, channel, chain, processorsOf(chain), takes, true, takes[0]!.fed)
   })
+}
+
+// The project owns the clock, routing, and score. Only their resolved
+// values cross the worker boundary. Recordings stay local to each renderer.
+function planChannel(
+  song: MusicProject,
+  channel: number,
+  chain: MidiChain,
+  processors: readonly string[],
+  laps: readonly Score[],
+  loop: boolean,
+  fed: boolean,
+) {
+  const { sequence } = song
+  const part = sequence.channel(channel)
+  // The last lap repeats. It alone can be shorter than the cycle of the song.
+  const several = laps.length > 1
+  const whole = laps.at(-1)!
+  // Identical bars can advance to different drum slices.
+  const complete = fed || several || processors.some(id => chainDevice(id)!.followsLaps)
+  const own = complete ? whole : ownScore(whole, sequence.stepBars, chain)
+  // Play repeats a channel at its own length, so the chosen bars have their place in that.
+  const { part: cut } = whole
+  // One that runs on plays laps with notes of their own in one go with the whole song.
+  const late = cut?.laps && processors.some(id => chainDevice(id)!.carries?.(patchOf(chain, id)))
+  const all = cut && sequence.songScore(channel)
+  const cycle = (all && !complete && !late && ownScore(all, sequence.stepBars, chain).bars) || cut?.cycle
+  // Two of them can have the same notes and still sound unlike each other in Play.
+  const score = cut && cycle && (own.bars ?? 1) % cycle ? whole : own
+  const scores = laps.map((notes, i) => (i < laps.length - 1 ? notes : score))
+  const place = cut && cycle && { part: { ...cut, first: cut.first % cycle, cycle } }
+  const rounds = (whole.bars ?? 1) / (score.bars ?? 1)
+  const seconds = sequence.seconds / rounds
+  const gain = (part.expression * part.volume) / (127 * 127)
+  // Compare the whole chain before allocating or processing any PCM. Keep
+  // tails and effects together with the opening that feeds them. A cut may
+  // have earlier strikes, and a receiver supplies other PCM.
+  // Bypassed devices and MIDI transforms can have large patches of their
+  // own. Their unused controls never need to travel with the audio job.
+  const patches: Record<string, Patch> = {}
+  const settings = processors.map(id => {
+    const d = chainDevice(id)!
+    const patch = patchOf(chain, id)
+    patches[id] = patch
+    return [id, !cut && d.audiblePatch ? d.audiblePatch(patch, scores) : heard(d, patch)] as const
+  })
+  return {
+    channel,
+    processors,
+    patches,
+    scores,
+    loop,
+    seconds,
+    rounds,
+    gain,
+    pan: part.pan,
+    root: song.receiver.tuning,
+    settings,
+    all,
+    place,
+  }
+}
+type ChannelPlan = ReturnType<typeof planChannel>
+function identity({ settings, scores, root, loop, seconds, rounds, gain, pan }: ChannelPlan) {
+  return JSON.stringify([settings, scores, root, loop, seconds, rounds, gain, pan])
+}
+
+function reuse(previous: readonly RenderedPart[], channel: number, signature: string) {
+  return previous.find(
+    p => p.channel === channel && p.source === 'Synth' && playbackKeys.get(p.buffer) === signature,
+  )
+}
+
+export type ChannelJob = ChannelPlan & { signature: string }
+export type ChannelResult = Pick<RenderedPart, 'channel' | 'opening' | 'prefix'> &
+  Stereo & { signature: string }
+
+// These devices also leave gesture traces or the clock of their own pass for
+// their open panels, see playerNotes. A separate renderer cannot deliver those.
+const panelHistory = new Set([
+  'abyssal',
+  'cirrusbay',
+  'driftbank',
+  'frostmill',
+  'onewave',
+  'phasewell',
+  'stillroom',
+])
+
+/** Independent live changes only. Chosen bars, multiple scores and
+ * receiver effects keep their existing render with its complete history. */
+export function channelJobs(song: MusicProject, loop: boolean, previous: readonly RenderedPart[]) {
+  const { sequence, receiver } = song
+  const jobs: ChannelJob[] = []
+  // Allow space for an opening and the repeating stereo pass. Avoid
+  // cloning a long arrangement in both realms while it is already playing.
+  const bytes = Math.ceil(sequence.seconds * rate) * 4 * Float32Array.BYTES_PER_ELEMENT
+  if (bytes > roomForRenders) return jobs
+  if (sequence.laps(() => null, 0, 1).length > 1) return jobs
+  for (const channel of channelNumbers) {
+    if (channel === receiver.channel || !sequence.channelAudible(channel)) continue
+    if (!sequence.chainLayout(channel).order.length) continue
+    const chain = sequence.chain(channel)
+    const processors = processorsOf(chain)
+    // A generator that renders its own notes also owns a Synth signal.
+    if (!processors.some(id => chainDevice(id)!.kind !== 'effect')) continue
+    if (processors.some(id => panelHistory.has(chainDevice(id)!.id))) continue
+    const { first: _, ...score } = sequence.score(channel)
+    if (score.part) continue
+    const plan = planChannel(song, channel, chain, processors, [score], loop, false)
+    const signature = identity(plan)
+    if (reuse(previous, channel, signature)) continue
+    if ((jobs.length + 1) * bytes > roomForRenders) break
+    jobs.push({ ...plan, signature })
+  }
+  return jobs
+}
+
+type Channels = { getChannelData(side: number): Float32Array }
+const liveBuffer = (length: number) => new AudioBuffer({ length, numberOfChannels: 2, sampleRate: rate })
+
+/** A worker owns its dry cache. Only the final stereo pair is transferred. */
+export function channelRenderer() {
+  const cache = new Map<string, Render>()
+  const allocate = (length: number) => {
+    const left = new Float32Array(length)
+    const right = new Float32Array(length)
+    return { getChannelData: (side: number) => (side ? right : left) }
+  }
+  return (plan: ChannelJob): ChannelResult => {
+    const [part] = mixChannel(plan, cache, allocate)
+    if (!part || part.source !== 'Synth') throw Error('No independent instrument')
+    const { channel, opening, prefix, buffer } = part
+    return {
+      channel,
+      signature: plan.signature,
+      left: buffer.getChannelData(0),
+      right: buffer.getChannelData(1),
+      ...(opening && { opening }),
+      ...(prefix && { prefix }),
+    }
+  }
+}
+
+/** Submit the result to the same signature check as a previous live voice.
+ * It can never displace an edit made while this sound was being rendered. */
+export function acceptChannel(result: ChannelResult): RenderedPart {
+  const { channel, signature, left, right, opening, prefix } = result
+  if (
+    !(left instanceof Float32Array && right instanceof Float32Array) ||
+    !left.length ||
+    left.length !== right.length
+  )
+    throw RangeError('Invalid channel samples')
+  const buffer = liveBuffer(left.length)
+  buffer.getChannelData(0).set(left)
+  buffer.getChannelData(1).set(right)
+  playbackKeys.set(buffer, signature)
+  return { channel, source: 'Synth', buffer, ...(opening && { opening }), ...(prefix && { prefix }) }
+}
+
+function kit() {
+  rackSounds ??= Object.freeze(Array.from({ length: 16 }, (_, i) => recording(i + 1)))
+  return rackSounds
 }
 
 function renderChannel(
   song: MusicProject,
   channel: number,
+  chain: MidiChain,
   processors: readonly string[],
   takes: readonly Take[],
   loop: boolean,
@@ -612,34 +772,63 @@ function renderChannel(
   lap?: Lap,
   previous?: readonly RenderedPart[],
 ): RenderedPart[] {
-  const { sequence } = song
+  const plan = planChannel(
+    song,
+    channel,
+    chain,
+    processors,
+    takes.map(t => t.score),
+    loop,
+    fed,
+  )
   const cache = cacheOf(song)
-  const part = sequence.channel(channel)
-  const chain = sequence.chain(channel)
-  // The last lap repeats. It alone can be shorter than the cycle of the song.
-  const several = takes.length > 1
-  const whole = takes.at(-1)!.score
-  // Identical bars can advance to different drum slices.
-  const complete = fed || several || processors.some(id => deviceBank.get(id)!.followsLaps)
-  const own = complete ? whole : ownScore(whole, sequence.stepBars, chain)
-  // Play repeats a channel at its own length, so the chosen bars have their place in that.
-  const { part: cut } = whole
-  // One that runs on plays laps with notes of their own in one go with the whole song.
-  const late = cut?.laps && processors.some(id => deviceBank.get(id)!.carries?.(patchOf(chain, id)))
-  const all = cut && sequence.songScore(channel)
-  const cycle = (all && !complete && !late && ownScore(all, sequence.stepBars, chain).bars) || cut?.cycle
-  // Two of them can have the same notes and still sound unlike each other in Play.
-  const score = cut && cycle && (own.bars ?? 1) % cycle ? whole : own
-  const scores = takes.map((take, i) => (i < takes.length - 1 ? take.score : score))
-  const place = cut && cycle && { part: { ...cut, first: cut.first % cycle, cycle } }
-  const rounds = (whole.bars ?? 1) / (score.bars ?? 1)
-  const seconds = sequence.seconds / rounds
-  const gain = (part.expression * part.volume) / (127 * 127)
-  const placed = midiPan(part.pan)
-  const moved = part.pan !== 64
-  rackSounds ??= Object.freeze(Array.from({ length: 16 }, (_, i) => recording(i + 1)))
-  const linked = chain.samplerPads?.length ? linkedPads(song, rackSounds) : undefined
-  const bankOf = (id: string) => (linked && chain.samplerPads?.includes(id) ? linked : undefined)
+  let signature: string | undefined
+  if (previous && !fed && !lap && takes.length === 1 && !plan.scores[0]!.part) {
+    signature = identity(plan)
+    const old = reuse(previous, channel, signature)
+    if (old) {
+      // An effect edit on the next pass can still use the dry instruments.
+      for (const id of processors) {
+        const dry = cache.get(channel + '/' + id)
+        if (dry) dry.used = true
+      }
+      return [old]
+    }
+  }
+  const parts = mixChannel(plan, cache, liveBuffer, takes, song.clips?.events, lap)
+  if (signature)
+    for (const part of parts) if (part.source === 'Synth') playbackKeys.set(part.buffer, signature)
+  return parts
+}
+
+function mixChannel<B extends Channels>(
+  plan: ChannelPlan,
+  cache: Map<string, Render>,
+  allocate: (length: number) => B,
+  takes?: readonly Take[],
+  player?: EventTarget,
+  lap?: Lap,
+) {
+  const {
+    channel,
+    patches,
+    processors,
+    scores,
+    loop,
+    seconds,
+    rounds,
+    gain,
+    pan,
+    root,
+    settings,
+    all,
+    place,
+  } = plan
+  const several = scores.length > 1
+  const cut = scores.at(-1)!.part
+  const placed = midiPan(pan)
+  const moved = pan !== 64
+  const sources = kit()
   const length = Math.ceil(rate * seconds)
   // A channel that repeats within the cycle runs on there in an export too.
   const cyclic = loop || rounds > 1
@@ -649,10 +838,10 @@ function renderChannel(
     scheduled: true,
     loop: cyclic,
     rate,
-    root: song.receiver.tuning,
+    root,
     // The panel has this same identity. An export uses a separate project.
-    player: song.clips?.events,
-    sources: rackSounds!,
+    ...(player && { player }),
+    sources,
   }))
   // An effect, and an instrument that runs on over the loop point, cannot begin earlier.
   // For them a key from before the chosen bars goes down with the first one.
@@ -666,39 +855,39 @@ function renderChannel(
   )
   const frame = pressed.at(-1)!
   const seamOf = (id: string) =>
-    cyclic ? (deviceBank.get(id)!.carries?.(patchOf(chain, id), several ? undefined : frame) ?? 0) : 0
+    cyclic ? (chainDevice(id)!.carries?.(patches[id]!, several ? undefined : frame) ?? 0) : 0
   // Only Synth has instruments that can carry tails into the next lap.
   // Other buses need a first pass of their own when an effect runs on.
-  const flows = processors.some(id => deviceBank.get(id)!.kind === 'effect' && seamOf(id))
-  const ringsOn = (id: string) => cyclic && !!deviceBank.get(id)!.rings
+  const flows = processors.some(id => chainDevice(id)!.kind === 'effect' && seamOf(id))
+  const ringsOn = (id: string) => cyclic && !!chainDevice(id)!.rings
   const rings = flows || processors.some(id => ringsOn(id) || seamOf(id))
   // Chosen bars have as many passes as the song has in Play, however short they are.
   const cycleFrame = songOf(frame)
   const cycleSeconds = (seconds * cycleFrame.length) / frame.length
   /** Seconds until all delays of one device have returned once. */
   const due = (id: string) => {
-    const d = deviceBank.get(id)!
-    return seamOf(id) ? ((d.due ?? d.settles)?.(patchOf(chain, id), cycleFrame) ?? 0) : 0
+    const d = chainDevice(id)!
+    return seamOf(id) ? ((d.due ?? d.settles)?.(patches[id]!, cycleFrame) ?? 0) : 0
   }
   /** The passes with the last notes that are heard before one can repeat. */
   const heardIn = (wait: number, seam: number) => passesFor(wait / cycleSeconds, seam / cycleSeconds)
   // Every effect waits for what the devices before it still hold back.
   // Instruments do not hear each other.
   const wait = processors.reduce(
-    (sum, id) => (deviceBank.get(id)!.kind === 'effect' ? sum + due(id) : Math.max(sum, due(id))),
+    (sum, id) => (chainDevice(id)!.kind === 'effect' ? sum + due(id) : Math.max(sum, due(id))),
     0,
   )
   // The laps with notes of their own, and then the first passes of the last one.
-  const once = takes.length - 1 + heardIn(wait, Math.max(...processors.map(seamOf)))
+  const once = scores.length - 1 + heardIn(wait, Math.max(...processors.map(seamOf)))
   // Every lap starts on a whole frame, the same one as in playback.
   const starts = Array.from({ length: once + 1 }, (_, i) => Math.round(i * seconds * rate))
-  const signals = new Map<Bus, { buffer: AudioBuffer; passes: Stereo[]; lead: number }>()
+  const signals = new Map<Bus, { buffer: B; passes: Stereo[]; lead: number }>()
   // One pass for each lap that is heard once, and then the one that repeats.
   const signal = (source: Bus) => {
     let output = signals.get(source)
     if (!output) {
       const lead = several || (rings && (flows || source === 'Synth')) ? starts.at(-1)! : 0
-      const buffer = new AudioBuffer({ length: lead + length, numberOfChannels: 2, sampleRate: rate })
+      const buffer = allocate(lead + length)
       const span = (from: number, to: number): Stereo => ({
         left: buffer.getChannelData(0).subarray(from, to),
         right: buffer.getChannelData(1).subarray(from, to),
@@ -710,11 +899,11 @@ function renderChannel(
     }
     return output
   }
-  takes.forEach(({ inputs }, n) => {
+  takes?.forEach(({ inputs }, n) => {
     for (const { source, buffer } of inputs) {
       const { passes } = signal(source)
       // The repeating pass hears the same as the last lap.
-      const heard = n < takes.length - 1 ? passes.slice(n, n + 1) : passes.slice(n)
+      const heard = n < scores.length - 1 ? passes.slice(n, n + 1) : passes.slice(n)
       for (const { left, right } of heard) {
         const l = buffer.getChannelData(0)
         const r = buffer.getChannelData(1)
@@ -730,14 +919,13 @@ function renderChannel(
     for (const { passes } of signals.values())
       for (const { left, right } of passes) for (const side of [left, right]) settleReceiver(side)
   /** Render one device on, through its passes and into the one that repeats. */
-  const runOn = (d: Device, params: Patch, passes: readonly Stereo[], seam: number, since = 0) => {
-    const own = takes.length - 1
+  const runOn = (id: string, passes: readonly Stereo[], seam: number, since = 0) => {
+    const own = scores.length - 1
     const first = passes.length - 2
-    const sources = bankOf(d.id)?.sources ?? frame.sources
-    const earlier = pressed.slice(0, own).map((lap, i) => ({ ...lap, sources, ...passes[i]! }))
+    const earlier = pressed.slice(0, own).map((lap, i) => ({ ...lap, ...passes[i]! }))
     const again = passes.slice(own, first)
-    const repeats = { ...frame, sources, ...passes[first + 1]! }
-    renderOn(d, params, repeats, passes[first]!, seam, earlier, again, since)
+    const repeats = { ...frame, ...passes[first + 1]!, copy: copyOf(id) }
+    renderOn(chainDevice(id)!, patches[id]!, repeats, passes[first]!, seam, earlier, again, since)
   }
   // The buses whose sound now runs on from the first pass into the next.
   const ringing = new Set<Bus>()
@@ -745,25 +933,34 @@ function renderChannel(
   const settled = new Map<Bus, number>()
   // A sound fades once, after its last effect, so every effect hears all of it.
   // Where instruments ring, each needs to end cleanly before they are summed.
-  const last = processors.findLastIndex(id => deviceBank.get(id)!.kind === 'effect')
+  const last = processors.findLastIndex(id => chainDevice(id)!.kind === 'effect')
   for (const [index, id] of processors.entries()) {
-    const d = deviceBank.get(id)!
+    const d = chainDevice(id)!
     const ends = cyclic && (rings || index >= last)
-    const params = patchOf(chain, id)
+    const params = patches[id]!
     const seam = seamOf(id)
+    const copy = copyOf(id)
     if (d.kind === 'effect') {
       for (const [source, { passes }] of signals) {
         if (seam) {
           ringing.add(source)
           const since = settled.get(source) ?? 0
-          runOn(d, params, passes, seam, since)
+          runOn(id, passes, seam, since)
           settled.set(source, since + (d.settles?.(params, cycleFrame) ?? 0))
           continue
         }
         if (frame.part)
-          renderBars(d, params, { ...frame, ...passes.at(-1)! }, frame.part, passes.slice(0, -1))
-        else
-          for (const [n, pass] of passes.entries()) d.render!(params, { ...(pressed[n] ?? frame), ...pass })
+          renderBars(d, params, { ...frame, ...passes.at(-1)!, copy }, frame.part, passes.slice(0, -1))
+        else if (!several && passes.length === 2 && samePass(passes[0]!, passes[1]!)) {
+          // Same score, same input and no carried effect state.
+          const opening = passes[0]!
+          const repeat = passes[1]!
+          d.render!(params, { ...frame, ...opening, copy })
+          repeat.left.set(opening.left)
+          repeat.right.set(opening.right)
+        } else
+          for (const [n, pass] of passes.entries())
+            d.render!(params, { ...(pressed[n] ?? frame), ...pass, copy })
         if (!cyclic) continue
         if (ringing.has(source) && passes[1]) join(passes)
         else if (source === 'Synth' ? ends : flows || index === last)
@@ -778,31 +975,10 @@ function renderChannel(
     // A lap with notes of its own has its own place, so that a mix edit reuses them all.
     const slot = channel + '/' + id + (lap && !lap.last ? '/' + lap.index : '')
     const prior = d.followsLaps && cut?.first ? all : undefined
-    const key = JSON.stringify([heard(d, params), scores, frame.root, cyclic, ends, prior])
+    const key = JSON.stringify([settings[index]![1], scores, frame.root, seconds, cyclic, ends, prior])
     let dry = cache.get(slot)
-    const bank = bankOf(id)
     if (dry) dry.used = true
-    // One independent instrument, with no effects, extra laps, tails or
-    // external sources. Its final signal depends only on the dry render,
-    // the exact duration and the channel's gain and stereo placement.
-    if (
-      previous &&
-      processors.length === 1 &&
-      d.kind === 'instrument' &&
-      !fed &&
-      !linked &&
-      !lap &&
-      !several &&
-      !cut &&
-      !rings &&
-      rounds === 1
-    ) {
-      const signature = JSON.stringify([id, length, gain, part.pan, key])
-      const old = previous.find(p => p.channel === channel && p.source === 'Synth')
-      if (old && playbackKeys.get(old.buffer) === signature) return [old]
-      playbackKeys.set(signal('Synth').buffer, signature)
-    }
-    if (dry?.key !== key || dry.pads !== bank?.version) {
+    if (dry?.key !== key) {
       const blank = (size: number): Stereo => ({
         left: new Float32Array(size),
         right: new Float32Array(size),
@@ -810,9 +986,9 @@ function renderChannel(
       let passes: Stereo[]
       if (seam) {
         // Only its own delays count here, or an edit to an effect would render it again.
-        const own = starts.slice(0, takes.length - 1 + heardIn(due(id), seam))
+        const own = starts.slice(0, scores.length - 1 + heardIn(due(id), seam))
         passes = [...own.map((start, i) => blank(starts[i + 1]! - start)), blank(length)]
-        runOn(d, params, passes, seam)
+        runOn(id, passes, seam)
       } else {
         const follow = both && !frame.part && d.followsLaps
         const played = frames.map((lap, i) => {
@@ -822,8 +998,8 @@ function renderChannel(
           const opening = both ? blank(length) : undefined
           renderPass(d, params, prior, {
             ...lap,
-            sources: bank?.sources ?? lap.sources,
             ...pass,
+            copy,
             ...(next && next !== scores[i] && { following: next }),
             ...(opening && { opening }),
           })
@@ -836,7 +1012,7 @@ function renderChannel(
         if (several || both) passes.push(played.at(-1)!.pass)
       }
       const bytes = passes.reduce((sum, pass) => sum + pass.left.byteLength + pass.right.byteLength, 0)
-      dry = { key, passes, bytes, used: true, ...(bank && { pads: bank.version }) }
+      dry = { key, passes, bytes, used: true }
       remember(cache, slot, dry)
     }
     for (const [n, { left, right }] of signal('Synth').passes.entries()) {
@@ -854,7 +1030,9 @@ function renderChannel(
   return Array.from(signals, ([source, signal]) => {
     const own = signal.lead ? starts : [0]
     const { buffer, starts: laps } =
-      rounds > 1 ? tile(signal.buffer, own, seconds, rounds, loop) : { buffer: signal.buffer, starts: own }
+      rounds > 1
+        ? tile(signal.buffer, own, seconds, rounds, loop, allocate)
+        : { buffer: signal.buffer, starts: own }
     const left = buffer.getChannelData(0)
     const right = buffer.getChannelData(1)
     for (let i = 0; i < left.length; i++)

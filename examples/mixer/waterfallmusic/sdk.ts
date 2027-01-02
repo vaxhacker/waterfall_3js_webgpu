@@ -25,7 +25,6 @@ export * from '@waterfallmusic/sdk/midi-meter'
 export * from '@waterfallmusic/sdk/midi-mixer'
 
 export * from '@waterfallmusic/sdk/script'
-export * from '@waterfallmusic/sdk/sampler'
 export * from '@waterfallmusic/sdk/documents'
 export * from '@waterfallmusic/sdk/history'
 export { MusicHistoryWindow, historyApp } from '@waterfallmusic/sdk/history-window'

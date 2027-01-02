@@ -491,8 +491,8 @@ export class MusicScript {
           printed.push(typeof value === 'string' ? value : display(value))
         const result = printed.join('\n')
         if (result.length > 8192) throw Error('Too much output. Print a smaller part of it.')
-        // The score owns its transaction. Edits to a sampler or binding profile
-        // have separate histories and must never partially commit it.
+        // The score owns its transaction. Binding edits
+        // have a separate history and must never partially commit it.
         if (
           extensions.pending &&
           (changed ||

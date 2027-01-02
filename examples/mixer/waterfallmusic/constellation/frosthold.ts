@@ -1,4 +1,10 @@
-import { fourier, separate } from '@waterfallsim/sdk/audio/fourier'
+import {
+  fourier,
+  fourierNode,
+  prepareFourier,
+  separate,
+  workletFourier,
+} from '@waterfallsim/sdk/audio/fourier'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { type HeldSound, soundShelf } from '@waterfallsim/studio/scene/held-sound'
 import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
@@ -116,12 +122,20 @@ export function frostKernel(
     right = new Float32Array(size)
   const wetL = new Float32Array(size),
     wetR = new Float32Array(size)
+  // A normal worklet block spans half a hop. Keep both halves as views
+  // so reading each stereo block takes two copies and no new views.
+  const block = hop / 2
+  const silence = new Float32Array(block)
+  const halvesL = [wetL.subarray(0, block), wetL.subarray(block, hop)]
+  const halvesR = [wetR.subarray(0, block), wetR.subarray(block, hop)]
   const bins = new Float32Array((half + 1) * 4),
     previous = new Float32Array(bins.length)
   const current = new Float64Array(bins.length)
   // Per bin: complex L and R followed by cosine and sine of the common phase step.
   const bank = Array.from({ length: 8 }, () => new Float32Array((half + 1) * 6))
-  const mask = new Float32Array(half + 1)
+  // The gain mask changes only with a patch or a step. Cache its product
+  // with the blend amount, retaining the original f32 rounding of each gain.
+  const target = new Float64Array(half)
   const pulses = makeQueue<{ time: number; step: number }>()
   let patch: Patch | undefined
   let cursor = 0,
@@ -159,21 +173,34 @@ export function frostKernel(
     patch = p
     dirty = true
   }
+  // Block copies keep the raw input history. Check samples only when
+  // reading a take so one bad value cannot poison a frozen spectrum.
+  function finite(value: number) {
+    return Number.isFinite(value) ? value : 0
+  }
   function analyze() {
     // Wait for input on a fresh deck. Capture an onset as insurance against a very
     // short hit, then prefer two complete analysis windows for steady material.
     if (wait < 0) {
       for (let i = size - hop; i < size; i++) {
-        if (Math.abs(left[i]!) + Math.abs(right[i]!) > 1e-7) {
+        if (Math.abs(finite(left[i]!)) + Math.abs(finite(right[i]!)) > 1e-7) {
           wait = 5
           break
         }
       }
       if (wait < 0) return
     }
+    // Each exposure reads the current spectrum and its direct predecessor.
+    // On a fresh take this also applies to the early attack at wait === 3.
+    // Other hops advance the input window without an unused analysis FFT.
+    const attackPair = !count && (wait === 3 || wait === 4)
+    if (wait > 1 && !attackPair) {
+      wait--
+      return
+    }
     for (let i = 0; i < size; i++) {
-      re[i] = left[i]! * win[i]!
-      im[i] = right[i]! * win[i]!
+      re[i] = finite(left[i]!) * win[i]!
+      im[i] = finite(right[i]!) * win[i]!
     }
     transform(re, im)
     split(re, im, bins, 0, 1)
@@ -219,6 +246,11 @@ export function frostKernel(
   function synthesize(p: Patch) {
     const src = bank[Math.min(count - 1, field.index(p, step))]!
     re[0] = im[0] = re[half] = im[half] = 0
+    if (dirty) {
+      for (let k = 1; k < half; k++) target[k] = Math.fround(field.gain(p, k, step)) * blend
+      dirty = false
+    }
+    const keep = 1 - blend
     for (let k = 1; k < half; k++) {
       const a = 4 * k,
         b = 6 * k
@@ -236,12 +268,11 @@ export function frostKernel(
       const norm = Math.sqrt(dot * dot + cross * cross)
       const c = norm > 1e-18 ? dot / norm : 1
       const d = norm > 1e-18 ? cross / norm : 0
-      if (dirty) mask[k] = field.gain(p, k, step)
-      const g = mask[k]! * blend
-      const lr = (l * c - m * d) * g + u * (1 - blend)
-      const li = (l * d + m * c) * g + v * (1 - blend)
-      const rr = (r * c - s * d) * g + x * (1 - blend)
-      const ri = (r * d + s * c) * g + y * (1 - blend)
+      const g = target[k]!
+      const lr = (l * c - m * d) * g + u * keep
+      const li = (l * d + m * c) * g + v * keep
+      const rr = (r * c - s * d) * g + x * keep
+      const ri = (r * d + s * c) * g + y * keep
       const cos = src[b + 4]!,
         sin = src[b + 5]!
       current[a] = lr * cos - li * sin
@@ -261,7 +292,6 @@ export function frostKernel(
       wetL[i] = wetL[i]! + re[i]! * a
       wetR[i] = wetR[i]! - im[i]! * a
     }
-    dirty = false
   }
   function frame(time: number) {
     const p = patch
@@ -289,6 +319,28 @@ export function frostKernel(
     b: Float32Array,
     time: number,
   ) {
+    // Bulk copy complete, aligned worklet blocks. The scalar path handles
+    // partial inputs, other sizes and calls spanning arbitrary hop boundaries.
+    if (
+      (cursor === 0 || cursor === block) &&
+      a.length === block &&
+      b.length === block &&
+      (!l || l.length === block) &&
+      (!r || r.length === block)
+    ) {
+      const offset = size - hop + cursor
+      const part = cursor === 0 ? 0 : 1
+      left.set(l ?? silence, offset)
+      right.set(r ?? l ?? silence, offset)
+      a.set(halvesL[part]!)
+      b.set(halvesR[part]!)
+      cursor += block
+      if (cursor === hop) {
+        cursor = 0
+        frame(time + block / rate)
+      }
+      return
+    }
     for (let i = 0; i < a.length; i++) {
       left[size - hop + cursor] = l?.[i] ?? 0
       right[size - hop + cursor] = r?.[i] ?? l?.[i] ?? 0
@@ -333,20 +385,25 @@ export function frostSource() {
     const kernel = ${frostKernel.toString()}
     const field = (${iceField.toString()})()
     const fft = ${fourier.toString()}
+    const selectFFT = (${workletFourier.toString()})(fft)
     const split = ${separate.toString()}
     registerProcessor('wf-frosthold', class extends AudioWorkletProcessor {
-      constructor() {
+      constructor(options) {
         super()
+        const plan = selectFFT(options?.processorOptions?.fourierModule)
         this.running = true
-        this.engine = kernel(sampleRate, fft, split, field, ${pulseQueue.toString()})
-        this.port.onmessage = event => {
-          const data = event.data
+        this.engine = kernel(sampleRate, plan, split, field, ${pulseQueue.toString()})
+        const receive = data => {
           if (!data) this.running = false
-          else if (data.patch) this.engine.configure(data.patch)
-          else if (data.held) this.engine.load(data.held)
+          else if (data.patch) {
+            this.engine.configure(data.patch)
+            if (data.held) this.engine.load(data.held)
+          }
           else if ('cancel' in data) this.engine.cancel(data.cancel)
           else this.engine.pulse(data.time, data.step)
         }
+        for (const data of options?.processorOptions?.initial ?? []) receive(data)
+        this.port.onmessage = ({ data }) => receive(data)
       }
       process(inputs, outputs) {
         if (!this.running) return false
@@ -360,11 +417,15 @@ export function frostSource() {
 }
 const install = audioModule(frostSource)
 
-function create(ctx: BaseAudioContext, output: AudioNode, strip?: string): Processor {
+function create(ctx: BaseAudioContext, output: AudioNode, strip?: string, address = 'frosthold'): Processor {
   const input = ctx.createGain()
+  // Restored exposures go along with the settings. A block between two messages could report
+  // the exposures that are heard now, and the shelf would lose the old ones.
   type Event =
-    { time: number; step: number } | { patch: Patch } | { cancel: number } | { held: readonly Float32Array[] }
-  const shelf = soundShelf<Exposures>(ctx, 'frosthold', strip)
+    | { time: number; step: number }
+    | { patch: Patch; held?: readonly Float32Array[] | undefined }
+    | { cancel: number }
+  const shelf = soundShelf<Exposures>(ctx, address, strip)
   let pending: Event[] = []
   let node: AudioWorkletNode | ScriptProcessorNode | undefined
   let send = (event: Event) => {
@@ -397,18 +458,23 @@ function create(ctx: BaseAudioContext, output: AudioNode, strip?: string): Proce
       if (sound) shelf.keep(sound)
     }
     connect(script, e => {
-      if ('patch' in e) dsp.configure(e.patch)
-      else if ('held' in e) dsp.load(e.held)
-      else if ('cancel' in e) dsp.cancel(e.cancel)
+      if ('patch' in e) {
+        dsp.configure(e.patch)
+        if (e.held) dsp.load(e.held)
+      } else if ('cancel' in e) dsp.cancel(e.cancel)
       else dsp.pulse(e.time, e.step)
     })
   }
   let ready: Promise<void> | undefined
   if (!ctx.audioWorklet) fallback()
   else
-    ready = install(ctx).then(() => {
+    ready = Promise.all([install(ctx), prepareFourier()]).then(() => {
       if (closed) return
-      const live = new AudioWorkletNode(ctx, 'wf-frosthold', { outputChannelCount: [2] })
+      // Apply queued settings and cues in order before the first audio block.
+      const live = fourierNode(ctx, 'wf-frosthold', {
+        outputChannelCount: [2],
+        processorOptions: { initial: pending.splice(0) },
+      })
       live.port.onmessage = ({ data }: MessageEvent<Omit<Exposures, 'rate'>>) => shelf.keep(data)
       connect(live, event => live.port.postMessage(event))
     })
@@ -416,18 +482,21 @@ function create(ctx: BaseAudioContext, output: AudioNode, strip?: string): Proce
     input,
     ready,
     update(p) {
-      if (closed || (last && device.dials.every(d => d.key === 'spectrum' || p[d.key] === last?.[d.key])))
+      if (closed) return
+      // Undo can bring back other exposures without moving a dial.
+      const restored = keeps(p) && shelf.restored()
+      if (last && !restored && device.dials.every(d => d.key === 'spectrum' || p[d.key] === last?.[d.key]))
         return
       const first = !last
       last = { ...p }
-      send({ patch: last })
+      let held: readonly Float32Array[] | undefined
       if (!keeps(p)) shelf.drop()
-      else if (first) {
+      else if (first || restored) {
         const sound = shelf.read()
         // Another number asks for a new Capture.
-        if (sound?.take === p.take)
-          send({ held: sound!.parts.map(part => retune(part, sound!.rate, ctx.sampleRate)) })
+        if (sound?.take === p.take) held = sound!.parts.map(part => retune(part, sound!.rate, ctx.sampleRate))
       }
+      send({ patch: last, held })
     },
     pulse(_p, frame) {
       if (!closed) send({ time: frame.time, step: frame.step })

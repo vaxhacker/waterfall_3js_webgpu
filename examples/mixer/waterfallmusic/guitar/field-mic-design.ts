@@ -1,4 +1,5 @@
 // First-order tonal profiles. They do not claim to match particular commercial equipment.
+import { voicings } from '@waterfallmusic/sdk/guitar/voicing'
 import { defineDials } from '@waterfallmusic/sdk/constellation/dials'
 
 export const capsules = [
@@ -197,9 +198,20 @@ for (const n of stands)
     ]
   }
 
+export const studioResponse = [
+  0,
+  'Studio response',
+  0,
+  1,
+  1,
+  '',
+  'Aim a directional mic away for softer treble. Moving closer can boost bass. Loud peaks can add warmth.',
+] as const
+
 export const fieldMics = defineDials({
   audioFieldRigListen: [0, 'Listen to mic', 0, 8, 1, '', 'Hear one mic, or choose zero to hear the mix.'],
   ...channels,
+  audioFieldRigResponse: studioResponse,
 })
 export type FieldMix = typeof fieldMics.defaults
 
@@ -249,12 +261,15 @@ export function nudgeMic(s: FieldMix, n: Stand, dx: number, dy: number) {
 
 /** Geometry and capsule before mute, solo and the room mix. */
 export function standMic(s: FieldMix, n: Stand) {
-  const model = capsules[Math.round(s[micKey(n, 'Model')])]
+  const index = Math.round(s[micKey(n, 'Model')])
+  const model = capsules[index]
   if (!model || model.pattern === 'off') return null
   return {
+    voice: voicings[index]!,
     // Solo and mute must leave the calibration of an installed array alone.
     single: !stands.some(other => other !== n && Math.round(s[micKey(other, 'Model')])),
     model,
+    studio: s.audioFieldRigResponse >= 0.5,
     ...placement(s, n),
     level: s[micKey(n, 'Level')],
     aim: s[micKey(n, 'Aim')],

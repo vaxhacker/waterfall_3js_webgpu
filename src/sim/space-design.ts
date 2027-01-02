@@ -48,7 +48,10 @@ export function echoTime(ms: number, clock: number, tempo: number, machine = 0) 
   const beats = [0, .25, 1 / 3, .5, .75, 1][Math.round(clock)]
   // Give the two short chorus lines their own free-running time range.
   // The beat clock overrides that multiplier in every circuit.
-  if (beats) return beats * 60000 / Math.max(40, tempo)
+  const step = beats ? beats * 60000 / Math.max(40, tempo) : ms
+  // One sweep per eight clock steps, or eight free intervals.
+  if (machine === 7) return step * 8
+  if (beats) return step
   return machine === 5 ? ms / 2 : machine === 6 ? ms / 4 : ms
 }
 export const echo = extendDials(configuredDials<keyof typeof echoDials>(echoDials, [
@@ -56,7 +59,7 @@ export const echo = extendDials(configuredDials<keyof typeof echoDials>(echoDial
   'audioEchoDrive', 'audioEchoAge', 'audioEchoBass', 'audioEchoTreble', 'audioEchoCross',
   'audioEchoSpring', 'audioEchoDuck',
 ]), {
-  audioEchoMachine: machine('audioEchoMachine', 'Delay circuit', 'Select the recording, playback and modulation circuit for the echo bank. In Free, Dimension D uses half the dial time and CE-2 a quarter. The panel shows the actual time. Age sets chorus depth.'),
+  audioEchoMachine: machine('audioEchoMachine', 'Delay circuit', 'Select the recording, playback and modulation circuit for the echo bank. In Free, Dimension D uses half the dial time and CE-2 a quarter. The panel shows the actual time. Age sets chorus depth. The six-stage phaser sweeps every eight steps. Depth moves up to two octaves, Drift adds a second sweep and Spread offsets the right channel. Feedback tops out at 88% internally.'),
   audioEchoPitch: [0, 'H3000 detune', -50, 50, .1, 'ct', 'Shift opposite ears up and down in H3000. Zero turns off both pitch shifters.'],
   audioEchoFlutter: [0, 'Flutter', 0, 100, 1, '%', 'Add fast speed variations to the selected delay circuit. Age sets slow motion on tape and chorus depth on the two bucket-brigade models.'],
 })
@@ -135,6 +138,13 @@ export type SpaceFrame = typeof dubDefaults & {
    * notes then fold no false tones. The kernel reads it once, from its first frame. */
   extraOversampling?: boolean
 }
+// New modulation patches leave the strip mix and the input gate alone.
+const movement = (edits: Partial<SpaceFrame>) => ({
+  audioDubModel: 2, ...echo.defaults, ...echoReel.defaults, ...physicalHeads.defaults,
+  audioEchoMachine: 7, audioEchoMode: 0, audioEchoClock: 0, audioEchoTime: 250,
+  audioEchoAge: 60, audioEchoFeedback: 0, audioEchoCross: 50, audioEchoSpring: 0, audioEchoDuck: 0,
+  ...edits,
+})
 export const spacePresets = {
   Comb: Object.fromEntries(Object.entries(combPresets).map(([label, [audioCombVoice, audioCombPitch, audioCombRing, audioCombDamp, audioCombSpread]]) =>
     [label, { audioCombVoice, audioCombPitch, audioCombRing, audioCombDamp, audioCombSpread }])),
@@ -148,5 +158,12 @@ export const spacePresets = {
       [label, { audioDubModel: 2, ...echo.defaults, ...echoReel.defaults, ...physicalHeads.defaults, ...patch }])),
     'Blue stairwell': { audioDubModel: 0, audioDubSize: 33, audioDubDecay: 43, audioDubCenter: 1320, audioDubDrift: 9, audioDubRegen: 9, audioDubSwing: 14 },
     'Machine · Far beacon': { audioDubModel: 1, audioDubSize: 71, audioDubDecay: 66, audioDubCenter: 490, audioDubDrift: 28, audioDubRegen: 6, audioDubSwing: 46 },
+    'Phaser · Slow crossing': movement({ audioDubCenter: 467, audioEchoFlutter: 27 }),
+    'Phaser · Lockstep': movement({ audioDubCenter: 860, audioEchoClock: 1, audioEchoAge: 43,
+      audioEchoFeedback: 46, audioEchoCross: 0 }),
+    'Phaser · Low tide': movement({ audioDubCenter: 275, audioEchoTime: 690, audioEchoAge: 76,
+      audioEchoFeedback: 24, audioEchoFlutter: 42, audioEchoCross: 89 }),
+    'Ribbon pair': movement({ audioEchoMachine: 5, audioEchoTime: 31, audioEchoAge: 34, audioEchoDrive: 3,
+      audioEchoCross: 0 }),
   } as Record<string, Partial<SpaceFrame>>,
 }

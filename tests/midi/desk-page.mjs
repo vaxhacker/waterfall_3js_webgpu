@@ -14,6 +14,8 @@ const { outputFiles } = await build({
       export { catalogPreview } from '@waterfallmusic/sdk/catalog-stage'
       export { deviceBank } from '@waterfallmusic/sdk/devices/bank'
       export { deviceControls } from '@waterfallmusic/sdk/explorer-controls'
+      export { editLane, switchSlot } from '@waterfallmusic/sdk/devices/riffle-state'
+      export { selectPattern } from '@waterfallmusic/sdk/constellation/riffle-map'
       export { render } from 'lit'
       export * from '@waterfallmusic/sdk/programs'
       export { MusicProject } from '@waterfallmusic/sdk/project'
@@ -62,6 +64,7 @@ const missing = `{
   HTMLElement.prototype.hidePopover = function () { toggle(this, false) }
   HTMLCanvasElement.prototype.getContext = () => null
   Element.prototype.scrollIntoView = () => {}
+  Element.prototype.scrollTo = () => {}
   Element.prototype.getAnimations = () => []
 }`
 
@@ -71,7 +74,7 @@ function once(run) {
   return () => {
     const now = run
     run = undefined
-    now?.()
+    return now?.()
   }
 }
 
@@ -94,9 +97,14 @@ export function musicDesk(t, options = () => ({})) {
   window.eval(missing)
   const api = code.runInContext(dom.getInternalVMContext())
   const desk = api.mountWaterfallMusic(window.document.querySelector('main'), options(api))
-  t.after(once(() => {
-    // The page stops its timers even when the desk does not close.
-    try { desk.close() } finally { window.close() }
+  t.after(once(async () => {
+    // Closing an open desk disconnects cached Lit views. Let their pending
+    // renders release the nodes before jsdom destroys the document.
+    try {
+      desk.close()
+      await desk.shell.updateComplete
+      await new Promise(resolve => setImmediate(resolve))
+    } finally { window.close() }
   }))
   return { window, api, desk, errors }
 }

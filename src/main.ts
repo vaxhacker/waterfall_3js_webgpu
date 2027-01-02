@@ -2498,7 +2498,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
         report('ready', revealed)
         // Phones and tablets keep the opening's memory for the first picture.
         if (handheldScreen()) prepareBehindOpening()
-        const shown = launch?.reveal(!this.lab.pacer.software)
+        const shown = launch?.reveal(!this.lab.pacer.software && !this.lab.quickRendering)
         if (openingNotice) void Promise.resolve(shown).then(() => {
           // A newer warning takes precedence. The restore was already logged.
           if (this.isConnected && this.message === openingNotice) this.hint(openingNotice, null)

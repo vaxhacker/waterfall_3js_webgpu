@@ -14,6 +14,7 @@ import {
   snapshot,
   type Well,
 } from '@waterfallmusic/sdk/constellation/ripplewell'
+import { followPointer } from '@waterfallsim/sdk/input/pointer'
 
 const nodes = Array.from({ length: seeds }, (_, i) => i)
 const phrase = [
@@ -23,13 +24,11 @@ const phrase = [
 const accent = { a: '#ffbc51', b: '#5fe6d5' }
 
 function drawSeed(e: PointerEvent, well: Well, { patch, change }: Face) {
-  if (!e.isPrimary || e.button !== 0) return
   const scope = e.currentTarget as SVGSVGElement
   const rect = scope.getBoundingClientRect()
   const levels = nodes.map(i => patch[well + i] ?? 0)
   let last = -1
   const paint = (p: PointerEvent) => {
-    if (p.pointerId !== e.pointerId) return
     const x = ((p.clientX - rect.left) * 256) / rect.width
     const index = Math.max(0, Math.min(seeds - 1, Math.round(((x - 8) * seeds) / 240)))
     const value = Math.min(
@@ -47,13 +46,7 @@ function drawSeed(e: PointerEvent, well: Well, { patch, change }: Face) {
     change(sketch(well, levels))
     last = index
   }
-  scope.setPointerCapture(e.pointerId)
-  scope.onpointermove = paint
-  scope.onlostpointercapture = () => {
-    scope.onpointermove = null
-    scope.onlostpointercapture = null
-  }
-  paint(e)
+  if (followPointer(e, paint)) paint(e)
 }
 
 function surface(state: Face, well: Well, phase: number) {

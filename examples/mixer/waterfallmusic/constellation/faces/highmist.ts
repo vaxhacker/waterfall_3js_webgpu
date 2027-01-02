@@ -3,6 +3,7 @@ import { html, svg } from 'lit'
 import { rangeInput } from '@waterfallsim/sdk/controls'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 import { bands, peakDefault, response, spectra } from '@waterfallmusic/sdk/constellation/highmist'
+import { holdPointer } from '@waterfallsim/sdk/input/pointer'
 
 const colors = ['#7bf1de', '#ffe194', '#ffa8ce']
 const ink = '#1a1027'
@@ -139,16 +140,14 @@ function handle({ patch: p, change }: Face, band: Band, color: string) {
   const x = xAt(frequency),
     y = yAt(gain)
   function press(e: PointerEvent) {
-    if (e.button !== 0 || !e.isPrimary) return
+    if (!holdPointer(e, { focus: true })) return
     const el = e.currentTarget as HTMLElement
-    el.focus({ preventScroll: true })
-    el.setPointerCapture(e.pointerId)
     // The element survives Lit updates during a sweep. Keep the initial grip local to it.
     el.dataset.grip = [e.clientX, e.clientY, x, gain, resonance].join(',')
   }
   function move(e: PointerEvent) {
     const el = e.currentTarget as HTMLElement
-    if (!el.hasPointerCapture(e.pointerId) || !el.dataset.grip) return
+    if (!holdPointer(e) || !el.dataset.grip) return
     const box = el.parentElement!.getBoundingClientRect()
     if (!box.width || !box.height) return
     const [ox, oy, start, level, quality] = el.dataset.grip.split(',').map(Number)

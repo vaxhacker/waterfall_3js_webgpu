@@ -1,4 +1,6 @@
+import quickSurface from './quick-surface.wgsl'
 import type { LandPart } from '@waterfallsim/studio/scene/land-parts'
+import { quickModule } from '@waterfallsim/studio/graphics/first-device'
 import { compactShader } from '@waterfallsim/studio/graphics/shader-text'
 
 interface Declaration {
@@ -62,6 +64,10 @@ export type Part =
   | 'lighting'
   | 'water'
   | 'spray'
+  | 'surfaceDetail'
+  | 'postExtras'
+  | 'stormClouds'
+  | 'precipitation'
 
 /** Keep the definition in the original position, including when another
  * declaration still calls it from outside the guarded blocks. */
@@ -83,6 +89,43 @@ interface Feature {
 }
 
 const parts: Record<Part, Feature> = {
+  surfaceDetail: { gates: [] },
+  stormClouds: { gates: ['g.stormSky.x>0.'] },
+  // Only leaves use this variant. Keep the original vertex motion,
+  // material and grade. Storms use the combined weather pipeline.
+  precipitation: {
+    gates: ['mode>=4.5', 'mode<3.5', 'abs(mode-4.)<0.5'],
+    replace: replacements(
+      '@vertex fn weatherVS(@builtin(vertex_index) id:u32,@builtin(instance_index) i:u32)->Particle{return driftingLeaf(id,i);}',
+    ),
+  },
+  // Keep the photographic finish, removing disabled branches before the
+  // driver sees them. See needsPostExtras for the matching frame conditions.
+  postExtras: {
+    replace: replacements('fn pressDraw(sourceColor:vec3f,point:vec2f,uv:vec2f)->vec3f{return sourceColor;}'),
+    gates: [
+      'g.prismSource.w>0.',
+      'g.flare.x+g.lensLight.x>0.',
+      'g.style.x==CONSOLE',
+      'g.style.x==7.',
+      'g.style.x==N64||g.style.x==GUILD',
+      'g.style.x==N64',
+      'g.style.x==1.',
+      'g.style.x==2.',
+      'g.style.x==FANTASY',
+      'g.style.x==GUILD',
+      'g.style.x==CONSOLE||g.style.x==N64',
+      'g.style.x==8.',
+      'g.demo.x>0.',
+      'g.demo.x==3.',
+      'g.julia.x>0.',
+      'fractalLevel>0.',
+      'damageLevel>0.',
+      'g.dive.x>0.',
+      'g.post.y>0.',
+      'g.soap.y+g.plasma.y+g.desktop.x+g.saver.y>0.',
+    ],
+  },
   stain: { gates: ['stained()', 'stainedPool()'], replace: replacements('const stainedWater=false;') },
   lake: { gates: ['atLake()'], replace: replacements('fn atLake()->bool{return false;}') },
   gorge: { gates: ['inGorge()'], replace: replacements('fn inGorge()->bool{return false;}') },
@@ -154,6 +197,8 @@ function guardedBy(condition: string, gates: readonly string[]): boolean {
 /** A constant branch can still affect driver rounding and compilation time.
  * Remove it before resolving the functions called by this declaration. */
 function without(part: Part, item: Declaration) {
+  if (part === 'postExtras' && item.name !== 'finish' && item.name !== 'pressDraw') return item
+  if (part === 'precipitation' && item.name !== 'weatherVS' && item.name !== 'weatherFS') return item
   const { gates, replace } = parts[part]
   const substitute = item.name && replace?.get(item.name)
   if (substitute) return substitute
@@ -192,13 +237,19 @@ export function omitFeature(file: string, part: Part) {
 /** The same shaders with a part that they were made without. */
 export const withPart = (module: GPUShaderModule, ...parts: Part[]) => twins.get(module)?.(...parts) ?? module
 
+function shaderIndex(files: readonly string[]) {
+  const all = files.flatMap(declarations)
+  return { all, named: new Map(all.map(item => [item.name, item])) }
+}
+
 /** One family of shaders that share their files. The browser reads a whole
  * module again for every pipeline, so each pipeline gets a module with only
  * the declarations its entry points can reach, in their original order. */
 export class ShaderSource {
   private readonly modules = new Map<string, GPUShaderModule>()
   private readonly files: readonly string[]
-  private index?: { all: Declaration[]; named: Map<string | undefined, Declaration> }
+  private index?: ReturnType<typeof shaderIndex>
+  private quickIndex?: ReturnType<typeof shaderIndex>
   constructor(
     private readonly device: GPUDevice,
     private readonly label: string,
@@ -215,7 +266,11 @@ export class ShaderSource {
     let module = this.modules.get(key)
     if (!module) {
       const text = this.reach(entries, left)
-      module = this.device.createShaderModule({ label: this.label, code: text })
+      const quick = left.includes('surfaceDetail')
+      const label = quick ? `Quick ${this.label}` : this.label
+      module =
+        (quick ? quickModule(this.device, text) : undefined) ??
+        this.device.createShaderModule({ label, code: text })
       this.modules.set(key, module)
       if (left.length)
         twins.set(module, (...parts) =>
@@ -230,11 +285,12 @@ export class ShaderSource {
   private reach(entries: string[], left: readonly Part[]) {
     // Index a family only on its first use. Later files can replace earlier
     // definitions. Strip disabled parts only as we reach each declaration.
-    if (!this.index) {
-      const all = this.files.flatMap(declarations)
-      this.index = { all, named: new Map(all.map(item => [item.name, item])) }
-    }
-    const { all, named } = this.index
+    // Only the quick descriptors see the replacement fragments and their
+    // private helpers. A detailed variant uses the original family index.
+    const quick = left.includes('surfaceDetail')
+    const key = quick ? 'quickIndex' : 'index'
+    this[key] ??= shaderIndex(quick ? [...this.files, quickSurface] : this.files)
+    const { all, named } = this[key]
     const kept = new Map<Declaration, string>()
     const keep = (item: Declaration | undefined) => {
       if (!item || kept.has(item)) return

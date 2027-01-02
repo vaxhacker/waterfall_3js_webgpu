@@ -199,10 +199,6 @@ export const deviceStories: Readonly<Record<string, string>> = {
     'Bedrock is sold by the ton and delivered as a beat. Pick a pad, tap the steps, and something square and heavy falls where you pointed. The cams nudge other settings as they turn, and the silo swallows the last of the drums and gives them back crushed. Please lift with the knees.',
   'constellation:stackshack':
     'I ordered the snare, four layers high, with the filter on the side. They build every drum that way at the Shack, and one strike goes through the whole stack. Reverse a layer, delay another, pitch the bottom one down. If you only want to change the pickle, the matrix lets you.',
-  'constellation:rainradarbox':
-    'The small model, for people who liked the forecast but not the paperwork. Four drums scan a painted waterfall and strike wherever the bright water is. It brings its own kit and needs no notes from you. Ours hangs in the boiler room, where it has predicted every single leak, in time.',
-  'constellation:junglegymbox':
-    'Folds flat. Contains one backbeat, already bolted down, and a quantity of loose drumming that climbs about between the bolts. Turn up Density for more of it and Fill for the leap at the end. It plays by itself from the moment it is switched on. We found this out in the car.',
   'studio:drums':
     'Returned by a customer in Dunmarsh, who writes that the beat was excellent but would not leave with the guests. We have improved the leaflet. You choose where each hit falls, what it is made of and how heavily it lands. Hold a note to let the pattern in. Release the note and it takes its coat.',
   'studio:infinity':
@@ -226,10 +222,6 @@ export const deviceStories: Readonly<Record<string, string>> = {
     'The sound goes down. It has been going down since it was installed, through the same few floors, and has not yet reached the lobby. Two voices take turns, one fading in while the other fades out. Run it upwards before a big moment. Set it to zero and both hold their breath.',
   'constellation:glasslake':
     'You ring the lake and the lake picks up, as a row of pure tones under the ice. Draw how high each one is, then how strong, and together they become a bell, a reed bed or a cold halo. My call lasted most of a winter. I had only meant to ask about the skating.',
-  'constellation:eightings':
-    'Eight springs, eight brass handles, and a brochure that promises nothing. Pull a handle and one pure tone joins the others, higher or lower, left or right, as you tune it. Together they make an organ with damp feet. I took the waters for a week and came home in C.',
-  'constellation:foldwater':
-    'Pull it sideways and it bends. Pull it upwards and it folds, and a plain bass note turns thick, glossy and a little dangerous to dental work. Four strands, sold together. Hold the root for a drone, or punch out pulses. The machine at Foldwater has been turning since before they put the window in.',
   'constellation:beaconrock':
     'The rock has no keeper now, but something there still sends. Long, short, short. Give it a word in telegraph code, or a rule to follow, and two small voices tap the rhythm out to sea. At fifty per cent density you hear the pattern as written. We replied once. It corrected our spacing.',
   'constellation:facets':
@@ -242,8 +234,6 @@ export const deviceStories: Readonly<Record<string, string>> = {
     'Three streams start within a metre of one another and end in different seas. I have stood astride them. As oscillators they push, lock and ring against each other through eight steps, then go off to left and right as echoes. The result can be glass or flood. The signpost has given up.',
   'constellation:fogparlor':
     'Guests are asked to leave the window open so that the fog can sit down. It is mostly filtered noise, with something half remembered in the middle, and a second fog behind it, shifted in pitch. Countess Minna does the room at dusk. Put it under a quiet song and people will ask what has changed.',
-  'constellation:darwin':
-    'Tank 3, observations. Day one, eight small sounds, all hungry. I pinned the two I liked, and by evening there were eight more, each with somebody’s tone and somebody else’s rhythm. Keep the pitch order of a favourite and breed the rest around it. Day nine, one of them is a hit.',
   'studio:synth':
     'It fits in a coat pocket and sounds like a much larger person losing an argument. Pick a pattern, choose the wave, and turn the filter while it runs, because that is the entire point of it. Hold a note to let it out. The ferry desk has three more in lost property.',
   'studio:drone':
@@ -276,8 +266,6 @@ export const deviceStories: Readonly<Record<string, string>> = {
     'The survey boat carries three sounding lines, and all of them keep running whether we are listening or not. Open a gate and you hear how far that loop has got. Wash the steps you want processed. Store one page, try another, and come back. Depth today: sixteen steps, sandy.',
   'chain:onewave':
     'My inheritance was a single wave, about as long as a blink. You may play it once, loop a piece of it, or keep the first instant, the tine, the breath, and let a moving wavetable carry the rest. So far it has been a bell, a reed and a very patient organ. My brothers got the boat.',
-  sampler:
-    'Sixteen drawers, hand-cut, felt-lined, each with one sound asleep in it. The keys open them. Or take out a single drawer and lay it across the whole keyboard, low at one end and high at the other. My thumb is in drawer six, after a busy afternoon. It came up rather well.',
   'constellation:glaciermill':
     'A correction. Last season’s catalogue called this a flour mill. It grinds ice. Put the hopper where you like and a stream of fine, pitched grains comes out, for up to eight keys at once. Or press Grab and it will grind the last few seconds of the falls. Until it has enough to work with it plays snow. We regret the pancakes.',
   'constellation:confluence':
@@ -295,7 +283,7 @@ export const deviceStories: Readonly<Record<string, string>> = {
   'constellation:looptavern':
     'At the Tavern they wipe the tables and never the tape. One loop goes round, worn in the good places, with a second head repeating what the first has just said. Slow it down and the pitch sinks with the tempo. It will also record the falls, if they are in. The best stool faces the reel.',
   'constellation:notemotelbox':
-    'You need not bring anything. A steady pulse pulls in off the road, and four signs change it as it passes: its pitch, its length, its weight, and whether it is heard at all. Each sign repeats at its own distance, so it is a good while before two laps read alike. Eight sounds in the minibar.',
+    'Bring a few notes to the front desk. Each one checks in with four clerks. The first moves it up or down, the second decides how long it stays, the third assigns an accent, and the fourth occasionally cancels the reservation. Set a different cycle length for each clerk to hear the same notes change over time.',
   'constellation:chopmarina':
     'Four loops are moored side by side and chopped fresh each morning. One list chooses the boat, another chooses the plank, and because the lists differ in length the marina looks new every time round. Stretch makes a short slice fill its slot. Served with the rigging still ringing.',
   'studio:grains':

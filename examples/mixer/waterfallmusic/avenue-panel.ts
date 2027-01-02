@@ -1,6 +1,5 @@
 import { css, html, LitElement } from 'lit'
-import { amplitudeDb } from '@waterfallsim/sdk/audio/decibels'
-import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
+import { toggleButton } from '@waterfallsim/sdk/controls'
 import {
   avenueDefaults,
   avenueDials,
@@ -12,8 +11,7 @@ import {
   type Stage,
 } from '@waterfallsim/studio/scene/avenue'
 import { AvenueStudio } from '@waterfallsim/studio/ui/avenue'
-import { avenueKnob } from '@waterfallsim/studio/ui/avenue-panel'
-import { peakDb } from '@waterfallsim/studio/ui/visible-meter'
+import { avenueBend, avenueFaders, avenueKnob } from '@waterfallsim/studio/ui/avenue-panel'
 import { waterfallMark } from '@waterfallsim/studio/ui/waterfall-mark'
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import '@waterfallmusic/sdk/dropdown'
@@ -26,7 +24,8 @@ const orderNames = orders.map(order => order.map(i => stages[i]).join(' · '))
 export class MusicAvenue extends LitElement {
   static override properties = {
     device: { attribute: false },
-    levels: { attribute: false },
+    // The worklet reader refreshes the same Float32Array in place.
+    levels: { attribute: false, hasChanged: () => true },
   }
   static override styles = [
     AvenueStudio.styles,
@@ -34,11 +33,11 @@ export class MusicAvenue extends LitElement {
     /* A width of its own puts it on the next line of a phone, where it can be read. */
     .tools music-dropdown { flex: 2 1 200px }
     music-dropdown {
-      background: #243642; border: 1px solid #607583; border-radius: 3px; padding: 5px 8px;
+      background: #262328; border: 1px solid #656067; border-radius: 3px; padding: 5px 8px;
       box-shadow: inset 0 1px #fff1, 0 1px 2px #0007; max-width: 100%; min-width: 0; --drop-focus: var(--gold);
       color: inherit; font: inherit; cursor: pointer
     }
-    music-dropdown:hover { background: #d3eef0; color: #142833 }
+    music-dropdown:hover { background: #ffafd0; color: #18131b }
     .tools music-dropdown { min-height: 28px }
     .module header, .keyrow { flex-wrap: wrap; gap: 3px }
     .module header { justify-content: space-around }
@@ -52,7 +51,6 @@ export class MusicAvenue extends LitElement {
     .tone-bank, .filter-bank { grid-template-columns: minmax(0,1fr) }
     .bank .keyrow, .bank .gr { grid-column: 1 / -1 }
     .tools .auditions { background: #ffe1a6; color: #27221d; white-space: normal; max-width: 100% }
-    .peak .over { color: #ffb492; font-weight: bold }
     .gr { font: 600 11px monospace; color: var(--aqua) }
     @container (width < 500px) {
       .filter-bank { grid-template-columns: repeat(2,minmax(0,1fr)) }
@@ -78,10 +76,28 @@ export class MusicAvenue extends LitElement {
     settings.write(avenueEdit(patch, key, next, !!patch[group + 'Link']))
     this.requestUpdate()
   }
+  /** Open the bank that draws this side. Link, mode and the detector
+   * settings themselves stay exactly as authored. */
+  openControl(key: string) {
+    if (key === 'style') this.detector = false
+    if (/^[LR][a-z]/.test(key) && !key.startsWith('Limiter')) {
+      const field = key.slice(1)
+      const stage = /^(trim|tape|pole)$/.test(field)
+        ? 'Input'
+        : /^(lowPass|highPass|presence|lift)$/.test(field)
+          ? 'Filter'
+          : /\d$/.test(field)
+            ? 'Tone'
+            : 'Limiter'
+      this.right[key.startsWith('R') ? 'add' : 'delete'](stage)
+      if (stage === 'Limiter') this.detector = /^(sc|listen|hp|lp|bell|boost)/.test(field)
+    }
+    this.requestUpdate()
+  }
   private button(key: string, text: string, group = '') {
     const pressed = !!this.patch[key]
     const side = /^[LR][a-z]/.test(key) && !key.startsWith('Limiter') ? key[0] + ' ' : ''
-    return toggleButton({ text, label: side + avenueDials[key]!.label, pressed }, () =>
+    return toggleButton({ text, setting: key, label: side + avenueDials[key]!.label, pressed }, () =>
       this.change(key, 'toggle', group),
     )
   }
@@ -126,8 +142,8 @@ export class MusicAvenue extends LitElement {
       <output class="gr">GR ${reduction === undefined ? '—' : reduction.toFixed(1) + ' dB'}</output>`
     }
     return html`<section class="module ${stage}" aria-label=${stage + ' module'}>
-      <header><strong>${stage}</strong>${this.button(stage + 'On', '⏻')}</header>
-      <div class="keyrow">${choiceMenu(html, { label: stage + ' mode', choices: ['Stereo', 'Dual', 'M/S'] }, mode, i => this.change(stage + 'Mode', i))}</div>
+      <header><strong>${stage}</strong>${this.button(stage + 'On', p[stage + 'On'] ? 'ON' : 'OFF')}</header>
+      <div class="keyrow">${choiceMenu(html, { label: stage + ' mode', setting: stage + 'Mode', choices: ['Stereo', 'Dual', 'M/S'] }, mode, i => this.change(stage + 'Mode', i))}</div>
       <div class="keyrow">${(mode === 2 ? ['Mid', 'Side'] : ['L', 'R']).map((text, i) =>
         toggleButton(
           {
@@ -176,35 +192,19 @@ export class MusicAvenue extends LitElement {
     return html`<section class="module Output" aria-label="Output module">
       <div class="brand"><i class="screw"></i><div>${waterfallMark}<strong>Avenue</strong></div><i class="screw"></i></div>
       ${avenueKnob(p, this.change, 'spread', '', 'Spreader', 'red')}
-      <div class="monitors">${monitors.map((text, i) => toggleButton({ text, pressed: p.monitor === i }, () => this.change('monitor', i)))}</div>
+      <div class="monitors" data-control="monitor">${monitors.map((text, i) => toggleButton({ text, pressed: p.monitor === i }, () => this.change('monitor', i)))}</div>
       ${this.button('outLink', 'Link faders')}
-      <div class="faders">${['L', 'R'].map(side => {
-        const key = side + 'fader'
-        return html`<label>${side}${rangeInput({
-          ...avenueDials[key]!,
-          label: side + ' output',
-          tip: 'Output level in dB',
-          value: p[key]!,
-          change: value => this.change(key, value, 'out'),
-        })}<output>${p[key]!.toFixed(1)}</output></label>`
-      })}
-        <div class="ruler">${[12, 6, 0, -6, -12, -18, -24].map(x => html`<span>${x}</span>`)}</div>
-        ${[10, 11].map(i => {
-          const v = this.levels?.[i]
-          const db = peakDb(v)
-          const over = v !== undefined && Number.isFinite(v) && v > 1
-          return html`<div class="peak"><b>${i === 10 ? 'L' : 'R'}</b><i style=${'--peak:' + ((60 + db) / 66) * 100 + '%'}></i><span class=${over ? 'over' : ''}>${over ? '+' + amplitudeDb(v).toFixed(1) : v ? db.toFixed(1) : '—'}</span></div>`
-        })}
-      </div>
+      ${avenueFaders(p, this.change, this.levels)}
     </section>`
   }
   protected override render() {
     const p = this.patch
     return html`<article>
+      ${avenueBend(p, this.change, this.levels, () => this.change('turbo', 'toggle'))}
       <div class="tools">
         ${this.button('quality', p.quality ? 'Full' : 'Live')}${this.button('mono', p.mono ? 'Mono' : 'Stereo')}
         ${this.button('rounded', 'Rounded Tone')}
-        ${choiceMenu(html, { label: 'Module order', choices: orderNames }, p.order!, i => this.change('order', i))}
+        ${choiceMenu(html, { label: 'Module order', setting: 'order', choices: orderNames }, p.order!, i => this.change('order', i))}
         ${this.auditions()}
       </div>
       <main>${[0, ...orders[p.order!]!].map(i => this.module(stages[i]!))}${this.output()}</main>

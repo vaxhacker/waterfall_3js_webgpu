@@ -3,7 +3,7 @@ import { controlFor, padLevels } from '@waterfallsim/sdk/input/gamepads'
 export { padLevels } from '@waterfallsim/sdk/input/gamepads'
 import { ExplorerKeys } from '@waterfallsim/studio/controls/explorer-keys'
 import { AppBindings, type FocusedApp } from '@waterfallsim/studio/controls/app-bindings'
-import { Router, route, shapes, hostKeys, type Command, type ControllerTargets, type HostKey, type Routes, type Route, type Target } from '@waterfallsim/studio/controls/bindings'
+import { Router, route, shapes, isNote, hostKeys, type Command, type ControllerTargets, type HostKey, type NoteTarget, type Routes, type Route, type Target } from '@waterfallsim/studio/controls/bindings'
 import { ControllerPorts } from '@waterfallsim/studio/controls/controllers/ports'
 import type { Factory } from '@waterfallsim/studio/controls/controllers/presets'
 import { PadBook, readProgram, copyProgram, tuneLevels, type Program } from '@waterfallsim/studio/controls/controllers/profiles'
@@ -72,14 +72,25 @@ export interface InputOwner {
  * routes are validated against the same catalog, including offline ports. */
 export interface ControllerHost extends ControllerTargets {
   namespace: string
+  /** Discard these former commands only when reading a saved profile. */
+  retiredCommands?: readonly HostKey[]
+  /** Enable the Explorer shortcut editor in a standalone desktop with Explorer. */
+  explorerShortcuts?: boolean
   /** Set false for hosts that accept gamepad input and sound cues without driving motors. */
   haptics?: boolean
   defaults: Routes
   presets: readonly Factory[]
   motionHint?: string
   motion?(input: SenseInput, sense: SenseOptions, offsets: Map<HostKey, number>): void
+  /** Live instrument expression also needs neutral frames on release. */
+  expression?(input: SenseInput | undefined, sense: SenseOptions, port?: number): void
   feedback?(sense: SenseOptions): FeedbackFrame
-  invoke(id: HostKey): void
+  /** A note returns the release of that specific voice, even in unison. */
+  playNote?(target: NoteTarget, velocity: number, port?: number): () => void
+  /** Commands with a separate latch on each pad, like octave switches. */
+  perPad?(target: Target): boolean
+  stopNotes?(): void
+  invoke(id: HostKey, port?: number): void
   read(id: HostKey): number
   apply(changes: ReadonlyMap<HostKey, number>, offsets: ReadonlyMap<HostKey, number>): void
 }
@@ -87,6 +98,8 @@ export interface ControllerHost extends ControllerTargets {
 function checkHost(host: ControllerHost) {
   if (!/^[a-z][a-z0-9-]{0,62}$/.test(host.namespace) || host.namespace === 'waterfallsim')
     throw Error('Choose a unique controller namespace')
+  if (host.notes && (!host.playNote || Object.keys(host.notes).some(id => !/^note:(?:0|[1-9]\d?|1[01]\d|12[0-7])$/.test(id))))
+    throw Error('Note destinations need a player and a pitch from 0 to 127')
   const keys = [...Object.keys(host.commands), ...Object.keys(host.dials)]
   if (!keys.length || new Set(keys).size !== keys.length || keys.some(key => !/^@[a-z][a-z0-9.-]*$/i.test(key)))
     throw Error('Controller IDs must be unique and start with @')
@@ -98,6 +111,9 @@ function checkHost(host: ControllerHost) {
   for (const preset of host.presets) readProgram(preset, host)
 }
 
+const padPort = (source: string) => padSource(source) && source.includes('|')
+  ? Number(source.slice(source.lastIndexOf('|') + 1)) : undefined
+
 export class Devices extends Router {
   readonly host: ControllerHost | undefined
   private get storage() { return this.host ? this.host.namespace + '.bindings.v1' : storageKey }
@@ -105,7 +121,8 @@ export class Devices extends Router {
   constructor(handler: ControllerHost | ((action: Command) => void)) {
     const host = typeof handler === 'function' ? undefined : handler
     super(typeof handler === 'function' ? handler : () => { throw Error('Unexpected scene command') },
-      id => host?.invoke(id))
+      (id, source) => host?.invoke(id, padPort(source)),
+      host?.playNote && ((target, velocity, source) => host.playNote!(target, velocity, padPort(source))))
     this.host = host
     this.ports = new ControllerPorts(host?.haptics)
     this.triggers = new DualSenseTriggers(host?.haptics)
@@ -130,6 +147,7 @@ export class Devices extends Router {
     if (!host) throw Error('This controller has no external host')
     return structuredClone({
       namespace: host.namespace, commands: host.commands, dials: host.dials,
+      ...(host.notes && { notes: host.notes }),
       bindingSchema: { actions: bindingFields, batchLimit, modes: ['Hold', 'Adjust', 'Absolute'], shapes,
         command: '@id', increase: '+@id', decrease: '-@id', attackMs: [0, 4000], releaseMs: [0, 4000],
         thresholdPercent: [1, 100], amountPercent: [0, 100], deadZonePercent: [5, 50] },
@@ -156,7 +174,7 @@ export class Devices extends Router {
   private held = false
 
   get controllerBusy() {
-    return this.held || this.take.recording || this.take.playing || this.triggers.connected || this.ports.active
+    return this.ports.connected.size > 0 || this.held || this.take.recording || this.take.playing || this.triggers.connected || this.ports.active
   }
   /** Feed a frame after polling, including while playback is paused. */
   advanceHost(dt: number) {
@@ -166,6 +184,8 @@ export class Devices extends Router {
     const blocked = this.testing || !!this.learn
     const { sense, tune } = this.hidProgram
     const input = this.triggers.input
+    if (host.expression)
+      host.expression(blocked ? undefined : input, sense, input ? this.ports.motionPort : undefined)
     if (!blocked) {
       if (input && host.motion) host.motion(input, sense, offsets)
       this.hostTake.perform(offsets, new Map(), dt)
@@ -244,20 +264,43 @@ export class Devices extends Router {
       { ...this.book.base, zone:this.deadZone, routes:this.routes, sense:this.sense }
   }
   get hidProgram() { return this.program(this.ports.hidPort) }
+  // Keep shared faders and shortcuts aggregated, but a shared note layout
+  // must behave like a separate copy on each connected controller.
+  private readonly sharedVoices = new Map<string, readonly Route[]>()
   inputId(id: string, port?: number) {
-    return port !== undefined && this.book.slots.has(port) && padSource(id) ? `${id}|${port}` : id
+    if (port === undefined || !padSource(id)) return id
+    if (this.book.slots.has(port) || this.host?.notes &&
+        this.routes[id]?.some(({ target }) => isNote(target) || this.host!.perPad?.(target)))
+      return `${id}|${port}`
+    return id
+  }
+  /** The shared editor follows the strongest player using this layout. */
+  displayId(id: string, port?: number) {
+    if (port !== undefined || !this.host?.notes || !padSource(id)) return this.inputId(id, port)
+    let best = id
+    for (const i of this.seen.keys()) if (!this.book.slots.has(i)) {
+      const source = this.inputId(id, i)
+      if (this.level(source) > this.level(best)) best = source
+    }
+    return best
   }
   override links(source: string) {
     const end = source.lastIndexOf('|')
     if (end < 0 || !padSource(source)) return super.links(source)
-    return this.book.slots.get(Number(source.slice(end + 1)))?.routes[source.slice(0, end)]
+    const key = source.slice(0, end)
+    const slot = this.book.slots.get(Number(source.slice(end + 1)))
+    if (slot) return slot.routes[key]
+    const links = this.routes[key]
+    if (!this.host?.notes || !links) return
+    if (!this.sharedVoices.has(source)) this.sharedVoices.set(source, links.map(link => ({ ...link })))
+    return this.sharedVoices.get(source)
   }
   padSnapshot(port: number) {
     const levels = new Map(this.padReadings(port))
     const snapshot = this.snapshot()
     for (const [id, value] of snapshot) {
       const key = plainInput(id)
-      if (padSource(key) && this.inputId(key, port) === id && (this.book.slots.has(port) || this.testing))
+      if (padSource(key) && this.inputId(key, port) === id && (this.book.slots.has(port) || this.host?.notes || this.testing))
         levels.set(key, Math.max(levels.get(key) ?? 0, value))
     }
     return levels
@@ -274,6 +317,7 @@ export class Devices extends Router {
       this.triggered.delete(source)
       this.disconnect(source)
       this.padSources.delete(source)
+      this.sharedVoices.delete(source)
     }
     this.ports.connected.get(port)?.stop()
   }
@@ -365,9 +409,29 @@ export class Devices extends Router {
     this.baseline = stored
     try {
       const { routes, deadZone, enabled, explorer, apps, pitchLayout, sense, controllers, midi } = JSON.parse(raw)
-      const book = PadBook.read(controllers, this.host)
-      const valid = readRoutes(routes, legacy, this.host)
+      // Check the old layout in full, including individual ports and saved presets.
+      // Removed commands never enter the live catalog or become available to Bind.
+      const host = this.host
+      const retired = new Set<string>(host?.retiredCommands?.filter(id => !Object.hasOwn(host.commands, id)))
+      const targets = host && retired.size ? {
+        // Keep live note destinations while validating old shortcuts.
+        ...host,
+        commands: { ...host.commands, ...Object.fromEntries([...retired].map(id => [id, ''])) },
+      } : host
+      const book = PadBook.read(controllers, targets)
+      const valid = readRoutes(routes, legacy, targets)
       if (!valid) throw Error('Invalid bindings')
+      if (retired.size) {
+        const prune = (layout: Routes) => {
+          for (const [id, links] of Object.entries(layout)) {
+            const kept = links.filter(link => !retired.has(link.target))
+            if (kept.length) layout[id] = kept
+            else delete layout[id]
+          }
+        }
+        prune(valid)
+        for (const program of [...book.slots.values(), ...book.saved.values()]) prune(program.routes)
+      }
       // Before pitch was available, the factory D-pad used only left/right.
       // Preserve a customized pad and any later explicit unbinds.
       if (!this.host && !pitchLayout && !valid['pad:b12'] && !valid['pad:b13'] &&
@@ -468,6 +532,7 @@ export class Devices extends Router {
     this.midi.clear()
     super.clear()
     if (this.host) {
+      this.host.stopNotes?.()
       this.hostTake.stop()
       if (this.held) this.host.apply(new Map(), new Map())
       this.held = false
@@ -477,6 +542,7 @@ export class Devices extends Router {
     this.down.clear()
     this.seen.clear()
     this.padSources.clear()
+    this.sharedVoices.clear()
     this.triggered.clear()
     this.focused = undefined
     this.physical.clear()
@@ -634,7 +700,12 @@ export class Devices extends Router {
     if (this.learn) {
       let strongest = ''
       for (const [id, level] of next) if (level >= .6 && level > (next.get(strongest) ?? 0)) strongest = id
-      if (strongest) this.learn(strongest)
+      if (strongest) {
+        // Shared voices carry a player's index for playback only. Learning
+        // on the shared layout should still edit that layout.
+        const port = padPort(strongest)
+        this.learn(port !== undefined && !this.book.slots.has(port) ? plainInput(strongest) : strongest)
+      }
       return
     }
     for (const [id, level] of next) {

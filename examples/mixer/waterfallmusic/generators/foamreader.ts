@@ -1,5 +1,6 @@
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
+import { dragPoint } from '@waterfallsim/sdk/input/pointer'
 
 const lanes = ['A', 'B', 'C', 'D']
 const colors = ['#ffdf69', '#78eeff', '#ffa17d', '#f4abff']
@@ -623,14 +624,9 @@ function scope(state: Face, scans: Pulse[][]) {
       [lane + 'span']: clamp(Math.round(span), 8, 100),
     })
   const steer = (event: PointerEvent) => {
-    const radar = event.currentTarget as SVGSVGElement
-    const matrix = radar.getScreenCTM()
-    if (!matrix || !event.isPrimary) return
-    if (event.type === 'pointerdown') {
-      if (event.button !== 0) return
-      radar.setPointerCapture(event.pointerId)
-    } else if (!radar.hasPointerCapture(event.pointerId)) return
-    const cursor = new DOMPoint(event.clientX, event.clientY).matrixTransform(matrix.inverse())
+    if (!event.isPrimary) return
+    const cursor = dragPoint(event, { drawing: event.currentTarget as SVGSVGElement })
+    if (!cursor) return
     const u = cursor.x / glass
     const v = cursor.y / glass
     if (!arm && !event.shiftKey) return move(u, v)

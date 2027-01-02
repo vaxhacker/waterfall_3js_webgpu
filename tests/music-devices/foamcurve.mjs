@@ -1,3 +1,4 @@
+import "./core-sdk.mjs";
 import { drawnKeys } from "../music-key.mjs";
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
@@ -157,6 +158,7 @@ const edit = (p = {}) => {
 		draw: () => {
 			draw({
 				type: "pointerdown",
+				button: 0,
 				pointerId: 1,
 				currentTarget: {
 					setPointerCapture() {},

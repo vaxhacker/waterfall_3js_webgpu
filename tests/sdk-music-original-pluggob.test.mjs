@@ -25,10 +25,6 @@ const versions = {
     { freeRate: 1, advanceMs: 125, output: 0.4 },
   ],
   windover: [{ quantize: 0 }, { quantize: 1 }],
-  eightings: [
-    { touch: 0, poly: 0, curve: 0 },
-    { touch: 1, poly: 1, curve: 0.1 },
-  ],
   mouthriver: [
     { length: 0, slide: 0 },
     { length: 100, slide: 100 },
@@ -512,104 +508,6 @@ test('Gurgle Choir sweeps into a stationary vowel loop in both directions', () =
   const reverse = nodes.findLast(n => n.kind === 'sample')
   near(reverse.offset, 0.26 - 1 / 24000)
   near(m.advance(0.46, 0, 0.1, 0.5, true, 0.15), 0.46)
-  unit.close()
-})
-
-test('Eight Springs strikes at velocity, squares the sustain and releases from either ramp', () => {
-  const m = modules.eightings
-  assert.equal(
-    digest(sample(i => m.envelope({ ...old('eightings'), velocity: i * 2 + 1 }, i * 0.125, 0.125))),
-    '5d351875024b056072f60f88',
-  )
-  for (const velocity of [20, 64, 127]) {
-    const p = { ...fresh('eightings').patch, velocity, sustain: 100, gate: 100, curve: 0 }
-    const full = m.envelope(p, 0, 0.125)
-    near(full[1].value, velocity / 127)
-    near(full[2].value, ((100 * velocity) / 127 ** 2) ** 2)
-    for (const gate of [0.004, 0.01, 0.2]) {
-      const partial = m.envelope(p, 0, gate / m.period(p))
-      near(partial.at(-2).value, m.amplitude(full, gate))
-      assert.equal(partial.at(-1).value, 0)
-    }
-  }
-})
-
-test('Eight Springs keeps sixteen independent tails and fades the oldest when a seventeenth arrives', () => {
-  const p = { ...fresh('eightings').patch, pulse: 0, release: 3000, sustain: 100, curve: 0 }
-  for (const poly of [0, 1]) {
-    const { out, unit, nodes } = graph('eightings', { ...p, poly })
-    const hit = i =>
-      unit.pulse(
-        { ...p, poly, velocity: 127 - i },
-        { step: i, time: i * 0.025, seconds: 0.125, root: 220 + i },
-      )
-    for (let i = 0; i < 16; i++) hit(i)
-    const contours = poly ? out.inputs[0].inputs[0].inputs : out.inputs.filter(n => n.kind === 'gain')
-    assert.equal(contours.length, poly ? 16 : 1)
-    if (poly) {
-      contours.forEach(({ gain }, i) => {
-        near(gain.events[1].v, (127 - i) / 127)
-        assert.ok(gain.events.at(-1).at > 3)
-      })
-      const tones = nodes.filter(n => n.kind === 'oscillator')
-      assert.equal(tones.length, 16 * 8)
-      near(tones[8].frequency.value, 221)
-      const second = structuredClone(contours[1].gain.events)
-      hit(16)
-      assert.equal(tones[0].stopAt, 0.4)
-      const sounding = nodes.filter(n => n.kind === 'oscillator' && n.startAt <= 0.4 && n.stopAt > 0.4)
-      assert.equal(sounding.length, 128)
-      assert.deepEqual(contours[1].gain.events, second)
-      const points = contours[0].gain.events.map(({ v, at }) => ({ value: v, time: at }))
-      const zero = points.findIndex(pt => pt.time === 0.4)
-      assert.ok(zero > 0)
-      near(points[zero - 1].time, 0.397)
-      assert.equal(points[zero].value, 0)
-      const tone = Float32Array.from(
-        { length: rate },
-        (_, i) => modules.eightings.amplitude(points, i / rate) * Math.sin((2 * Math.PI * 220 * i) / rate),
-      )
-      clean(tone, 220, rate, 1.4)
-    }
-    unit.close()
-  }
-})
-
-test('Eight Springs uses Shared or 16 voices for the keys of a channel', () => {
-  for (const poly of [0, 1]) {
-    const p = { ...fresh('eightings').patch, poly }
-    const { ctx, unit, nodes } = graph('eightings', p)
-    const play = (i, time) => unit.trigger(p, { step: 0, time, seconds: 0.125, root: 110 }, 45 + i, 100, 1)
-    const sounding = at =>
-      nodes.filter(n => n.kind === 'oscillator' && n.startAt <= at && (n.stopAt ?? Infinity) > at)
-    for (let i = 0; i < 16; i++) play(i, 0.01 * (i + 1))
-    ctx.currentTime = 0.2
-    const chord = sounding(0.2)
-    assert.equal(chord.length, (poly ? 16 : 1) * 8, poly ? '16 voices' : 'Shared')
-    near(chord[0].frequency.value, 110 * 2 ** ((poly ? 0 : 15) / 12))
-    play(16, 0.25)
-    near(chord[0].stopAt, 0.253)
-    assert.equal(sounding(0.26).length, chord.length)
-    unit.recall(0.21)
-    assert.equal(sounding(0.26).length, chord.length)
-    assert.equal(sounding(0.26)[0], chord[0])
-    assert.equal(sounding(1.4).length, 0)
-    unit.close()
-  }
-})
-
-test('Eight Springs keeps the last held key when switching to Shared', () => {
-  const p = fresh('eightings').patch
-  const { ctx, unit, nodes } = graph('eightings', p)
-  for (const note of [45, 52, 57])
-    unit.trigger(p, { step: 0, time: 0, seconds: 0.125, root: 110 }, note, 100, 1)
-  ctx.currentTime = 0.15
-  unit.update({ ...p, poly: 0 }, 110, 120)
-  const bank = nodes.filter(n => n.kind === 'oscillator')
-  near(bank[0].stopAt, 0.153)
-  const left = bank.filter(n => n.stopAt > 0.16)
-  assert.equal(left.length, 8)
-  near(left[0].frequency.value, 220)
   unit.close()
 })
 
@@ -1164,92 +1062,30 @@ test('Millwheel uses the exact swung frame, the song bar, and the sounding step 
   }
 })
 
-test('Eight Springs bends each envelope segment, including early release, with a true linear zero', () => {
-  const m = modules.eightings
-  const patch = {
-    ...fresh('eightings').patch,
-    pulse: 0,
-    gate: 100,
-    velocity: 127,
-    sustain: 0,
-    attack: 100,
-    decay: 100,
-    release: 100,
-  }
-  for (const curve of [-0.9, 0, 0.1, 0.9]) {
-    const full = m.envelope({ ...patch, curve }, 0, 0.3)
-    const short = m.envelope({ ...patch, curve }, 0, 0.05)
-    const mid = 0.5 - curve / 4
-    near(m.amplitude(full, 0.05), mid)
-    near(m.amplitude(full, 0.15), 1 - mid)
-    near(m.amplitude(short, 0.05), mid)
-    near(m.amplitude(short, 0.1), mid * (1 - mid))
-    near(short.at(-1).value, 0)
-    assert.ok(short.every((point, i) => !i || point.time > short[i - 1].time))
-  }
-})
-
-function springsPatch() {
-  const p = {
-    ...fresh('eightings').patch,
-    pulse: 0,
-    velocity: 127,
-    sustain: 127,
-    gate: 100,
-    attack: 2,
-    decay: 2,
-    release: 10005,
-  }
-  for (let n = 1; n <= 8; n++) {
-    p['level' + n] = 127
-    p['pan' + n] = 0
-    if (n > 1) p['ratio' + n] = 1
-  }
-  return p
-}
-
-test('refill withdraws a queued Springs strike or Millwheel ramp and replays an edit just once', () => {
-  for (const id of ['eightings', 'millwheel']) {
-    const { ctx, out, nodes } = graph()
-    const slot = { ...fresh(id), on: true }
-    // Millwheel is an effect, so a strip holds it and the host only sends it the clock.
-    const effect = id === 'millwheel'
-    let rack = { [id]: slot }
-    const strips = new modules.StripProcessors(() => rack)
-    const stage = effect && strips.order.Master[0].create(out)
-    const host = modules.createRack(ctx, { Synth: out, Wf33: ctx.createGain() }, undefined, undefined, undefined, strips.clock(ctx))
-    const pulse = { step: 0, time: 0.05, seconds: 0.125, root: 220 }
-    const update = patch => {
-      rack = { [id]: { ...slot, patch } }
-      host.update(rack, 0, pulse.root, 120)
-    }
-    update(slot.patch)
-    if (effect) stage.update(true)
-    host.pulse(0, pulse.time, pulse.seconds, pulse.root)
-    ctx.currentTime = 0.02
-    const edited = { ...slot.patch, ...(id === 'eightings' ? { velocity: 1 } : { cut0: 500, glide: 0 }) }
-    update(edited)
-    assert.equal(host.settled(0.02, [pulse]), effect, id)
-    host.refill(0.02, [pulse])
-    assert.ok(host.settled(0.02, [pulse]))
-    host.refill(0.02, [pulse])
-    if (id === 'eightings') {
-      const tones = nodes.filter(n => n.kind === 'oscillator' && n.stopAt > 0.05)
-      assert.equal(tones.length, 8)
-      const contour = tones[0].outputs[0].outputs[0].outputs[0]
-      near(Math.max(...contour.gain.events.map(e => e.v)), 1 / 127)
-      pulse.root = 330
-      assert.equal(host.settled(0.02, [pulse]), false)
-      host.refill(0.02, [pulse])
-      near(nodes.findLast(n => n.kind === 'oscillator' && n.frequency.value === 330).startAt, 0.05)
-    } else {
-      const events = nodes.find(n => n.type === 'lowpass').frequency.events
-      near(events.at(-1).v, 800)
-      near(events.at(-1).at, 0.05)
-      assert.equal(events.filter(e => e.v === 800).length, 1)
-    }
-    host.stop()
-  }
+test('refill withdraws a queued Millwheel ramp and replays an edit just once', () => {
+  const { ctx, out, nodes } = graph()
+  const slot = { ...fresh('millwheel'), on: true }
+  let rack = { millwheel: slot }
+  const strips = new modules.StripProcessors(() => rack)
+  const stage = strips.order.Master[0].create(out)
+  const host = modules.createRack(ctx, { Synth: out, Wf33: ctx.createGain() }, undefined, undefined, undefined, strips.clock(ctx))
+  const pulse = { step: 0, time: 0.05, seconds: 0.125, root: 220 }
+  host.update(rack, 0, pulse.root, 120)
+  stage.update(true)
+  host.pulse(0, pulse.time, pulse.seconds, pulse.root)
+  ctx.currentTime = 0.02
+  rack = { millwheel: { ...slot, patch: { ...slot.patch, cut0: 500, glide: 0 } } }
+  host.update(rack, 0, pulse.root, 120)
+  assert.ok(host.settled(0.02, [pulse]))
+  host.refill(0.02, [pulse])
+  assert.ok(host.settled(0.02, [pulse]))
+  host.refill(0.02, [pulse])
+  const events = nodes.find(n => n.type === 'lowpass').frequency.events
+  near(events.at(-1).v, 800)
+  near(events.at(-1).at, 0.05)
+  assert.equal(events.filter(e => e.v === 800).length, 1)
+  host.stop()
+  stage.close()
 })
 
 test('the scheduler preserves the current subdivision when editing the next short-bar pulse', t => {
@@ -1258,15 +1094,12 @@ test('the scheduler preserves the current subdivision when editing the next shor
   song.sequence.clock(300, 12)
   song.tune({ audioRoot: 220, audioSwing: 0 })
   const mill = fresh('millwheel')
-  const springs = fresh('eightings')
   Object.assign(mill.patch, { length: 16, division: 20, glide: 0 })
-  Object.assign(springs.patch, { pulse: 0, release: 1000 })
-  const write = (cut2, velocity) =>
+  const write = cut2 =>
     song.setConstellation({
       millwheel: { ...mill, on: true, patch: { ...mill.patch, cut2 } },
-      eightings: { ...springs, on: true, patch: { ...springs.patch, velocity } },
     })
-  write(750, 110)
+  write(750)
   const { ctx, nodes, out } = graph()
   // The mixer mounts the effect on its strip before the clock starts.
   const stage = song.inserts.order.Master[0].create(out)
@@ -1285,149 +1118,11 @@ test('the scheduler preserves the current subdivision when editing the next shor
   near(updates().find(e => e.v === first).at, 0.0375)
   near(updates().find(e => e.v === prior).at, 0.075)
   ctx.currentTime = 0.02
-  write(500, 1)
+  write(500)
   live.pump(ctx.currentTime)
   near(updates().find(e => e.v === first).at, 0.0375)
   assert.ok(!updates().some(e => e.v === prior))
   near(updates().find(e => e.v === 800).at, 0.075)
-  const tones = nodes.filter(n => n.kind === 'oscillator' && n.outputs.length)
-  assert.equal(tones.length, 16)
-  for (const [i, osc] of tones.entries()) {
-    const contour = osc.outputs[0].outputs[0].outputs[0]
-    near(osc.startAt, i < 8 ? 0 : 0.05)
-    near(Math.max(...contour.gain.events.map(e => e.v)), (i < 8 ? 110 : 1) / 127)
-  }
-})
-
-// Read the actual Web Audio connections, including the two stereo gains,
-// per-strike contours, voice sum, protection, and host level and gate.
-// The production scheduler queues the strikes. There are no hand-set roots.
-function springsMix(out, frames) {
-  const signal = () => new Float64Array(frames)
-  function automation(param) {
-    const data = signal()
-    let value = param.value,
-      i = 0,
-      target,
-      coefficient
-    for (const event of [...param.events, { at: frames / rate }]) {
-      const end = Math.min(frames, Math.round(event.at * rate))
-      const first = i
-      for (; i < end; i++) {
-        data[i] = event.ramp ? value + ((event.v - value) * (i - first)) / (end - first) : value
-        if (coefficient) value += (target - value) * coefficient
-      }
-      if (event.tau) {
-        target = event.v
-        coefficient = 1 - Math.exp(-1 / (rate * event.tau))
-      } else {
-        value = event.v
-        coefficient = 0
-      }
-    }
-    return data
-  }
-  const path = []
-  let guard = out.inputs[0]
-  while (guard.kind !== 'shape') {
-    assert.equal(guard.inputs.length, 1)
-    path.push(automation(guard.gain))
-    guard = guard.inputs[0]
-  }
-  const [sum] = guard.inputs
-  const mix = [signal(), signal()]
-  for (const contour of sum.inputs) {
-    const gain = automation(contour.gain)
-    assert.equal(contour.inputs.length, 8)
-    for (const pan of contour.inputs) {
-      const [level] = pan.inputs
-      const [osc] = level.inputs
-      const angle = (Math.PI * (1 + pan.pan.value)) / 4
-      const step = (2 * Math.PI * osc.frequency.value) / rate
-      const start = Math.round(osc.startAt * rate)
-      const end = Math.min(frames, Math.round(osc.stopAt * rate))
-      const left = Math.cos(angle) * level.gain.value,
-        right = Math.sin(angle) * level.gain.value
-      for (let i = start; i < end; i++) {
-        const value = Math.sin((i - start) * step) * gain[i]
-        mix[0][i] += value * left
-        mix[1][i] += value * right
-      }
-    }
-  }
-  let raw = 0,
-    peak = 0
-  for (const side of mix)
-    for (let i = 0; i < frames; i++) {
-      raw = Math.max(raw, Math.abs(side[i]))
-      const y = shapeAt(guard.curve, side[i] * sum.gain.value)
-      peak = Math.max(peak, Math.abs(y))
-      if (Math.abs(side[i]) <= 0.88) near(y, side[i], 1e-7)
-      side[i] = path.reduce((x, level) => x * level[i], y)
-    }
-  return { mix, raw, peak }
-}
-
-test('Eight Springs plays the same complete bar through two host lookaheads and stops every bank', t => {
-  function pump(interval, lookahead) {
-    const song = new MusicProject()
-    t.after(() => song.close())
-    song.sequence.clock(300, 16)
-    song.tune({ audioRoot: 220, audioSwing: 0 })
-    const patch = springsPatch()
-    song.setConstellation({ eightings: { ...fresh('eightings'), on: true, level: 100, patch } })
-    const { ctx, nodes, out } = graph()
-    const start = 0.055,
-      end = start + 0.8
-    const rack = modules.startRack(
-      song,
-      { input: () => out },
-      ctx,
-      start,
-      start,
-      end,
-      undefined,
-      undefined,
-      lookahead,
-    )
-    for (let k = 1; k * interval < end; k++) {
-      ctx.currentTime = k * interval
-      rack.pump(ctx.currentTime)
-    }
-    const tones = nodes.filter(n => n.kind === 'oscillator')
-    assert.equal(tones.length, 16 * 8)
-    tones.forEach((osc, i) => {
-      near(osc.startAt, start + Math.floor(i / 8) * 0.05)
-      near(osc.frequency.value, 220)
-      assert.ok(osc.stopAt > 10)
-    })
-    const { mix, raw, peak } = springsMix(out, Math.round(rate * end))
-    assert.ok(raw > 12 && peak > 0.98 && peak < 1, [raw, peak].join(' / '))
-    assert.ok(mix[0].some(x => x > 0.98) && mix[1].every(x => !x))
-    rack.close()
-    assert.equal(tones.filter(osc => osc.stopAt > ctx.currentTime).length, 0)
-    return { mix, queued: tones.map(osc => osc.queued) }
-  }
-  const live = pump(0.016, 0.08),
-    offline = pump(1024 / rate, 0.04)
-  assert.notDeepEqual(live.queued, offline.queued)
-  assert.deepEqual(live.mix, offline.mix)
-})
-
-test('Eight Springs releases silent banks without close or another attack', () => {
-  const patch = springsPatch()
-  const { ctx, unit, nodes } = graph('eightings', patch)
-  for (let step = 0; step < 16; step++) unit.pulse(patch, { step, time: step / 20, seconds: 0.05, root: 220 })
-  const tones = nodes.filter(n => n.kind === 'oscillator')
-  assert.equal(tones.length, 128)
-  assert.ok(tones.every(n => n.stopAt > 10 && n.stopAt < 11))
-  ctx.currentTime = 32
-  unit.update(patch, 220, 120)
-  assert.equal(tones.filter(n => n.outputs.length).length, 0)
-  unit.update({ ...patch, poly: 0 }, 220, 120)
-  assert.equal(nodes.filter(n => n.kind === 'oscillator' && n.outputs.length).length, 8)
-  unit.close()
-  assert.equal(nodes.filter(n => n.kind === 'oscillator' && n.outputs.length).length, 0)
 })
 
 test('raw slots mount with their own settings and untouched data', async t => {
@@ -1560,8 +1255,6 @@ test('inactive controls and mapping choices follow the mode and preserve saved c
   assert.equal(rack.foreverfalls.patch.pitch, 127)
   assert.equal(root.querySelectorAll('.scope button:disabled').length, 3)
   set('floodbell', { harmonic: 6 })
-  assert.ok(!key('wheel') && !key('depth'))
-  set('eightings', { solo: 1, selected: 4 })
   assert.ok(!key('wheel') && !key('depth'))
   set('eddyfield', { hold: 1 })
   assert.ok(key('force') && !key('coupling') && root.querySelector('[aria-label="Division"]:disabled'))

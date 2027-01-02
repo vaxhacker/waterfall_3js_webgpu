@@ -24,7 +24,10 @@ export const avenue = tagged<CatalogEntry>({
 })
 
 const sound = ({ power: _, ...patch }: AvenuePatch) => patch
-const initial = sound(avenueDefaults())
+// A new desk passes unity but its gain, EQ and filter dials work straight
+// away. The compressor waits for an explicit choice. Saved strips keep
+// their own power switches, including an intentionally sleeping stage.
+const initial = sound({ ...avenueDefaults(), InputOn: 1, ToneOn: 1, FilterOn: 1 })
 const factory = Object.freeze(
   [
     { name: 'Default', patch: initial },
@@ -45,10 +48,14 @@ export function withoutAvenue(bank: AvenueRack | null, bus: TrackId) {
 }
 
 const uid = (bus: TrackId) => 'strip:' + bus + ':Avenue'
+export function newAvenue(): AvenuePatch {
+  return { ...initial, power: 1 }
+}
+
 export function addAvenue(project: MusicProject, bus: TrackId) {
   const { avenue: bank } = project.settings
   if (bank?.[bus]) throw RangeError(avenue.title + ' is already on this audio strip.')
-  project.tune({ avenue: { ...bank, [bus]: { name: bus, patch: { ...avenueDefaults(), power: 1 } } } })
+  project.tune({ avenue: { ...bank, [bus]: { name: bus, patch: newAvenue() } } })
   return uid(bus)
 }
 
@@ -57,16 +64,25 @@ export function avenueRow(
   bus: TrackId,
   channel: number,
   shared: readonly number[],
+  copyId?: string,
 ): TrackDevice {
-  const current = () => project.settings.avenue?.[bus]
+  const current = () => {
+    if (!copyId) return project.settings.avenue?.[bus]
+    const copy = project.copies[copyId]
+    return copy && 'effect' in copy ? copy.patch.avenue?.[bus] : undefined
+  }
   const write = (change: AvenuePatch) => {
     const unit = current()
     if (!unit) return
     const patch = { ...unit.patch, ...change }
-    project.tune({ avenue: { ...project.settings.avenue, [bus]: { ...unit, patch } } })
+    if (copyId) {
+      project.editCopy(copyId, slot =>
+        'effect' in slot ? { ...slot, patch: { avenue: { [bus]: { ...unit, patch } } } } : slot,
+      )
+    } else project.tune({ avenue: { ...project.settings.avenue, [bus]: { ...unit, patch } } })
   }
   return {
-    uid: uid(bus),
+    uid: copyId ?? uid(bus),
     entry: avenue,
     channel,
     bus,

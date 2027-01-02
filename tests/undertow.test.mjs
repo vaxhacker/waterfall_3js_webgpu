@@ -79,7 +79,7 @@ test('UNDERTOW feedback crosses ears, rings at its tuned period and cannot retri
 })
 
 test('UNDERTOW silence, all factory sounds, hot drive and fast updates stay finite', () => {
-  assert.equal(Object.keys(m.undertowPresets).length, 15)
+  assert.equal(Object.keys(m.undertowPresets).length, 18)
   const a = tone(650, 2048, .55)
   for (const rate of [32000, 44100, 48000, 96000]) {
     const unit = m.makeUndertow(rate, clean)
@@ -89,6 +89,33 @@ test('UNDERTOW silence, all factory sounds, hot drive and fast updates stay fini
       unit.update(s)
       for (const output of runAudio(unit, a)) assert.ok(peak(output) <= .981)
       assert.ok(unit.meter.every(Number.isFinite))
+    }
+  }
+})
+
+test('UNDERTOW drive programs keep sample headroom and differ after level matching', () => {
+  const voices = ['Amber seam', 'Copper bend', 'Wire lead']
+  assert.deepEqual(Object.keys(m.undertowPresets).slice(15, 18), voices)
+  const signal = (low, mid, high) => {
+    const a = tone(low, 4096, .32), b = tone(mid, a.length, .25), c = tone(high, a.length, .18)
+    const mix = a.map((x, i) => x + b[i] + c[i])
+    mix[256] = 1
+    return mix
+  }
+  const left = signal(93.75, 750, 3000), right = signal(187.5, 1500, 6000)
+  const outputs = voices.map(name => {
+    const patch = m.undertowPresets[name]
+    assert.ok(!('audioTowGlide' in patch) && !('audioTowBypass' in patch), name)
+    const y = render({ ...base, ...patch, extraOversampling: true }, left, right)
+    return y.map(channel => {
+      const level = rms(channel)
+      assert.ok(level > .04 && peak(channel) < .89, name)
+      return channel.map(x => x / level)
+    })
+  })
+  for (const [i, a] of outputs.entries()) {
+    for (const b of outputs.slice(i + 1)) {
+      for (const ear of [0, 1]) assert.ok(rms(difference(a[ear], b[ear])) > .15)
     }
   }
 })

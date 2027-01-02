@@ -1,4 +1,6 @@
 import type { Device, Dial, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { holdPointer } from '@waterfallsim/sdk/input/pointer'
+import { slideKey } from '@waterfallsim/sdk/input/slider'
 
 const control = (key: string, label: string, min: number, max: number, value: number, unit = ''): Dial => ({
   key,
@@ -246,31 +248,18 @@ export const device: Device = {
       const box = el.getBoundingClientRect()
       if (box.width <= 0) return
       const midi = Math.max(0, Math.min(127, Math.round((127 * (e.clientX - box.left)) / box.width)))
+      if (!holdPointer(e)) return
       if (e.type === 'pointerdown') {
-        if (e.button !== 0 || !e.isPrimary) return
         el.dataset.side = Math.abs(midi - low) <= Math.abs(midi - high) ? 'low' : 'high'
         if (low === high && midi > high) el.dataset.side = 'high'
-        el.setPointerCapture(e.pointerId)
-      } else if (!el.hasPointerCapture(e.pointerId)) return
+      }
       if (el.dataset.side === 'low') change({ low: Math.min(midi, high), high })
       else change({ low, high: Math.max(low, midi) })
     }
     const adjust = (e: KeyboardEvent, upper: boolean) => {
-      const amount = e.shiftKey ? 12 : 1
-      const current = upper ? high : low
-      const values: Patch = {
-        ArrowRight: current + amount,
-        ArrowUp: current + amount,
-        ArrowLeft: current - amount,
-        ArrowDown: current - amount,
-        Home: 0,
-        End: 127,
-      }
-      if (!Object.hasOwn(values, e.key)) return
-      e.preventDefault()
-      e.stopPropagation()
-      const step = Math.min(127, Math.max(0, values[e.key]!))
-      change(upper ? { low, high: Math.max(low, step) } : { low: Math.min(high, step), high })
+      const key = slideKey(e, upper ? high : low, 0, 127, { shift: 12 })
+      if (key !== undefined)
+        change(upper ? { low, high: Math.max(low, key) } : { low: Math.min(high, key), high })
     }
     const wires = ['#96de7c', '#ffbb75', '#7ddfd8', '#ffe284', '#e5a4c9', '#bad2ff', '#a5d4a9', '#ff9c85']
     const label =

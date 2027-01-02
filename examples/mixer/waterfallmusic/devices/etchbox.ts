@@ -1,4 +1,4 @@
-import { noteLimit } from '@waterfallmusic/sdk/devices/types'
+import { noteLimit, slotKey } from '@waterfallmusic/sdk/devices/types'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
@@ -724,7 +724,7 @@ function face(f: Face) {
       <div class="ebTabs" role="radiogroup" aria-label="Etch Box editor">
         ${['Gates', 'Pitch', 'Clock', 'Sound', 'Mix'].map(
           (title, i) => html`<label>
-          <input type="radio" name=${'etchView' + f.channel} class=${'ebT' + i} ?checked=${i === 0}>${title}</label>`,
+          <input type="radio" name=${'etchView' + slotKey(f)} class=${'ebT' + i} ?checked=${i === 0}>${title}</label>`,
         )}
       </div>
       <div class="ebPage ebGates">

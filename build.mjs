@@ -3,7 +3,7 @@ import { isAsset, assetsIn, startupScripts } from './build/assets.mjs'
 import { checkConfig } from './build/check-config.mjs'
 import { communityPages } from './build/community.mjs'
 import { designerWorker } from './build/designer-worker.mjs'
-import { development, pageWithStyles, publicImports } from './build/host.mjs'
+import { development, musicIcons, pageWithStyles, publicImports } from './build/host.mjs'
 import { brand } from './build/identity.mjs'
 import { litStyles, stylesForEditions } from './build/styles.mjs'
 import { recordStyles } from './build/style-report.mjs'
@@ -92,14 +92,19 @@ if (verified) {
     build({ entryPoints: ['src/opening.ts'], plugins: [publicImports], bundle: true, minify: true, write: false, target: 'es2022' }),
   ])
   const opening = bootstrap.outputFiles[0].text
+  const seed = await (await import('./build/opening-land.mjs')).openingLand()
+  const player = process.argv.includes('--with-player')
+    ? await (await import('./build/player.mjs')).buildPlayer(destination)
+    : undefined
   const worker = await build({
+    define: { __openingLand: JSON.stringify(seed) },
     entryPoints: ['src/gpu/prepare-worker.ts'],
     plugins: [publicImports],
     bundle: true,
     write: false,
     minify: true,
     target: 'es2022',
-    // The page sends decoded mesh data once when it starts the worker.
+    // Mesh data comes from the page, including during a streamed start.
     loader: { '.bin': 'empty' },
   })
   const workerCode = worker.outputFiles[0].text
@@ -123,9 +128,13 @@ if (verified) {
   const preloads = [...new Set([...shaders, ...imports(script)])].map((file) =>
     `<link rel="modulepreload"${shaders.has(file) ? ' fetchpriority="high"' : ''} href="${file}">`).join('')
   // The app can prepare its own pipelines if the early script is late.
+  // Only desktop Quick, Laptop and Ultra light links fetch this file. Keep the ordinary
+  // hosted launch and offline edition free of extra shader requests.
+  const quick = await (await import('./build/quick-passes.mjs')).quickPasses()
+  await writeFile(`${destination}/${quick.name}`, quick.text)
   const startup = [
     `<script>if(location.protocol==='file:')location.replace('offline.html')</script>`,
-    `<script>${opening}</script>`,
+    `<script data-quick="${quick.name}" data-field="${geometry}">${opening}</script>`,
     preloads,
     `<script type="module" async fetchpriority="high" src="${pipelines}"></script>`,
     // Let the material loader fetch the atlas itself. Chrome can lose the
@@ -149,7 +158,7 @@ if (verified) {
     const data = await readFile('public/' + path)
     return { path, tag: `<script type="text/plain" id="${path}">data:image/jpeg;base64,${data.toString('base64')}</script>` }
   }))
-  const branding = ['icon.svg', 'icon-180.png', 'social.jpg']
+  const branding = ['icon.svg', 'icon-180.png', 'social.jpg', ...Object.values(musicIcons)]
   const identity = await Promise.all(branding.map((file) => readFile('public/' + file)))
   const intro = await readFile('public/intro.webm')
   const preview = await readFile('public/preview.webp')
@@ -160,6 +169,7 @@ if (verified) {
     .update(Buffer.concat(identity))
     .update(hostedHTML)
     .update(workerName)
+    .update(player?.fingerprint ?? '')
     .update(startup)
     .update(audioJSON)
     .update(archiveHTML)
@@ -209,6 +219,8 @@ if (verified) {
     'dist/site.json',
     JSON.stringify([
       'index.html',
+      quick.name,
+      ...(player?.files ?? []),
       ...branding,
       'preview.webp',
       'intro.webm',

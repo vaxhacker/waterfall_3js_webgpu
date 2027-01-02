@@ -46,11 +46,13 @@ const prefixes = { pedal: 'audioPedal', amp: 'audioAmp', cabinet: 'audioCab' }
 const signal = (n, phase) => Float32Array.from({ length: n }, (_, i) => 0.14 * Math.sin(i * phase))
 const pair = (n = 1031) => [signal(n, 0.07), signal(n, 0.21)]
 
+// Their faces take drags and arrow keys through two parts of the core SDK.
+const hands = ['src/controls/pointer-hold.ts', 'src/controls/slide-key.ts']
 test('Music registers three independent guitar stages with no editor, Studio or audio loader', async () => {
   const files = Object.keys(result.metafile.inputs).map(path => path.replaceAll('\\', '/'))
   assert.ok(files.some(path => path.endsWith('/guitar/devices.ts')))
   for (const path of files) {
-    if (path === '<stdin>') continue
+    if (path === '<stdin>' || hands.includes(path)) continue
     assert.match(path, /^examples\/mixer\/waterfallmusic\//)
     assert.doesNotMatch(path, /\/guitar\/(?:face|placement|mic-drawings)\.ts$|\/faces\//)
     if (path.includes('/guitar/')) {
@@ -71,11 +73,14 @@ test('Music registers three independent guitar stages with no editor, Studio or 
     for (const { key, choices, min, max } of device.dials) {
       assert.ok(!controls.has(key) && key.startsWith(prefixes[device.id]), key)
       assert.doesNotMatch(key, /tempo|tuning|swing|transport|playback/i)
-      if (choices) assert.equal(choices.length, max - min + 1)
+      if (choices) assert.equal(choices.length, max - min + 1, key)
+      if (key.endsWith('Quality')) assert.deepEqual(choices, ['Matched', 'High', 'Linear'])
+      if (key === 'audioAmpOutputModel') assert.deepEqual(choices, ['Standard', 'Reactive'])
+      if (key === 'audioAmpInput') assert.deepEqual(choices, ['Coupled', 'Direct'])
       controls.add(key)
     }
   }
-  assert.equal(controls.size, 146)
+  assert.equal(controls.size, 153)
   assert.equal(guitarBypassed('other', { audioAmpMix: 0 }), false)
   assert.equal(guitarBypassed('amp', { audioPedalBypass: 1 }), false)
   assert.throws(() => createProcessor('Amp', { audioAmpPower: 1.5 }, 48000), RangeError)
@@ -401,6 +406,11 @@ test('the cabinet editor registers on demand and keeps two microphone layouts se
     return panel.shadowRoot
   }
   const [first, second] = await Promise.all(hosts.map(mics))
+  const response = node => node.shadowRoot.querySelector('button[data-setting="audioCabResponse"]')
+  assert.equal(response(hosts[0]).getAttribute('aria-checked'), 'false')
+  response(hosts[0]).click()
+  await mics(hosts[0])
+  assert.equal(hosts[0].patch.audioCabResponse, 1)
   const menu = first.querySelector('select[aria-label="Mic layout"]')
   menu.value = '5'
   menu.dispatchEvent(new Event('change', { bubbles: true }))
@@ -408,6 +418,9 @@ test('the cabinet editor registers on demand and keeps two microphone layouts se
   assert.equal(first.querySelectorAll('button.pin').length, 8)
   assert.equal(second.querySelectorAll('button.pin').length, 2)
   assert.equal(hosts[1].patch.audioCabMic8Model, undefined)
+  assert.equal(response(hosts[0]).getAttribute('aria-checked'), 'true')
+  assert.equal(response(hosts[1]).getAttribute('aria-checked'), 'false')
+  assert.equal(hosts[1].patch.audioCabResponse, undefined)
   const previous = hosts[0].patch
   hosts[0].remove()
   menu.value = '0'
@@ -415,24 +428,326 @@ test('the cabinet editor registers on demand and keeps two microphone layouts se
   assert.equal(hosts[0].patch, previous)
 })
 
-test('parallel Pedal and Amp mix the original dry frames with the oversampled wet path', () => {
-  for(const title of ['Pedal','Amp'])for(const rate of [44100,48000,96000]){
-    const dry=[new Float32Array(512),new Float32Array(512)]
-    dry[0][0]=0.8
-    dry[1][97]=-0.4
-    const process=mix=>{
-      const [a,b]=dry.map(line=>line.slice())
-      const unit=createProcessor(title,{['audio'+title+'Mix']:mix},rate)
-      for(let i=0;i<a.length;i+=73)unit.process(a.subarray(i,i+73),b.subarray(i,i+73))
-      return [a,b]
+test('Linear mixes the original dry frames with the aligned wet path on Pedal and Amp', () => {
+  for (const title of ['Pedal', 'Amp']) for (const rate of [44100, 48000, 96000]) {
+    const dry = [new Float32Array(512), new Float32Array(512)]
+    dry[0][0] = 0.8
+    dry[1][97] = -0.4
+    dry[1][511] = 0.27
+    const process = mix => {
+      const [left, right] = dry.map(line => line.slice())
+      const patch = { ['audio' + title + 'Mix']: mix, ['audio' + title + 'Quality']: 2 }
+      sdk.renderEffect(title, patch, { left, right, rate })
+      return [left, right]
     }
-    const wet=process(100)
-    for(const mix of [1,35,80]){
-      const out=process(mix)
-      for(const ch of [0,1]){
-        const target=dry[ch].map((v,i)=>v+(wet[ch][i]-v)*mix/100)
-        assert.ok(out[ch].every((v,i)=>Math.abs(v-target[i])<1e-6),[title,rate,mix,ch].join(' '))
+    const wet = process(100)
+    for (const mix of [1, 35, 80]) {
+      const out = process(mix)
+      for (const ch of [0, 1]) {
+        const target = dry[ch].map((v, i) => v + (wet[ch][i] - v) * mix / 100)
+        assert.ok(out[ch].every((v, i) => Math.abs(v - target[i]) < 1e-6), [title, rate, mix, ch].join(' '))
       }
     }
   }
+})
+
+test('Amp and Pedal use the same phase-matched default for inserts, partial patches and the SDK', () => {
+  for (const d of guitarDevices.slice(0, 2)) {
+    const prefix = prefixes[d.id]
+    const quality = `${prefix}Quality`
+    const recovery = `${prefix}Recovery`
+    const sequence = new StepSequence()
+    sequence.editChain(4, { add: d.id })
+    const first = sequence.chain(4)
+    assert.equal(first.patches[d.id][quality], 0)
+    const partial = { [`${prefix}Mix`]: 50, [`${prefix}Valve`]: 1 }
+    first.patches[d.id] = partial
+    sequence.setChain(4, first)
+    const patch = () => sequence.chain(4).patches[d.id]
+    assert.equal(patch()[quality], 0)
+    assert.equal(patch()[recovery], 0)
+    assert.deepEqual(play(d.title, patch()), play(d.title, partial))
+    const edited = { [quality]: 2, [recovery]: 68 }
+    sequence.editChain(4, { configure: d.id, patch: edited })
+    const saved = JSON.stringify(sequence.chain(4))
+    const output = play(d.title, patch())
+    assert.notDeepEqual(output, play(d.title, partial))
+    delete first.patches
+    sequence.setChain(4, first)
+    assert.equal(patch()[quality], 0)
+    sequence.setChain(4, JSON.parse(saved))
+    sequence.editChain(4, { remove: d.id })
+    sequence.editChain(4, { add: d.id })
+    assert.equal(patch()[quality], 2)
+    assert.equal(patch()[recovery], 68)
+    assert.deepEqual(play(d.title, patch()), output)
+    const invalidPatches = [{ [quality]: 3 }, { [quality]: 0.1 }, { [recovery]: NaN }, { [recovery]: -1 }]
+    if (d.id === 'amp') invalidPatches.push({ audioAmpInput: -1 }, { audioAmpOutputModel: 0.5 })
+    for (const invalid of invalidPatches)
+      assert.throws(() => sequence.editChain(4, { configure: d.id, patch: invalid }), RangeError)
+    assert.equal(JSON.stringify(sequence.chain(4)), saved)
+  }
+})
+
+test('two Amps keep their own tube settings across recall and removal', () => {
+  const seq = new StepSequence()
+  const edit = change => seq.editChain(4, change)
+  edit({ add: 'amp' })
+  edit({ add: 'amp~2' })
+  edit({ configure: 'amp', patch: { audioAmpQuality: 1, audioAmpRecovery: 7 } })
+  edit({ configure: 'amp~2', patch: { audioAmpQuality: 2, audioAmpRecovery: 83, audioAmpOutputModel: 1 } })
+  const saved = JSON.parse(JSON.stringify(seq.chain(4)))
+  const copy = new StepSequence()
+  copy.setChain(4, saved)
+  const { patches } = copy.chain(4)
+  assert.deepEqual(patches.amp, saved.patches.amp)
+  assert.deepEqual(patches['amp~2'], saved.patches['amp~2'])
+  assert.equal(patches.amp.audioAmpQuality, 1)
+  assert.equal(patches.amp.audioAmpRecovery, 7)
+  assert.equal(patches.amp.audioAmpOutputModel, 0)
+  assert.equal(patches['amp~2'].audioAmpQuality, 2)
+  assert.equal(patches['amp~2'].audioAmpRecovery, 83)
+  assert.equal(patches['amp~2'].audioAmpOutputModel, 1)
+  copy.editChain(4, { remove: 'amp~2' })
+  assert.equal(copy.chain(4).patches['amp~2'], undefined)
+  assert.deepEqual(copy.chain(4).patches.amp, saved.patches.amp)
+})
+
+test('a Pedal keeps its recovery setting when the input tube is disconnected', async t => {
+  const { panel } = await import('./midi/device-panel.mjs')
+  const { rack, row, window, chain } = await panel(t, 1, 'chain:pedal')
+  const face = rack.querySelector('music-guitar')
+  const read = () => row().settings.read()
+  const control = key => face.shadowRoot.querySelector(`[data-setting="audioPedal${key}"]`)
+  async function redraw() {
+    await chain.updateComplete
+    await rack.updateComplete
+    await face.updateComplete
+  }
+  const choose = async (key, value) => {
+    const picker = control(key)
+    if (picker.localName === 'face-picker') {
+      picker.dispatchEvent(new window.CustomEvent('choose', { detail: String(value) }))
+    } else {
+      picker.value = String(value)
+      picker.dispatchEvent(new window.Event('change', { bubbles: true }))
+    }
+    await redraw()
+  }
+  await redraw()
+  assert.equal(read().audioPedalQuality, 0)
+  assert.equal(control('Recovery'), null)
+  await choose('Quality', 2)
+  await choose('Valve', 1)
+  assert.equal(read().audioPedalQuality, 2)
+  const number = () => control('Recovery').querySelector('input[type=number]')
+  number().value = '61'
+  number().dispatchEvent(new window.Event('change', { bubbles: true }))
+  assert.equal(read().audioPedalRecovery, 61)
+  await choose('Valve', 0)
+  assert.equal(control('Recovery'), null)
+  await choose('Valve', 2)
+  assert.equal(number().value, '61')
+})
+
+test('a recalled tube chain renders the same stereo frames as a stream, up to the host loop fades', () => {
+  for (const { id, title } of guitarDevices.slice(0, 2)) {
+    const prefix = prefixes[id]
+    const sequence = new StepSequence()
+    sequence.clock(240, 1)
+    sequence.editChain(4, { add: id })
+    const input = pair(Math.ceil(sequence.seconds * 48000))
+    const song = { sequence, receiver: { tuning: 440 } }
+    const render = loop => {
+      const part = { source: 'Wf33', channel: 4, buffer: { getChannelData: i => input[i] } }
+      const [out] = renderDevices(song, song, [part], loop)
+      return [0, 1].map(i => out.buffer.getChannelData(i))
+    }
+    for (const [quality, mix] of [[0, 1], [0, 50], [1, 50], [1, 100], [1, 0]]) {
+      const patch = {
+        [`${prefix}Quality`]: quality,
+        [`${prefix}Recovery`]: 65,
+        [`${prefix}Valve`]: id === 'pedal' ? 1 : 0,
+        [`${prefix}Mix`]: mix,
+      }
+      sequence.editChain(4, { configure: id, patch })
+      sequence.setChain(4, JSON.parse(JSON.stringify(sequence.chain(4))))
+      const stream = createProcessor(title, patch, 48000)
+      const [left, right] = input.map(x => x.slice())
+      for (let i = 0; i < left.length; i += 83)
+        stream.process(left.subarray(i, i + 83), right.subarray(i, i + 83))
+      assert.deepEqual(render(false), [left, right])
+      const loop = render(true)
+      // The host can ease the first and last 8 ms only on an active insert.
+      const middle = side => (mix ? side.subarray(384, -384) : side)
+      assert.deepEqual(loop.map(middle), [left, right].map(middle))
+    }
+    assert.deepEqual(input, pair(input[0].length))
+  }
+})
+
+test('Amp parks vintage circuit choices when their stages leave the signal path', async t => {
+  const { panel } = await import('./midi/device-panel.mjs')
+  const { rack, row, window, chain } = await panel(t, 1, 'chain:amp')
+  const face = rack.querySelector('music-guitar')
+  const read = () => row().settings.read()
+  const control = key => face.shadowRoot.querySelector(`[data-setting="audioAmp${key}"]`)
+  const redraw = async () => {
+    await chain.updateComplete
+    await rack.updateComplete
+    await face.updateComplete
+  }
+  const choose = async (key, value) => {
+    control(key).dispatchEvent(new window.CustomEvent('choose', { detail: String(value) }))
+    await redraw()
+  }
+  await redraw()
+  assert.equal(control('Input'), null)
+  assert.equal(control('OutputModel'), null)
+  await choose('Circuit', 1)
+  await choose('Preamp', 0)
+  assert.equal(read().audioAmpInput, 0)
+  assert.equal(read().audioAmpOutputModel, 0)
+  const recovery = control('Recovery').querySelector('input[type=number]')
+  recovery.value = '72'
+  recovery.dispatchEvent(new window.Event('change', { bubbles: true }))
+  await redraw()
+  await choose('Input', 1)
+  await choose('OutputModel', 1)
+  await choose('Quality', 2)
+  assert.equal(control('Recovery'), null)
+  await choose('Preamp', 2)
+  assert.equal(control('Input'), null)
+  assert.ok(control('OutputModel'))
+  assert.equal(control('Recovery').querySelector('input[type=number]').value, '72')
+  await choose('Circuit', 0)
+  assert.equal(control('OutputModel'), null)
+  await choose('Circuit', 2)
+  await choose('Preamp', 0)
+  assert.equal(control('Recovery'), null)
+  assert.equal(read().audioAmpInput, 1)
+  assert.equal(read().audioAmpOutputModel, 1)
+  assert.equal(read().audioAmpQuality, 2)
+  await choose('Input', 0)
+  assert.equal(control('Recovery').querySelector('input[type=number]').value, '72')
+})
+
+test('a saved vintage Amp changes only the selected stages and renders through the song rack', () => {
+  const sequence = new StepSequence()
+  sequence.clock(240, 1)
+  const song = { sequence, receiver: { tuning: 440 } }
+  const samples = pair(Math.ceil(48000 * sequence.seconds))
+  const render = (settings, input = samples) => {
+    const [left, right] = input.map(side => side.slice())
+    createProcessor('Amp', settings, 48000).process(left, right)
+    return [left, right]
+  }
+  const settings = { audioAmpInput: 1, audioAmpOutputModel: 1, audioAmpGrid: 18 }
+  assert.deepEqual(render(settings), render({ audioAmpGrid: 18 }))
+  for (const audioAmpCircuit of [1, 2, 3, 4]) {
+    const patch = { ...settings, audioAmpCircuit, audioAmpPreamp: 0 }
+    const output = render(patch)
+    for (const line of output) assert.ok(line.every(Number.isFinite))
+    assert.notDeepEqual(render({ ...patch, audioAmpOutputModel: 0 }), output)
+    assert.notDeepEqual(render({ ...patch, audioAmpInput: 0 }), output)
+    assert.deepEqual(render({ ...patch, audioAmpRecovery: 100 }), output)
+    const studio = { ...patch, audioAmpPreamp: 2 }
+    assert.deepEqual(render(studio), render({ ...studio, audioAmpInput: 0 }))
+    sequence.setChain(4, { ...sequence.chain(4), order: ['amp'], patches: { amp: patch } })
+    const part = { source: 'Wf33', channel: 4, buffer: { getChannelData: i => samples[i] } }
+    const [out] = renderDevices(song, song, [part])
+    for (const side of [0, 1]) assert.deepEqual(out.buffer.getChannelData(side), output[side])
+  }
+})
+
+test('Linear compensation aligns a parallel receiver through Pedal and Amp, including a closed loop', () => {
+  const sequence = new StepSequence()
+  sequence.clock(240, 1)
+  const song = { sequence, receiver: { tuning: 440 } }
+  const count = Math.ceil(48000 * sequence.seconds)
+  const input = [new Float32Array(count), new Float32Array(count)]
+  input[0][0] = 0.025
+  input[0][count - 1] = -0.02
+  input[1][725] = 0.01
+  const copy = input.map(line => line.slice())
+  const chain = {
+    ...sequence.chain(4),
+    order: ['pedal', 'amp'],
+    patches: {
+      pedal: { audioPedalQuality: 2, audioPedalMix: 1, audioPedalValve: 1 },
+      amp: { audioAmpQuality: 2, audioAmpMix: 1, audioAmpOutputModel: 1, audioAmpCircuit: 2 },
+    },
+  }
+  sequence.setChain(4, chain)
+  for (const loop of [false, true]) {
+    const part = channel => ({ source: 'Wf33', channel, buffer: { getChannelData: i => input[i] } })
+    const parts = renderDevices(song, song, [part(4), part(5)], loop)
+    const read = channel => [0, 1].map(i => parts.find(p => p.channel === channel).buffer.getChannelData(i))
+    assert.deepEqual(read(5), copy)
+    const actual = read(4)
+    const [left, right] = input.map(line => line.slice())
+    for (const id of chain.order) {
+      const effect = sdk.deviceBank.get(id)
+      const patch = chain.patches[id]
+      const stream = createProcessor(effect.title, patch, 48000)
+      const n = stream.latency
+      assert.ok(Number.isInteger(n) && n > 0)
+      const frame = line => Float32Array.from({ length: count + 2 * n }, (_, i) =>
+        loop ? line[(i + count - n) % count] : (line[i - n] ?? 0))
+      const a = frame(left), b = frame(right)
+      stream.process(a, b)
+      left.set(a.subarray(2 * n))
+      right.set(b.subarray(2 * n))
+    }
+    // Receiver edges can be faded by the rack for a loop. Check the full
+    // one-shot render and the unmodified interior of a repeating buffer.
+    const interior = line => loop ? line.subarray(384, -384) : line
+    assert.deepEqual(actual.map(interior), [left, right].map(interior))
+    assert.ok(actual[1][725] > 0.009)
+    if (!loop) {
+      assert.ok(actual[0][0] > 0.023)
+      assert.ok(actual[0][count - 1] < -0.018)
+    }
+    assert.deepEqual(input, copy)
+  }
+})
+
+test('the Amp applies the speaker impedance once with either power stage', () => {
+  // With ideal iron and a tiny input, changing the load must give both
+  // power stages the same response apart from the fitted tube gain.
+  const input = Float32Array.from({ length: 3072 }, (_, i) => {
+    const phase = (2 * Math.PI * i * 100) / 48000
+    return 0.000003 * (Math.sin(phase) + 0.35 * Math.sin(17 * phase))
+  })
+  for (const audioAmpCircuit of [1, 2, 3, 4]) {
+    let gain
+    for (const audioAmpLoad of [0.1, 2, 6]) {
+      const patch = { audioAmpCircuit, audioAmpLoad, audioAmpIron: 0, audioAmpGrid: 0, audioAmpMaster: 0 }
+      const [standard, reactive] = [0, 1].map(audioAmpOutputModel => {
+        const left = input.slice()
+        createProcessor('Amp', { ...patch, audioAmpOutputModel }, 48000).process(left, input.slice())
+        return left
+      })
+      const energy = standard.reduce((sum, x) => sum + x * x, 0)
+      gain ??= reactive.reduce((sum, y, i) => sum + y * standard[i], 0) / energy
+      const error = reactive.reduce((sum, y, i) => sum + (y - gain * standard[i]) ** 2, 0)
+      assert.ok(gain > 0.8 && gain < 1.2)
+      assert.ok(error / energy < 1e-6, [audioAmpCircuit, audioAmpLoad, error / energy])
+    }
+  }
+})
+
+test('a mono source still reaches both pans on the Field Recorder', () => {
+  const { deskPatch, arrange, fieldCapture, standKey } = sdk
+  const patch = {
+    ...deskPatch(arrange(5)), audioCabCapture: fieldCapture,
+    audioCabSolo: 1, [standKey(1, 'Pan')]: 80, audioCabRoom: 0,
+  }
+  const input = signal(2049, 0.1)
+  const expected = [input.slice(), input.slice()]
+  createProcessor('Cabinet', patch, 48000).process(...expected)
+  assert.notDeepEqual(expected[0], expected[1])
+  const frame = { rate: 48000, left: input.slice(), right: input.slice() }
+  sdk.renderEffect('Cabinet', patch, frame)
+  assert.deepEqual([frame.left, frame.right], expected)
 })

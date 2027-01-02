@@ -1,6 +1,7 @@
 // The chain of a track and its windows, in a real browser with a real desk.
 // Give a folder to keep the pictures: node tests/sdk-music-chain-browser.mjs [folder]
 import { pickOption } from './music-dropdown.mjs'
+import { pianoRollChecks } from './sdk-music-piano-roll-browser.mjs'
 import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -14,7 +15,12 @@ import { litStyles } from '../build/styles.mjs'
 const folder = process.argv[2]
 if (folder) mkdirSync(folder, { recursive: true })
 const { outputFiles } = await build({
-  entryPoints: ['examples/mixer/waterfallmusic/main.ts'],
+  stdin: {
+    contents: `import './main'
+      import { createInsert } from '@waterfallsim/studio/scene/insert'
+      window.testInsert = createInsert`,
+    resolveDir: resolve('examples/mixer/waterfallmusic'), loader: 'ts',
+  },
   alias: deskAlias,
   plugins: [litStyles], bundle: true, write: false, format: 'iife', target: 'es2022', logLevel: 'error', outdir: 'out',
   loader: { '.wgsl': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.svg': 'text' },
@@ -93,6 +99,14 @@ async function open(width, height, touch = false) {
 const settle = tab => tab.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
 const button = (host, name) => host.getByRole('button', { name, exact: true })
 
+async function pianoRoll() {
+  for (const [width, height, touch] of [[1280, 800, false], [360, 780, true]]) {
+    const { tab, shot } = await open(width, height, touch)
+    await pianoRollChecks(tab, touch, name => shot(`roll-${width}-${name}`))
+    await tab.context().close()
+  }
+}
+
 async function emptyChain() {
   const { tab, chain, add, shot } = await open(1440, 960)
   assert.equal(await chain.locator('.empty').count(), 0)
@@ -166,7 +180,7 @@ async function everyFace() {
   const { tab, chain, guests, openAudio } = await open(1440, 960)
   const faces = {
     'px': 'midi-step-editor', 'generator:millrace': 'music-generator', 'chain:glassfin': '[data-model="glassfin"]',
-    'wf33': 'wf33-studio', 'sampler': 'midi-sampler', 'constellation:cascade8': '[data-device="cascade8"] .face > *',
+    'wf33': 'wf33-studio', 'constellation:cascade8': '[data-device="cascade8"] .face > *',
     'studio:panford': 'pan-ford-studio', 'strip:Glue': 'master-compressor', 'strip:AUDIOWARMER': 'audiowarmer-device',
     'strip:EQ': 'eq-studio', 'strip:Reverb': 'reverb-device', 'strip:EQ+': 'vintage-panel[inline]',
   }
@@ -487,9 +501,11 @@ async function oneWaveCursor() {
         await new Promise(done => requestAnimationFrame(done))
         const pane = face.shadowRoot.querySelector('[data-playing]')
         if (!pane) continue
-        for (const key of ['--ow-head', '--wt-source', '--wt-output'])
-          if (!Number.isFinite(parseFloat(pane.style.getPropertyValue(key)))) throw Error(key)
-        values.add(pane.style.getPropertyValue('--ow-head'))
+        const wave = pane.querySelector('.ow-head').style
+        const warp = pane.querySelector('.wt-head').style
+        for (const [style, key] of [[wave, '--ow-head'], [warp, '--wt-source'], [warp, '--wt-output']])
+          if (!Number.isFinite(parseFloat(style.getPropertyValue(key)))) throw Error(key)
+        values.add(wave.getPropertyValue('--ow-head'))
       }
       return values.size
     })
@@ -519,6 +535,96 @@ async function oneWaveCursor() {
     await play()
   }
   await tab.context().close()
+}
+
+async function stackedEffects() {
+  for (const [width, height, touch] of [[1440, 960, false], [360, 800, true]]) {
+    const { tab, add, openAudio, shot } = await open(width, height, touch)
+    await add('wf33')
+    const strip = await openAudio(1, touch)
+    await strip.evaluate(async el => {
+      await el.add({ key: 'strip:EQ' })
+      await el.add({ key: 'strip:Glue' })
+    })
+    await settle(tab)
+    const pictureOfChain = async name => {
+      const rows = strip.locator('rack-device')
+      await rows.evaluateAll(list => {
+        for (const row of list.slice(0, -1)) if (!row.folded)
+          row.dispatchEvent(new CustomEvent('fold-device', { detail: true }))
+      })
+      await settle(tab)
+      await rows.first().evaluate(row => row.scrollIntoView({ block: 'start', behavior: 'instant' }))
+      await settle(tab)
+      await shot(name + width)
+    }
+    await pictureOfChain('before-stacked-eq-')
+    await strip.evaluate(el => el.add({ key: 'strip:EQ' }))
+    await settle(tab)
+    const eqs = strip.locator('rack-device[data-device="EQ"]')
+    assert.equal(await eqs.count(), 2)
+    const ids = await eqs.evaluateAll(rows => rows.map(el => el.dataset.uid))
+    assert.notEqual(ids[0], ids[1])
+    const second = eqs.last()
+    await second.locator('eq-studio').waitFor({ state: 'attached' })
+    await second.evaluate(el => el.reveal())
+    await settle(tab)
+    const result = await strip.evaluate(el => {
+      const eq = el.devices.filter(row => row.entry.key === 'strip:EQ')
+      const host = window.find('rack-device[data-device="EQ"]').find(row => row.dataset.uid === eq[1].uid)
+      const panel = host.querySelector('eq-studio')
+      const key = Object.keys(el.project.copies[eq[1].uid].patch).find(k => k.endsWith('EqTrim'))
+      if (!key || !panel) throw Error('Missing second EQ')
+      panel.dispatchEvent(new CustomEvent('tune', { bubbles: true, composed: true, detail: { [key]: 6 } }))
+      return eq.map(row => row.settings.read().audioEqTrim)
+    })
+    assert.deepEqual(result, [0, 6])
+    await settle(tab)
+    await pictureOfChain('stacked-eq-')
+    // Measure the whole strip. Both EQs must contribute in series and each
+    // bypass must leave just the other EQ, without a parallel dry wire.
+    if (!touch) {
+      const gains = await strip.evaluate(async el => {
+        const project = el.project
+        const [first, second] = el.devices.filter(row => row.entry.key === 'strip:EQ')
+        el.devices.find(row => row.entry.key === 'strip:Glue').setBypassed(true)
+        first.settings.write({ audioEqTrim: -3 })
+        const render = async () => {
+          const ctx = new OfflineAudioContext(2, 12000, 48000)
+          const frame = project.frame(0, true, true)
+          const input = ctx.createGain()
+          const unit = window.testInsert(el.bus, input, ctx.destination)
+          const sine = ctx.createOscillator()
+          sine.frequency.value = 1000
+          sine.connect(input)
+          unit.update(frame)
+          await unit.ready
+          sine.start()
+          const out = await ctx.startRendering()
+          unit.close()
+          return Math.max(...out.getChannelData(0).subarray(6000))
+        }
+        const both = await render()
+        second.setBypassed(true)
+        const original = await render()
+        first.setBypassed(true)
+        const dry = await render()
+        second.setBypassed(false)
+        return [both, original, dry, await render()]
+      })
+      for (const [i, db] of [3, -3, 0, 6].entries())
+        assert.ok(Math.abs(gains[i] - 10 ** (db / 20)) < 0.02, JSON.stringify(gains))
+    }
+    await button(second, 'Open Equalizer in its own window').evaluate(key => key.click())
+    await settle(tab)
+    const guest = tab.locator('desktop-window[data-guest] music-track-chain')
+    assert.equal(await guest.evaluate(el => el.only), ids[1])
+    await eqs.first().evaluate(el => el.dispatchEvent(new CustomEvent('remove-device')))
+    await settle(tab)
+    assert.equal(await eqs.count(), 1)
+    assert.equal(await guest.evaluate(el => el.devices.find(d => d.uid === el.only).settings.read().audioEqTrim), 6)
+    await tab.context().close()
+  }
 }
 
 async function musicEQWidth() {
@@ -676,7 +782,7 @@ async function removeAndUndo() {
 /** The picker in the header adds a device to this track. Escape closes the
  * picker and leaves the mixer window open. */
 async function addByHand() {
-  const { tab, chain, folded, shot } = await open(1440, 960)
+  const { tab, chain, add, folded, shot } = await open(1440, 960)
   await tab.evaluate(() => window.waterfallMusic.transport.play())
   const opener = button(chain, 'Add device')
   await opener.click()
@@ -694,9 +800,18 @@ async function addByHand() {
   await search.press('Enter')
   await picker.waitFor({ state: 'hidden' })
   assert.deepEqual((await folded()).at(-1), ['1:chain:glassfin', false])
-  // The song says no with a sentence, and nothing breaks.
-  await tab.evaluate(() => window.find('music-track-chain')[0].add({ key: 'chain:glassfin' }))
-  assert.notEqual(await chain.locator('p.reason').innerText(), '')
+  // A second one is a copy of its own. Only one PX can write the steps of a track, and
+  // these have theirs, so the song says no with a sentence and nothing breaks.
+  const glassfins = () => chain.locator('rack-device[data-device^="glassfin"]').count()
+  await add('chain:glassfin')
+  assert.equal(await glassfins(), 2)
+  assert.equal(await chain.locator('p.reason').textContent(), '')
+  const sources = chain.locator('rack-device[data-device="px"]')
+  assert.equal(await sources.count(), 1)
+  await add('px')
+  assert.equal(await chain.locator('p.reason').textContent(), 'PX-24XXL is already on this track')
+  assert.equal(await sources.count(), 1)
+  assert.equal(await glassfins(), 2)
   assert.ok(await tab.evaluate(() => window.waterfallMusic.transport.playing))
   await tab.context().close()
 }
@@ -774,7 +889,7 @@ async function audioSide() {
     sequence.selectChannel(3)
     await desktop.open('midi')
   })
-  await add('sampler')
+  await add('chain:onewave')
   await openAudio(2)
   assert.deepEqual(await order(strip), ['Glue', 'EQ'])
   await row('Glue').locator('master-compressor').waitFor()
@@ -1010,7 +1125,7 @@ async function roomForDevice() {
 /** Both lines around the chain, by pointer and by key, while a song plays. */
 async function resizing() {
   const { tab, mixer, chain, add, shot } = await open(1440, 960)
-  await add('chain:timing', 'chain:glassfin', 'wf33', 'sampler')
+  await add('chain:timing', 'chain:glassfin', 'wf33', 'chain:onewave')
   await tab.evaluate(async () => {
     window.editors = window.find('midi-step-editor, wf33-studio, [data-model="glassfin"]')
     await window.waterfallMusic.transport.play()
@@ -1230,7 +1345,7 @@ async function reenableControls() {
 const only = process.env.CHECKS?.split(',')
 let failed = 0
 try {
-  for (const check of [reenableControls, emptyChain, addByHand, pictures, foldOnAdd, everyFace, pxControls, pxStroke, pxTouch, pxCycleWarning, pxLaneWindow, pxResetScope, oneWaveCursor, musicEQWidth, phoneStepWindow, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, addedInView, roomForDevice, resizing, sourceDrag, liveDrag, dragAcross, floatingRoom, smallScreens]) {
+  for (const check of [stackedEffects, reenableControls, emptyChain, addByHand, pictures, foldOnAdd, everyFace, pianoRoll, pxControls, pxStroke, pxTouch, pxCycleWarning, pxLaneWindow, pxResetScope, oneWaveCursor, musicEQWidth, phoneStepWindow, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, addedInView, roomForDevice, resizing, sourceDrag, liveDrag, dragAcross, floatingRoom, smallScreens]) {
     if (only && !only.includes(check.name)) continue
     try {
       await check()

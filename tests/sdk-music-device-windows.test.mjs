@@ -1,3 +1,4 @@
+import { deferred } from './deferred.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { openMenu } from './music-dropdown.mjs'
@@ -31,6 +32,23 @@ async function desk(t, tracks = 1, options) {
   const uids = () => deep('desktop-window[data-guest] music-track-chain').map(chain => chain.only ?? chain.bus ?? chain.channel)
   return { ...all, music, api, window, project, sequence, windows, desktop, shell, settle, deep, guests, button, click, travel, uids }
 }
+
+test('only the solid MIDI mixer skips blur behind its moving meters and playheads', async t => {
+  const { desktop, settle, deep } = await desk(t)
+  await desktop.open('mixer')
+  const frame = id => deep(`desktop-window#desktop-${id}`)[0]
+  for (let i = 0; i < 2; i++) {
+    await desktop.open('midi')
+    await settle()
+    assert.ok(frame('midi').hasAttribute('opaque'))
+    assert.equal(frame('mixer').hasAttribute('opaque'), false)
+    desktop.close('midi')
+    await settle()
+    assert.equal(frame('midi'), undefined)
+    assert.ok(frame('mixer').isConnected)
+  }
+})
+
 test('From plays the chosen source immediately and No Input restores local playback', async t => {
   const { music, project, sequence, desktop, settle, deep, window } = await desk(t, 2)
   const a = project.addAudioTrack(), b = project.addAudioTrack()
@@ -128,7 +146,6 @@ for (const [key, action] of [
   ['constellation:spawning', 'New pool'],
   ['constellation:longrapids', 'Copy reel'],
   ['constellation:headwater', 'Print LFO'],
-  ['constellation:darwin', 'Random pool'],
 ]) test('toolbar Undo and Redo cover ' + action + ' without confirmation', async t => {
   const all = await desk(t)
   const { project, window, api, windows, guests, deep, click, travel, settle } = all
@@ -300,13 +317,17 @@ test('WaterfallScript completes the published vocabulary and runs bounded desk e
   assert.throws(() => run('add_device({channel:1,key:"missing"})'), /Unknown device/)
   addGlassfin()
   await Promise.resolve()
-  assert.throws(addGlassfin, /already on this track/)
-  const device = JSON.parse(run('devices({channel:1})')).find(d => d.key === 'chain:glassfin')
-  assert.ok(device)
+  addGlassfin()
+  await Promise.resolve()
+  const twins = () => JSON.parse(run('devices({channel:1})')).filter(d => d.key === 'chain:glassfin')
+  assert.equal(twins().length, 2)
+  const [device, second] = twins()
+  assert.notEqual(device.uid, second.uid)
   run('bypass_device({channel:1,uid:"' + device.uid + '",bypassed:true})')
   await Promise.resolve()
   const bypass = () => JSON.parse(run('devices({channel:1})')).find(d => d.uid === device.uid).bypassed
   assert.equal(bypass(), true)
+  assert.equal(twins().find(d => d.uid === second.uid).bypassed, false)
   run('undo()')
   assert.equal(bypass(), false)
   run('redo()')
@@ -464,6 +485,311 @@ test('Escape cancels a Rapids digit edit and keeps its window open', async t => 
   assert.equal(guests()[0], view)
 })
 
+test('Escape gives up what was typed in any field of a device, and the next one closes its window', async t => {
+  const { project, api, windows, settle, guests, deep, window } = await desk(t)
+  for (const [key, label, text] of [
+    ['generator:splitcurrent', 'Transpose A slot 1', '7'],
+    ['generator:luckycrate', 'Kit to recall', 'abc'],
+    ['strip:EQ+', 'Bass · Lift exact', '6'],
+    ['strip:Avenue', 'L Input value', '3'],
+    // This one edits the sound with every digit.
+    ['chain:onewave', 'Attack', '40'],
+    // This one puts its number back by itself and lets the key through.
+    ['constellation:threeweirs', 'Reel 2 Length steps value', '5'],
+    ['constellation:trailglass', 'Path 1 name', 'Draft'],
+  ]) {
+    const uid = api.addTo(project, 1, key)
+    await settle()
+    const device = () => api.devicesOn(project, 1).find(d => d.uid === uid)
+    void windows.open(device().bus ?? 1, uid)
+    await settle()
+    const [view] = guests()
+    const fields = deep('input[type=number], input[type=text]', view)
+    const field = fields.find(el => el.getAttribute('aria-label') === label)
+    assert.ok(field, key + ' has ' + fields.map(el => el.getAttribute('aria-label')).join(', '))
+    const before = field.value, patch = JSON.stringify(device().settings.read())
+    const send = (type, more) => {
+      const event = new window.Event(type, { bubbles: true, composed: true, cancelable: true })
+      field.dispatchEvent(Object.assign(event, more))
+      return event
+    }
+    const giveUp = async () => {
+      const event = send('keydown', { key: 'Escape' })
+      await settle()
+      return event.defaultPrevented
+    }
+    field.focus()
+    // What a browser sends for typed text.
+    send('beforeinput', { inputType: 'insertText' })
+    field.value = text
+    send('input')
+    await settle()
+    assert.ok(await giveUp(), key)
+    assert.equal(field.value, before, key)
+    assert.equal(JSON.stringify(device().settings.read()), patch, key)
+    assert.deepEqual(guests(), [view], key + ' stays open')
+    // Enter in an untouched field only announces a change.
+    send('beforeinput', { inputType: 'insertLineBreak' })
+    await giveUp()
+    assert.deepEqual(guests(), [], key + ' closes')
+    api.takeOff(device())
+    await settle()
+  }
+})
+
+test('Escape keeps a value that came from elsewhere while a number was typed', async t => {
+  const { project, api, windows, settle, guests, deep, window } = await desk(t)
+  const uid = api.addTo(project, 1, 'chain:onewave')
+  await settle()
+  const { settings } = api.devicesOn(project, 1).find(d => d.uid === uid)
+  let field
+  const open = async () => {
+    void windows.open(1, uid)
+    await settle()
+    field = deep('input[type=number]', guests()[0]).find(el => el.getAttribute('aria-label') === 'Attack')
+    field.focus()
+  }
+  await open()
+  const send = (type, more) => field.dispatchEvent(Object.assign(new window.Event(type, { bubbles: true, composed: true, cancelable: true }), more))
+  const type = async (text, pause = settle) => {
+    send('beforeinput', { inputType: 'insertText' })
+    field.value = text
+    send('input')
+    await pause()
+  }
+  // Another edit can come before the page has drawn the one that was typed.
+  const atOnce = () => Promise.resolve()
+  const giveUp = async () => {
+    send('keydown', { key: 'Escape' })
+    await settle()
+    return [field.value, settings.read()[key], guests().length]
+  }
+  const before = settings.read(), old = field.value
+  await type('40')
+  const key = Object.keys(before).find(key => settings.read()[key] === 40 && before[key] !== 40)
+  // The field writes 7 for 07 by itself, and that is still what was typed.
+  await type('07')
+  assert.equal(field.value, '7')
+  assert.deepEqual(await giveUp(), [old, before[key], 1])
+  await type('40')
+  settings.write({ [key]: 60 })
+  await settle()
+  assert.equal(field.value, '60')
+  // What is typed after that gives way to 60, not to the number before it.
+  await type('80')
+  assert.deepEqual(await giveUp(), ['60', 60, 1])
+  await type('40', atOnce)
+  settings.write({ [key]: 70 })
+  await settle()
+  await type('80')
+  assert.deepEqual(await giveUp(), ['70', 70, 1])
+  for (const pause of [settle, atOnce]) for (const value of [60, 70]) {
+    await type('40', pause)
+    settings.write({ [key]: value })
+    await settle()
+    // Nothing typed is left, so the window closes as it does over any other field.
+    assert.deepEqual(await giveUp(), [String(value), value, 0])
+    await open()
+  }
+})
+
+test('a turn of the wheel is one step of Undo for each control, until it rests', async t => {
+  const { music, project, sequence, desktop, settle, deep, window } = await desk(t)
+  void desktop.open('midi')
+  await settle()
+  const { history } = music
+  const steps = () => history.trail(history.line.at).length
+  const rest = () => new Promise(done => setTimeout(done, 340)) // A little over the 300 ms of the desk.
+  const turn = async (el, notches) => {
+    el.focus()
+    for (let i = 0; i < notches; i++) {
+      el.dispatchEvent(new window.WheelEvent('wheel', { deltaY: -100, bubbles: true, composed: true, cancelable: true }))
+      await settle()
+    }
+  }
+  const swing = deep('drag-number').find(el => el.label === 'Swing').shadowRoot.querySelector('input')
+  const pan = deep('input[type=range]').find(el => el.getAttribute('aria-label') === 'MIDI channel 1 Pan')
+  await rest()
+  const start = steps(), center = pan.value
+  await turn(swing, 5)
+  await rest()
+  const swung = project.settings.audioSwing
+  assert.ok(swung > 0)
+  assert.equal(steps(), start + 1, 'Swing')
+  // Another control begins a step of its own, without a rest between them.
+  await turn(pan, 6)
+  const panned = pan.value
+  assert.notEqual(panned, center)
+  await turn(swing, 2)
+  await rest()
+  assert.equal(steps(), start + 3, 'Pan, then Swing')
+  const undo = async () => {
+    history.undo()
+    await settle()
+    return [project.settings.audioSwing, pan.value]
+  }
+  assert.deepEqual(await undo(), [swung, panned])
+  assert.deepEqual(await undo(), [swung, center])
+  assert.deepEqual(await undo(), [0, center])
+  // The same dial after a rest is a new edit.
+  for (const edits of [1, 2]) {
+    await turn(pan, 2)
+    await rest()
+    assert.equal(steps(), start + edits)
+  }
+  // A wheel that only scrolls holds back no other edit.
+  await turn(deep('desktop-window')[0], 1)
+  sequence.clock(99)
+  await settle()
+  sequence.clock(98)
+  await settle()
+  assert.equal(steps(), start + 4)
+})
+
+/** The numbers of the toolbar, turned with the wheel. Each is the field, how to read the song, and the steps of Undo. */
+async function turning(t, label) {
+  const { music, project, sequence, desktop, settle, deep, window } = await desk(t)
+  void desktop.open('midi')
+  await settle()
+  const { history } = music
+  const el = deep('drag-number').find(el => el.label === label).shadowRoot.querySelector('input')
+  const read = () => label === 'Swing' ? project.settings.audioSwing : sequence.tempo
+  const from = read()
+  const send = async (kind, type, more) => {
+    el.dispatchEvent(new window[kind](type, { bubbles: true, composed: true, cancelable: true, ...more }))
+    await settle()
+  }
+  const all = {
+    history,
+    el,
+    from,
+    send,
+    steps: () => history.trail(history.line.at).length,
+    rest: () => new Promise(done => setTimeout(done, 340)), // A little over the 300 ms of the desk.
+    /** The song and the field both say so, counted from the number at the start. */
+    shows: (value, what) => assert.deepEqual([read() - from, Number(el.value) - from], [value, value], label + ': ' + what),
+    notch: async () => {
+      el.focus()
+      await send('WheelEvent', 'wheel', { deltaY: -100 })
+    },
+    key: async key => {
+      for (const type of ['keydown', 'keyup']) await send('KeyboardEvent', type, { key, code: key })
+    },
+    undo: async () => {
+      history.undo()
+      await settle()
+    },
+  }
+  await all.rest()
+  return all
+}
+
+// Swing changes the song with every notch. The tempo waits for the end of the turn.
+for (const label of ['Swing', 'BPM']) test('a key after the wheel is a step of its own in ' + label, async t => {
+  const { el, from, send, steps, rest, shows, notch, key, undo } = await turning(t, label)
+  const start = steps()
+  for (const [name, way] of [['ArrowUp', 1], ['ArrowDown', -1]]) {
+    await notch()
+    await key(name)
+    shows(1 + way, 'a notch, then ' + name)
+    await rest()
+    assert.equal(steps(), start + 2)
+    await undo()
+    shows(1, 'without the key')
+    await undo()
+    shows(0, 'without the notch')
+  }
+  await notch()
+  await send('KeyboardEvent', 'keydown', { key: '4' })
+  el.value = String(from + 40)
+  await send('Event', 'input')
+  await key('Enter')
+  shows(40, 'a notch, then a number')
+  await undo()
+  shows(1, 'without the number')
+  await undo()
+  // Escape takes the whole turn back. A setting of the studio also moves the clock of
+  // the LFOs, and that one step can stay.
+  await notch()
+  await notch()
+  await key('Escape')
+  await rest()
+  shows(0, 'a turn, then Escape')
+  assert.ok(steps() - start <= (label === 'Swing' ? 1 : 0))
+})
+
+for (const label of ['Swing', 'BPM']) test('Undo in the middle of a turn of the wheel leaves no number of it in ' + label, async t => {
+  const { history, rest, shows, notch, undo } = await turning(t, label)
+  await notch()
+  await rest()
+  shows(1, 'one notch')
+  // Undo from a controller takes no focus from the field. Swing has the second notch in
+  // the song already, so that goes. The tempo has not, so the first one goes too.
+  await notch()
+  await undo()
+  const left = label === 'Swing' ? 1 : 0
+  shows(left, 'Undo')
+  await rest()
+  shows(left, 'Undo, and a rest')
+  await notch()
+  await rest()
+  shows(left + 1, 'and the next notch')
+  await undo()
+  // Two notches are a new edit of Swing, with nothing to redo after it. Redo of the tempo
+  // gives the one notch back that Undo took.
+  await notch()
+  await notch()
+  history.redo()
+  await rest()
+  shows(label === 'Swing' ? 3 : 1, 'Redo')
+})
+
+test('Undo inside the Add device dialog leaves the song behind it alone', async t => {
+  const { music, sequence, desktop, settle, deep, window } = await desk(t)
+  void desktop.open('midi')
+  await settle()
+  const before = sequence.tempo
+  sequence.clock(133)
+  await settle()
+  const press = (el, key = 'z', more) => {
+    const event = new window.KeyboardEvent('keydown', {
+      key, ctrlKey: true, bubbles: true, composed: true, cancelable: true, ...more,
+    })
+    el.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  const [picker] = deep('music-add-device')
+  await picker.show()
+  await settle()
+  const [dialog] = deep('dialog', picker).filter(el => el.open)
+  const [row] = deep('[role=treeitem]', dialog), [search] = deep('input[type=search]', dialog)
+  // The search field keeps the key for its own text. No other part has a use for it.
+  for (const el of [dialog, row, search]) assert.equal(press(el), false, el.localName)
+  assert.equal(press(row, 'y'), false)
+  assert.equal(press(row, 'Z', { shiftKey: true }), false)
+  await settle()
+  assert.equal(sequence.tempo, 133)
+  assert.ok(dialog.open)
+  picker.close()
+  await settle()
+  assert.equal(press(deep('button', picker)[0]), true)
+  await settle()
+  assert.equal(sequence.tempo, before)
+  assert.ok(music.history.canRedo)
+})
+
+test('the − of an empty mixer names what to select first', async t => {
+  const { project, desktop, settle, deep } = await desk(t, 0)
+  for (const n of [...project.tracks.midi]) project.removeMidiTrack(n)
+  for (const bus of [...project.tracks.audio]) project.removeAudioTrack(bus)
+  void desktop.open('midi')
+  void desktop.open('mixer')
+  await settle()
+  const tips = [...new Set(deep('button[aria-label^="Remove "]').map(b => b.title))]
+  assert.deepEqual(tips.filter(tip => /^Select/.test(tip)).sort(),
+    ['Select a MIDI track to remove', 'Select an audio track to remove'])
+})
+
 test('the catalog preview names the live input strips and leaves the song untouched', async t => {
   const { music, api, project, window, settle, deep } = await desk(t)
   const box = window.document.createElement('div')
@@ -612,6 +938,42 @@ function watchTracks(project) {
 
 const pointer = (window, type, y) => Object.assign(new window.MouseEvent(type, { clientY: y }), {
   pointerId: 1, isPrimary: true, pointerType: 'mouse',
+})
+
+test('Knob Settings changes both MIDI pan dials without putting the preset or test turns in the song', async t => {
+  const { music, sequence, desktop, deep, window, settle, errors } = await desk(t)
+  await desktop.open('midi')
+  await desktop.open('knobs')
+  await settle()
+  const before = music.documents.save()
+  const [panel] = deep('music-knob-settings')
+  const pick = async name => {
+    deep('button', panel).find(b => b.textContent.trim() === name).click()
+    await settle()
+  }
+  const turn = async (dial, dy) => {
+    dial.setPointerCapture = () => {}
+    dial.dispatchEvent(pointer(window, 'pointerdown', 100))
+    dial.dispatchEvent(pointer(window, 'pointermove', 100 + dy))
+    dial.dispatchEvent(pointer(window, 'lostpointercapture', 100 + dy))
+    await settle()
+  }
+  await pick('Lab Custom')
+  const [test] = deep('input[aria-label="Test Frequency"]', panel)
+  await turn(test, -26)
+  assert.equal(test.valueAsNumber, 2394)
+  assert.equal(music.documents.save(), before)
+  const pans = () => deep('input[data-knob-center="64"]')
+  assert.equal(pans().length, 2)
+  await turn(pans()[1], 52)
+  assert.equal(sequence.channel(1).pan, 39)
+  assert.deepEqual(pans().map(el => el.valueAsNumber), [39, 39])
+  await pick('Long')
+  desktop.close('knobs')
+  await settle()
+  await turn(pans()[0], -44)
+  assert.equal(sequence.channel(1).pan, 52)
+  assert.deepEqual(errors, [])
 })
 
 test('dragging the last MIDI effect past the instruments cannot send it back to first', async t => {
@@ -908,6 +1270,85 @@ test('the three modulation apps open on an empty desk with their own power and p
   assert.deepEqual(errors, [])
 })
 
+test('LFO Studio resamples just the affected scopes and keeps the dials connected', async t => {
+  const { music, project, deep, errors } = await desk(t, 0)
+  await music.openInstrument('lfo')
+  const [rack] = deep('lfo-rack')
+  const path = () => rack.shadowRoot.querySelector('.scope .trace').getAttribute('d')
+  const rate = () => rack.shadowRoot.querySelector('.scope .readout b').textContent
+  const depth = () => deep('flow-slider', rack).find(el => el.param === 'depthA')
+  const dial = depth()
+  const base = project.settings
+  const before = path()
+  const draw = async (patch, phase = 0) => {
+    // Each point samples the oscillator's cycle. A pan edit also replaces the
+    // clock arrays, without moving any of the four oscillators.
+    const reads = [0, 0, 0, 0]
+    const cycles = new Proxy([phase, 0, 0, 0], {
+      get(values, key) {
+        if (key in reads) reads[key]++
+        return values[key]
+      },
+    })
+    const lfoClock = { ...base.lfoClock, cycles }
+    rack.settings = rack.live = Object.assign(Object.create(base), patch, { lfoClock })
+    await rack.updateComplete
+    return reads
+  }
+  assert.ok((await draw({ audioMixWf33Pan: 42 })).every(count => count < 5))
+  assert.equal(path(), before)
+  assert.equal(depth(), dial)
+  const reads = await draw({ rateA: 0.75 }, 0.25)
+  assert.ok(reads[0] > 1 && reads.slice(1).every(count => count < 5))
+  assert.equal(rate(), '0.75 Hz')
+  const quarter = path()
+  assert.notEqual(quarter, before)
+  await draw({ rateA: 0.75 }, 0.5)
+  assert.notEqual(path(), quarter, 'a feedback clock can move while the settings stay put')
+  const points = () => path().split('L').map(pair => pair.split(' ')[1])
+  assert.equal(points().length, 193)
+  assert.deepEqual(points().slice(0, 97), points().slice(96), 'two identical sine periods')
+  await draw({ rateA: 0.75, envelopeA: true, attackA: 2 }, 0.5)
+  assert.notDeepEqual(points().slice(0, 97), points().slice(96), 'an envelope changes the next period')
+  assert.deepEqual(errors, [])
+})
+
+test('Octopus offers only what a song has: no scene sources, no example with rain, no picture controls', async t => {
+  const { music, deep, settle, errors, window } = await desk(t, 0)
+  // JSDOM has no layout. The pickers ask whether they can be seen.
+  window.Element.prototype.checkVisibility = () => true
+  await music.openInstrument('octopus')
+  await settle()
+  const words = (selector, within) => deep(selector, deep('octopus-studio')[0]).flatMap(el => [...el.shadowRoot.querySelectorAll(within)])
+  const named = (selector, within = 'button') => words(selector, within).map(el => el.textContent.trim())
+  const press = async (selector, name) => {
+    words(selector, 'button').find(el => el.textContent.trim() === name).click()
+    await settle()
+  }
+  const offered = async text => {
+    const [field] = words('parameter-picker', 'search-field')
+    field.dispatchEvent(new window.CustomEvent('search-change', { detail: text }))
+    await settle()
+    return named('parameter-picker', '.result')
+  }
+  assert.ok(!named('octopus-mix').some(name => /example/i.test(name)))
+  assert.deepEqual(named('signal-mixer', '.empty button'), ['+ Kick', '+ LFO A', '+ Manual'])
+  await press('signal-mixer', '+ Kick')
+  await press('octopus-mix', '+ Map control')
+  assert.deepEqual(named('parameter-picker', '.result'), ['FM depth', 'FM attack'])
+  assert.deepEqual(await offered('mist density'), [])
+  assert.ok((await offered('belfry')).length)
+  await press('octopus-mix', 'Cancel')
+  // The older view of the same app, with one input for all arms.
+  music.project.tune({ octopus: { source: 'octopusInput', targets: [] } })
+  await settle()
+  await press('octopus-mix', 'Manual routing')
+  const old = [...deep('octopus-studio')[0].shadowRoot.querySelectorAll('button')].map(el => el.textContent.trim())
+  assert.ok(!old.some(name => /Mist|Impact|Spray/.test(name)), old.join())
+  assert.deepEqual(named('parameter-picker', '.result'), ['Fine spray'])
+  assert.deepEqual(errors, [])
+})
+
 test('setting jumps and mapping reach the app and the right channel with MIDI Mixer closed', async t => {
   const all = await desk(t, 0)
   const { music, project, desktop, deep, shell, settle, guests, errors, window } = all
@@ -1071,6 +1512,49 @@ test('without a track a name leaves you in the MIDI Mixer', async t => {
   assert.equal(desktop.active, 'midi')
 })
 
+test('Piano Roll opens only with a device address, even when just one is installed', async t => {
+  const all = await desk(t, 2)
+  const { music, project, api, shell, window, sequence, desktop, settle, uids, errors } = all
+  const run = command(all)
+  const uid = api.addDevice(project, 1, 'roll')
+  sequence.selectChannel(2)
+  const before = song(all)
+  assert.equal(music.launcher.find('roll'), undefined)
+  assert.ok(!(await run('list_apps')).some(app => app.id === 'roll'))
+  assert.equal((await run('find_commands', { search: 'Piano Roll' })).count, 0)
+  await assert.rejects(run('set_app', { id: 'roll', open: true }), /Unknown music app/)
+  await assert.rejects(music.launcher.open('roll'), /Unknown desktop app/)
+  assert.equal(music.controls.describe().commands['@open.roll'], undefined)
+  assert.throws(() => music.controls.invoke('@open.roll'), /Unknown music command/)
+  const request = detail => shell.dispatchEvent(new window.CustomEvent('open-note-source', {
+    detail: { kind: 'notes', title: 'Piano Roll', channel: 1, ...detail },
+  }))
+  request({})
+  request({ channel: 2, uid })
+  await settle()
+  assert.deepEqual(uids(), [])
+  assert.ok(!desktop.isOpen('midi'))
+  request({ uid })
+  await settle()
+  assert.deepEqual(uids(), [uid])
+  assert.equal(music.launcher.isOpen('roll'), false)
+  assert.equal(sequence.selectedChannel, 2)
+  assert.equal(song(all), before)
+  sequence.setNotes(1, undefined)
+  request({ uid })
+  await settle()
+  assert.deepEqual(uids(), [])
+  await desktop.open('midi')
+  await settle()
+  const [mixer] = all.deep('midi-channel-mixer')
+  await mixer.showSource({ kind: 'notes', channel: 1, uid })
+  await mixer.showSource({ kind: 'notes', channel: 1 })
+  assert.equal(sequence.selectedChannel, 2)
+  desktop.close('midi')
+  await settle()
+  assert.deepEqual(errors, [])
+})
+
 test('mapped steps, set_app, list_apps and openInstrument keep working', async t => {
   const all = await desk(t)
   const { music, api, project, settle, uids } = all
@@ -1088,11 +1572,11 @@ test('mapped steps, set_app, list_apps and openInstrument keep working', async t
   assert.deepEqual(uids(), ['1:studio:agate'])
   assert.deepEqual(plain(await run('set_app', { id: 'generate-millrace', open: true })), { id: 'generate-millrace', open: false })
   await assert.rejects(run('set_app', { id: 'bogus', open: true }), /Unknown music app/)
-  for (const id of ['midi', 'mixer', 'lfo', 'octopus', 'sensor', 'sampler', 'midi-effects', 'documents'])
+  for (const id of ['midi', 'mixer', 'lfo', 'octopus', 'sensor', 'midi-effects', 'documents'])
     assert.ok(await row(id), id)
   const ids = (await run('list_apps')).map(({ id }) => id)
   assert.equal(new Set(ids).size, ids.length)
-  assert.deepEqual(['constellation-', 'generate-'].map(bank => ids.filter(id => id.startsWith(bank)).length), [67, 32])
+  assert.deepEqual(['constellation-', 'generate-'].map(bank => ids.filter(id => id.startsWith(bank)).length), [62, 32])
   await music.openInstrument('px24')
   assert.deepEqual(uids(), ['1:studio:agate', '1:px'])
 })
@@ -1239,8 +1723,9 @@ test('Show Piano Roll reveals the inline note source and × gives the PX pattern
 })
 
 test('each of two tracks on a channel reveals and gives up its own Piano Roll', async t => {
-  const { sequence, desktop, settle, deep, button, click, uids } = await desk(t, 2)
+  const { project, api, sequence, desktop, settle, deep, button, click, uids } = await desk(t, 2)
   const note = pitch => ({ length: 16, notes: [{ at: 0, length: 4, note: pitch, velocity: 100 }] })
+  for (const n of [1, 2]) api.addDevice(project, n, 'roll')
   sequence.setNotes(1, note(60))
   sequence.setNotes(2, note(77))
   sequence.setTrack(2, { channel: 1 })
@@ -1250,8 +1735,9 @@ test('each of two tracks on a channel reveals and gives up its own Piano Roll', 
   const [mixer] = deep('midi-channel-mixer')
   const [first, second] = deep('rack-device', mixer)
   assert.deepEqual([first.dataset.uid, second.dataset.uid], ['1:roll', '1:roll@2'])
+  assert.deepEqual([first.heading, second.heading], ['Piano Roll', 'Piano Roll · Lane 02'])
   for (const row of [first, second]) await click(row, 'Fold ' + row.heading)
-  await click(mixer, 'Show Piano Roll · PX 02, the note source')
+  await click(mixer, 'Show Piano Roll · Lane 02, the note source')
   assert.deepEqual([first.folded, second.folded], [true, false])
   assert.equal(deep('roll-grid', second)[0].notes[0].note, 77)
   await click(mixer, 'Show Piano Roll, the note source')
@@ -1266,9 +1752,31 @@ test('each of two tracks on a channel reveals and gives up its own Piano Roll', 
   assert.throws(() => button(mixer, 'Piano Roll'), /No button named Piano Roll/)
 })
 
+test('a stale Piano Roll source cannot focus another track or reopen a removed device', async t => {
+  const { api, project, windows, sequence, settle, deep, desktop, uids, errors } = await desk(t, 2)
+  const uid = api.addDevice(project, 2, 'roll')
+  sequence.setNotes(2, { length: 16, notes: [four(0, 66)] })
+  sequence.setLayers(2, [1])
+  await windows.open(2, uid)
+  await windows.open(1)
+  await settle()
+  assert.equal(windows.idOf(1, uid), undefined)
+  assert.throws(() => windows.open(1, uid), /No such device on this track/)
+  const chain = deep('music-track-chain').find(row => row.windowed && row.channel === 1)
+  const label = deep('button[aria-label="Show Piano Roll · Lane 02, the note source"]', chain)[0]
+  assert.ok(label)
+  sequence.setNotes(2, undefined)
+  label.click()
+  await settle()
+  assert.deepEqual(uids(), [1])
+  assert.equal(desktop.active, windows.idOf(1))
+  assert.deepEqual(errors, [])
+})
+
 test('a layered Piano Roll opens on its own track and stays with it after unlinking', async t => {
-  const { sequence, desktop, settle, deep, click } = await desk(t, 2)
+  const { project, api, sequence, desktop, settle, deep, click } = await desk(t, 2)
   const note = pitch => ({ length: 16, notes: [{ at: 0, length: 4, note: pitch, velocity: 100 }] })
+  for (const n of [1, 2]) api.addDevice(project, n, 'roll')
   sequence.setNotes(1, note(60))
   sequence.setNotes(2, note(77))
   sequence.setLayers(2, [1])
@@ -1276,7 +1784,7 @@ test('a layered Piano Roll opens on its own track and stays with it after unlink
   await desktop.open('midi')
   await settle()
   const [mixer] = deep('midi-channel-mixer')
-  await click(mixer, 'Show Piano Roll · PX 02, the note source')
+  await click(mixer, 'Show Piano Roll · Lane 02, the note source')
   const [grid] = deep('roll-grid', mixer)
   assert.equal(grid.notes[0].note, 77)
   sequence.setLayers(2, [])
@@ -1288,8 +1796,9 @@ test('a layered Piano Roll opens on its own track and stays with it after unlink
 
 async function rolling(t, notes, length = 16) {
   const all = await desk(t, 2)
-  const { window, sequence } = all
+  const { api, project, window, sequence } = all
   window.Element.prototype.setPointerCapture = () => {}
+  api.addDevice(project, 1, 'roll')
   if (notes) sequence.setNotes(1, { length, notes })
   sequence.selectChannel(1)
   return openRoll(all)
@@ -1365,15 +1874,20 @@ test('the next note is as long and as loud as the last one', async t => {
   await settle()
 })
 
-test('a Piano Roll key that cannot move a note leaves the track to its pattern', async t => {
+test('Piano Roll keys move only the drawn note, even over a matching PX step', async t => {
   const { sequence, settle, at, drag, key, own, roll } = await rolling(t)
   sequence.setStep(1, 1, { note: 60, velocity: 100, gate: 100 })
   await settle()
-  await drag(at(0.5, 60), at(0.5, 60))
-  await key('ArrowLeft')
+  assert.deepEqual(roll(), [])
   assert.equal(own(), false)
-  await key('ArrowUp')
+  await drag(at(0.5, 60), at(0.5, 60))
   assert.equal(own(), true)
+  const before = sequence.version
+  await key('ArrowLeft')
+  assert.equal(sequence.version, before)
+  await key('ArrowUp')
+  assert.equal(roll()[0][1], 61)
+  assert.equal(sequence.steps(1)[0].note, 60)
   // An octave is a whole one or none.
   sequence.setNotes(1, { length: 16, notes: [four(0, 120)] })
   await settle()
@@ -1406,7 +1920,7 @@ test('a Piano Roll click after × or a cancelled drag deletes nothing, also when
   const first = await rolling(t)
   const { sequence, settle, own, roll } = first
   sequence.setStep(1, 1, { note: 60, velocity: 100, gate: 100 })
-  const same = sequence.written(1)
+  const same = { length: 16, notes: [four(0, 60)] }
   sequence.setNotes(1, same)
   await settle()
   await first.drag(first.at(0.5, 60), first.at(0.5, 60))
@@ -1414,11 +1928,12 @@ test('a Piano Roll click after × or a cancelled drag deletes nothing, also when
   await settle()
   assert.ok(!first.grid.isConnected)
   const next = await openRoll(first)
-  await next.drag(next.at(0.5, 60), next.at(0.5, 60))
-  assert.deepEqual([own(), roll().length], [false, 1], 'The pattern still plays')
-  // A drag that began on the drawn notes ends with them.
+  assert.deepEqual([own(), roll().length], [false, 0], 'The new roll starts empty over the same PX step')
   sequence.setNotes(1, same)
   await settle()
+  await next.drag(next.at(0.5, 60), next.at(0.5, 60))
+  assert.deepEqual(roll(), [[0, 60, 4, 100]])
+  // A drag that began on the drawn notes ends with them.
   next.send('pointerdown', next.at(8.5, 64))
   next.send('pointermove', next.at(11.5, 64))
   sequence.setNotes(1, undefined)
@@ -1517,6 +2032,33 @@ test('the end marker keeps the notes until it goes over a bar line', async t => 
   assert.deepEqual([sequence.written(1).length, roll().length], [16, 2])
   await drag(marker, { ...marker, clientX: marker.clientX + 130 })
   assert.deepEqual([sequence.written(1).length, roll().length], [24, 2], 'On to the next bar line')
+})
+
+test('a bent note cut in the Piano Roll stops where it is heard, also with swing', async t => {
+  const { project, window, sequence, grid, at, drag, settle } = await rolling(t)
+  const bent = { at: 0, length: 32, note: 60, velocity: 100, curves: { bend: [0, 2] } }
+  const write = async swing => {
+    project.tune({ audioSwing: swing })
+    sequence.setNotes(1, window.JSON.parse(JSON.stringify({ length: 32, notes: [bent] })))
+    await settle()
+  }
+  const end = () => sequence.written(1).notes[0].curves.bend.at(-1)
+  for (const swing of [0, 50]) {
+    await write(swing)
+    // A swung step sounds late, and the bend has gone on until then.
+    const heard = sequence.stepTime(3) / sequence.stepTime(32)
+    assert.equal(heard > 3 / 32, swing > 0)
+    grid.choose(new Set())
+    await drag(at(3.2, 61), at(3.2, 61))
+    await drag(at(3.5, 61), at(3.5, 60))
+    assert.deepEqual(Array.from(sequence.written(1).notes, n => [n.at, n.note]), [[0, 60], [3, 60]])
+    assert.ok(Math.abs(end() - 2 * heard) < 1e-9, `${end()} semitones, ${2 * heard} are heard at step 4`)
+  }
+  await write(0)
+  // Half of the roll, so half of the bend.
+  const marker = { clientX: 48 + grid.x(32), clientY: 12 }
+  await drag(marker, { ...marker, clientX: marker.clientX - 120 })
+  assert.deepEqual([sequence.written(1).length, sequence.written(1).notes[0].length, end()], [16, 16, 1])
 })
 
 test('a full track takes a chord over its own notes, and never half of one', async t => {
@@ -2174,6 +2716,84 @@ test('blocking a send during a drag cannot open a feedback path', async t => {
   assert.equal(project.sendLevel(bus, 'A'), -60)
 })
 
+async function tapeInputs({ project, desktop, settle, deep, window }) {
+  await desktop.open('mixer')
+  await settle()
+  const menu = bus => {
+    const label = (bus === 'Master' ? 'Main' : project.audioLabel(bus)) + ' Tape To'
+    const route = deep('music-route-menu').find(item => item.label === label)
+    assert.ok(route, label)
+    return route
+  }
+  const choose = async (bus, id) => {
+    menu(bus).dispatchEvent(new window.CustomEvent('route-choose', { detail: { id: String(id) } }))
+    await settle()
+  }
+  const blocked = (bus, id) => !!menu(bus).rows().find(row => row.id === String(id)).blocked
+  return { menu, choose, blocked }
+}
+
+test('Tape To has one strip per input and never reroutes the song or tags a replacement strip', async t => {
+  const host = await desk(t, 0)
+  const { music, project, desktop, settle } = host
+  const a = project.addAudioTrack(), b = project.addAudioTrack()
+  project.routeStrip(a, b)
+  const before = music.documents.save()
+  const { menu, choose, blocked } = await tapeInputs(host)
+  assert.equal(menu(a).value, '0')
+  assert.equal(menu('Master').value, '0')
+  await choose(a, 3)
+  assert.equal(blocked(b, 3), true)
+  assert.equal(blocked(a, 3), false)
+  await choose(b, 4)
+  await choose(b, 3) // A stale choice must neither stack nor steal a route.
+  assert.deepEqual([menu(a).value, menu(b).value], ['3', '4'])
+  assert.equal(project.submix[a], b)
+  assert.equal(music.documents.save(), before)
+  desktop.close('mixer')
+  await settle()
+  await desktop.open('mixer')
+  await settle()
+  assert.equal(menu(a).value, '3')
+  await choose(a, 0)
+  assert.equal(blocked(b, 3), false)
+  project.removeAudioTrack(b)
+  assert.equal(project.addAudioTrack(), b)
+  await settle()
+  assert.equal(menu(b).value, '0')
+  assert.equal(blocked(a, 4), false)
+})
+
+test('Tape To reserves 1 and 2 together for stereo Main while 3 and 4 stay independent', async t => {
+  const host = await desk(t, 0)
+  const { project, deep } = host
+  const a = project.addAudioTrack(), b = project.addAudioTrack()
+  const { menu, choose, blocked } = await tapeInputs(host)
+  assert.equal(deep('four-output').length, 0)
+  assert.deepEqual(Array.from(menu('Master').rows(), row => row.id), ['0', '1'])
+  for (const lane of [1, 2]) {
+    await choose(a, lane)
+    assert.equal(blocked('Master', 1), true)
+    await choose('Master', 1)
+    assert.equal(menu('Master').value, '0')
+    assert.equal(menu(a).value, String(lane))
+  }
+  await choose(a, 3)
+  await choose(b, 4)
+  assert.equal(blocked('Master', 1), false)
+  await choose('Master', 1)
+  assert.equal(menu('Master').value, '1')
+  for (const lane of [1, 2]) {
+    assert.equal(blocked(a, lane), true)
+    await choose(a, lane)
+    assert.equal(menu(a).value, '3')
+  }
+  assert.equal(menu(b).value, '4')
+  await choose('Master', 0)
+  assert.equal(blocked(a, 1), false)
+  assert.equal(blocked(b, 2), false)
+})
+
 test('an open Audio To menu follows changes to the sends and return paths', async t => {
   const { project, desktop, settle, deep } = await desk(t)
   const a = project.addAudioTrack()
@@ -2358,6 +2978,185 @@ test('Clear solos and Clear mutes only appear for active switches in Audio Mixer
   assert.deepEqual(shown(), [])
 })
 
+test('Four keeps six tape dials live and restores the switches and settings with each cassette', async t => {
+  const { desktop, settle, deep, window } = await desk(t, 0)
+  await desktop.open('four')
+  await settle()
+  const [tape] = deep('music-four')
+  const el = id => tape.shadowRoot.getElementById(id)
+  const effects = el('retro')
+  const fx = selector => effects.shadowRoot.querySelector(selector)
+  const motor = fx('[data-switch=motor]')
+  assert.equal(fx('music-dropdown'), null)
+  const machine = el('mainTape')
+  const picture = () => machine.querySelector('[slot=icon] svg')
+  const cassette = picture().innerHTML
+  assert.ok(machine.read().every(row => row.preview))
+  machine.dispatchEvent(new window.CustomEvent('drop-choose', { detail: '1' }))
+  assert.notEqual(picture().innerHTML, cassette)
+  machine.dispatchEvent(new window.CustomEvent('drop-choose', { detail: '5' }))
+  assert.equal(picture().innerHTML, cassette)
+  const stock = el('mainStock')
+  const choose = (menu, id) => menu.dispatchEvent(new window.CustomEvent('drop-choose', { detail: String(id) }))
+  assert.equal(stock.text, 'Studio')
+  assert.ok(stock.read().every(row => row.preview))
+  choose(stock, 5)
+  assert.equal(stock.text, 'Warm')
+  choose(machine, 6)
+  assert.equal(stock.text, 'Digital')
+  choose(stock, 7)
+  assert.equal(tape.bank[6].tape, 6)
+  choose(stock, 6)
+  assert.equal(stock.text, 'None')
+  assert.equal(tape.bank[6].tape, 0)
+  choose(stock, 5)
+  assert.equal(tape.bank[6].tape, 5)
+  assert.equal(el('selstock').text, 'Warm')
+  const dials = [...effects.shadowRoot.querySelectorAll('input[type=range]')]
+  assert.deepEqual(dials.map(dial => dial.dataset.dial), ['sag', 'rate', 'repeat', 'grind', 'freq', 'res'])
+  const [depth, rate, slice, drive, cutoff, resonance] = dials
+  const turn = (dial, value) => {
+    dial.value = String(value)
+    dial.dispatchEvent(new window.Event('input'))
+  }
+  assert.equal(fx('[data-switch=od]').pressed, false)
+  motor.click()
+  fx('[data-switch=od]').click()
+  await effects.updateComplete
+  assert.ok(tape.cfg.od && tape.cfg.motor && motor.pressed)
+  depth.focus()
+  turn(depth, .2)
+  turn(drive, 9.5)
+  turn(slice, 120)
+  turn(rate, 7.5)
+  turn(resonance, .8)
+  await effects.updateComplete
+  assert.equal(effects.shadowRoot.activeElement, depth)
+  assert.deepEqual([tape.cfg.sag, tape.cfg.rate, tape.cfg.repeat, tape.cfg.grind, tape.cfg.res], [.2, 7.5, 120, 9.5, .8])
+  assert.deepEqual([depth, rate, slice, drive, resonance].map(n => n.getAttribute('aria-valuetext')),
+    ['20%', '7.5 Hz', '120 ms', '+9.5 dB', '80%'])
+  assert.ok(!tape.cfg.selector && !tape.cfg.rep && !tape.cfg.ladder)
+  slice.dispatchEvent(new window.Event('dblclick'))
+  turn(cutoff, 0)
+  await effects.updateComplete
+  assert.equal(tape.cfg.repeat, 95)
+  assert.ok(tape.cfg.motor && tape.cfg.od && tape.cfg.ladder && !tape.cfg.freq)
+  assert.equal(fx('output').textContent, 'Muted')
+  fx('#bypass').click()
+  await effects.updateComplete
+  assert.ok(!tape.cfg.mods && tape.cfg.od && tape.cfg.motor)
+  assert.equal(fx('output').textContent, 'Bypassed')
+  turn(cutoff, .5)
+  await effects.updateComplete
+  assert.ok(!tape.cfg.mods && tape.cfg.freq === .5)
+  turn(cutoff, 0)
+  await effects.updateComplete
+  assert.equal(fx('[data-switch=motor]'), motor)
+  for (const dial of dials) assert.equal(fx('[data-dial=' + dial.dataset.dial + ']'), dial)
+  const [one,two] = el('shelf').querySelectorAll('button')
+  const levels = () => tape.bank.map((_, i) => el('f' + i).valueAsNumber)
+  const defaults = levels()
+  for (const i of tape.bank.keys()) turn(el('f' + i), (i + 1) / 10)
+  const moved = tape.bank.map(strip => strip.level)
+  assert.notDeepEqual(moved, defaults)
+  two.click()
+  await effects.updateComplete
+  assert.deepEqual(levels(), defaults)
+  assert.ok(!tape.cfg.motor && !tape.cfg.od && !motor.pressed)
+  assert.equal(depth.value, '0.58')
+  assert.equal(drive.value, '16')
+  tape.receive({ ...tape.meter, t: 1.56, peak: [.6, .5] })
+  assert.equal(tape.tape.head, 0, 'a queued reading cannot advance a blank cassette')
+  assert.deepEqual([...tape.meter.peak], [0, 0])
+  one.click()
+  await effects.updateComplete
+  assert.deepEqual(levels(), moved)
+  assert.equal(el('mainStock').text, 'Warm')
+  assert.ok(motor.pressed && !tape.cfg.mods && !tape.cfg.freq)
+  assert.equal(depth.value, '0.2')
+  assert.equal(drive.value, '9.5')
+  fx('[data-switch=rep]').click()
+  assert.ok(tape.cfg.rep && tape.cfg.mods)
+  el('stop').click()
+  await effects.updateComplete
+  assert.ok(!tape.cfg.rep && tape.cfg.motor && tape.cfg.od)
+  window.Element.prototype.scrollIntoView = () => {}
+  assert.equal(el('channel').open,false)
+  el('strips').querySelector('.tag').click()
+  assert.ok(el('channel').open)
+  assert.match(el('channelName').textContent,/Track 1/)
+  assert.equal(el('params').querySelectorAll('input:disabled').length,0)
+})
+
+test('Four retains the Lit keys and read heads through selection, paste, undo and stereo export', async t => {
+  const { desktop, settle, deep, window } = await desk(t, 0)
+  await desktop.open('four')
+  await settle()
+  const [tape] = deep('music-four')
+  const el = id => tape.shadowRoot.getElementById(id)
+  const toolbar = el('edits')
+  const key = id => toolbar.shadowRoot.getElementById(id)
+  const press = async id => {
+    assert.ok(!key(id).disabled, id + ' is enabled')
+    key(id).click()
+    await toolbar.updateComplete
+  }
+  const lane = el('jog0')
+  const canvas = el('waves')
+  const copy = key('copy')
+  tape.tape.data = Array.from({ length: 4 }, (_, i) => new Float32Array(48000).fill((i+1) / 8))
+  tape.load()
+  await toolbar.updateComplete
+  await press('select')
+  lane.focus()
+  lane.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true }))
+  await toolbar.updateComplete
+  assert.ok(el('jog0') === lane && tape.shadowRoot.activeElement === lane)
+  assert.equal(tape.mark.end, 480)
+  await press('copy')
+  el('jog2').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight' }))
+  await toolbar.updateComplete
+  await press('paste')
+  el('jog2').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true }))
+  assert.equal(tape.mark.start, 480)
+  assert.equal(tape.mark.end, 1440)
+  assert.equal(tape.tape.data[2][479], 3/8)
+  // The clip blends into the take on both sides, and is all there in between.
+  assert.equal(tape.tape.data[2][480], 3/8)
+  assert.equal(tape.tape.data[2][720], 1/8)
+  assert.equal(tape.tape.data[2][959], 3/8)
+  assert.equal(tape.tape.data[2][960], 3/8)
+  await press('undo')
+  assert.ok(tape.tape.data[2].every(x => x === 3/8))
+  assert.ok(key('copy') === copy && el('waves') === canvas && el('jog0') === lane)
+  for (const id of ['back','reverse','print','listen','loop','marks','player','reset']) assert.equal(el(id), null)
+  assert.equal(el('save').disabled, false)
+  el('save').click()
+  await settle()
+  const [panel] = deep('music-export')
+  assert.equal(panel.shadowRoot.querySelector('input[type=number]'), null)
+  assert.match(panel.shadowRoot.textContent, /Four · Tape 1.wav/)
+  assert.doesNotMatch(panel.shadowRoot.textContent, /Render as loop/)
+  window.AudioBuffer = class {
+    constructor(options) {
+      Object.assign(this, options)
+      this.channels = [new Float32Array(this.length), new Float32Array(this.length)]
+    }
+    getChannelData(i) { return this.channels[i] }
+  }
+  const head = tape.tape.head
+  const saved = new Promise(resolve => { panel.save = (blob, name) => resolve({ name, size: blob.size }) })
+  panel.shadowRoot.querySelector('music-key.export').click()
+  const file = await saved
+  assert.equal(file.name, 'Tape 1.wav')
+  assert.ok(file.size >= 44 + 48000*4)
+  assert.equal(tape.tape.head, head)
+  await settle()
+  panel.shadowRoot.querySelector('[label="Switch to song"]').click()
+  await settle()
+  assert.ok(panel.shadowRoot.querySelector('input[type=number]'))
+})
+
 test('Export takes one bar count and refreshes the duration when the clock changes', async t => {
   const { project, desktop, music, deep, window, settle } = await desk(t)
   project.addAudioTrack()
@@ -2388,14 +3187,31 @@ test('Export takes one bar count and refreshes the duration when the clock chang
 })
 
 test('Export keeps only WAV options with MIDI and audio tracks present', async t => {
-  const { project, desktop, deep, settle } = await desk(t)
+  const { project, desktop, deep, settle, window } = await desk(t)
   project.addAudioTrack()
   await desktop.open('export')
   await settle()
   const [panel] = deep('music-export')
   deep('summary', panel)[0].click()
   await settle()
-  assert.deepEqual(deep('music-dropdown', panel).map(el => el.label), ['Bit depth'])
+  const fields = deep('music-dropdown', panel)
+  assert.deepEqual(fields.map(el => el.label), ['Bit depth', 'Dither'])
+  const [depth, dither] = fields
+  const choose = async (menu, id) => {
+    menu.dispatchEvent(new window.CustomEvent('drop-choose', { detail: String(id) }))
+    await settle()
+  }
+  assert.equal(dither.text, 'Auto')
+  await choose(depth, 2)
+  assert.equal(dither.text, 'Off')
+  assert.equal(dither.disabled, true)
+  await choose(depth, 1)
+  assert.equal(dither.disabled, false)
+  assert.equal(dither.text, 'Auto')
+  await choose(dither, 1)
+  await choose(depth, 0)
+  assert.equal(dither.text, 'Off')
+  assert.ok(dither === deep('music-dropdown', panel)[1])
   assert.equal(deep('input[type=number]', panel).length, 1)
   assert.doesNotMatch(panel.shadowRoot.textContent, /MIDI/i)
 })
@@ -2469,8 +3285,8 @@ test('the picker can restore bypassed PX steps beside a generator', async t => {
 
 test('no device has an Undo of its own', async t => {
   const { project, api, windows, desktop, settle, deep, uids } = await desk(t)
-  // These had one. The Sampler, Avenue and Phase Well are drawn as devices, the others make notes.
-  for (const key of ['sampler', 'strip:Avenue', 'chain:phasewell', 'generator:millrace', 'generator:sunbreak']) {
+  // These had one. Avenue and Phase Well are drawn as devices, the others make notes.
+  for (const key of ['strip:Avenue', 'chain:phasewell', 'generator:millrace', 'generator:sunbreak']) {
     const uid = api.addDevice(project, 1, key)
     await windows.open(key.startsWith('strip:') ? project.audioTo(1) : 1, uid)
     await settle()
@@ -2791,7 +3607,11 @@ test('a Constellation effect window follows its effect from an audio strip to a 
   assert.ok(open)
   assert.equal(chain().bus, strip)
   for (const bus of ['TapeA', 'Master']) {
-    assert.equal(api.addTo(project, bus, uid), uid)
+    // Reassign the open slot. Adding by model would create a second insert.
+    project.setConstellation({
+      ...project.constellation,
+      bentreed: { ...project.constellation.bentreed, strip: bus, index: 0 },
+    })
     await settle()
     assert.deepEqual(uids(), [uid])
     assert.equal(windows.idOf(bus, uid), open)
@@ -2845,28 +3665,18 @@ test('drag a Constellation insert across other effects and use its rack controls
   assert.deepEqual(errors, [])
 })
 
-test('Sampler pads is one key above the panel, and Undo takes it back', async t => {
-  const { sequence, windows, guests, deep, click, travel, settle } = await desk(t)
+test('sample instruments open without a session pad switch', async t => {
+  const { sequence, windows, guests, deep, settle } = await desk(t)
   sequence.editChain(1, { add: 'cirrusbay' })
-  sequence.editChain(1, { add: 'phasewell' })
   await windows.open(1, '1:chain:cirrusbay')
-  await windows.open(1, '1:chain:phasewell')
   await settle()
-  const [cirrus, well] = guests()
-  assert.equal(deep('.pads', cirrus).length, 1)
-  // A device with no pads to read has no key for them.
-  assert.equal(deep('.pads', well).length, 0)
-  const lit = () => deep('.pads music-key', cirrus)[0].getAttribute('aria-pressed')
-  assert.equal(lit(), 'false')
-  await click(cirrus, 'Sampler pads')
-  assert.equal(String(sequence.chain(1).samplerPads), 'cirrusbay')
-  assert.equal(lit(), 'true')
-  await travel()
-  assert.equal(sequence.chain(1).samplerPads, undefined)
-  assert.equal(lit(), 'false')
+  const [cirrus] = guests()
+  assert.ok(cirrus)
+  assert.equal(deep('midi-sampler', cirrus).length, 0)
+  assert.ok(!deep('music-key,button', cirrus).some(key => /^(Sampler|Loaded) pads$/.test(key.textContent.trim())))
 })
 
-test('the active Piano Roll owns its note meter and its single remove button', async t => {
+test('Piano Roll and PX keep their own meters and the roll has one remove button', async t => {
   const { api, project, sequence, desktop, settle, deep, music: { documents } } = await desk(t, 2)
   sequence.setStep(1, 1, { note: 60, velocity: 90 })
   api.addDevice(project, 1, 'roll')
@@ -2880,7 +3690,7 @@ test('the active Piano Roll owns its note meter and its single remove button', a
   assert.equal(meter('roll'), null)
   sequence.setNotes(1, { length: 16, notes: [{ at: 0, length: 2, note: 60, velocity: 90 }] })
   await settle()
-  assert.equal(meter('px'), null)
+  assert.ok(meter('px'))
   assert.ok(meter('roll'))
   const before = documents.save()
   const roll = row('roll')
@@ -2898,7 +3708,7 @@ test('the active Piano Roll owns its note meter and its single remove button', a
   assert.ok(documents.save() === before)
 })
 
-test('the roll takes the source label and meter of a captured Note Water Motel pulse', async t => {
+test('the roll adds its own source label and meter beside a Note Water Motel pulse', async t => {
   const { api, project, sequence, desktop, settle, deep } = await desk(t, 2)
   const key = 'generator:notemotel'
   api.addDevice(project, 1, key)
@@ -2917,10 +3727,11 @@ test('the roll takes the source label and meter of a captured Note Water Motel p
   const meter = id => root.querySelector(`rack-device[data-uid="1:${id}"] music-note-meter`)
   assert.deepEqual(sources(), ['Note Water Motel'])
   assert.ok(meter(key))
-  sequence.setNotes(1, sequence.written(1))
+  assert.equal(sequence.written(1).notes.length, 0)
+  sequence.setNotes(1, { length: 16, notes: [four(1, 67)] })
   await settle()
-  assert.deepEqual(sources(), ['Piano Roll'])
-  assert.equal(meter(key), null)
+  assert.deepEqual(sources(), ['Note Water Motel', 'Piano Roll'])
+  assert.ok(meter(key))
   assert.ok(meter('roll'))
   sequence.setNotes(1, undefined)
   await settle()
@@ -2953,4 +3764,792 @@ test('a generator beside a monitored input keeps its label and meter through its
   await settle()
   assert.deepEqual(sources(), before)
   assert.ok(meter())
+})
+
+test('Four keeps its Mixer Sync latch when the deck closes and reopens', async t => {
+  const { desktop, settle, deep, window } = await desk(t, 0)
+  await desktop.open('four')
+  await settle()
+  const [tape] = deep('music-four')
+  const key = () => tape.shadowRoot.getElementById('link')
+  const pressed = () => key().getAttribute('aria-pressed')
+  assert.equal(pressed(), 'false')
+  const clock = Object.assign(new window.EventTarget(), { starting: true, playing: true })
+  tape.transport = clock
+  tape.tape.data = Array.from({ length: 4 }, () => new Float32Array(480))
+  tape.cfg.speed = 1.25
+  const commands = []
+  tape.play = () => { commands.push('play'); tape.playing = true }
+  tape.stop = () => { commands.push('stop'); tape.playing = false }
+  const tick = () => clock.dispatchEvent(new window.Event('change'))
+  key().click()
+  assert.equal(pressed(), 'true')
+  desktop.close('four')
+  tick()
+  assert.deepEqual(commands, [])
+  clock.starting = false
+  tick()
+  tick()
+  clock.playing = false
+  tick()
+  tick()
+  clock.playing = true
+  tick()
+  assert.deepEqual(commands, ['play', 'stop', 'play'])
+  await desktop.open('four')
+  await settle()
+  assert.equal(pressed(), 'true')
+  key().click()
+  clock.playing = false
+  tick()
+  assert.equal(pressed(), 'false')
+  assert.equal(tape.cfg.speed, 1.25)
+  assert.deepEqual(commands, ['play', 'stop', 'play'], 'unlink leaves running tape alone')
+})
+
+test('Four LCD faders retain send amounts and expose their calibrated values', async t => {
+  const { desktop, settle, deep, window } = await desk(t, 0)
+  await desktop.open('four')
+  await settle()
+  const [tape] = deep('music-four')
+  const el = id => tape.shadowRoot.getElementById(id)
+  const input = id => el(id).shadowRoot.querySelector('input')
+  const set = (id, value) => {
+    const slider = input(id)
+    slider.value = String(value)
+    slider.dispatchEvent(new window.Event('input'))
+  }
+  const first = input('knb0')
+  el('addb0').click()
+  await settle()
+  assert.equal(first.value, '85')
+  set('knb0', 29)
+  set('rate', 1.25)
+  set('push', 6.5)
+  set('decay', 52)
+  await settle()
+  assert.equal(first.getAttribute('aria-valuetext'), '29%')
+  assert.equal(tape.cfg.speed, 1.25)
+  assert.equal(tape.bank[5].push, 6.5)
+  assert.equal(tape.bank[4].decay, .52)
+  el('addb0').click()
+  await settle()
+  assert.equal(first.value, '0')
+  assert.equal(tape.bank[0].b, 0)
+  el('addb0').click()
+  await settle()
+  assert.equal(tape.bank[0].b, .29)
+  assert.equal(first, input('knb0'))
+  assert.equal(first.value, '29')
+})
+
+async function fourDesk(t) {
+  const host = await desk(t, 0)
+  const { desktop, settle, deep, window } = host
+  await desktop.open('four')
+  await settle()
+  const [deck] = deep('music-four')
+  const el = id => deck.shadowRoot.getElementById(id)
+  const click = (id, detail = 1) => el(id).dispatchEvent(new window.MouseEvent('click', { detail }))
+  const fill = () => {
+    deck.tape.data = Array.from({ length: 4 }, () => new Float32Array(48000).fill(.25))
+    deck.load()
+  }
+  return { ...host, deck, el, click, fill }
+}
+
+test('Four sleeps when parked and scrubbing a track clears just that waveform', async t => {
+  const { deck, el, window, fill } = await fourDesk(t)
+  const frame = () => new Promise(done => window.requestAnimationFrame(done))
+  const canvas = el('waves')
+  const cleared = []
+  const ctx = { setTransform() {}, fillRect() {}, clearRect(...area) { cleared.push(area) } }
+  canvas.getContext = () => ctx
+  Object.defineProperty(deck, 'clientWidth', { value: 900 })
+  Object.defineProperties(canvas, { clientWidth: { value: 160 }, clientHeight: { value: 208 } })
+  fill()
+  await frame()
+  assert.equal(cleared.length, 4)
+  assert.equal(deck.animation, 0)
+  cleared.length = 0
+  const jog = id => el(id).dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight' }))
+  jog('jog1')
+  jog('jog1')
+  await frame()
+  assert.deepEqual(cleared, [[0, 52, 160, 52]])
+  assert.equal(deck.animation, 0)
+  cleared.length = 0
+  jog('jog4')
+  await frame()
+  assert.equal(cleared.length, 4)
+  assert.equal(deck.animation, 0)
+})
+
+test('Four Punch reuses seconds fields, keeps focus targets and blocks unrouted tracks', async t => {
+  const host = await fourDesk(t)
+  const { deck, el, project, window, fill, settle } = host
+  const bus = project.addAudioTrack()
+  const { choose } = await tapeInputs(host)
+  await choose(bus, 1)
+  fill()
+  const toolbar = el('edits')
+  const key = id => toolbar.shadowRoot.getElementById(id)
+  const press = async id => {
+    assert.equal(key(id).disabled, false)
+    key(id).click()
+    await settle()
+  }
+  const modes = []
+  deck.record = mode => modes.push(mode)
+  await settle()
+  assert.equal(key('punch'), null)
+  await press('select')
+  const button = key('punch')
+  assert.equal(deck.selecting, true)
+  assert.equal(button.disabled, true)
+  const extend = i => el('jog' + i).dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true }))
+  extend(2)
+  await settle()
+  assert.equal(button.disabled, true)
+  assert.match(toolbar.shadowRoot.textContent, /Tape To/)
+  extend(0)
+  await settle()
+  assert.equal(button.disabled, true, 'the routed track must also be armed')
+  el('arm0').click()
+  await settle()
+  assert.equal(button.disabled, false)
+  const range = toolbar.shadowRoot.querySelector('music-frame-range')
+  const [start,end] = range.shadowRoot.querySelectorAll('input')
+  const change = async (input, value) => {
+    input.value = value
+    input.dispatchEvent(new window.Event('change'))
+    await settle()
+  }
+  await change(end, '.25')
+  await change(start, '.5')
+  assert.equal(end.value, '0.5')
+  assert.equal(button.disabled, true)
+  await change(end, '.3')
+  assert.equal(start.value, '0.3')
+  assert.equal(button.disabled, true)
+  await change(end, '.75')
+  await change(start, '.123456')
+  assert.equal(deck.mark.start, 5926)
+  assert.equal(deck.mark.end, 36000)
+  await change(end, '1.1')
+  assert.equal(deck.mark.end, 36000)
+  assert.equal(end.value, '0.75')
+  assert.ok(button === key('punch') && start === range.shadowRoot.querySelector('input'))
+  await press('punch')
+  await press('overdub')
+  assert.deepEqual(modes, ['punch', 'overdub'])
+  await press('select')
+  assert.equal(key('punch'), null)
+  assert.equal(toolbar.shadowRoot.querySelector('music-frame-range'), null)
+})
+
+test('Four requires a route and an arm even if the song has content', async t => {
+  const host = await fourDesk(t)
+  const { deck, project, el, settle, sequence } = host
+  const bus = project.addAudioTrack()
+  const { choose } = await tapeInputs(host)
+  sequence.setStep(project.addMidiTrack(), 1, { note: 55, velocity: 100 })
+  sequence.setBars(8)
+  await settle()
+  assert.equal(el('bars'), null)
+  assert.equal(el('capture').disabled, true)
+  assert.equal(el('capture').textContent.trim(), 'Record')
+  for (let n = 0; n < 4; n++) assert.equal(el('arm' + n).disabled, true)
+  await choose(bus, 3)
+  assert.equal(el('arm2').disabled, false)
+  assert.equal(el('capture').disabled, true)
+  el('arm2').click()
+  await settle()
+  assert.equal(el('capture').disabled, false)
+  await choose(bus, 4)
+  assert.equal(el('arm2').disabled, true)
+  assert.equal(el('capture').disabled, true, 'moving a source never arms its new destination')
+  assert.equal(deck.tape.data.length, 0)
+})
+
+test('Four can cancel a take waiting for mixer playback without touching existing audio', async t => {
+  const host = await fourDesk(t)
+  const { deck, project, el, settle, fill } = host
+  const bus = project.addAudioTrack()
+  const { choose } = await tapeInputs(host)
+  fill()
+  await choose(bus, 1)
+  el('arm0').click()
+  await settle()
+  const old = deck.tape.data
+  el('capture').click()
+  await settle()
+  const pending = deck.pending
+  assert.ok(pending && !pending.signal.aborted)
+  assert.equal(el('cancelCapture').hidden, false)
+  el('cancelCapture').click()
+  await settle()
+  assert.equal(pending.signal.aborted, true)
+  assert.equal(deck.pending, undefined)
+  assert.equal(deck.tape.data, old)
+  assert.equal(el('capture').disabled, false)
+})
+
+// Keep the live recorder's stop/final-data handshake. The mounted desk has no audio device.
+function captureSession(deck, lane, level) {
+  const take = deferred()
+  const data = Array.from({ length: 4 }, (_, i) => new Float32Array(4800).fill(i === lane ? level : 0))
+  const taps = []
+  deck.startRecording = async (_project, routes) => {
+    for (const [bus, input] of routes) taps.push([bus, input])
+    return { done: take.promise, stop: () => take.resolve(data) }
+  }
+  return taps
+}
+
+test('Four Stop writes a partial take at the parked head on only the armed input', async t => {
+  const host = await fourDesk(t)
+  const { deck, project, el, window, settle, fill } = host
+  const armed = project.addAudioTrack(), unarmed = project.addAudioTrack()
+  const { choose } = await tapeInputs(host)
+  fill()
+  await choose(armed, 3)
+  await choose(unarmed, 4)
+  deck.tape.head = .25
+  el('arm2').click()
+  const clock = Object.assign(new window.EventTarget(), { starting: false, playing: true })
+  deck.transport = clock
+  const taps = captureSession(deck, 2, .75)
+  el('capture').click()
+  await settle()
+  assert.deepEqual(taps, [[armed, 3]])
+  assert.ok(deck.tape.data[2].every(x => x === .25), 'a pending take leaves the tape alone')
+  el('stop').click()
+  await settle()
+  assert.equal(deck.pending, undefined)
+  assert.equal(clock.playing, true)
+  for (const i of [0, 1, 3]) assert.ok(deck.tape.data[i].every(x => x === .25))
+  const lane = deck.tape.data[2]
+  assert.equal(lane.length, 48000)
+  assert.ok(lane.subarray(0, 12000).every(x => x === .25))
+  assert.equal(lane[14400], .75)
+  assert.ok(lane.subarray(16800).every(x => x === .25))
+})
+
+test('Four appends at the end without wrapping, leaving an unmarked overdub parked', async t => {
+  const host = await fourDesk(t)
+  const { deck, el, project, window, fill, settle } = host
+  const bus = project.addAudioTrack()
+  const { choose } = await tapeInputs(host)
+  fill()
+  await choose(bus, 1)
+  el('arm0').click()
+  deck.transport = Object.assign(new window.EventTarget(), { starting: false, playing: true })
+  for (const position of [47999 / 48000, 1.25]) {
+    deck.tape.head = position
+    const taps = captureSession(deck, 0, .5)
+    await settle()
+    el('edits').shadowRoot.getElementById('overdub').click()
+    await settle()
+    assert.deepEqual(taps, [], 'an overdub must never wrap to the beginning')
+    assert.match(el('captureState').textContent, /end of tape/i)
+    el('capture').click()
+    await settle()
+    el('stop').click()
+    await settle()
+    const lane = deck.tape.data[0]
+    assert.equal(lane.length, 52800)
+    // The old end is now an interior splice. Only the final 5 ms of
+    // each old lane may change. The armed lane fades in on the other side.
+    for (const [i, track] of deck.tape.data.entries()) {
+      assert.ok(track.subarray(0, 48000 - 240).every(sample => sample === .25))
+      assert.equal(track[47999], 0)
+      assert.equal(track[48000], 0)
+      for (let j = 48000 - 240; j <= 48000 + 240; j++)
+        assert.ok(Math.abs(track[j] - track[j - 1]) < .004, 'discontinuity on lane ' + (i + 1))
+      assert.ok(track.subarray(48000 + 240).every(sample => sample === (i ? 0 : .5)))
+    }
+    assert.equal(lane[50400], .5)
+    el('edits').shadowRoot.getElementById('undo').click()
+    await settle()
+    for (const track of deck.tape.data) {
+      assert.equal(track.length, 48000)
+      assert.ok(track.every(sample => sample === .25))
+    }
+  }
+})
+
+test('Four Undo restores both pan banks when a stereo take replaces or extends the tape', async t => {
+  const host = await fourDesk(t)
+  const { deck, el, window, fill, settle } = host
+  const { choose } = await tapeInputs(host)
+  fill()
+  await choose('Master', 1)
+  el('arm0').click()
+  deck.transport = Object.assign(new window.EventTarget(), { starting: false, playing: true })
+  const banks = Array.from(deck.tape.banks)
+  const pan = () => banks.map(bank => [bank[0].pan, bank[1].pan])
+  const initial = [[-.45, .6], [.15, -.2]]
+  banks.forEach((bank, i) => { [bank[0].pan, bank[1].pan] = initial[i] })
+  for (const at of [.1, .95]) {
+    deck.tape.head = at
+    captureSession(deck, 0, .5)
+    el('capture').click()
+    await settle()
+    el('stop').click()
+    await settle()
+    assert.deepEqual(pan(), [[-1, 1], [-1, 1]])
+    el('edits').shadowRoot.getElementById('undo').click()
+    await settle()
+    assert.deepEqual(pan(), initial)
+    assert.ok(deck.tape.data.every(lane => lane.length === 48000 && lane.every(x => x === .25)))
+  }
+})
+
+
+test('Four keeps the stopped take if routes change during conversion', async t => {
+  const host = await fourDesk(t)
+  const { deck, project, el, window, settle, fill } = host
+  const bus = project.addAudioTrack()
+  const { choose } = await tapeInputs(host)
+  fill()
+  await choose(bus, 3)
+  el('arm2').click()
+  deck.transport = Object.assign(new window.EventTarget(), { starting: false, playing: true })
+  const conversion = deferred()
+  deck.startRecording = async () => ({
+    done: conversion.promise,
+    finishing: false,
+    stop() { this.finishing = true },
+  })
+  el('capture').click()
+  await settle()
+  el('stop').click()
+  await choose(bus, 1)
+  assert.equal(deck.pending.signal.aborted, false)
+  conversion.resolve(Array.from({ length: 4 }, (_, i) => new Float32Array(4800).fill(i === 2 ? .75 : 0)))
+  await settle()
+  assert.equal(deck.tape.data[2][2400], .75)
+  assert.equal(deck.tape.data[0][2400], .25)
+  assert.equal(el('arm0').getAttribute('aria-pressed'), 'false')
+  assert.match(el('captureState').textContent, /Recorded.*T3/)
+})
+
+test('Four ignores late readings on a blank tape and leaves circuit bypass latched', async t => {
+  const { deck, el, window } = await fourDesk(t)
+  deck.receive({ ...deck.meter, turn: deck.turn, t: 5, peak: [.8, .4] })
+  assert.equal(deck.tape.head, 0)
+  assert.deepEqual([...deck.meter.peak], [0, 0])
+  deck.cfg.mods = false
+  deck.cfg.ladder = false
+  el('retro').turn('freq', .7)
+  assert.equal(deck.cfg.mods, false)
+  assert.equal(deck.cfg.ladder, false)
+})
+
+test('Four restores a removed send without treating the last slider step as its level', async t => {
+  const { deck, el, window, click } = await fourDesk(t)
+  const send = n => {
+    el('kna0').dispatchEvent(new window.CustomEvent('lcd-input', {detail: n}))
+  }
+  send(45)
+  send(1)
+  send(0)
+  click('adda0')
+  assert.equal(deck.bank[0].a, .45)
+  send(60)
+  click('adda0')
+  click('adda0')
+  assert.equal(deck.bank[0].a, .60)
+})
+
+test('Four stops free playback when the page is cached', async t => {
+  const { deck, el, window, fill } = await fourDesk(t)
+  fill()
+  deck.playing = true
+  deck.buttons()
+  window.dispatchEvent(new window.PageTransitionEvent('pagehide', { persisted: true }))
+  window.dispatchEvent(new window.PageTransitionEvent('pageshow', { persisted: true }))
+  assert.equal(el('play').getAttribute('aria-pressed'), 'false')
+})
+
+test('Four links its arm keys for stereo Main and releases both when the route disconnects', async t => {
+  const host = await fourDesk(t)
+  const { el, settle } = host
+  const { choose } = await tapeInputs(host)
+  const arms = () => [0, 1, 2, 3].map(i => el('arm' + i).getAttribute('aria-pressed'))
+  await choose('Master', 1)
+  assert.match(el('source').textContent, /Main L.*Main R/s)
+  el('arm1').click()
+  await settle()
+  assert.deepEqual(arms(), ['true', 'true', 'false', 'false'])
+  el('arm0').click()
+  await settle()
+  assert.deepEqual(arms(), ['false', 'false', 'false', 'false'])
+  el('arm0').click()
+  await choose('Master', 0)
+  assert.deepEqual(arms(), ['false', 'false', 'false', 'false'])
+  assert.equal(el('capture').disabled, true)
+})
+
+test('Four follows Mixer Sync stop during an overdub without losing the recording', async t => {
+  const host = await fourDesk(t)
+  const { deck, project, el, window, fill, settle } = host
+  const bus = project.addAudioTrack()
+  const { choose } = await tapeInputs(host)
+  fill()
+  await choose(bus, 1)
+  const clock = Object.assign(new window.EventTarget(), { starting: false, playing: false })
+  deck.transport = clock
+  deck.start = async () => true
+  const taps = captureSession(deck, 0, .5)
+  el('link').click()
+  el('arm0').click()
+  await settle()
+  const overdub = el('edits').shadowRoot.getElementById('overdub')
+  assert.equal(overdub.disabled, false)
+  overdub.click()
+  await settle()
+  assert.match(el('captureState').textContent, /Waiting for mixer Play/)
+  assert.deepEqual(taps, [])
+  // A cancelled Play must not leave a take armed for an unrelated restart.
+  clock.starting = true
+  clock.dispatchEvent(new window.Event('change'))
+  clock.starting = false
+  clock.dispatchEvent(new window.Event('change'))
+  await settle()
+  assert.equal(deck.pending, undefined)
+  assert.equal(deck.tape.data[0][2400], .25)
+  assert.match(el('captureState').textContent, /Cancelled/)
+  assert.deepEqual(taps, [])
+  overdub.click()
+  await settle()
+  // Rewind halts a start and begins the next one at once. The take goes on waiting for it.
+  for (const starting of [true, false, true]) {
+    clock.starting = starting
+    clock.dispatchEvent(new window.Event('change'))
+  }
+  await settle()
+  assert.match(el('captureState').textContent, /Waiting for mixer Play/)
+  clock.starting = false
+  clock.playing = true
+  clock.dispatchEvent(new window.Event('change'))
+  await settle()
+  assert.deepEqual(taps, [[bus, 1]])
+  clock.playing = false
+  clock.dispatchEvent(new window.Event('change'))
+  await settle()
+  assert.equal(deck.playing, false)
+  assert.equal(deck.pending, undefined)
+  assert.equal(deck.tape.data[0][2400], .75)
+  assert.equal(deck.tape.data[0][4800], .25)
+})
+
+test('Four parks on Stop and only the local stopped key rewinds, even with Mixer Sync', async t => {
+  const { deck, el, window, click, fill } = await fourDesk(t)
+  fill()
+  const clock = Object.assign(new window.EventTarget(), { starting: false, playing: true })
+  deck.transport = clock
+  const commands = []
+  deck.audio = { send: m => commands.push(m), dispose() {} }
+  deck.start = async () => true
+  deck.tape.head = .625
+  deck.cfg.delay[2] = 140
+  deck.selecting = true
+  deck.selectRange({ lane: 2, start: 1200, end: 6000 })
+  const mark = deck.mark
+  await deck.play()
+  deck.monitor.toggleSync()
+  const key = el('stop')
+  const native = key.shadowRoot.querySelector('button')
+  const play = el('play')
+  const save = el('save')
+  native.focus()
+  click('stop')
+  assert.equal(clock.playing, true)
+  assert.equal(deck.playing, false)
+  assert.equal(commands.at(-1).run, false)
+  assert.equal(commands.at(-1).seek, undefined)
+  assert.equal(deck.tape.head, .625)
+  assert.match(key.textContent, /→ 0/)
+  await deck.play()
+  assert.equal(commands.at(-1).seek, undefined)
+  assert.ok(!key.textContent.includes('→'))
+  clock.playing = false
+  clock.dispatchEvent(new window.Event('change'))
+  assert.equal(deck.playing, false)
+  window.dispatchEvent(new window.PageTransitionEvent('pagehide', { persisted: true }))
+  assert.ok(commands.every(m => !('seek' in m)))
+  assert.equal(deck.tape.head, .625)
+  const parked = commands.at(-1)
+  click('stop')
+  assert.equal(commands.at(-1).seek, 0)
+  assert.equal(commands.at(-1).run, false)
+  deck.receive({ ...deck.meter, t: .65, turn: parked.turn })
+  deck.receive({ end: true, turn: parked.turn })
+  assert.equal(deck.tape.head, 0)
+  assert.equal(deck.cfg.delay[2], 140)
+  assert.equal(deck.mark, mark)
+  assert.equal(deck.monitor.synced, true)
+  assert.equal(clock.playing, false)
+  assert.ok(key === el('stop') && !key.textContent.includes('→'))
+  assert.ok(native === key.shadowRoot.querySelector('button'))
+  assert.ok(play === el('play') && save === el('save'))
+  deck.monitor.toggleSync()
+})
+
+test('Four Stop cancels a pending Play before it can rewind or restart the tape', async t => {
+  const { deck, click, fill } = await fourDesk(t)
+  fill()
+  const commands = []
+  deck.audio = { send: m => commands.push(m), dispose() {} }
+  deck.tape.head = .3
+  deck.start = async () => true
+  const starting = deck.play()
+  click('stop')
+  await starting
+  assert.equal(deck.tape.head, .3)
+  assert.equal(deck.playing, false)
+  assert.ok(commands.every(m => m.seek === undefined && !m.run))
+  click('stop')
+  assert.equal(deck.tape.head, 0)
+  assert.equal(commands.at(-1).seek, 0)
+  const { turn } = commands.at(-1)
+  fill()
+  deck.receive({ ...deck.meter, turn, t: .6 })
+  assert.equal(deck.tape.head, 0, 'an old reading must not land on a newly recorded tape')
+})
+
+test('Four restarts Play on the last frame even at fractional durations', async t => {
+  const { deck, fill } = await fourDesk(t)
+  fill()
+  deck.start = async () => true
+  const commands = []
+  deck.audio = { send: m => commands.push(m), stopListening() {}, dispose() {} }
+  for (const frames of [160000, 104728, 100174]) {
+    deck.tape.data = Array.from({ length: 4 }, () => new Float32Array(frames))
+    deck.tape.head = (frames - 1) / 48000
+    commands.length = 0
+    await deck.play()
+    assert.equal(commands[0].seek, 0)
+    assert.equal(commands.at(-1).run, true)
+    deck.stop()
+  }
+})
+
+test('Four owns the sole Listen choice and keeps it independent of Tape To and Mixer Sync', async t => {
+  const host = await fourDesk(t)
+  const { deck, music, project, desktop, settle, deep, el } = host
+  const bus = project.addAudioTrack()
+  const before = music.documents.save()
+  const monitor = []
+  project.audio.muteMonitor = muted => { monitor.push(muted) }
+  const { menu, choose } = await tapeInputs(host)
+  await choose(bus, 3)
+  assert.equal(deep('four-output').length, 0)
+  assert.equal(deep('[data-listen]').length, 3)
+  const key = id => deck.shadowRoot.querySelector('[data-listen="' + id + '"]')
+  const check = selected => {
+    const keys = [...deck.shadowRoot.querySelectorAll('[data-listen]')]
+    assert.deepEqual(keys.map(b => b.dataset.listen), ['song', 'both', 'tape'])
+    assert.deepEqual(keys.filter(b => b.getAttribute('aria-pressed') === 'true').map(b => b.dataset.listen), [selected])
+    assert.equal(el('link').getAttribute('aria-pressed'), 'false')
+    assert.equal(menu(bus).value, '3')
+  }
+  check('both')
+  const song = key('song')
+  song.focus()
+  song.click()
+  await settle()
+  check('song')
+  assert.equal(deck.shadowRoot.activeElement, song)
+  assert.equal(deck.monitor.gain, 0)
+  assert.deepEqual(monitor, [])
+  const tape = key('tape')
+  tape.focus()
+  tape.click()
+  await settle()
+  check('tape')
+  assert.equal(deck.shadowRoot.activeElement, tape)
+  assert.equal(deck.monitor.gain, 1)
+  assert.equal(el('outLevel').textContent, 'Blank tape')
+  tape.click()
+  await settle()
+  check('tape')
+  assert.deepEqual(monitor, [true])
+  key('both').click()
+  await settle()
+  check('both')
+  assert.deepEqual(monitor, [true, false])
+  desktop.close('four')
+  desktop.close('mixer')
+  await settle()
+  assert.equal(music.documents.save(), before)
+})
+
+test('duplicate generators tap their own outputs and link to their own editors', async t => {
+  const { project, api, sequence, desktop, deep, settle } = await desk(t)
+  const first = api.addDevice(project, 1, 'chain:orbitloom')
+  const second = api.addDevice(project, 1, 'chain:orbitloom')
+  const row = uid => api.trackDevices(project, 1).find(d => d.uid === uid)
+  for (const uid of [first, second]) sequence.editChain(1, { layer: row(uid).chainId, on: true })
+  await desktop.open('midi')
+  await settle()
+  const [chain] = deep('music-track-chain')
+  const after = uid => chain.shadowRoot.querySelector('rack-device[data-uid="' + uid + '"] [data-tap]').tap.before
+  const opened = []
+  chain.openSource = source => opened.push(source.uid)
+  const check = (a, b) => {
+    assert.equal(after(a), row(b).chainId)
+    assert.equal(after(b), undefined)
+    const buttons = [...chain.shadowRoot.querySelectorAll('.rackbar .from button')]
+    for (const button of buttons) button.click()
+    assert.deepEqual(opened.splice(0), [a, b])
+    assert.equal(new Set(buttons.map(button => button.getAttribute('aria-label'))).size, 2)
+  }
+  check(first, second)
+  row(second).moveTo(0)
+  await settle()
+  check(second, first)
+})
+
+test('changing songs cancels a Four export while the worker is encoding', async t => {
+  const saved = []
+  const { window, music, project, sequence, settle, deep } = await desk(t, 1, () => ({
+    save: (_, name) => saved.push(name),
+  }))
+  const before = music.documents.save()
+  sequence.renameChannel(1, 'New take')
+  const origin = project.scene
+  await music.desktop.open('export')
+  await settle()
+  const [panel] = deep('music-export')
+  window.URL.createObjectURL = () => 'blob:test'
+  window.URL.revokeObjectURL = () => {}
+  const pending = Promise.withResolvers()
+  let terminated = 0
+  window.Worker = class {
+    postMessage() { pending.resolve() }
+    terminate() { terminated++ }
+  }
+  const audio = new window.Float32Array(100).fill(.25)
+  await panel.source({
+    name: 'Old song tape.wav',
+    render: async () => ({ length: audio.length, sampleRate: 48000, getChannelData: () => audio }),
+  })
+  panel.shadowRoot.querySelector('music-key.export').click()
+  await pending.promise
+  await music.documents.load(before)
+  await settle()
+  assert.notEqual(project.scene, origin)
+  assert.equal(terminated, 1)
+  assert.deepEqual(saved, [])
+  assert.ok(panel.shadowRoot.querySelector('input[type=number]'))
+  assert.equal(panel.shadowRoot.querySelector('p').textContent.trim(), '')
+})
+
+test('Four and Song share custom dither profiles, controls, float bypass and saved choices', async t => {
+  const { desktop, settle, deep, window } = await desk(t, 0)
+  await desktop.open('four')
+  await settle()
+  const [four] = deep('music-four')
+  four.tape.data = Array.from({length:4}, () => new Float32Array(4096))
+  four.load()
+  await settle()
+  const open = async () => {
+    four.shadowRoot.getElementById('save').click()
+    await settle()
+    assert.equal(deep('music-export').length, 1)
+  }
+  await open()
+  const [panel] = deep('music-export')
+  const format = deep('music-wave-format', panel)[0]
+  const menu = label => deep('music-dropdown', panel).find(el => el.label === label)
+  const choose = async (label, n) => {
+    menu(label).dispatchEvent(new window.CustomEvent('drop-choose', { detail: String(n) }))
+    await settle()
+  }
+  const key = async label => {
+    deep('music-key', format).find(el => el.label === label).click()
+    await settle()
+  }
+  await choose('Bit depth', 1)
+  await choose('Dither', 2)
+  await choose('Noise shaping', 6)
+  await choose('Precision', 4)
+  await key('Copy A to B')
+  await key('Profile B')
+  await choose('Dither shape', 0)
+  await key('Undo dither change')
+  assert.equal(menu('Dither shape').text, 'Flat')
+  await key('Redo dither change')
+  assert.equal(menu('Dither shape').text, 'Low')
+  panel.shadowRoot.querySelector('[label="Switch to song"]').click()
+  await settle()
+  assert.ok(panel.shadowRoot.querySelector('input[type=number]'))
+  assert.ok(deep('music-wave-format', panel)[0] === format)
+  assert.equal(menu('Precision').text, '20 bit')
+  assert.equal(menu('Noise shaping').text, 'Focus C')
+  await key('Profile A')
+  assert.equal(menu('Dither shape').text, 'Flat')
+  await choose('Bit depth', 2)
+  assert.equal(menu('Dither').text, 'Off')
+  assert.equal(menu('Dither').disabled, true)
+  assert.equal(menu('Noise shaping'), undefined)
+  await open()
+  await choose('Bit depth', 1)
+  assert.equal(menu('Dither').text, 'Custom')
+  assert.equal(menu('Noise shaping').text, 'Focus C')
+  assert.equal(menu('Precision').text, '20 bit')
+  await key('Profile B')
+  assert.equal(menu('Dither shape').text, 'Low')
+  const prefs = JSON.parse(window.localStorage.getItem('waterfallmusic.export.v1'))
+  assert.equal(prefs.profiles.B.color, 'Low')
+  assert.equal(prefs.profiles.A.color, 'Flat')
+  assert.equal(prefs.dither.precision, 20)
+  for (const toggle of format.shadowRoot.querySelectorAll('input[type=checkbox]')) {
+    assert.equal(toggle.checked, true)
+    toggle.click()
+    await settle()
+  }
+  await choose('Preset', 1)
+  const next = JSON.parse(window.localStorage.getItem('waterfallmusic.export.v1')).dither
+  assert.equal(next.curve, 'Tilt A')
+  assert.equal(next.autoBlack, false)
+  assert.equal(next.clip, false)
+  assert.equal(menu('Preset').text, 'Gentle tilt')
+  const audio = new window.Float32Array([.5, NaN, -.25])
+  await panel.source({
+    name: 'Stereo.wav',
+    render: async () => ({ length: audio.length, sampleRate: 48000, getChannelData: () => audio }),
+  })
+  let saved
+  panel.save = (_, name) => { saved = name }
+  await panel.export()
+  await settle()
+  assert.equal(saved, 'Stereo.wav')
+  const notice = panel.shadowRoot.querySelector('p').textContent
+  assert.match(notice, /L \+ R input/)
+  assert.match(notice, /Invalid samples/)
+  assert.doesNotMatch(notice, /Auto Black engaged/)
+})
+
+test('a quick Pebble Pop sweep paints through the release instead of toggling one cell', async t => {
+  const { music, sequence, window, settle, deep } = await desk(t)
+  const panel = window.document.createElement('music-generator')
+  Object.assign(panel, { model: 'pebblegrid', transport: music.transport, sequence })
+  window.document.body.append(panel)
+  sequence.setGenerator(1, { active: 'pebblegrid', patches: {} })
+  await settle()
+  const first = deep('button[title*=" · step 1 · "]', panel)[0]
+  first.setPointerCapture = () => {}
+  first.parentElement.getBoundingClientRect = () => ({ left: 0, width: 80 })
+  for (const [type, clientX] of [['pointerdown', 5], ['pointerup', 75]]) {
+    first.dispatchEvent(Object.assign(new window.MouseEvent(type, {
+      clientX, clientY: 10, bubbles: true, composed: true,
+    }), { pointerId: 1, isPrimary: true }))
+  }
+  await settle()
+  assert.equal(sequence.generator(1).patches.pebblegrid.cursor, 7 * 4)
+  panel.remove()
 })

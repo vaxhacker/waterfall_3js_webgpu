@@ -4,6 +4,8 @@ Try [Detail 30](https://thewaterfall.co/?lite=detail) for an integrated GPU. [La
 
 ## Opening the scene
 
+For the optional single-scene player, native pixel sizes and the cross-browser startup suite, see [Light player and editor startup](LIGHT-PLAYER.md).
+
 [Preview 24 startup measurements](reviews/START-24.md#first-frame) separate starting the worker, submitting the first frame, finishing it and revealing the scene. The browser can start the GPU and load terrain while the main script downloads. A software renderer still takes considerably longer to draw.
 
 ## Open windows
@@ -325,6 +327,27 @@ Replay improved in this pair. The first opening was slower, and two later hold f
 
 ## Startup and previews
 
+### Firefox on an ultrawide display
+
+Laptop (`?lite=1`), Ultra light (`?lite=ultra`) and `?lite=quick` use the Quick shaders on desktop. Use one option alone, without a scene link. Quick keeps the controls and camera framing at the window size and starts the water at a lower resolution with simpler shaders. It caps playback at 30 FPS. Remove the query for the usual picture. See [Quick startup and results](FIREFOX-QUICK.md).
+
+The [startup suite](GUIDE.md#verification) for Firefox, Opera and Google Chrome measures the time from navigation until the launch screen disappears. It also checks that four main frames complete and the simulation clock advances. A queue notification can arrive late in Firefox. Neither milestone measures physical display time.
+
+On a GeForce RTX 3080 Ti with a Xeon E5-2687W v3, Firefox 162.0.2 on Linux ran the hosted 1.28.0 opening from a local server. The test used a virtual X display and explicitly enabled WebGPU in each temporary profile. With no bandwidth limit, a fresh profile took 26.40 s at 3440 × 1280 and 26.42 s at 1920 × 1080. Both returned in 3.57 s. Auto fit started the ultrawide canvas at 1920 × 714.
+
+The first WebGPU pipeline requests overlapped for about 21 seconds. Even after the opening scene was ready, compiling effects for a possible next scene could delay the fade. On Firefox with early pipelines, the first prediction now fetches terrain only. An immediate scene change may have to wait for its shaders.
+
+Two first visits per version at 3440 × 1280, Unrestricted, 24 Mbit/s. The comparison uses the same opening assets and a rebuilt script for the change. Each cell lists both runs in seconds.
+
+| Milestone | 1.28.0 | First prediction fetches terrain only |
+| --- | ---: | ---: |
+| First main frame completion | 24.81, 24.21 | 24.29, 24.40 |
+| Launch screen hidden | 28.26, 27.51 | 24.90, 25.17 |
+| Fourth main frame completion | 30.66, 30.01 | 24.92, 24.80 |
+| Launch screen hidden on repeat | 3.45, 3.35 | 3.34, 3.39 |
+
+The change reduced the pause after the first frame. The initial pipeline cost remains. One separate Auto fit repeat with the change reported a WebGPU out-of-memory error before the first frame. It did not recur in two further pairs under the same conditions.
+
 ### A desktop start after preview 36
 
 Compiling shaders takes most of a first visit. The page now loads its [shaders in a file of their own](../src/first-pipelines.ts) and starts compiling when the graphics device is ready, before the app arrives. Each pipeline gets a [module with only the code it uses](../src/gpu/shader-source.ts), and the opening scene's own effects compile beside the shared passes. Before this the first frame built six pipelines one after another. Scene copies, tour copies and search indexes are [built when first read](../src/sim/once.ts). The [instrument editors](../src/ui/instrument-studios.ts), about a quarter of the app, load behind the opening.
@@ -409,6 +432,7 @@ The [preview pacer](../src/ui/preview-pacer.ts) remembers outstanding work acros
 | --- | --- |
 | `node tests/pacing.test.mjs` | Deterministic pacing and trace checks |
 | `node tests/performance-study.mjs --cpu` | Measure landscape, preview, pinned pour, live settings and morph costs for this checkout. Run it on each version of interest with the same Node version and no other load. |
+| `npm run test:firefox -- --headed` | First visit and repeat in Firefox after `npm run build` |
 | `npm run play -- --test --startup` | Cold startup, material readiness, mesh requests and queue notifications |
 | `npm run play -- --test --desktop` | Live tile response and rotation |
 | `npm run play -- --test --background --interface --ui-performance` | Lit and layout timings, responsive controls and preview cancellation |

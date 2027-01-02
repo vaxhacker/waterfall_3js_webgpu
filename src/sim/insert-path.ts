@@ -9,11 +9,11 @@ import type { AnalogState } from '@waterfallsim/studio/scene/analog-design'
 import { audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import { blkholeInsert } from '@waterfallsim/studio/scene/blkhole'
 import { blkhole, holeFields, type HoleKey } from '@waterfallsim/studio/scene/blkhole-design'
-import { afterFade, converterSeconds, delayBank, driveSeconds, eqSeconds, tapeSeconds, undertowSeconds } from '@waterfallsim/studio/scene/audio-timing'
+import { afterFade, converterSeconds, delayBank, driveSeconds, eqSeconds, riptideSeconds, tapeSeconds, undertowSeconds, ventSeconds, warmSeconds } from '@waterfallsim/studio/scene/audio-timing'
 import { glueInsert, type KeyReader } from '@waterfallsim/studio/scene/bus-glue'
 import { masterConverter } from '@waterfallsim/studio/scene/converter'
 import { converter, converterKeys, type ConverterDesign } from '@waterfallsim/studio/scene/converter-design'
-import { effectOrder, insertOrder, type HostedChains, type HostedInsert, type HostedProcessor, type EffectChains, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import { effectOrder, hostedOrder, insertOrder, type HostedChains, type HostedInsert, type HostedProcessor, type EffectChains, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
 import { dubInsert, combInsert } from '@waterfallsim/studio/scene/space-insert'
 import { dubDefaults, comb, spaceFields, type SpaceKey } from '@waterfallsim/studio/scene/space-design'
@@ -62,7 +62,8 @@ export type InsertFrame = Partial<Record<Port, number> & AnalogState & VintageBa
   audioClockRooms?: boolean
   /** Use four samples for moving MISTBANK taps. */
   cubicRoomModulation?: boolean
-  /** The other strips wait for the few frames that Tape, UNDERTOW and Drive take. */
+  /** The other strips wait for the few frames that Tape, UNDERTOW, Drive, AUDIOWARMER,
+   * RIPTIDE and FUMAR0LE take. */
   alignTapeAndUndertow?: boolean
   /** AUDIOWARMER matches its loudness within milliseconds of a sudden step in level. */
   warmthFollowsSteps?: boolean
@@ -89,10 +90,60 @@ function reader<K extends Port, T extends Record<K, number>>(
   }
 }
 
+// Playback and WAV rendering walk the same addresses at every automation
+// stop. Only the projection is scratch. eqPlan consumes it synchronously
+// and owns all of its results, including for another EQ on this strip.
+const eqReaders = new Map<TrackId, (frame: InsertFrame) => typeof outputEQDefaults>()
+function rackPlan(id: TrackId, frame: InsertFrame) {
+  let read = eqReaders.get(id)
+  if (!read) {
+    read = reader(eqFields, outputEQDefaults, deviceKeys(id))
+    eqReaders.set(id, read)
+  }
+  return eqPlan('audio', read(frame))
+}
+
 /** The EQ plans for a whole scene or just the strips being measured. */
-export const rackEQs = (s: InsertFrame, strips: readonly TrackId[] = [...channelIds, 'Master']) => strips
-  .filter(id => effectOrder(s, id).includes('EQ'))
-  .map(id => eqPlan('audio', reader(eqFields, outputEQDefaults, deviceKeys(id))(s)))
+export const rackEQs = (s: InsertFrame, strips: readonly TrackId[] = [...channelIds, 'Master']) => strips.flatMap(id => {
+  const plans = effectOrder(s, id).includes('EQ') ? [rackPlan(id, s)] : []
+  for (const entry of hostedOrder(s, id)) if (entry.equalizer) plans.push(rackPlan(id, entry.equalizer))
+  return plans
+})
+
+function bindEQRanges() {
+  const fields = eqFields.filter(key => key.endsWith('Range'))
+  return ([...channelIds, 'Master'] as const).map(id => {
+    const keys = deviceKeys(id)
+    return { id, ranges: fields.map(key => ({ port: keys[key], initial: outputEQDefaults[key] })) }
+  })
+}
+let eqRanges: ReturnType<typeof bindEQRanges> | undefined
+
+function hasRange(frame: InsertFrame, ranges: ReturnType<typeof bindEQRanges>[number]['ranges']) {
+  for (const { port, initial } of ranges) if (frame[port] ?? initial) return true
+  return false
+}
+
+/** Only for readyToMove. Whole and spectral bands both need a nonzero Range.
+ * Bind the addresses once, but read both lanes again on every resolved frame,
+ * including edits made while a processor loads. Let eqPlan decide the rest. */
+export function movingEQCandidates(s: InsertFrame) {
+  eqRanges ??= bindEQRanges()
+  const strips: TrackId[] = []
+  for (const { id, ranges } of eqRanges) {
+    if (hasRange(s, ranges)) {
+      strips.push(id)
+      continue
+    }
+    // Each additional EQ owns its settings, even without the original EQ.
+    // One match is enough. rackEQs builds every plan for this strip in order.
+    for (const copy of hostedOrder(s, id)) if (copy.equalizer && hasRange(copy.equalizer, ranges)) {
+      strips.push(id)
+      break
+    }
+  }
+  return strips.length ? rackEQs(s, strips) : []
+}
 
 /** Loudness in half decibels, or the breathing water would send news with every picture. */
 // One half-dB step multiplies amplitude by 10^(1/40). Half a step either way
@@ -134,7 +185,9 @@ export function insertPath(
   id: TrackId, order: readonly RackEffect[], source: AudioNode, destination: AudioNode,
   readKey?: KeyReader, parallelInput?: AudioNode, library?: SpaceLibrary,
   room?: ReturnType<typeof reverbInsert>, cloud?: ReturnType<typeof blkholeInsert>, keep?: readonly ColorRoute[], layout?: Boards,
-  hosted: readonly HostedInsert[] = [], retained?: readonly HostedRoute[],
+  hosted: readonly HostedInsert[] = [], retained?: readonly HostedRoute[], copy = '',
+  /** Hear of an effect that has loaded or could not, which can change `seconds`. */
+  retimed?: () => void,
 ) {
   const ctx = source.context
   const nodes = audioNodes(ctx)
@@ -158,7 +211,7 @@ export function insertPath(
   }
   // Both the wet return and its optional parallel feed go through tone.
   // Master tone lives on the deck, upstream of the split Master rack.
-  const tone = id === 'Master' ? undefined : analogStage(nodes, id, entry ?? source)
+  const tone = copy || id === 'Master' ? undefined : analogStage(nodes, id, entry ?? source)
   let end: AudioNode = tone?.output ?? entry ?? source
   // Retain the real summing nodes, including each device's dry blend.
   const taps: Partial<Record<InsertStage, AudioNode>> = { Source: source, Channel: end }
@@ -196,7 +249,7 @@ export function insertPath(
   let warmth: ReturnType<typeof audiowarmerInsert> | undefined
   const colors: ColorRoute[] = []
   const extensions: HostedRoute[] = []
-  const extra = hosted.reduce((n, effect) => n + effect.frames(ctx.sampleRate, !!ctx.audioWorklet), 0) / ctx.sampleRate
+  let extra = hosted.reduce((n, effect) => n + effect.frames(ctx.sampleRate, !!ctx.audioWorklet), 0) / ctx.sampleRate
   // Make only the requested ports. A new location needs a rack crossfade,
   // while a knob move or bypass changes the existing processor in place.
   const boards: {
@@ -263,7 +316,7 @@ export function insertPath(
       const next = slots[i + 1]?.input ?? gain(1)
       const previous = retained?.find(route => route.entry.key === name.key)
       const outlet = previous ? undefined : gain(1)
-      const unit = previous?.unit ?? name.create(outlet!)
+      const unit = previous?.unit ?? name.create(outlet!, readKey, library)
       const delay = previous?.delay.attach(next) ?? delayRoute({ unit }, outlet!, next)
       extensions.push({ entry: name, unit, delay })
       taps[`host:${name.key}`] = next
@@ -290,10 +343,10 @@ export function insertPath(
         bypass.connect(next)
       } else connect(end, next)
     } else if (name === 'BLKH0LE') {
-      hole = cloud?.attach(next) ?? blkholeInsert(next, id)
+      hole = cloud?.attach(next) ?? blkholeInsert(next, id, copy || id)
       connect(end, hole.input)
     } else if (name === 'Reverb') {
-      reverb = room?.attach(next) ?? reverbInsert(next, library, id)
+      reverb = room?.attach(next) ?? reverbInsert(next, library, id, copy || id)
       connect(end, reverb.input)
     } else if (name === 'Comb') {
       resonator = combInsert(next)
@@ -338,7 +391,7 @@ export function insertPath(
     taps[name] = end
   }
   // Even [] must line up with a neighbouring strip using lookahead.
-  const alignment = !compressor && id !== 'Master' ? delayBank(end) : undefined
+  const alignment = !copy && !compressor && id !== 'Master' ? delayBank(end) : undefined
   if (end !== output) connect(alignment?.output ?? end, output)
   output.connect(destination)
 
@@ -453,17 +506,39 @@ export function insertPath(
   // path starts with the final residual tap. Fall back if loading fails.
   const tow = colors.find(stage => stage.name === 'UNDERTOW')
   const burn = colors.find(stage => stage.name === 'Drive')
-  let clock = 0, towClock = 0, burnClock = 0, tapeClock = 0
+  const rip = colors.find(stage => stage.name === 'RIPTIDE')
+  let clock = 0, towClock = 0, burnClock = 0, tapeClock = 0, ripClock = 0, warmClock = 0, ventClock = 0
   const filterDelay = () => (tow?.unit.unavailable ? 0 : towClock) + (burn?.unit.unavailable ? 0 : burnClock) +
-    (deck?.unavailable ? 0 : tapeClock)
+    (deck?.unavailable ? 0 : tapeClock) + (rip?.unit.unavailable ? 0 : ripClock) +
+    (warmth?.unavailable ? 0 : warmClock) + (vent?.unavailable ? 0 : ventClock)
   const intrinsic = () => extra + (sampler?.ready ? clock : sampler?.seconds ?? 0) + (eq?.seconds ?? 0) + filterDelay()
   const remainder = (seconds: number) => Math.max(0, seconds - intrinsic())
   let stageWait = 0
+  // Without a wait from the host Glue has only its own lookahead. Aligning to 0 would drop it.
+  let waits = false
   function align(wait: number, prime = false) {
     stageWait = wait
+    waits = true
     wait = remainder(wait)
     alignment?.move(wait, stageWait, prime)
     compressor?.align(wait, stageWait, prime)
+  }
+  /** The delay of an effect is known, as its worklet has loaded or could not. One that could
+   * not has no delay, so the strip waits that time by itself. */
+  function retime(prime = false) {
+    if (closed) return
+    if (waits && id !== 'Master') align(stageWait, prime)
+    if (direct || bypass) route()
+    retimed?.()
+  }
+  /** Act once the worklet of an effect has loaded or could not. `seconds` is its delay. */
+  function settle(unit: { ready: Promise<void> | undefined; unavailable: boolean }, seconds: number) {
+    if (!unit.ready || !(direct || seconds)) return
+    const prime = first
+    void unit.ready.then(() => {
+      if (seconds && unit.unavailable) retime(prime)
+      else if (direct) route()
+    })
   }
   /** `loudness` is what the volume in front of Master does to its sound, beside a volume of 55. */
   function update(
@@ -480,7 +555,7 @@ export function insertPath(
     }
     for (const { unit } of extensions) {
       const before = unit.ready
-      unit.update(open)
+      unit.update(open, s, area, loudness, wait !== undefined)
       if (direct && unit.ready && (first || before !== unit.ready)) void unit.ready.then(route, () => {})
     }
     for (const b of boards) b.update(s, open, stepped(loudness))
@@ -495,11 +570,7 @@ export function insertPath(
       if (wasOn && !sampler.meter) release = true
       // Reconcile a failed module with the dry fallback.
       // Offline renders may never receive another control tick.
-      if (!wasOn && sampler.ready) void sampler.ready.then(() => {
-        if (closed) return
-        if (id !== 'Master') align(stageWait, prime)
-        if (direct) route()
-      })
+      if (!wasOn && sampler.ready) void sampler.ready.then(() => retime(prime))
     }
     const vintageReady = tone?.ready
     tone?.update(s)
@@ -515,7 +586,11 @@ export function insertPath(
     towClock = open && ctx.audioWorklet && tow ? undertowSeconds(s, keys, ctx.sampleRate) : 0
     burnClock = open && ctx.audioWorklet && burn ? driveSeconds(s, keys, ctx.sampleRate) : 0
     tapeClock = open && ctx.audioWorklet && deck ? tapeSeconds(s, keys, ctx.sampleRate) : 0
+    ripClock = open && ctx.audioWorklet && rip ? riptideSeconds(s, keys, ctx.sampleRate) : 0
+    warmClock = open && ctx.audioWorklet && warmth ? warmSeconds(s, keys, ctx.sampleRate) : 0
+    ventClock = open && ctx.audioWorklet && vent ? ventSeconds(s, keys, ctx.sampleRate) : 0
     stageWait = wait ?? 0
+    waits = wait !== undefined
     if (wait !== undefined) wait = remainder(wait)
     alignment?.move(wait ?? 0, stageWait)
     if (hole && readHole) {
@@ -547,27 +622,20 @@ export function insertPath(
       frame.audioTempo = s.audioTempo ?? 96
       frame.ladderBendsEveryStage = !!s.ladderBendsEveryStage
       vent.update(frame, open)
-      if (direct && !before && vent.ready) void vent.ready.then(route)
+      if (!before && vent.ready) settle(vent, ventClock)
     }
     if (warmth && readWarmth) {
       const before = warmth.ready, frame = readWarmth(s)
       frame.loudness = stepped(loudness)
       frame.followSteps = !!s.warmthFollowsSteps
       warmth.update(frame, open)
-      if (direct && !before && warmth.ready) void warmth.ready.then(route)
+      if (!before && warmth.ready) settle(warmth, warmClock)
     }
     for (const stage of colors) {
       const before = stage.unit.ready
-      const waits = stage === tow && towClock || stage === burn && burnClock
+      const waits = stage === tow && towClock || stage === burn && burnClock || stage === rip && ripClock || 0
       stage.update(s, open, stepped(loudness))
-      if (!before && stage.unit.ready && (direct || waits)) {
-        const prime = first
-        void stage.unit.ready.then(() => {
-          if (closed) return
-          if (waits && stage.unit.unavailable && id !== 'Master') align(stageWait, prime)
-          if (direct) route()
-        })
-      }
+      if (!before && stage.unit.ready) settle(stage.unit, waits)
     }
     if (door && readGate) {
       const before = door.ready, frame = readGate(s)
@@ -608,9 +676,8 @@ export function insertPath(
         if (!tapeOn && wet && deck.ready && (bypass || tapeClock)) {
           const prime = first
           void deck.ready.then(() => {
-            if (closed) return
-            if (deck?.unavailable && tapeClock && id !== 'Master') align(stageWait, prime)
-            if (bypass) route()
+            if (deck?.unavailable && tapeClock) retime(prime)
+            else if (bypass) route()
           })
         }
         tapeOn = wet > 0
@@ -663,7 +730,11 @@ export function insertPath(
     output.disconnect()
   }
   return {
-    hosted, extensions, extra,
+    hosted, extensions,
+    /** Seconds that the hosted effects take. A further copy of AUDIOWARMER, RIPTIDE or
+     * FUMAR0LE changes it with its bypass. Set it ahead of the `update` with that bypass. */
+    get extra() { return extra },
+    set extra(seconds) { extra = seconds },
     get order() { return order },
     get eq() { return eq },
     /** What goes into this rack and what comes out, for a view without an EQ. */
@@ -671,12 +742,16 @@ export function insertPath(
       if (!closed) plain ??= plainScope(source, output)
       return plain
     },
-    get requestedClock() { return clock + towClock + burnClock + tapeClock },
+    get requestedClock() { return clock + towClock + burnClock + tapeClock + ripClock + warmClock + ventClock },
+    /** The part of it that `lightSeconds` counts. */
+    get lightClock() { return ripClock + warmClock + ventClock },
     get clockReady() {
       const a = sampler?.ready, b = towClock ? tow?.unit.ready : undefined
       const c = tapeClock ? deck?.ready : undefined, d = burnClock ? burn?.unit.ready : undefined
-      if (extensions.length) return Promise.all([a, b, c, d, ...extensions.map(e => e.unit.ready)])
-      return b || c || d ? Promise.all([a, b, c, d]) : a
+      const e = ripClock ? rip?.unit.ready : undefined, f = warmClock ? warmth?.ready : undefined
+      const g = ventClock ? vent?.ready : undefined
+      if (extensions.length) return Promise.all([a, b, c, d, e, f, g, ...extensions.map(stage => stage.unit.ready)])
+      return b || c || d || e || f || g ? Promise.all([a, b, c, d, e, f, g]) : a
     },
     get stageWait() { return stageWait },
     holdAlignment() {

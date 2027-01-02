@@ -154,10 +154,13 @@ export async function smokeTest(url) {
       await explorer.search.waitFor()
       return explorer
     }
+    // The first picture compiles every shader in software. Passing CI jobs
+    // took 61 to 138 s from launch, and longest on the runners that also
+    // built slowest, so the usual two minutes end a slow but sound start.
     await page
       .locator('.stats')
       .getByText(/WebGPU|Preview/)
-      .waitFor(toaster ? { timeout: 600000 } : {})
+      .waitFor({ timeout: toaster ? 600000 : 300000 })
     assert.match(await page.locator('.stats').innerText(), /WebGPU/, await page.locator('body').innerText())
     console.log('First frame', await page.locator('.stats').innerText())
     assert.deepEqual(

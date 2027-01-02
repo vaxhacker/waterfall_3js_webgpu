@@ -1,16 +1,20 @@
 // Edits that change the length of the cycle, and recalls inside a longer cycle,
 // while the song plays. The sound must go on, and it must agree with the MIDI.
 import assert from 'node:assert/strict'
+import { sameBuffer } from './transport/pcm.mjs'
 import { test } from 'node:test'
 import { bundle, desk as open, rate, Sound } from './transport/sound-desk.mjs'
 
 const api = await bundle(`
   export { LoopClock, songTime } from '@waterfallmusic/sdk/loop-clock'
   export { MusicProject } from '@waterfallmusic/sdk/project'
+  export { deviceBank } from '@waterfallmusic/sdk/devices/bank'
+  export { channelRenderer } from '@waterfallmusic/sdk/devices/audio'
   export { modulate } from '@waterfallsim/studio/scene/modulation'
   export { MusicTransport, renderParts, renderSong } from '@waterfallmusic/sdk/transport'
   export { MusicDocuments } from '@waterfallmusic/sdk/documents'
   export { MusicHistory } from '@waterfallmusic/sdk/history'
+  export { addDevice } from '@waterfallmusic/sdk/track-devices'
   export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
 `)
 const desk = t => open(t, api)
@@ -33,7 +37,9 @@ for (const rateKey of [undefined, 'rateA', 'rateB']) {
     t.after(() => song.close())
     song.sequence.clock(120, 16)
     song.sequence.setBars(16)
-    const pan = 'audioMixFallsPan'
+    // A strip without a track would ignore the LFO, and then nothing moves.
+    song.addAudioTrack()
+    const pan = 'audioMixFallsPan', pans = new Set()
     const index = rateKey === 'rateB' ? 1 : 0
     song.connect(pan, 1 << index, true)
     if (rateKey) song.connect(rateKey, 1, true)
@@ -48,11 +54,13 @@ for (const rateKey of [undefined, 'rateA', 'rateB']) {
       const offline = song.frame(at, true, true)
       for (const frame of [live, offline]) {
         assert.equal(frame[pan], expected[pan])
+        pans.add(frame[pan])
         near(frame.lfoClock.cycles[index], expected.lfoClock.cycles[index], 1e-8)
       }
       // Reading another part of the score must not rewind either clock.
       song.frame(0)
     }
+    assert.ok(pans.size > 1, 'the LFO moves the pan')
     // A bounce can rewind without resetting a playing desk.
     song.frame(0, true, true)
     song.update(31 + tick, tick)
@@ -89,6 +97,7 @@ test('Ping-Pong returns to the same feedback phase on either side of 30 seconds'
   t.after(() => song.close())
   song.sequence.clock(120, 16)
   song.sequence.setBars(16)
+  song.addAudioTrack()
   const pan = 'audioMixFallsPan'
   song.connect(pan, 1, true)
   song.connect('rateA', 1, true)
@@ -110,6 +119,7 @@ test('Ping-Pong returns to the same feedback phase on either side of 30 seconds'
       outward.set(frame.time.toFixed(6), frame)
     }
   }
+  assert.ok(new Set([...outward.values()].map(frame => frame.pan)).size > 1, 'the LFO moves the pan')
   song.frame(0, true, true)
   song.frame(0)
   for (let step = steps; step < steps + 19; step++) {
@@ -161,6 +171,93 @@ test('feedback playback keeps published frames and held controls separate across
   assert.equal(inputs[0].audioWf33X, 15)
 })
 
+test('scheduled changes agree with full frames and never leak through a retained panel or audio tick', t => {
+  const song = new api.MusicProject(), reference = new api.MusicProject()
+  for (const desk of [song, reference]) {
+    t.after(() => desk.close())
+    desk.audio.enabled = true
+    desk.addMidiTrack()
+    // The LFO below turns the pan of this track. A strip without one ignores it.
+    desk.addAudioTrack()
+    desk.connect('audioMixFallsPan', 1, true)
+    desk.tune({ audioWf33X: 13 })
+  }
+  let heard
+  song.audio.updateScene = (_paused, frame) => { heard = frame }
+  reference.audio.updateScene = () => {}
+  let at = 0
+  for (const edit of [
+    () => {},
+    p => p.connect('rateA', 1, true),
+    p => p.hold({ audioWf33X: 90 }),
+    p => p.hold({}),
+    p => {
+      const pattern = p.sequence.pattern(1)
+      pattern.on = true
+      p.sequence.setPattern(1, pattern)
+      p.bypassedApps = ['lfo']
+    },
+  ]) {
+    for (const desk of [song, reference]) edit(desk)
+    for (let i = 0; i < 2; i++) {
+      at += .02
+      song.update(at, .02)
+      reference.update(at, .02) // Tune both desks at the same transport time.
+      const expected = reference.playbackFrame(at)
+      assert.ok(Object.keys(heard).length < Object.keys(expected).length / 2)
+      for (const key of Object.keys(expected)) assert.deepEqual(heard[key], expected[key], key + ' at ' + at)
+      for (const key of ['audioRoot', 'audioMixFallsPan', 'audioWf33X', 'routes', 'octopus'])
+        assert.deepEqual(song.readLive(key), reference.live[key], key + ' between paints')
+      if (!i) continue // Several audio ticks can pass before the next draw.
+      const panel = song.live
+      assert.ok(panel === song.live)
+      assert.deepEqual({ ...panel }, { ...reference.live })
+      const original = heard.audioWf33X
+      panel.audioWf33X = 64
+      assert.equal(heard.audioWf33X, original)
+      heard.audioWf33X = 63
+      assert.equal(panel.audioWf33X, 64)
+    }
+  }
+  song.update(at + .02, .02)
+  const retained = heard
+  const oldClock = structuredClone(heard.lfoClock)
+  song.tune({ audioWf33X: 17 })
+  assert.equal(song.live.audioWf33X, 13, 'the pending frame belongs to the earlier edit')
+  song.update(at + .04, .02)
+  assert.deepEqual(retained.lfoClock, oldClock)
+  assert.equal(retained.audioWf33X, 13)
+  assert.equal(song.live.audioWf33X, 17)
+  assert.equal(structuredClone(song.playbackFrame(at + .06)).audioWf33X, 17)
+})
+
+test('tuning and single dial reads leave the full live panel snapshot deferred', t => {
+  const song = new api.MusicProject()
+  t.after(() => song.close())
+  // A strip without a track would ignore the LFO, and then nothing moves.
+  song.addAudioTrack()
+  song.connect('audioMixFallsPan', 1, true)
+  song.audio.enabled = true
+  let heard
+  song.audio.updateScene = (_paused, frame) => { heard = frame }
+  for (let i = 0; i < 12; i++) {
+    song.update(.02 * i, .02)
+    assert.ok(song.pendingLive)
+    for (const key of ['audioRoot', 'audioMixFallsPan', 'audioWf33X'])
+      assert.equal(song.readLive(key), heard[key])
+    assert.ok(song.pendingLive, 'a tuning read must not copy all settings')
+  }
+  const panel = song.live
+  assert.equal(song.pendingLive, undefined)
+  assert.ok(Object.hasOwn(panel, 'audioRoot'))
+  const original = heard.audioRoot
+  panel.audioRoot = original / 2
+  assert.equal(song.readLive('audioRoot'), original / 2)
+  assert.equal(heard.audioRoot, original)
+  song.audio.enabled = false
+  assert.equal(song.readLive('audioRoot'), song.settings.audioRoot)
+})
+
 test('steady playback reuses only the private patch and still ticks through edits and modulation', t => {
   const song = new api.MusicProject()
   t.after(() => song.close())
@@ -203,9 +300,9 @@ test('playback patch keeps offline and isolated PX reads out of live controls', 
   const song = new api.MusicProject()
   t.after(() => song.close())
   song.addMidiTrack()
+  const key = `audioMix${song.addAudioTrack()}Pan`
   song.sequence.clock(120, 16)
   song.audio.enabled = true
-  const key = 'audioMixFallsPan'
   const pattern = song.sequence.pattern(1)
   pattern.on = true
   pattern.sync = false
@@ -267,6 +364,273 @@ test('playback patch follows undo and changing songs on the same desk', t => {
   check(21)
 })
 
+test('adding the first instrument books the outgoing rack and strip before local synthesis', async t => {
+  const { song, s, ctx, transport, run } = desk(t)
+  song.receive('Wf33', 0)
+  song.receive('Drums', 1)
+  const gate = ctx.createGain().gain
+  t.mock.method(song.instruments, 'connect', () => gate)
+  s.clock(120, 16)
+  s.setStep(1, 9, { note: 67, velocity: 100 })
+  s.setStep(2, 1, { note: 60, velocity: 90 })
+  await transport.play()
+  const { start } = transport
+  assert.equal(transport.rendered.voices.length, 0)
+  const reserve = t.mock.method(transport.rack, 'beforeRender')
+  t.mock.method(api.deviceBank.get('onewave'), 'render', () => {
+    assert.equal(reserve.mock.callCount(), 1)
+    ctx.currentTime += 1.15
+  })
+  run(.08)
+  s.editChain(2, { add: 'onewave' })
+  run(.096)
+  assert.ok(ctx.currentTime > start + 1)
+  near(gate.at(start + 1 + 1 / rate) * 127, 100, 1e-6, 'first strip attack')
+})
+
+test('a fader sweep with a disconnected automated receiver leaves the score alone', async t => {
+  const { s, song, ctx, transport, run } = desk(t)
+  song.receive('Wf33', 0)
+  song.connect('audioWf33X', 1, true)
+  s.editChain(2, { add: 'legowelt' })
+  s.setStep(2, 1, { note: 36, velocity: 100 })
+  await transport.play()
+  run(transport.start + .1)
+  const render = t.mock.method(transport, 'renderFrom')
+  for (let i = 1; i <= 5; i++) {
+    song.tune({ audioMixFallsDry: -i })
+    run(ctx.currentTime + .05)
+  }
+  assert.equal(render.mock.callCount(), 0)
+  song.receiver.tuneA(442)
+  run(ctx.currentTime + .09)
+  assert.equal(render.mock.callCount(), 1, 'the other instruments still follow concert pitch')
+  song.receive('Wf33', 1)
+  run(ctx.currentTime + .09)
+  assert.equal(render.mock.callCount(), 2)
+})
+
+// A controllable copy of the actual channel renderer. Time and completion
+// order are independent here so a slow job can finish after a seek or Stop.
+function backgroundDesk(t, startup = true) {
+  const view = desk(t)
+  const workers = []
+  class DelayedWorker {
+    jobs = []
+    render = api.channelRenderer()
+    closed = false
+    constructor() { workers.push(this) }
+    postMessage(data) {
+      if (!data.jobs) {
+        assert.ok(data.padTakes.length && data.rackTakes.length)
+        return
+      }
+      this.jobs.push(structuredClone(data))
+      if (startup) {
+        startup = false
+        queueMicrotask(() => this.complete())
+      }
+    }
+    complete() {
+      const { id, jobs } = this.jobs.shift()
+      this.onmessage({ data: { id, parts: jobs.map(this.render) } })
+    }
+    terminate() { this.closed = true }
+  }
+  const originals = ['document', 'Worker'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)])
+  t.after(() => {
+    for (const [key, descriptor] of originals) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+      else delete globalThis[key]
+    }
+  })
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: {
+    getElementById: key => key === 'music-channel-worker' ? { textContent: '/* test */' } : null,
+  } })
+  Object.defineProperty(globalThis, 'Worker', { configurable: true, value: DelayedWorker })
+  const { s, transport, ctx } = view
+  s.clock(180, 8)
+  s.editChain(2, { add: 'legowelt' })
+  s.editChain(2, { add: 'bufferbend' })
+  s.setStep(2, 1, { note: 36, velocity: 110 })
+  const change = value => s.editChain(2, { configure: 'legowelt', patch: { 'p0.level': value } })
+  const play = async () => {
+    await transport.play()
+    assert.ok(transport.playing, transport.error)
+    view.run(transport.start + .1)
+    assert.equal(workers.length, 1)
+    return workers[0]
+  }
+  const voice = (ch = 2, parts = transport.rendered) => parts.voices.find(p => p.channel === ch && p.source === 'Synth')?.buffer
+  const verify = (ch = 2) => {
+    const fresh = voice(ch, api.renderParts(view.song, true))
+    sameBuffer(voice(ch), fresh)
+  }
+  return { ...view, play, change, workers, voice, verify, advance: (by = .05) => view.run(ctx.currentTime + by) }
+}
+
+test('background renders coalesce turns, keep playing and settle on the latest dial position', async t => {
+  const { play, change, advance, voice, verify, transport, s } = backgroundDesk(t)
+  const worker = await play()
+  const first = voice()
+  change(70)
+  advance()
+  for (let level = 69; level > 50; level--) {
+    change(level)
+    advance(.016)
+  }
+  assert.equal(worker.jobs.length, 1)
+  assert.equal(voice() === first, true)
+  worker.complete()
+  assert.equal(voice() === first, false, 'the drag can be heard before the last turn returns')
+  assert.equal(worker.jobs.length, 1)
+  const intermediate = voice()
+  advance()
+  worker.complete()
+  assert.equal(voice() === intermediate, false)
+  assert.equal(worker.jobs.length, 0)
+  assert.equal(transport.rendered.revision, s.performanceVersion)
+  verify()
+})
+
+test('a worker cannot revive a removed hit or discard a different channel that finished first', async t => {
+  const { play, s, advance, voice, verify, change } = backgroundDesk(t)
+  const worker = await play()
+  const old = voice()
+  change(66)
+  advance()
+  s.setStep(2, 1, { velocity: 0 })
+  advance()
+  worker.complete()
+  assert.equal(voice() === old, true)
+  assert.equal(worker.jobs.length, 1)
+  s.editChain(3, { add: 'legowelt' })
+  s.setStep(3, 3, { note: 39, velocity: 100 })
+  advance()
+  worker.complete()
+  assert.deepEqual(worker.jobs[0].jobs.map(j => j.channel), [3])
+  worker.complete()
+  assert.equal(worker.jobs.length, 0)
+  verify(2)
+  verify(3)
+})
+
+test('undoing a patch while its worker is busy retains the original playing buffer', async t => {
+  const { play, change, advance, voice, s, verify } = backgroundDesk(t)
+  const worker = await play()
+  const old = voice()
+  const chain = s.chain(2)
+  change(64)
+  advance()
+  s.setChain(2, chain)
+  worker.complete()
+  assert.equal(voice() === old, true)
+  assert.equal(worker.jobs.length, 0)
+  verify()
+})
+
+test('a worker that never replies falls back without losing the final turn', async t => {
+  const { play, change, advance, transport, verify } = backgroundDesk(t)
+  const worker = await play()
+  change(64)
+  advance()
+  change(47)
+  advance(5.1)
+  assert.equal(worker.closed, true)
+  assert.equal(transport.playing, true)
+  verify()
+  worker.complete()
+  verify()
+})
+
+test('a late worker result after a new clock or Stop cannot start another player', async t => {
+  const { play, s, transport, change, advance, voice, workers } = backgroundDesk(t)
+  const worker = await play()
+  change(61)
+  advance()
+  s.clock(160, 8)
+  assert.equal(worker.closed, true)
+  const retimed = voice()
+  worker.complete()
+  assert.equal(voice() === retimed, true)
+  change(63)
+  advance()
+  const next = workers.at(-1)
+  assert.equal(next.jobs.length, 1)
+  transport.stop()
+  assert.equal(next.closed, true)
+  next.complete()
+  assert.equal(transport.playing, false)
+  assert.equal(transport.rendered, undefined)
+})
+
+test('a stopped Play releases the first pending channel job and ignores its reply', async t => {
+  const { workers, transport } = backgroundDesk(t, false)
+  const started = transport.play()
+  await settle()
+  assert.equal(workers.length, 1)
+  transport.stop()
+  await started
+  workers[0].complete()
+  assert.equal(transport.playing, false)
+  assert.equal(transport.rendered, undefined)
+})
+
+test('a failed background render uses the desk renderer and leaves no hanging request', async t => {
+  const { play, transport, advance, workers, verify, change } = backgroundDesk(t)
+  const worker = await play()
+  change(38)
+  advance()
+  change(33)
+  worker.onerror()
+  assert.equal(worker.closed, true)
+  assert.ok(transport.playing)
+  verify()
+  worker.complete()
+  change(21)
+  advance()
+  assert.equal(workers.length, 1)
+  verify()
+})
+
+test('a ringing drum chain and its effects stay live through unrelated edits', async t => {
+  const { s, song, ctx, transport, run } = desk(t)
+  s.clock(180, 8)
+  s.editChain(2, { add: 'legowelt' })
+  s.editChain(2, { add: 'bufferbend' })
+  s.editChain(2, { configure: 'bufferbend', patch: { amount: 62 } })
+  const drum = patch => s.editChain(2, { configure: 'legowelt', patch })
+  drum({ 'p0.warp': 4, 'p0.warpRatio': 140 })
+  s.setStep(2, 1, { note: 36, velocity: 100 })
+  await transport.play()
+  run(transport.start + .1)
+  const voice = (parts = transport.rendered) => parts.voices.find(p => p.channel === 2 && p.source === 'Synth')
+  const advance = (edit, reuse) => {
+    const old = voice()
+    edit()
+    run(ctx.currentTime + .09)
+    const next = voice()
+    assert.equal(old.buffer === next.buffer, reuse)
+    const copy = voice(api.renderParts(song, true))
+    assert.notEqual(copy.buffer, next.buffer)
+    assert.equal(copy.opening, next.opening)
+    assert.equal(copy.prefix, next.prefix)
+    sameBuffer(copy.buffer, next.buffer)
+  }
+  assert.ok(voice().opening > 0)
+  advance(() => s.setStep(3, 1, { note: 58, velocity: 100 }), true)
+  advance(() => drum({ 'p1.level': 27 }), true)
+  advance(() => drum({ 'p0.level': 38 }), false)
+  advance(() => drum({ note1: 36 }), false)
+  advance(() => drum({ 'p1.level': 42 }), false)
+  advance(() => s.setChannel(2, { pan: 24 }), false)
+  advance(() => s.editChain(2, { configure: 'bufferbend', patch: { amount: 54 } }), false)
+  advance(() => s.setStep(2, 1, { note: 52 }), false)
+  advance(() => drum({ 'p0.level': 28 }), false)
+  advance(() => drum({ note2: 52 }), false)
+  advance(() => drum({ 'p0.level': 91 }), true)
+})
+
 test('an edit borrows only unchanged independent voices from the current playback', async t => {
   const { s, song, ctx, transport, run } = desk(t)
   s.clock(180, 8)
@@ -284,7 +648,7 @@ test('an edit borrows only unchanged independent voices from the current playbac
     for (const n of [2, 3]) {
       const copy = voice(n, fresh)
       assert.notEqual(copy, voice(n), 'SDK callers own their writable output')
-      for (const side of [0, 1]) assert.deepEqual(copy.getChannelData(side), voice(n).getChannelData(side))
+      sameBuffer(copy, voice(n))
     }
   }
   const a = voice(2), b = voice(3)
@@ -304,6 +668,104 @@ test('an edit borrows only unchanged independent voices from the current playbac
   s.editChain(2, { add: 'bufferbend' })
   advance()
   assert.notEqual(voice(2), panned)
+})
+
+const synth = (parts, channel) => parts.voices.find(p => p.channel === channel && p.source === 'Synth').buffer
+function checkStereo(playing, fresh) {
+  assert.notEqual(playing, fresh, 'public renders own their writable samples')
+  sameBuffer(playing, fresh)
+}
+
+test('unrelated note edits skip the finished Amp and Bufferbend chains before running either effect', async t => {
+  const { s, song, ctx, transport, run } = desk(t)
+  s.clock(180, 8)
+  const calls = ['onewave', 'amp', 'bufferbend'].map(id => t.mock.method(api.deviceBank.get(id), 'render'))
+  const counts = () => calls.map(fn => fn.mock.callCount())
+  for (const [n, effect] of [[2, 'amp'], [3, 'bufferbend']]) {
+    s.editChain(n, { add: 'onewave' })
+    s.editChain(n, { add: effect })
+    s.setStep(n, 1, { note: 57 + n, velocity: 88 })
+  }
+  await transport.play()
+  run(transport.start + .1)
+  const prior = [2, 3].map(n => synth(transport.rendered, n))
+  assert.deepEqual(counts(), [2, 1, 1])
+  for (const note of [65, 72]) {
+    s.setStep(1, 1, { note, velocity: 100 })
+    run(ctx.currentTime + .09)
+    for (const [i, buffer] of prior.entries()) assert.equal(synth(transport.rendered, i + 2), buffer)
+    assert.deepEqual(counts(), [2, 1, 1])
+  }
+  s.editChain(2, { configure: 'amp', patch: { audioAmpGrid: 22 } })
+  run(ctx.currentTime + .09)
+  assert.deepEqual(counts(), [2, 2, 1], 'the dry voices survived both edits')
+  assert.notEqual(synth(transport.rendered, 2), prior[0])
+  assert.equal(synth(transport.rendered, 3), prior[1])
+  const fresh = api.renderParts(song, true)
+  assert.deepEqual(counts(), [2, 3, 2])
+  for (const n of [2, 3]) {
+    const playing = synth(transport.rendered, n)
+    const copy = synth(fresh, n)
+    checkStereo(playing, copy)
+    copy.getChannelData(0).fill(0)
+    assert.ok(playing.getChannelData(0).some(x => x !== 0))
+  }
+})
+
+test('a stack follows routed notes, tuning, gain, stereo placement and each slot in order', async t => {
+  const { s, song, ctx, transport, run } = desk(t)
+  s.clock(180, 8)
+  s.setTrack(3, { channel: 2 })
+  s.setStep(3, 1, { note: 64, velocity: 90 })
+  for (const add of ['onewave', 'bufferbend', 'onewave~1', 'bufferbend~1']) s.editChain(2, { add })
+  s.editChain(2, { configure: 'bufferbend~1', patch: { amount: 24 } })
+  await transport.play()
+  run(transport.start + .1)
+  let buffer = synth(transport.rendered, 2)
+  s.setStep(4, 1, { note: 60, velocity: 72 })
+  run(ctx.currentTime + .09)
+  assert.equal(synth(transport.rendered, 2), buffer)
+  for (const edit of [
+    () => s.setStep(3, 1, { note: 58 }),
+    () => s.setChannel(2, { volume: 50 }),
+    () => s.setChannel(2, { pan: 100 }),
+    () => s.hold([{ channel: 2, field: 'expression', value: 75 }]),
+    () => song.receiver.tuneA(432),
+    () => s.editChain(2, { configure: 'onewave~1', patch: { level: 18 } }),
+    () => s.editChain(2, { configure: 'bufferbend~1', patch: { amount: 55 } }),
+    () => s.editChain(2, { move: 'bufferbend~1', to: 1 }),
+    () => s.editChain(2, { bypass: 'bufferbend', off: true }),
+  ]) {
+    edit()
+    run(ctx.currentTime + .09)
+    const next = synth(transport.rendered, 2)
+    assert.notEqual(next, buffer, String(edit))
+    checkStereo(next, synth(api.renderParts(song, true), 2))
+    buffer = next
+  }
+})
+
+test('only an independent ringing voice can keep its processed tail across an edit', async t => {
+  const { s, song, ctx, transport, run } = desk(t)
+  s.clock(180, 8)
+  for (const n of [1, 3]) {
+    s.editChain(n, { add: 'onewave' })
+    s.editChain(n, { add: 'bufferbend' })
+    s.setStep(n, 1, { note: 57 + n, velocity: 88 })
+  }
+  s.editChain(3, { configure: 'onewave', patch: { release: 790 } })
+  await transport.play()
+  run(transport.start + .1)
+  const before = transport.rendered
+  s.setStep(4, 1, { note: 63, velocity: 76 })
+  run(ctx.currentTime + .09)
+  const fresh = api.renderParts(song, true)
+  for (const n of [1, 3]) {
+    const now = synth(transport.rendered, n)
+    if (n === 3) assert.equal(now, synth(before, n))
+    else assert.notEqual(now, synth(before, n))
+    checkStereo(now, synth(fresh, n))
+  }
 })
 
 for (const change of ['clear the range', 'move the range', 'erase a note', 'change velocity']) {
@@ -349,6 +811,57 @@ test('an edit just after moving the loop waits for its own player', async t => {
   run(start + 3.1)
   agree(struck(), clicks(3.1), 'MIDI')
   assert.equal(struck().at(-1)[1], 110)
+})
+
+test('moving the loop during a pending crossfade cannot double a sustained tone', async t => {
+  const { s, song, ctx, transport, run } = desk(t)
+  s.clock(120, 16)
+  let render = 0
+  t.mock.method(song.receiver, 'render', () => {
+    const sound = new Sound({ length: rate * 2 })
+    for (const side of sound.sides) side.fill(.25)
+    sound.sides[0][rate] = ++render // a change elsewhere needs a new player
+    return sound
+  })
+  await transport.play()
+  run(.25)
+  s.setStep(1, 9, { velocity: 80 })
+  run(.266)
+  assert.equal(ctx.players.length, 2)
+  const change = ctx.players[1].begin
+  run(change - .01)
+  transport.setLoopRange({ start: 0, length: 8 })
+  const [tone] = ctx.listen(song.destination(1), change - .001, change + .01)
+  near(Math.max(...tone), .25, 1e-6)
+  near(Math.min(...tone), .25, 1e-6)
+})
+
+test('sweeping Ion Bath never lets a replacement player through at full gain before its fade', async t => {
+  const { s, song, ctx, transport, run } = desk(t)
+  s.clock(120, 4)
+  s.setChannel(2, { volume: 127, expression: 127 })
+  s.editChain(2, { add: 'ionbath' })
+  const set = (cut, peak) => s.editChain(2, {
+    configure: 'ionbath',
+    patch: { mode: 0, steps: 1, gate0: 3, filter: 1, cut, peak, effect: 0, space: 0, compress: 0 },
+  })
+  set(18, 100)
+  await transport.play()
+  const { start, clock } = transport
+  const players = ctx.players.length
+  for (let i = 0; i < 16; i++) {
+    run(start + 0.05 + i * 0.016)
+    set(8 + (i % 13), 80 + i)
+  }
+  run(start + 0.4)
+  assert.equal(transport.clock, clock)
+  assert.ok(ctx.players.length > players, 'the sweep replaced the playing sound')
+  const [left] = ctx.listen(song.destination(2), start, start + 0.4)
+  // With the low pass below 200 Hz even a loud strike moves slowly at 48 kHz.
+  let step = 0
+  for (let i = 1; i < left.length; i++) step = Math.max(step, Math.abs(left[i] - left[i - 1]))
+  assert.ok(left.some(x => Math.abs(x) > 0.1))
+  assert.ok(step < 0.04, 'largest sample step ' + step)
 })
 
 test('a velocity edit cannot crossfade through the downbeat', async t => {
@@ -559,6 +1072,106 @@ test('a recall in the middle of a longer cycle keeps the bars that were played',
   for (const at of [8.1, 10.1, 12.1]) assert.deepEqual(heard(at), [fresh, fresh], 'at ' + at)
 })
 
+/** A song whose page turns on the bar line at 4 s, with a steady tone at the lowest
+ * note of each bar. page(from, to) lists the tones of that time, in order. */
+async function turning(t) {
+  const view = desk(t)
+  const { s, song, transport, run, ctx } = view
+  s.clock(120, 16)
+  const use = pages(s)
+  let cost = 0
+  t.mock.method(song.receiver, 'render', () => {
+    const sound = new Sound({ length: Math.ceil(s.seconds * rate) })
+    for (let bar = 0; bar < s.bars; bar++) {
+      const notes = s.messages().filter(e => e.bytes[0] === 0x90 && Math.floor(e.seconds / 2 + 1e-9) === bar)
+      const low = Math.min(...notes.map(e => e.bytes[1]))
+      for (const side of sound.sides) side.fill(low, bar * 2 * rate, (bar + 1) * 2 * rate)
+    }
+    ctx.currentTime += cost
+    return sound
+  })
+  await transport.play()
+  const { start } = transport
+  run(start + 3)
+  use({ cue: 2, armed: 8, boundary: 16 })
+  return {
+    ...view,
+    /** Seconds that every further render blocks the page. */
+    block: seconds => { cost = seconds },
+    page(from, to) {
+      const [tone] = ctx.listen(song.destination(1, 'Wf33'), start + from, start + to)
+      return [...new Set(tone.map(Math.round))]
+    },
+  }
+}
+
+test('a fader that moves across the bar line leaves the recalled page alone', async t => {
+  const { song, transport, run, ctx, page } = await turning(t)
+  const { start } = transport
+  run(start + 3.97)
+  for (let i = 1; i < 10; i++) {
+    // Move the fader between two ticks of the transport.
+    ctx.currentTime += 0.008
+    song.tune({ audioMixFallsDry: -i })
+    ctx.currentTime += 0.008
+    t.mock.timers.tick(16)
+  }
+  run(start + 5)
+  const old = page(3.9, 3.999)
+  const fresh = page(4.001, 4.9)
+  assert.equal(old.length, 1)
+  assert.equal(fresh.length, 1)
+  assert.notEqual(fresh[0], old[0])
+})
+
+for (const [when, seconds] of [[-0.1, 0], [-0.02, 0], [-0.01, 0], [0.004, 0], [-0.1, 0.3]]) {
+  test(`an edit ${when * 1000} ms from the bar line keeps the recalled page, with a render of ${seconds * 1000} ms`, async t => {
+    const { s, transport, run, block, page } = await turning(t)
+    const { start } = transport
+    run(start + 4 + when)
+    block(seconds)
+    s.setChannel(1, { volume: 90 })
+    run(start + 4.9)
+    const [old] = page(3.7, 3.8)
+    const fresh = page(4.001, 4.9)
+    assert.equal(fresh.length, 1)
+    assert.notEqual(fresh[0], old)
+    assert.equal(transport.playingVersion, s.performanceVersion, 'the edit has arrived')
+  })
+}
+
+test('a loop over bars from before a page turn repeats the page that plays now', async t => {
+  const { transport, run, page } = await turning(t)
+  const { start } = transport
+  run(start + 4.5)
+  const [old] = page(3.7, 3.8)
+  const [fresh] = page(4.3, 4.4)
+  assert.notEqual(fresh, old)
+  // The song plays on to its end at 8 s and then repeats the first bar.
+  transport.setLoopRange({ start: 0, length: 16 })
+  run(start + 11)
+  assert.deepEqual(page(8.1, 9.9), [fresh])
+  assert.deepEqual(page(10.1, 10.9), [fresh])
+})
+
+test('a page that is rendered too late crosses over once, without a click', async t => {
+  const { song, transport, run, ctx, block, page } = await turning(t)
+  const { start } = transport
+  run(start + 3.58)
+  block(0.5)
+  run(start + 6)
+  const [old] = page(3.7, 3.8)
+  const [fresh] = page(5.8, 5.9)
+  assert.notEqual(fresh, old)
+  const [tone] = ctx.listen(song.destination(1, 'Wf33'), start + 3.9, start + 5.9)
+  let changes = 0
+  for (let i = 1; i < tone.length; i++) {
+    assert.ok(Math.abs(tone[i] - tone[i - 1]) < 0.1, `${tone[i - 1]} to ${tone[i]} at ${3.9 + i / rate} s`)
+    if (Math.round(tone[i]) === fresh && Math.round(tone[i - 1]) !== fresh) changes++
+  }
+  assert.equal(changes, 1)
+})
+
 test('a recall inside a loop range turns on the jump, and old bars do not come back', async t => {
   const { s, song, transport, run, midi } = desk(t)
   s.clock(120, 16)
@@ -659,6 +1272,160 @@ test('Undo past Open starts the other song with its first round', async t => {
   near(transport.position, 0.02, 1e-3)
   assert.deepEqual(attacks(0.3), { clicks: [], sent: [] })
 })
+
+// When the first Undo comes, in seconds after Play. One way takes 2 s, so 2.56 is on the way back.
+for (const [way, pingPong, at] of [['', false, 0.145], [' with Ping-Pong', true, 0.145], [' on the way back', true, 2.56]]) {
+  test('two quick Undos leave sound and MIDI on the same loop' + way, async t => {
+    const { s, song, ctx, transport, run, struck, clicks, history } = revisable(t)
+    s.setStep(1, 1, { velocity: 100 })
+    s.setStep(1, 7, { velocity: 72 })
+    transport.pingPong = pingPong
+    transport.setLoopRange({ start: 0, length: 4 })
+    history.look()
+    song.tune({ audioMixFallsPan: 45 })
+    history.look()
+    transport.setLoopRange()
+    history.look()
+    await transport.play()
+    const { start } = transport
+    run(start + at)
+    assert.ok(history.undo())
+    // The player of the short loop is booked 16 ms ahead. The second Undo comes 8 ms
+    // after the first, while that player still waits. It only turns the pan back.
+    ctx.currentTime += 0.008
+    t.mock.timers.tick(8)
+    const renders = song.receiver.render.mock.callCount()
+    assert.ok(history.undo())
+    assert.equal(song.settings.audioMixFallsPan, 0)
+    run(start + at + 3)
+    assert.equal(song.receiver.render.mock.callCount(), renders, 'the pan needs no new sound')
+    const due = struck().filter(([time]) => time < at + 2.95)
+    agree(clicks(at + 2.95), due, 'sound')
+    // Four sixteenths last 0.5 s. With Ping-Pong a round trip has six, 0.75 s.
+    const last = due.slice(-3)
+    assert.deepEqual(last.map(([, level]) => level), [100, 100, 100])
+    for (const i of [1, 2]) near(last[i][0] - last[i - 1][0], pingPong ? 0.75 : 0.5, 1e-6, 'a round')
+  })
+
+  test('quick Undos let go of a held Pitch Pool button and keep the same loop' + way, async t => {
+    const { s, song, ctx, transport, run, history, attacks } = revisable(t)
+    // Without joined repeats every note lies within its own sixteenth, also on the way back.
+    s.setGenerator(1, { active: 'pitchpool', patches: { pitchpool: { ...api.generatorDefaults(api.generators.pitchpool), tie: 0 } } })
+    transport.pingPong = pingPong
+    transport.setLoopRange({ start: 0, length: 8 })
+    history.look()
+    song.tune({ audioMixFallsPan: 45 })
+    history.look()
+    transport.setLoopRange()
+    history.look()
+    await transport.play()
+    const again = () => {
+      // The next players take over within 60 ms, also between dense notes.
+      run(ctx.currentTime + 0.06)
+      const heard = attacks(3)
+      const [clicks, sent] = [heard.clicks, heard.sent].map(list => list.filter(time => time < 2.99))
+      assert.equal(clicks.length, sent.length)
+      // Both are rounded to a millisecond.
+      for (const [i, time] of sent.entries()) near(clicks[i], time, 0.0011)
+      return sent.length
+    }
+    run(transport.start + at)
+    // The button is down before the first Undo, and then only between the two.
+    const release = s.holdGenerator(1, 'pitchpool', { hush: 1 })
+    run(ctx.currentTime + 0.05)
+    assert.ok(history.undo())
+    ctx.currentTime += 0.008
+    t.mock.timers.tick(8)
+    assert.ok(history.undo())
+    assert.ok(again() > 3)
+    release()
+    assert.ok(history.redo())
+    assert.ok(history.redo())
+    ctx.currentTime += 0.008
+    t.mock.timers.tick(8)
+    s.holdGenerator(1, 'pitchpool', { hush: 1 })
+    assert.ok(history.undo())
+    assert.ok(again() > 3)
+  })
+}
+
+for (const pingPong of [false, true])
+  test('an instrument that Undo brings back is silent until its first note' + (pingPong ? ' with Ping-Pong' : ''), async t => {
+    const { s, song, ctx, transport, run, history } = revisable(t)
+    const n = song.addMidiTrack()
+    api.addDevice(song, n, 'studio:choir')
+    // Step 13 begins 1.5 s into the song. Until then the Choir breathes behind a closed gate.
+    s.setStep(n, 13, { velocity: 80 })
+    // Another instrument holds one note all along.
+    song.receive('Drums', 1)
+    s.setNotes(1, { length: 16, notes: [{ at: 0, length: 16, note: 60, velocity: 127 }] })
+    transport.pingPong = pingPong
+    const voices = {}
+    for (const id of ['Choir', 'Drums']) {
+      const source = song.instruments.patch({ [id]: ctx.input(id) })[id]
+      voices[id] = ctx.createBufferSource()
+      voices[id].buffer = new Sound({ length: 3 * rate })
+      voices[id].buffer.sides[0].fill(1)
+      voices[id].connect(source)
+      voices[id].start(0)
+    }
+    const bus = { Choir: song.audioTo(n), Drums: song.destination(1) }
+    const heard = (id, from, to) => {
+      const others = ctx.players
+      ctx.players = [voices[id]]
+      const [sound] = ctx.listen(bus[id], from, to, 1)
+      ctx.players = others
+      return sound
+    }
+    history.look()
+    await transport.play()
+    const { start } = transport
+    run(start + 0.25)
+    for (const back of ['Undo', 'a second Undo']) {
+      song.removeMidiTrack(n)
+      history.look()
+      // The second one comes before the players of the removal have taken over.
+      if (back === 'Undo') run(ctx.currentTime + 0.1)
+      assert.ok(history.undo())
+      if (back === 'Undo') run(ctx.currentTime + 0.1)
+    }
+    run(start + 1.6)
+    // One sample is the rounding of this desk, where a cable and a gain meet at the same time.
+    const early = heard('Choir', 0, start + 1.5 - 1 / rate).filter(x => x).length
+    assert.ok(early <= 1, early + ' samples before its note')
+    assert.ok(heard('Choir', start + 1.51, start + 1.52).every(x => x > 0), 'its note')
+    const held = heard('Drums', start + 0.01, start + 1.49)
+    assert.ok(held.every(x => x === held[0] && x > 0), 'the note that is held meanwhile')
+  })
+
+for (const way of ['Undo', 'Undo with Ping-Pong chosen', 'Undo past Open', 'the same edit'])
+  test(way + ' ends a song without Loop that had already passed its new end', async t => {
+    const { s, ctx, transport, run, documents, history, attacks } = revisable(t)
+    transport.loop = false
+    // The choice stays while Loop is off, and then has no say.
+    transport.pingPong = way.includes('Ping-Pong')
+    const write = length =>
+      s.setNotes(1, { length, notes: [0, 8].map(at => ({ at, length: 1, velocity: 90, note: 60 })) })
+    write(16)
+    history.look()
+    if (way === 'Undo past Open') {
+      const file = documents.save()
+      write(32)
+      const longer = documents.save()
+      documents.load(file)
+      documents.load(longer)
+    } else write(32)
+    history.look()
+    await transport.play()
+    // One bar lasts 2 s. This is half a second into the second one.
+    run(transport.start + 2.495)
+    if (way === 'the same edit') write(16)
+    else assert.ok(history.undo())
+    await settle()
+    const { state, position } = transport.describe()
+    assert.deepEqual([state, position], ['stopped', 0])
+    assert.deepEqual(attacks(1), { clicks: [], sent: [] })
+  })
 
 // An edit takes a few milliseconds to cross from the old sound to the new one. An
 // attack in there would sound in part from both, while MIDI sends one of them.
@@ -770,7 +1537,7 @@ test('a song that nothing moves shares one frame between updates, also with a mo
   const project = new api.MusicProject()
   t.after(() => project.close())
   const plain = ({ ...frame }) => frame
-  const route = { key: 'audioMixWf33Pan', bit: 1, amount: .5 }
+  const route = { key: `audioMix${project.addAudioTrack()}Pan`, bit: 1, amount: .5 }
   for (const [name, off, routed] of [['all apps on', [], false], ['LFO Studio off', ['lfo'], true], ['all apps off', ['lfo', 'sensor', 'octopus'], true]]) {
     if (routed && !Object.keys(project.settings.routes).length) project.route(route)
     project.bypassedApps = off
@@ -791,6 +1558,76 @@ test('a song that nothing moves shares one frame between updates, also with a mo
   assert.deepEqual(Object.keys(project.settings.routes), [route.key], 'the connection is kept')
   project.bypassedApps = []
   assert.notEqual(project.playbackFrame(1.1), project.playbackFrame(1.4), 'an LFO moves the dial again')
-  assert.notEqual(project.playbackFrame(1.1).audioMixWf33Pan, project.playbackFrame(1.4).audioMixWf33Pan)
-  assert.equal(project.settings.audioMixWf33Pan, 0, 'and never the song')
+  assert.notEqual(project.playbackFrame(1.1)[route.key], project.playbackFrame(1.4)[route.key])
+  assert.equal(project.settings[route.key], 0, 'and never the song')
+})
+
+test('editing a second instrument on one channel invalidates the sound while keeping the scene', async t => {
+  const { s, song, ctx, transport, run } = desk(t)
+  s.clock(180, 8)
+  s.setStep(2, 1, { note: 59, velocity: 88 })
+  const original = 'onewave', copy = 'onewave~1'
+  for (const [id, level] of [[original, 20], [copy, 40]]) {
+    s.editChain(2, { add: id })
+    s.editChain(2, { configure: id, patch: { level } })
+  }
+  await transport.play()
+  run(transport.start + .1)
+  const scene = song.settings
+  const voice = parts => parts.voices.find(p => p.channel === 2 && p.source === 'Synth').buffer
+  const edit = change => {
+    const prior = voice(transport.rendered)
+    const version = s.performanceVersion
+    s.editChain(2, change)
+    run(ctx.currentTime + .09)
+    assert.ok(s.performanceVersion > version)
+    assert.ok(song.settings === scene)
+    const now = voice(transport.rendered)
+    const fresh = voice(api.renderParts(song, true))
+    sameBuffer(now, fresh)
+    return now.getChannelData(0).some((sample, i) => sample !== prior.getChannelData(0)[i])
+  }
+  assert.ok(edit({ configure: copy, patch: { level: 55 } }))
+  assert.equal(s.chain(2).patches[original].level, 20)
+  assert.ok(edit({ bypass: original, off: true }))
+  assert.ok(edit({ configure: copy, patch: { level: 30 } }))
+  assert.equal(edit({ remove: original }), false)
+  assert.equal(s.chain(2).patches[copy].level, 30)
+})
+
+test('a retained feedback frame keeps its own clock on the return pass', t => {
+  const song = new api.MusicProject()
+  t.after(() => song.close())
+  song.audio.enabled = true
+  song.connect('rateA', 1, true)
+  song.connect('audioMixFallsPan', 1, true)
+  let heard
+  song.audio.updateScene = (_paused, frame) => { heard = frame }
+  song.update(.26, .02)
+  song.update(.50, .02)
+  const retained = heard
+  const clock = structuredClone(heard.lfoClock)
+  assert.ok(Object.hasOwn(retained, 'lfoClock'))
+  for (const time of [.52, .30]) {
+    song.update(time, .02)
+    assert.equal(heard.lfoClock.time, time)
+    assert.deepEqual(retained.lfoClock, clock)
+  }
+})
+
+test('a tiled instrument renders the extra frame after changing the number of bars', t => {
+  const { song, s } = desk(t)
+  song.receive('Wf33', 0)
+  s.clock(180, 8)
+  s.setBars(1)
+  s.editChain(2, { add: 'onewave' })
+  s.setStep(2, 1, { note: 60, velocity: 100 })
+  assert.equal(synth(api.renderParts(song, true), 2).length, 32000)
+  s.setBars(5)
+  assert.equal(Math.ceil(s.seconds / 5 * rate), 32001)
+  const cold = new api.MusicProject()
+  t.after(() => cold.close())
+  cold.receive('Wf33', 0)
+  cold.sequence.replaceFrom(s)
+  checkStereo(synth(api.renderParts(song, true), 2), synth(api.renderParts(cold, true), 2))
 })

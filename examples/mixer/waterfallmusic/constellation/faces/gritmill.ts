@@ -10,6 +10,8 @@ import {
   waveform,
   windowGain,
 } from '@waterfallmusic/sdk/constellation/gritmill'
+import { dragShare } from '@waterfallsim/sdk/input/pointer'
+import { slideKey } from '@waterfallsim/sdk/input/slider'
 
 const cream = '#fff2c9'
 const orange = '#ffb44a'
@@ -29,18 +31,6 @@ function enamel(active: boolean) {
       ? 'background:linear-gradient(#ffdc87,#fba53e);color:#382514'
       : 'background:linear-gradient(#326069,#1b393e);color:#fff3d2')
   )
-}
-
-function drag(e: PointerEvent, set: (x: number, y: number) => void) {
-  const panel = e.currentTarget as SVGSVGElement
-  if (e.type === 'pointerdown') {
-    if (!e.isPrimary || e.button !== 0) return
-    panel.focus({ preventScroll: true })
-    panel.setPointerCapture(e.pointerId)
-  }
-  if (!panel.hasPointerCapture(e.pointerId)) return
-  const box = panel.getBoundingClientRect()
-  if (box.width && box.height) set((e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height)
 }
 
 function cog(x: number, y: number, angle: number) {
@@ -66,21 +56,13 @@ function roller({ patch: p, change, tick }: Face) {
   const flag = 18 + 0.344 * p.position!
   const radius = p.scatter! * 3.44
   const set = (v: number) => change({ position: Math.round(Math.max(0, Math.min(999, v))) })
-  const slide = (e: PointerEvent) => drag(e, x => set((380 * x - 18) / 0.344))
+  const slide = (e: PointerEvent) => {
+    const at = dragShare(e, { focus: true })
+    if (at) set((380 * at.x - 18) / 0.344)
+  }
   function key(e: KeyboardEvent) {
-    const step = e.shiftKey ? 1 : 10
-    const next: Record<string, number> = {
-      Home: 0,
-      End: 999,
-      ArrowUp: p.position! + step,
-      ArrowRight: p.position! + step,
-      ArrowDown: p.position! - step,
-      ArrowLeft: p.position! - step,
-    }
-    if (!Object.hasOwn(next, e.key)) return
-    e.preventDefault()
-    e.stopPropagation()
-    set(next[e.key]!)
+    const to = slideKey(e, p.position!, 0, 999, { arrow: 10, shift: 1 })
+    if (to !== undefined) set(to)
   }
   const marks = peaks
     .map((v, i) => {
@@ -140,7 +122,10 @@ function windows({ patch: p, change, sockets }: Face) {
       morphX: Math.round(100 * clamp(a / 100)),
       morphY: Math.round(100 * clamp(b / 100)),
     })
-  const slide = (e: PointerEvent) => drag(e, (a, b) => set((a * 180 - 12) / 1.56, (116 - b * 128) / 1.04))
+  const slide = (e: PointerEvent) => {
+    const at = dragShare(e, { focus: true })
+    if (at) set((at.x * 180 - 12) / 1.56, (116 - at.y * 128) / 1.04)
+  }
   function key(e: KeyboardEvent) {
     const d = e.shiftKey ? 1 : 5
     if (e.key === 'ArrowUp') set(x, y + d)

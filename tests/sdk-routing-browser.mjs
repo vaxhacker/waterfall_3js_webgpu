@@ -115,13 +115,9 @@ async function audioTapChecks(page) {
   await page.evaluate(() => {
     const { project, sequence } = window.waterfallMusic
     sequence.setChannel(1, { mute: true })
-    // Keep both clicks quiet. The fixed soft clipper on the way to Main
-    // would change the gain ratios of louder peaks before we measure them.
-    const clicks = new AudioBuffer({ length: 24000, numberOfChannels: 2, sampleRate: 48000 })
-    clicks.getChannelData(0)[4800] = 0.04
-    clicks.getChannelData(1)[9600] = -0.02
-    project.sampler.loadBuffer(1, clicks)
-    project.sampler.route({ channel: 3, keyPad: 1 })
+    // A quiet instrument leaves the tap gain ratios unaffected by the Main limiter.
+    sequence.editChain(3, { add: 'glassfin' })
+    sequence.setChannel(3, { volume: 15 })
     project.routeAudio(3, 'Field')
     sequence.setStep(3, 1, { note: 60, velocity: 127 })
     project.tune({
@@ -167,13 +163,13 @@ async function audioTapChecks(page) {
   }
   try {
     const main = await peak('main')
-    assert.ok(main > 0, 'Main did not contain the sampler')
+    assert.ok(main > 0, 'Main did not contain Glassfin')
     await route(input, 'Field', 'pre')
     const pre = await peak('Birds')
     await route(input, 'Field', 'post')
     const post = await peak('Birds')
     const mixed = await peak('Field')
-    // The sampler has a gain of its own. Compare ratios between adjacent taps.
+    // Glassfin has a gain of its own. Compare ratios between adjacent taps.
     assert.ok(pre > 100, 'No input on Audio 02')
     assert.ok(Math.abs(post - pre * 10 ** (-6 / 20)) < 3, JSON.stringify({ pre, post }))
     assert.ok(Math.abs(mixed - post * 10 ** (-12 / 20)) < 3, JSON.stringify({ post, mixed }))

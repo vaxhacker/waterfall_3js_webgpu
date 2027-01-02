@@ -94,6 +94,63 @@ const panel = directive(
     private edit!: (update: (current: Slot, rack: Rack) => Partial<Slot> | undefined) => void
     private patch!: (values: Patch) => void
 
+    private links:
+      | {
+          rack: Rack
+          id: Id
+          occupied: Set<string>
+          wiring: Map<string, string>
+          inactive: Set<string>
+        }
+      | undefined
+
+    private connections(rack: Rack, id: Id) {
+      if (this.links?.rack === rack && this.links.id === id) return this.links
+      const occupied = new Set<string>()
+      const wiring = new Map<string, string>()
+      for (const [owner, sender] of Object.entries(rack)) {
+        if (owner === id || !sender) continue
+        sender.destinations?.forEach((key, i) => {
+          if (!key) return
+          occupied.add(key)
+          const target = destinations.get(key)
+          if (target?.id === id)
+            wiring.set(target.dial.key, devices[owner]!.title + ' · ' + (i + 1) + (sender.on ? '' : ' · Off'))
+        })
+      }
+      // A dormant assignment stays selected and can be cleared. Rebuild
+      // the options only when a mode changes which targets are available.
+      const inactive = new Set<string>()
+      if (devices[id]!.modulate) {
+        const blocked = feedbackTargets(rack, id)
+        const patches = new Map<Id, Patch>()
+        for (const [name, { id, dial }] of destinations) {
+          if (blocked.has(id)) inactive.add(name)
+          const receiver = devices[id]
+          if (!receiver?.active) continue
+          let values = patches.get(id)
+          if (!values) {
+            const stored = rack[id]?.patch
+            values = stored ? readDevicePatch(receiver, stored) : deviceDefaults(receiver)
+            patches.set(id, values)
+          }
+          if (!receiver.active(dial.key, values)) inactive.add(name)
+        }
+      }
+      const links = { rack, id, occupied, wiring, inactive }
+      // Music freezes each rack revision. SDK callers may edit a slot,
+      // patch or route in place, in which case identity alone is insufficient.
+      const stable =
+        Object.isFrozen(rack) &&
+        Object.values(rack).every(
+          slot =>
+            !slot ||
+            (Object.isFrozen(slot) && Object.isFrozen(slot.patch) && Object.isFrozen(slot.destinations)),
+        )
+      this.links = stable ? links : undefined
+      return links
+    }
+
     render(rack: Rack, id: Id, change: (next: Rack) => void, transport: PanelTransport) {
       const spec = devices[id]!
       const slot = rack[id] ?? fresh(id)
@@ -136,37 +193,7 @@ const panel = directive(
           )}</label>`
           : null
 
-      const occupied = new Set<string>()
-      const wiring = new Map<string, string>()
-      for (const [owner, sender] of Object.entries(rack)) {
-        if (owner === id || !sender) continue
-        sender.destinations?.forEach((key, i) => {
-          if (!key) return
-          occupied.add(key)
-          const target = destinations.get(key)
-          if (target?.id === id)
-            wiring.set(target.dial.key, devices[owner]!.title + ' · ' + (i + 1) + (sender.on ? '' : ' · Off'))
-        })
-      }
-      // A dormant assignment stays selected and can be cleared. Rebuild
-      // the options only when a mode changes which targets are available.
-      const inactive = new Set<string>()
-      if (spec.modulate) {
-        const blocked = feedbackTargets(rack, id)
-        const patches = new Map<Id, Patch>()
-        for (const [name, { id, dial }] of destinations) {
-          if (blocked.has(id)) inactive.add(name)
-          const receiver = devices[id]
-          if (!receiver?.active) continue
-          let values = patches.get(id)
-          if (!values) {
-            const stored = rack[id]?.patch
-            values = stored ? readDevicePatch(receiver, stored) : deviceDefaults(receiver)
-            patches.set(id, values)
-          }
-          if (!receiver.active(dial.key, values)) inactive.add(name)
-        }
-      }
+      const { occupied, wiring, inactive } = this.connections(rack, id)
       const outputs = slot.destinations ?? []
       const targets = outputs.map(key => {
         const target = destinations.get(key)
@@ -252,11 +279,7 @@ const panel = directive(
           ),
         on: slot.on,
         change: tune,
-        alert:
-          transport.alert ??
-          (slot.channel && (id === 'rainradarbox' || id === 'junglegymbox')
-            ? 'MIDI pads · Kit, note and velocity shape each hit. Pattern controls are idle.'
-            : ''),
+        alert: transport.alert ?? '',
         toggle: () => this.edit(now => ({ on: !now.on })),
         titled: transport.titled,
         level: { dial: levelDial(spec), value: slot.level, change: level => this.edit(() => ({ level })) },
@@ -276,7 +299,7 @@ const panel = directive(
           tick: running && slot.on && Number.isFinite(tick) ? tick : 0,
           tempo: Number.isFinite(tempo) && tempo > 0 ? tempo : 120,
         }),
-        programs: programs(spec, patch, next => this.patch(next)),
+        programs: transport.titled ? html`` : programs(spec, patch, next => this.patch(next)),
       })
     }
   },

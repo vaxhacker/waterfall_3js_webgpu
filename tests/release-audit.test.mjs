@@ -5038,6 +5038,18 @@ function pressMixer() {
   return { currentTarget, type: 'pointerdown', button: 0, pointerId: 7, clientX: 0, clientY: 0, preventDefault() {} }
 }
 
+function mixerFaderValue(fader) {
+  // The range uses live(String(value)) and the readout takes a number.
+  // They appear in the opposite order on a rotary control.
+  const { strings, values } = fader.render()
+  const bindings = values.filter((_, i) => strings[i].endsWith('.value='))
+  assert.equal(bindings.length, 2)
+  const readout = bindings.find(value => typeof value === 'number')
+  const range = bindings.find(value => value?.values)
+  assert.deepEqual(range?.values, [String(readout)], 'the range and readout agree')
+  return readout
+}
+
 test('a rotary press from a detached or covered Mixer cannot take a new hold', t => {
   elements(t)
   const fader = Object.assign(new AudioFader(), { strip: { id: 'Falls' }, mode: 'Pan', value: -20 })
@@ -5047,7 +5059,7 @@ test('a rotary press from a detached or covered Mixer cannot take a new hold', t
     fader.value = -20
     bound(fader.render(), '@pointerdown')(press)
     fader.value = -11
-    assert.equal(Number(bound(fader.render(), '.value')), -11)
+    assert.equal(mixerFaderValue(fader), -11)
     assert.equal(press.currentTarget.hasPointerCapture(7), false)
   }
 })
@@ -5058,7 +5070,7 @@ test('a fader of the Mixer stays under the hand while an LFO moves it', t => {
   for (const kind of [{ master: true, mode: 'Dry' }, { strip, mode: 'Dry' }, { strip, mode: 'Dry', horizontal: true }, { strip, mode: 'Pan' }]) {
     const fader = Object.assign(new AudioFader(), kind, { value: -20 }), tuned = [], name = JSON.stringify(kind)
     fader.addEventListener('tune', ({ detail }) => tuned.push(detail[fader.key]))
-    const input = (key) => bound(fader.render(), key), held = () => Number(input('.value'))
+    const input = (key) => bound(fader.render(), key), held = () => mixerFaderValue(fader)
     input('@pointerdown')(pressMixer())
     fader.value = -11
     assert.equal(held(), -20, `${name} runs away`)
@@ -5067,7 +5079,7 @@ test('a fader of the Mixer stays under the hand while an LFO moves it', t => {
     assert.deepEqual([held(), tuned], [-18, [-18]], name)
     labWindow.dispatchEvent(Object.assign(new Event('pointerup'), { pointerId: 7 }))
     assert.equal(held(), -9, `${name} follows again`)
-    input('@keydown')({ key: 'ArrowUp' })
+    input('@keydown')({ key: 'ArrowUp', currentTarget: Object.assign(new EventTarget(), { valueAsNumber: held() }) })
     fader.value = -3
     assert.equal(held(), -9, `${name} with a key down`)
     fader.willUpdate(new Map([['mode', 'Pan']]))

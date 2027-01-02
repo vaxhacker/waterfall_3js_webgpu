@@ -1,3 +1,4 @@
+import "./core-sdk.mjs";
 import { pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
 const { device: d } = await import(

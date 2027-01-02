@@ -93,7 +93,7 @@ test('song validation rejects conflicting or incomplete ownership before swappin
     s => { s.devices.placed[0].id = 2 },
     s => { s.devices.placed[0].id = -1 },
     s => { s.devices.placed[0].key = second },
-    s => { s.devices.placed[0].key = 'constellation:darwin' },
+    s => { s.devices.placed[0].key = 'constellation:trailglass' },
     s => { s.devices.placed[0].key = 'constellation:opalfall' },
     s => { s.devices.placed[0].key = 'unknown' },
     s => { s.devices.placed[0].track = 3 },
@@ -369,7 +369,9 @@ test('modulators and pattern instruments have separate positions on the same tra
 
 const apps = ['lfo', 'sensor', 'octopus']
 const arm = key => ({ key, low: -50, high: 50, at: 50, home: 0, curve: 1 })
-const pan = 'audioMixFallsPan', otherPan = 'audioMixBellsPan'
+// The first two audio tracks. Without them there is nothing to link to.
+const pan = 'audioMixFallsPan', otherPan = 'audioMixFieldPan'
+const twoStrips = p => { p.addAudioTrack(); p.addAudioTrack() }
 const mixed = (...lanes) => ({
   mode: 'Mix', bypass: false, solo: -1,
   sources: lanes.map(lane => ({ lane, weight: 100, attack: 0, release: 0, manual: 70, mute: false })),
@@ -448,6 +450,7 @@ test('an app can rest on an empty desk and survive the last track going away', t
 
 test('routes work immediately and each app rests only its own edges, including an Octopus mix', t => {
   const { p, docs, song } = desk(t)
+  twoStrips(p)
   p.tune({ octopus: { source: 'octopusInput', targets: [arm(pan)], mix: mixed('A', 0, 'Manual') } })
   for (const bit of [1, 2, 4, 8, 16]) p.route({ key: 'audioBells', bit, amount: bit / 16 })
   p.connect(otherPan, 1, true)
@@ -480,6 +483,7 @@ test('routes work immediately and each app rests only its own edges, including a
 
 test('Octopus bypass covers hand edits and playback without changing the arms', t => {
   const { p } = desk(t)
+  twoStrips(p)
   const original = { source: 'octopusInput', targets: [arm(pan), arm(otherPan)] }
   p.tune({ octopus: original })
   p.connect('octopusInput', 1, true)
@@ -589,17 +593,53 @@ test('a trigger in a file names its track', t => {
 test('a desk filled to the last note can be saved and opened', t => {
   const { p, docs } = desk(t)
   const { sequence: s } = p
-  // The most notes of a track, with places and lengths that take the most digits.
-  const notes = Array.from({ length: 4096 }, (_, i) => ({
-    at: Math.floor(i / 16) + 0.0936510214757633, length: 0.7146126834254036, note: 100 + (i % 16), velocity: 120,
+  // No number is written longer than this one, which takes 24 characters and a minus sign.
+  const long = 0.0000012345678901234567
+  // The most notes of a track, each with all its fields, and the most points, four to a note.
+  const notes = Array.from({ length: 4096 }, () => ({
+    at: long, length: long, note: 127, velocity: 127, late: 256, source: 'splitcurrent', releaseVelocity: 127,
+    bend: -long, pressure: long, timbre: long, curves: { bend: [-long, -long], pressure: [long], timbre: [long] },
   }))
   while (p.tracks.midi.length < 16) p.addMidiTrack()
-  for (let n = 1; n <= 16; n++) s.setNotes(n, { length: 256, notes })
+  for (let n = 1; n <= 16; n++) {
+    s.setGenerator(n, { active: null, patches: {}, stages: [{ id: 'splitcurrent', after: 0 }] })
+    s.setNotes(n, { length: 256, notes })
+  }
   const text = docs.save()
   docs.load(text)
-  assert.equal(docs.save(), text)
-  // Patches of devices that were tried and removed can add 3.2 MB.
-  assert.ok(text.length + 3.2e6 < 16 * 1024 * 1024, text.length + ' bytes')
+  assert.ok(docs.save() === text)
+  // Two of every device on all tracks, every pattern and all settings of the studio take 4.8 MB.
+  assert.ok(text.length > 26e6 && text.length + 4.8e6 < 32 * 1024 * 1024, text.length + ' bytes')
+})
+
+test('a song of this desk is never too large to come back to', t => {
+  const { p, docs } = desk(t)
+  const history = songHistory(t, docs)
+  const blank = docs.save()
+  p.sequence.setNotes(1, { length: 16, notes: [{ at: 0, length: 1, note: 60, velocity: 100 }] })
+  const large = docs.save()
+  // From here on this one song counts as a file past the limit.
+  const { Blob } = globalThis
+  t.after(() => { globalThis.Blob = Blob })
+  globalThis.Blob = class {
+    constructor([text]) { this.size = text === large ? Infinity : new Blob([text]).size }
+  }
+  assert.throws(() => docs.save(), RangeError)
+  const drawn = () => p.sequence.routing(1).take?.notes.length ?? 0
+  docs.load(blank)
+  assert.deepEqual([drawn(), docs.other === large], [0, true])
+  docs.revert()
+  assert.deepEqual([drawn(), docs.other === blank], [1, true])
+  docs.load(blank)
+  // Undo and Redo go past an opened song, each with the other song to swap back to.
+  assert.ok(history.undo())
+  assert.deepEqual([drawn(), docs.other === blank], [1, true])
+  assert.ok(history.redo())
+  assert.deepEqual([drawn(), docs.other === large], [0, true])
+  // A file from elsewhere still has to keep to the limit.
+  assert.throws(() => docs.load(large), RangeError)
+  assert.throws(() => docs.inspect(large), RangeError)
+  assert.equal(docs.save(), blank)
 })
 
 test('drawn notes that no bar can reach are refused in a file as well as on the desk', t => {

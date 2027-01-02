@@ -1,5 +1,6 @@
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { followPointer } from '@waterfallsim/sdk/input/pointer'
 
 // Each struck body has three inharmonic partials above its fundamental.
 // The rest of the shape comes from contact noise and mode-specific damping.
@@ -353,14 +354,12 @@ function face({ patch, html, svg, change, tick, length }: Face) {
   const path = drawPath(p)
   // Preview a stroke locally. Commit the four points together on release.
   function paint(e: PointerEvent) {
-    if (e.button !== 0 || !e.isPrimary) return
     const screen = e.currentTarget as SVGSVGElement
     const line = screen.querySelector('.sj-ink')
     const box = screen.getBoundingClientRect()
     if (!line || !box.width || !box.height) return
     const edits: Patch = {}
     const drag = (event: PointerEvent) => {
-      if (event.pointerId !== e.pointerId) return
       const x = clamp(Math.floor((4 * (event.clientX - box.left)) / box.width), 0, 3)
       edits[traceKeys[x]!] = clamp(
         Math.round((96 - (104 * (event.clientY - box.top)) / box.height) / 0.88),
@@ -369,20 +368,11 @@ function face({ patch, html, svg, change, tick, length }: Face) {
       )
       line.setAttribute('d', drawPath({ ...p, ...edits }))
     }
-    const controller = new AbortController()
-    const stop = (event: PointerEvent) => {
-      if (event.pointerId !== e.pointerId) return
+    const stop = (_: PointerEvent, done: boolean) => {
       line.removeAttribute('d')
-      controller.abort()
-      if (event.type === 'pointerup') change(edits)
+      if (done) change(edits)
     }
-    screen.setPointerCapture(e.pointerId)
-    const options = { signal: controller.signal }
-    screen.addEventListener('pointermove', drag, options)
-    screen.addEventListener('pointerup', stop, options)
-    screen.addEventListener('pointercancel', stop, options)
-    screen.addEventListener('lostpointercapture', stop, options)
-    drag(e)
+    if (followPointer(e, drag, stop)) drag(e)
   }
   // Preview the first traversal of each cell even when rotated or reversed.
   const order = Array.from({ length: p.steps! }, (_, k) => position(p, k))

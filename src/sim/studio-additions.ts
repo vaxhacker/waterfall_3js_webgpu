@@ -37,8 +37,16 @@ register(Object.keys(warmStation))
 register(Object.keys(vintageRoom.defaults))
 register(Object.keys(echoReel.defaults))
 register(riptideFields)
-register(mistbankFields)
+register(mistbankFields.filter(key => key !== 'audioMistBuildup'))
 register(undertowFields.filter(key => !towToneFields.has(key)))
+
+// Append all compact cassette controls together, including the Noise Machine
+// inserts, after the previous release's final setting.
+const cassetteKeys = (table: object) => Object.entries(table).filter(([key]) => /Tape[AB]?Shell/.test(key))
+export const cassetteBank = {
+  defaults: Object.fromEntries(cassetteKeys({ ...tape.defaults, ...insertDefaults })),
+  controls: Object.fromEntries(cassetteKeys({ ...tape.controls, ...insertControls })),
+}
 
 // This extension includes Noise Machine. None of its addresses belong
 // inside that strip's original bank or in the older studio release.
@@ -46,6 +54,14 @@ const toneKeys = insertKeys.filter(key => towToneFields.has(insertOwners.get(key
 export const towToneBank = {
   defaults: Object.fromEntries(toneKeys.map(key => [key, insertDefaults[key]])),
   controls: Object.fromEntries(toneKeys.map(key => [key, insertControls[key]])),
+}
+
+// Append new room controls as a single block, including Noise Machine.
+// Its original effects must stay together in the released strip order.
+const buildupKeys = insertKeys.filter(key => insertOwners.get(key)!.key === 'audioMistBuildup')
+export const buildupBank = {
+  defaults: Object.fromEntries(buildupKeys.map(key => [key, insertDefaults[key]])),
+  controls: Object.fromEntries(buildupKeys.map(key => [key, insertControls[key]])),
 }
 
 // Glue already has a place in each rack. Append only its two new controls

@@ -6,7 +6,7 @@ Run `npm run test:sdk:studio -- --browser --keep` from the repository root. Open
 
 Building your own app? Start with [Processors](PROCESSORS.md) for notes and sound without a UI, [Elements](ELEMENTS.md) for individual Lit controls, or [the desktop host](#use-from-another-application) for the complete workstation.
 
-Run `npm run test:midi` from the repository root for offline checks. The suite checks controller input, internal MIDI routing, song recall, strip gates and the stereo samples rendered by WF-33 and the sampler. It opens no physical ports or speakers.
+Run `npm run test:midi` from the repository root for offline checks. The suite checks controller input, internal MIDI routing, song recall, strip gates and the stereo samples rendered by WF-33 and the rack instruments. It opens no physical ports or speakers.
 
 ### Stress the devices
 
@@ -21,7 +21,7 @@ The first command installs every picker entry on a track in turn. It sends all t
 
 The second command sends shuffled bursts of input events to Explorer’s range controls before the next draw. It follows Studio sliders into their shadow roots, checks logarithmic scales and verifies the values saved by each device. It also opens all 16 slices on each DRUMWELT pad to reach 240 extra markers, and moves both sides of Avenue separately with stereo linking on and off. Use `MUSIC_CHAOS_DEVICE` to select one picker key with Explorer sliders.
 
-Four generators keep all their sliders on the instrument. The first command exercises those controls directly on Fish Ladder Express, Forklight Fiesta, Millrace and Barbershop Bay. The DOM tests run in jsdom. They cannot measure physical touch behavior, loudspeaker output or real-time dropouts.
+The first command also exercises the custom instrument faces of Fish Ladder Express, Forklight Fiesta, Millrace and Barbershop Bay. The DOM tests run in jsdom. They cannot measure physical touch behavior, loudspeaker output or real-time dropouts.
 
 The audio checks measure each stereo channel and compare moving insert controls with a second instance held steady. Delays and rooms are measured wet so a dry signal cannot hide a silent return. The MIDI checks compare queued notes with expected times, pitches and releases, and run the strip gate scheduler on a simulated clock. The instrument and module studies cover quantization, freeze and release, the order of effects, modulation polarity and phase continuity. They need no external plug-ins or recordings. They do not test sonic equivalence.
 
@@ -33,6 +33,23 @@ MUSIC_CHAOS_SEED=20261231 MUSIC_CHAOS_ROUNDS=3 node tests/sdk-music-chaos-midi.t
 MUSIC_CHAOS_DEVICE=chain:onewave MUSIC_CHAOS_ROUNDS=50 npm run test:music-sliders
 MUSIC_CHAOS_DEVICE=chain:legowelt npm run test:music-sliders
 ```
+
+## Tape on reels and cassettes
+
+Add **Tape** to the Main strip, a channel or a return. Choose **Cassette** above the meters. The recorder and the tape formulation are independent. Change either while listening. **Reel** brings back the open-reel controls and **DAT** selects the existing digital deck. The original 424 program keeps its previous sound and shows a cassette. Choosing **Cassette** from there opens the new model.
+
+Start with **Cassette · Side A** for a modest home recording or **Cassette · Metal master** for a quiet transfer. Try **Fast four** for a double-speed bounce, **Pocket diary** for a half-speed mono recorder, **Wrong button** for mismatched playback, and **Edge damage** for intermittent loss. There are 19 cassette programs in addition to the old Tape programs.
+
+- **Record** changes the signal hitting the tape. Raise Record level with Gain link at 100% to hear more saturation without the full increase in level. Try different combinations of material, bias and dynamic bias at the same meter reading. For noise reduction, HF 10 uses one sliding treble band, HF 20 uses two stages and Wide uses broadband companding. Follow REC selects the complementary decoder.
+- **Heads** controls alignment and contact. Tilt the head, switch Monitor to Mono check and listen to a bright sound. The channels arrive at different times. Reset Azimuth before comparing the effects of head clearance and gap.
+- **Transport** separates the two spools, drive shaft, flutter, drift and scrape. A depth of 100% follows the selected recorder. The half, normal and double speed settings change the recording and replay together, preserving pitch.
+- **Noise** separates hiss, grain that follows the signal and interference from the power supply. Running hiss persists through silence while Tape is active.
+- **Wear** sets dropout rate, shape, edge bias, recurring creases and imprint from the neighboring wrap. Allow a few seconds for the first ghost. Tape ID repeats a random pattern for the same strip, start, sample rate and edits.
+- **Calibrate** compares the stationary response at −20 and 0 VU, with motion, defects and noise disabled for the sweep. Zero VU defaults to −18 dBFS RMS. A reference sine peaks at 0.17804. Use the 8× magnetic stage for stronger drive if CPU permits. Changing this rate resets the magnetic and playback history. If you stay on Source, the aligned monitor continues across the change.
+
+**Monitor → Source** compares the aligned input to playback. On an insert, Mix uses the same nominal 512-frame delay for the dry side of a parallel blend. Zero Mix leaves the direct wire untouched. Return routing stays wet. The deck follows the workstation transport and export controls.
+
+The model fits recording families from published curves. Its directional memory, high-frequency saturation, noise reduction and mechanics are approximations. Economy tape and the more extreme damage settings are creative choices. No individual deck or commercial noise-reduction system has been certified against these settings.
 
 ## Set up the desktop
 
@@ -72,10 +89,18 @@ Choose **Next** under **Tuning profile** to try a different detector, compressor
 1. Open **Apps → MIDI Mixer**. Press **+** to create your first MIDI track. Press **Add device**, type `WF-33` and press Enter. It gets an audio track of its own, shown under **Audio To**.
 2. Press **Add device** again and choose **PX-24XXL** under **MIDI**. It appears before the instrument. The **×** on its title bar removes PX. Its patterns return when you add it again. Select step 1 and press **Add note**. Add a few more notes on other steps. **Rest** clears a step.
 3. In the bar at the bottom, make sure **Loop** is on and press the water orb. Space pauses or resumes. S stops and rewinds. The bar stays on screen whichever windows are open. Drag the slider over the bars to move through the song. The volume there sets the overall level, the same one as **Main** in Audio Mixer. Drag a number up or down, or click it to type one. Double-click it to reset it. The key with the two sliders holds the tuning and whatever a narrower window has no room for.
-4. The page keeps your song in the browser. It is there again, stopped, when you reload the page or come back another day. Each tab has a song of its own. In **Song Files**, choose **New** to start over, **Save** to store the song as a file and **Open** to open one. **Swap back** exchanges the current and previous songs.
+4. Each tab keeps its own song in browser storage when space allows. Reopening a saved song starts with playback stopped. **Song Files** shows when only the tab or score was saved, or when the latest changes are unsaved. Choose **New** to start over, **Save score** to download notes and settings, and **Open** to load a file. **Swap back** exchanges the current and previous songs.
 5. To keep the sound, choose **Export WAV** at the right end of the bar (behind the key with the two sliders in a narrow window) and type the number of bars. Press Enter to save one stereo WAV. See [Export](#export-bars) for bit depth, normalization and looping.
 
-**Audio Settings** sets the buffer size and sample rate. A smaller buffer answers live keys sooner. A larger one can reduce dropouts on a busy computer. The browser can round a size up, so the window shows the latency in use. Firefox has no such option, and the menu is left out there. The song carries on from the same place after a change. **Output** appears when the browser can move the sound and either shares the names of your speakers or has a list of its own. The system default plays while a speaker is missing. It is tried again when playback starts or when you choose it again. These choices stay in this browser and are never saved in a song.
+Click the round **Apps** button at the top left, type `knob` in Search and choose **Knob Settings**. On wide desks you can also click **Knob Settings** beside **UI Settings**. Pick a preset, close the window and play any track. The response stays active. **Original** keeps each device's own response. **Lab Custom** uses a 260 px vertical turn and 320 px relative slider travel. **Quick**, **Balanced** and **Long** lock to the first direction you drag. **Rotary** follows a circular turn. Try the three dials and the level slider without changing the song.
+
+Longer throws give you finer control. Hold Shift to slow down a turn or move by one device step with an arrow. With **Octaves**, equal turns on positive Hz dials cover equal musical intervals. Sliders follow the scale of their track. Arrow step is in semitones for frequency and a percentage of the range for other continuous values. **Absolute** lets a slider jump to the point you touch. **Relative** starts from its current value.
+
+Adjusting a preset creates **Edited**. Switch between presets to compare, then enter a new name and choose **Save as** to keep a copy. The page remembers the selection and named presets in this browser. Embedded desks keep independent settings for their session. Songs, modulation, timelines and audio smoothing keep their own timing and values.
+
+In **Audio Settings**, **Auto** follows the device up to 48 kHz. You can choose 32, 44.1, 48, 88.2 or 96 kHz for playback. If you hear gaps at a higher rate, try Auto to give the effects more processing time. If your browser declines a rate, the panel shows the rate in use and keeps your preference. Song exports stay at 48 kHz.
+
+A smaller buffer answers live keys sooner. A larger one can reduce dropouts on a busy computer. The browser can round a size up, so the window shows the latency in use. Firefox omits the buffer menu. The song carries on from the same place after a change. **Output** appears when the browser can move the sound and either shares the names of your speakers or has a list of its own. The system default plays while a speaker is missing. It is tried again when playback starts or when you choose it again. These choices stay in this browser and are never saved in a song.
 
 New songs start with zero MIDI and audio tracks. Use **+** in either mixer to add a track and **−** to remove the selected track and disconnect its routes. Main stays available. Removing a track leaves the other channel numbers unchanged. **Undo** in the top bar brings back a removed track with its notes, devices and connections.
 
@@ -110,8 +135,8 @@ Each MIDI channel has 17 note patterns, numbered 00–16. Songs start on 01. Lea
 - **Follow** keeps the editor on the active pattern. Select a slot to switch patterns. The mint key marks the active slot. Underlines mark stored edits. Changing slots leaves the transport alone.
 - **Prepare a variation**. Select a destination and press Copy. The editor moves to the copy and turns Follow off. You can now edit the amber pattern while the mint pattern keeps playing. Press Launch to switch this channel at the current transport position. Turn Follow back on to see the running pattern again. Overwrite replaces the destination.
 - **Shape the steps**. Draw velocities or type exact MIDI values into Vel. **Lift** sets key-up velocity for release-sensitive devices such as Reed Gate and Hammer Felt. Leave Lift at −1 to use the device fallback. Zero is a measured, silent release. Bar 3 with Shift 1 plays on bars 2, 5, 8 and so on. Shift 0 starts on the first bar. The combined cycle of all sounding step periods can span 16 bars. Periods of 2 and 3 make a six-bar loop. Incompatible edits are rejected before launch.
-- **Tune and time**. Pitch adds semitones to the pattern’s Base note. Transpose applies afterwards. Time multiplies the base duration in milliseconds. A base duration of zero uses Gate % of the swung step instead. N.Dly adds up to 499 ms per note to the channel’s 0–127 ms Delay. Delayed attacks that cross the end play on the next pass. In the chain, press the label above a value to reset it for the selected step. In the full table, press a row heading to reset that value across all steps in the current bar. The triangle buttons rotate all note rows together.
-- **Save**. Song Files keeps the running slot, the other edited patterns and channel delay. The two parameter lanes, routing, generator, transpose and velocity scale stay with the channel across slot changes. Lanes toggles automation. Reset and Sync affect those lanes only. An unlayered generator replaces the MIDI notes.
+- **Tune and time**. Pitch adds semitones to the pattern’s Base note. Transpose applies afterwards. Time multiplies the base duration in milliseconds. A base duration of zero uses Gate % of the swung step instead. N.Dly adds up to 499 ms per note to the channel’s 0–127 ms Delay. Delayed attacks that cross the song end play on a later forward pass, including in whole-song Ping-Pong. A selected range repeats the same cut each time. In the chain, press the label above a value to reset it for the selected step. In the full table, press a row heading to reset that value across all steps in the current bar. The triangle buttons rotate all note rows together.
+- **Save score**. Song Files keeps the running slot, the other edited patterns and channel delay. The two parameter lanes, routing, generator, transpose and velocity scale stay with the channel across slot changes. Lanes toggles automation. Reset and Sync affect those lanes only. On a generator with **Layer input** off, only its output passes to the next device.
 
 In the SDK, `sequence.selectChannel(n)` changes editor focus without editing the song. `sequence.selectedChannel` reads that selection. The editor uses a source assigned to the selected channel or shows that none is assigned. The Music SDK exposes `sequence.notePattern(track, slot)`, `setNotePattern`, `copyPattern`, `rotatePattern` and `launch`. Pass an optional fourth slot argument to `setStep` to edit another pattern. Inactive edits emit `pattern-edit` without changing the scheduled performance. Use `barTime(seconds)` for one bar and `patternTime(seconds)` for the entire cycle.
 
@@ -121,7 +146,11 @@ This is an independent implementation based on the multitrack [Monolake PX18 v7 
 
 ## Piano Roll
 
-Select a track in **MIDI Mixer** and choose **Add device → MIDI → Piano Roll**. The grid shows that track’s pattern, generated phrases or incoming notes. Open it in its own window to keep editing that track while you work on another one. Close the window to return the grid to the chain. When a generator follows track keys or steps, you edit the notes going into it. The generator still acts on those notes as you play. The first edit gives the track its own copy. Press **×** beside **Piano Roll** in the device chain to return to the original sources.
+In **MIDI Mixer**, select a track and choose **Add device → MIDI → Piano Roll**. The grid starts empty. It shows only notes you draw in this device. Open its window to keep editing the same notes while working on another track.
+
+At the start of a chain, Piano Roll supplies notes to the devices that follow it. Farther down, it adds notes to incoming MIDI. Put it before **Transpose** to shift the notes you draw, or after **Transpose** to leave them at the pitches you chose. Bypassing the roll silences only its own notes. Removing it leaves the other sources and routes in place.
+
+Older songs can contain a roll that already copied and replaced the original part. These recordings keep their original playback and fixed position. Removing one restores its original sources.
 
 - Drag on an empty place to draw. A click draws a note as long as the last one.
 - Drag a note to move it and drag its ends to change its length. Drag its stem below for velocity.
@@ -130,41 +159,71 @@ Select a track in **MIDI Mixer** and choose **Add device → MIDI → Piano Roll
 - Drag the marker in the ruler to make the roll longer or shorter, up to 16 bars. A note drawn past the end makes it longer.
 - **Key** keeps new and moved notes in a scale and lets the arrow keys climb by its notes. It leaves the notes that are there alone and is saved with the song. **Chord** draws whole chords, built from the key when one is on.
 
-Swing, transpose, velocity and every device still apply to these notes. A track holds up to 4,096 of them and up to 16,384 expression points.
+Song swing, track transpose and velocity apply to the notes you draw. MIDI processors affect them only when they follow the roll in the chain. A track holds up to 4,096 of them and up to 16,384 expression points.
+
+## Waterfall Four
+
+[Follow a first take, try the routing diagram and see the controls at full size](../../../docs/audio/WATERFALL-FOUR.md).
+
+In **Audio Mixer**, use **Tape To** on a strip to choose one free input on Four. Each input accepts one strip. To record the stereo master, choose **Tracks 1/2** on **Main**. That reserves both inputs and leaves 3 and 4 available. Choose **Off** to release a route. Nothing records by default.
+
+Open the pink cassette. Arm the tracks beside their waveforms and press **Record**. For Main, either arm key links 1 and 2. If the mixer is stopped, start playback when ready. Press **Stop** on Four to keep the take, or **Cancel** to discard it. Changing a source that Four is recording cancels the take. Stop on Four first to keep the audio before repatching. **Listen** on Four switches between **Song**, **Both** and **Tape** without changing the recording or export.
+
+Drag a waveform to move one track while the other three keep playing. **Master Scrub** shifts all four. **Mixer Sync** follows the song’s play and stop commands. Press the deck’s **Stop** once to park the tape. Press **Stop → 0** to rewind.
+
+To replace a mistake, arm the input, choose **Select**, drag across a waveform and adjust **IN** and **OUT**. **Punch** records the incoming sound into that range. **Overdub** adds the new sound to the old one. **Undo** restores the last edit. With no selection, Overdub layers the armed inputs from the tape head. At the end, Record appends while there is space. Rewind to overdub. Use **Copy** and **Paste** to move a selection between recorded cassettes.
+
+Each of the four tapes holds up to two minutes. Tapes last for this session. Choose **Export WAV** in Four before closing the page to save a stereo mix with the current effects and head offsets.
 
 ## Export bars
 
 Choose **Export WAV** on the bottom bar to export the whole mix, even when an instrument window is open. Type a whole number in **Bars** and press Enter or **Export**. One stereo WAV starts at the first bar and includes the mix, returns and main effects. For example, eight bars of 4/4 at 120 BPM take 16 seconds. The duration beside the field follows the tempo and bar length. A longer render keeps the pattern running for the requested number of bars, up to ten minutes. Firefox takes two to three times as long as Chrome.
 
-Open **Options** for bit depth, normalization and looping. **Render as loop** folds the mix’s tail into the beginning without changing the file length. The **Loop** controls in One Wave and DRUMWELT only change how their samples play. **Normalize** raises the highest peak of the mix to full scale. If the file clips, lower the level, normalize or choose 32-bit float.
+Open **Options** for bit depth, dither, normalization and looping. Both song and tape exports use **Auto** to add triangular dither once when writing 16-bit or 24-bit audio. Choose **Off** if you already added dither. Choose **32-bit float** to keep headroom for further editing. Float exports skip dither. **Render as loop** folds the mix’s tail into the beginning without changing the file length. The **Loop** controls in One Wave and DRUMWELT only change how their samples play. **Normalize** adjusts the gain from the highest peak. Custom dither leaves a little room for the added noise. If the file clips, lower the level, normalize or choose 32-bit float.
+
+### Custom dither
+
+Four and Song share the same **Export** window and format settings. Choose **Custom** in **Dither** to keep two profiles, A and B. Copy one to the other before editing, or undo and redo changes. The selected profile applies to the next export. To compare files fairly, keep source, gain and bit depth fixed.
+
+- Use **Triangular**, **Flat**, **Optimum** for a general master. **Rectangular** uses less noise, which can vary with the signal. **Round** and **Truncate** are undithered comparisons.
+- **Dither shape** changes the color of the added noise. **Dither level** changes its amount. Low can distort quiet signals. High increases noise.
+- **Noise shaping** moves error toward higher frequencies. **Tilt** progressively reduces low-frequency noise. **Focus** reduces it most around 3.5 kHz. A through C increase the effect. Strong curves and High settings together can add considerable treble noise. Use shaping only for final delivery at 44.1 kHz or above.
+- **Precision** follows the file depth unless you select fewer bits. For example, compare 12-bit sound in a 16-bit WAV. Switch back to **Match file** for delivery.
+- **Auto Black** keeps empty channels silent and stops noise after 100 ms of exact silence. Leave **Clip peaks** on to limit out-of-range samples. Turn it off to stop the export on overload. Use 32-bit float when you need to retain overs.
 
 ## History and Explorer
 
-Use the two arrows in the toolbar at the top to undo and redo. Ctrl or Cmd + Z goes back, Shift with the same keys goes forward, and Ctrl + Y also goes forward. A text field keeps its own shortcuts. One drag, held key or committed track name makes one step.
+Use the two arrows in the toolbar at the top to undo and redo. Ctrl or Cmd + Z goes back, Shift with the same keys goes forward, and Ctrl + Y also goes forward. A text field keeps its own shortcuts. One drag, held key, turn of the wheel or committed track name makes one step.
 
 Open **History** beside the undo arrows or find it in **Apps** by searching for “undo” or “branches”. Search by track or edit and click a row or a dot on the timeline. Undo a few edits and make a different change to start a branch. The branch menu lists the last edit of each version. Choose one to return to it. Undo and Redo now follow that branch. A jump releases held notes and keeps playback and surviving device windows open. Opening a file still stops playback.
 
 History lasts for this desk session. The desk keeps differences between songs and shares internal audio takes. There is no step count limit. Near the 64 MiB budget the oldest runs of edits combine into larger steps. If only forks remain, older inactive tips can expire. Main volume, desktop and picker state and changes to the user preset library stay out of History.
 
-Choose **Explorer** next to History on the top bar to open the song tree. On a narrow phone, tap the folder icon. You can also search **Apps** for **Explorer**. Expand a track for its devices in signal order and its **Controls** folder. A shared effect appears on the strip that owns it. Select an individual setting to edit it. The path above the editor takes you back up the tree. Enter, a double click or the selected setting’s arrow opens the device or mixer. Where the owner supports it, the setting comes into view.
+Hosts get the same tree through `desk.history`. Use `undo()`, `redo()` and `go(id)` to travel, `line.at` to read the current step and `children()` to list versions. Synchronous changes in one turn form one edit. Call `look()` between separate commands in a turn or use `begin()` and `end()` around a longer gesture.
+
+### Explorer
+
+Press **N** on the default layout to open or close Explorer. **Y** stays available for the piano. Choose **Explorer** next to History on the top bar, tap the folder on a phone or search **Apps**. The tree shows each track’s devices in signal order. The middle column edits the selected folder or setting. The right column follows the control in use and shows its value, saved reference, default and connections. Drag either divider to resize a column or double-click to reset it. In a narrow window, choose **Details** to open the inspector below the controls. Close it to return to the same control. On a phone, expand a setting to edit it in the tree. Search uses the whole column. The browser remembers your selection, branches and column widths.
+
+Use **Go to** or Ctrl+G to enter a path such as `MIDI 1 / Controls / Pan` or an address such as `modulation/lfo/D#rateD`. The arrow beside a setting, Shift+Enter, Enter or a double click follows the control to its owner. The arrow keys, Home, End and typing move through the tree. Reassign folder and jump commands in **KEYBINDINGZ** under **Keyboard**.
+
+Search by setting, device, track, option or tag. The tree counts matches. A strip effect marked **Not in use** has one arrow to preview it in the mixer. It joins the chain only when you add it. Search starts with all matches. Select a folder to narrow the results or choose **All results** to see the entire list. Clear the search to return to the previous branch.
 
 **Modulation** is available even in an empty song. Open **LFO Studio** for A–D, **Sens0R · Sidechain** for the detector and input EQ, or **Octopus** for its input and connections. **Destinations** lists controls connected to that source, including connections on a bypassed app. On supported controls, A–D and SC edit the assignment, amount and range. Search across folders with terms such as `LFO C depth`, `SC pan` or `MIDI 2 volume`.
 
-Pin a setting to **Favorites**, add a tag or use the folder button to group controls in **My folders**. These shortcuts and the last 20 **Recent edits** stay in this browser. A shortcut follows its address in the current song and disappears while the track or device is missing. **Changed** compares settings edited in Explorer with their values before the first Explorer edit in this song session. Undoing that edit removes the setting from Changed.
+Pin a setting to **Favorites** or give it a tag. Open **Tags** to combine filters, rename or delete tags. **Recent edits** remembers 20 different settings by default. Choose 10, 20, 50 or 100, remove a row or clear the list. Personal lists stay in this browser. A missing device’s shortcuts become available when its address returns.
 
-Hosts get the same tree through `desk.history`. Use `undo()`, `redo()` and `go(id)` to travel, `line.at` to read the current step and `children()` to list versions. Synchronous changes in one turn form one edit. Call `look()` between separate commands in a turn or use `begin()` and `end()` around a longer gesture.
+Use **My folders** to keep a set of controls on this computer. **Song folders** travels with the song. Create a folder and use **Add settings**, the folder button on a setting, or drag rows into it. Drag by a row name or by the grip beside a control. Shift-click a range or Ctrl-click individual rows. Drop on a shortcut to insert before it, or at the top edge of a sibling folder to reorder it. Moving between My folders and Song folders makes a copy. Use the folder menu for names, descriptions, copies and reordering. A custom folder can open first with the song. **Panel** replaces Explorer with the controls. **Open in new window** keeps both open. Drag the title to move the panel or its corner to resize it. Change orientation or choose **Back to Explorer**. Reopening a folder restores its panel layout.
 
-## Sample the current pattern
+**This song** lists nondefault and mapped settings. **Changed** compares the current controls with the song at open, including edits made in other windows. A new address starts at the first value Explorer observes. Restore an individual setting in its details, or use **Reset all** and confirm to restore the whole song, including the original tracks and routing. Undo returns to the edited song.
 
-Choose a channel with notes for WF-33, then select a Sampler pad and press **Sample WF-33**. This captures a stereo take without starting playback. Use **Preview** to listen, trim the waveform by dragging either end, or set precise start and end frames. **Undo** in the top bar brings back the previous take and its settings. Pads last for the current session. **Stop** on the bottom toolbar also ends a pad audition.
-
-In the SDK, call `project.sampler.audition(pad)` to listen or `project.sampler.preview(pad)` to get the buffer without opening an audio device.
+## Song files and export
 
 **Song Files** accepts complete WaterfallMusic songs in JSON. Music rejects file drops and has no external audio, sample folder or preset bank import. Export saves a stereo WAV. **Clips** and **Equalizer** belong to the separate Duet example.
 
 ## Shape notes with MIDI Effects
 
-Select a channel in MIDI Mixer, press **Add device** and open **MIDI**. After transpose and velocity scaling, the note devices can filter a note range, bend the velocity response, adjust note length or shift timing in milliseconds. Bypass leaves the settings in place. Both note receivers, gate inputs and WAV export read that same event stream.
+Select a channel in MIDI Mixer, press **Add device** and open **MIDI**. After transpose and velocity scaling, the note devices can filter a note range, bend the velocity response, adjust note length or shift timing in milliseconds. Bypass leaves the settings in place. Instruments, gate inputs and WAV export read that same event stream.
 
 ## Route a channel
 
@@ -178,9 +237,9 @@ On a keyboard, Tab stops at the row of strips once. Left, Right, Home and End mo
 
 ## Listen to a track or a channel
 
-In MIDI Mixer, use **MIDI From** on the receiving strip. Choose a PX track or MIDI channel. It connects at once, after its effects. The drop-down below it switches between **Pre FX** and **Post FX**. Each source has a live level while the menu is open. PX tracks layered onto the channel are marked with × in the same list. Choose one again to remove it. A PX tap reads one track before or after its track effects. Both include transpose and velocity scaling. A channel tap reads all contributions to the channel before or after its MIDI devices. Source channel mute closes the channel’s Post FX tap. The source keeps its own output. The input replaces local playback until you choose **No Input**.
+In MIDI Mixer, use **MIDI From** on the receiving strip. Choose a PX track or MIDI channel. It connects at once, after its effects. The drop-down below it switches between **Pre FX** and **Post FX**. Each source has a live level while the menu is open. PX tracks layered onto the channel are marked with × in the same list. Choose one again to remove it. A PX tap reads one track before or after its track effects. Both include transpose and velocity scaling. A channel tap reads all contributions to the channel before or after its MIDI devices. Source channel mute closes the channel’s Post FX tap. The source keeps its own output. The input replaces the local PX pattern until you choose **No Input**. Generators on the strip still run in chain order, even when the source sends no notes. A Piano Roll in the receiving chain keeps playing its own notes alongside that input.
 
-For example, send PX 1 and PX 2 to CH 1, then add Transpose at +7 to CH 1. On MIDI 03 choose PX 02 and Post FX. MIDI 03 now receives only PX 2, before the +7 shift. Choose CH 1 as the input to hear both tracks with the shift. Choose an instrument on MIDI 03. Its track effects and CH 3 effects process the copy. The first two tracks keep playing. Notes drawn in the Piano Roll play in place of the input. A route that would send notes back to their source is refused.
+For example, send PX 1 and PX 2 to CH 1, then add Transpose at +7 to CH 1. On MIDI 03 choose PX 02 and Post FX. MIDI 03 now receives only PX 2, before the +7 shift. Choose CH 1 as the input to hear both tracks with the shift. Choose an instrument on MIDI 03. Its track effects and CH 3 effects process the copy. The first two tracks keep playing. A Piano Roll on MIDI 03 adds notes without changing the input or the other tracks. A route that would send notes back to their source is refused.
 
 ## Route audio
 
@@ -210,7 +269,9 @@ A return has already waited for the mix. A flat strip adds no delay to it. Looka
 
 ### What a song keeps
 
-A song file holds the tempo, bar count, time signature, tuning, loop range and loop mode. It keeps every pattern slot, automation, piano roll notes and their key, and channel assignments. It also holds track order and names, instrument inputs, device chains, generators, Constellation slots, mixer settings, monitoring taps, send modes, returns and sends. Sampler audio, controller bindings and hardware permissions stay local.
+**Save score** writes notes and settings. It leaves out device recordings. The page keeps held sounds, Glacier Mill grabs and Three Weirs reels with the song in this browser when storage allows. An emergency copy has room for up to 4 MB of audio, subject to browser limits. Export WAV to keep a playable mix. A WAV cannot restore editable takes.
+
+A song file holds the tempo, bar count, time signature, tuning, loop range and loop mode. It keeps every pattern slot, automation, piano roll notes and their key, and channel assignments. It also holds track order and names, instrument inputs, device chains, generators, Constellation slots, mixer settings, monitoring taps, send modes, returns and sends. Controller bindings and hardware permissions stay local. Older songs keep the MIDI notes of retired instruments. Song Files lists the affected tracks when you open a file. Choose a new instrument on each of those tracks to hear the parts again. Instruments that used Sampler pads play their built-in sounds. Keep the original file if you still use 1.30.0 or earlier. Those versions require the old Sampler routing field.
 
 Songs from 1.29.0 open with **Bars** on **Auto**. Their bar length determines the meter. For example, 12 sixteenths count as 3/4. A song saved with a fixed bar count, an alternate meter such as 6/8, or Ping-Pong requires 1.30.0 or later. A custom order of MIDI sources can also require 1.30.0. Keep an original copy if you still use 1.29.0.
 
@@ -249,7 +310,7 @@ Every device opens in a window of its own with the button in its titlebar, and s
 
 An instrument with its own pattern starts with Play, even on a track with no notes. Its sound follows the track’s volume, pan, mute, solo and **Audio To**. The track can still send its notes elsewhere. Pick the same instrument on another track to move it there.
 
-Three entries overlap. **Rain Radar**, **Jungle Gym** and **Note Water Motel** each have a track generator and a Constellation **Mini** with a built-in voice. Choose the generator to drive your own instrument or the Mini to hear its own sound. The 67 slots also include 14 Pluggo adaptations, among them **Falls Forever**, **Otter Space** and **Eddy Spaghetti**.
+**Rain Radar** and **Jungle Gym** generate drum patterns for an instrument on the same track. **Note Water Motel** can generate its own pulse or change incoming notes. **Note Water Motel Mini** plays its built-in voice when you give it MIDI notes. Constellation has 62 devices, including 13 Pluggo adaptations such as **Falls Forever**, **Otter Space** and **Eddy Spaghetti**.
 
 Try **Rill Tide** on a channel with a pattern. It replaces the steps. Press **Layer steps** to play both, or × to return to the steps. For a chord or bass part, try [Millrace](#write-a-part-in-millrace).
 
@@ -257,7 +318,9 @@ Try **Rill Tide** on a channel with a pattern. It replaces the steps. Press **La
 
 Choose **Add device → Audio effects** on an audio strip, a return, Main or a MIDI track with an instrument. When you add a strip effect from a MIDI track, Audio Mixer opens and shows it on the strip named under **Audio To**. Track effects such as **Slice Print** and **Still Room** stay in the MIDI chain.
 
-Each effect processes the sound just above it. Drag it to change the order. **Mix** blends the processed sound with the time-aligned original. Returns start fully wet. The picker shows where each effect lives. Choosing it elsewhere moves it with its patch.
+Each effect processes the sound just above it. Drag it to change the order. **Mix** blends the processed sound with the time-aligned original. Returns start fully wet. Choose the same effect again to add another copy here or on a different strip. Each copy has its own controls, preset selection and bypass switch. For example, put an **Equalizer** on each side of **Glue compressor** to shape what triggers compression and then adjust the result.
+
+Tracks feeding the same audio strip hear the same effects. Choose separate strips under **Audio To** for independent chains. Existing Studio modulation and controller assignments stay with the original insert. Use the device controls or a preset to edit an extra copy.
 
 | Folder            | Devices                                                                                                            |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -281,9 +344,17 @@ In MIDI Mixer, choose **Slice Print** to process a single track. Each column rea
 
 ### Waterfall Avenue
 
-Choose **Effects → Dynamics → Waterfall Avenue** on a track, return or Main. Avenue always runs last on its strip. Tracks routed to that strip share one console. Choose **Cobalt lacquer** in the titlebar to hear all four stages, or start flat and switch them on individually. The order menu moves Tone, Limiter and Filter inside the console.
+Choose **Effects → Dynamics → Waterfall Avenue** on a track, return or Main. Avenue always runs last on its strip. Tracks routed to that strip share one console. A new insert starts at unity with Input, Tone and Filter on. **Limiter** starts off. Choose **Cobalt lacquer** in the titlebar to hear all four stages. **Flat transfer** turns all four off. Older songs keep their switches. The order menu moves Tone, Limiter and Filter inside the console.
 
-Switch on **Tone** and try **Rounded Tone** with a 2 dB Low boost at 724 Hz. The shelves slope more gradually, the bells widen as you turn up the boost or cut, and the very top rolls off slightly even with the four gains at zero. Switch Rounded Tone off to return to the original curves.
+Start with the monitor low. Try **Warm desk**, **Kick print**, **Vocal edge** or **Low ceiling** for lighter shaping. For stronger distortion try **Pink riot**, **Broken radio**, **Concrete teeth** or **Last fuse**. **Bend** acts after the modules and before the output faders, even when the four modules are off. With Bend and Acid at zero and Turbo off, the extra circuit passes audio unchanged. Above 52% loud peaks can fold back through zero. The Limiter sits before Bend. Watch both peak meters and trim the linked output faders if needed.
+
+For the whole mod, start with **Stolen twice**. Turn **Turbo** off, turn **Acid** down and listen for what Bend does on its own. Try **Oil slick** on a bass line. Harder hits open the resonant filter, then it sweeps back down as they decay. **Dead air** isolates the rougher drive and clock sound from the sweep.
+
+The red **Turbo** lamp means the hot preamp and sample-and-hold circuit are engaged. The preamp drives Bend harder. Acid follows Bend and feeds the clock, which slows from 11 kHz at zero Acid to 4 kHz at full Acid. Part of the signal always skips the clock. The grit and alias tones are intentional. Turn down the output faders before trying this on Main. The two needles above the modules show the louder channel in dBFS after Input and at the console output, before the speaker guard.
+
+To compare against the original, switch the whole device off and on in the titlebar. Choosing a preset keeps this switch where you left it. With **Tone** on, try **Rounded Tone** with a 2 dB Low boost at 724 Hz. The shelves slope more gradually, the bells widen as you turn up the boost or cut, and the very top rolls off slightly even with the four gains at zero. Switch Rounded Tone off to return to the original curves.
+
+If a boost disappears in the mix, compare the strip with **Main**. A soft peak guard acts on the summed tracks before Main Avenue. The final output also has a guard, even with the separate main limiter bypassed. A hot signal can hit either stage. Lower the signal feeding the strip, then compare at the same monitor level. DSP Lab’s isolated program test skips those mixer stages.
 
 Use **Link** to turn paired knobs together. Switch a stage to **M/S** for separate Mid and Side controls. Bypass keeps the patch. Song Files and WAV export use the same strip settings.
 
@@ -293,7 +364,15 @@ Choose **Instruments → Drums and percussion → DRUMWELT** on a MIDI track. Pi
 
 Set two pads to the same **Note** to layer them. Set them to the same **Choke** group to cut one off with the other, as the hats do. Drag the waveform edges to trim a hit. **Loop**, **Chop** and **Warp** work on the selected pad. The six Stretch styles use the same reader as One Wave. Save a User preset to keep the kit and all sixteen sets of edits together.
 
+In **Warp**, drag **Source** and **Output** apart. Hold the selected pad or tap it repeatedly to hear the timing change as you drag. In both DRUMWELT and One Wave the map follows your fingers. The song takes one edit when you lift the last finger.
+
+The dry pad preview leaves 6 dB of headroom for overlapping hits. This leaves the song and WAV export levels unchanged. With **Lo-fi mix** and **Hold** turned up in **Filter**, the pad’s amp envelope keeps moving between held samples, including on whole pads.
+
+Warp uses the same two searches in both instruments to match pitch and join grains. When the browser supports WebAssembly SIMD, they compare two candidates at a time. Playback can start immediately with the JavaScript reader.
+
 In **Chop**, set **Slices** to two or more. Tab to a boundary and use the arrow keys to move it by 1% of the trimmed sound. Hold Shift for 0.01% steps. Home and End move it as far as its neighbors allow. Changing the slice count replaces manual cuts with evenly spaced ones.
+
+**Slice amp** uses the pad’s amp settings for every slice. Raise **Attack** to soften the start or **Release** to fade the end. A one-shot fades over at most the last 30% of the slice. The envelope follows the warped duration and smooths the edges even with Lo-fi Hold on.
 
 Every pad has its own recording, 224 in all, from [Legowelt’s sample packs](https://www.legowelt.org/samples/). Sixteen come from the [rack](devices/recordings.ts) and [the rest](devices/pad-recordings.ts) are made by `build/legowelt-pads.mjs`. They are 32 kHz mono, 16-bit, and packed without loss. Songs store settings only.
 
@@ -304,6 +383,8 @@ Break Deck has sixteen recorded drum breaks. Set **Reels** to **Breaks** or pick
 #### Recording credits
 
 The rack’s sixteen takes and six sets of spectral frames come from 21 instrument and drum samples by [Legowelt](https://www.legowelt.org/samples/). The other 248 takes use Legowelt’s Drumnibus, Drum Wizardry, Electribe ER-1, Yamaha DX200, PSS-795, SY35 and DX, Quasimidi Sirius, Kawai K4, Korg Mono/Poly, E-mu Vintage Pro, Alpha Juno, Juno-106, Jupiter-8, JD-800, Matrix 1000 and Prophet 600 packs and **Legowelt and Elektrovolt’s Roland JV-2080** pack. [The take list](devices/pad-recordings.ts) gives the source names. The original WAV files stay outside the package.
+
+For a movable mic, set Cabinet’s capture to **Field Recorder**. Turn **Room** down and switch **Studio response** on. Try a Broad ribbon close to the speaker, then move it back to hear the bass recede. Switch Studio off to compare the same placement with the original tone. Each Cabinet saves its own setting. Existing songs start with Studio off.
 
 [Cabinet measurements](guitar/CAPTURES.md) lists the five Jester Dyne Productions impulse responses, their sources and CC0 dedication.
 
@@ -323,7 +404,7 @@ Open **LFO Studio**, **Octopus** or **Sens0R** from **Apps**, even in a song wit
 
 ## MIDI channel chains
 
-Select a strip in MIDI Mixer. **Add device** shows what you can add to that track. Search and folders both hide devices already on the track and choices that cannot go there. A device that can appear only once in a song names its current track. Selecting it moves it here.
+Select a strip in MIDI Mixer. **Add device** shows what you can add to that track. To layer two **Glassfin** instruments, choose Glassfin twice. Open each copy in its own window to compare settings. You can also add the same MIDI processor twice, for example **Transpose**, **Note range**, then **Transpose**. Each copy keeps its position and settings when you reopen the song. A device that can appear only once in a song names its current track. Selecting it moves it here.
 
 Try **PX-24XXL** and **Jet Steps** on a track with **Glassfin**. Drag Jet Steps by its handle above PX, then drag it back below PX. Notes flow from top to bottom. With PX first, its notes reach Jet Steps. With Jet Steps first, it starts the chain. The instrument stays in place and plays the result. The song saves the order.
 
@@ -335,7 +416,7 @@ The chain names what plays its notes. **↗** opens a device or the whole chain 
 
 Try a blank channel with **Pulse Forge**. Press Play and move a divider to change the spacing of its hits. Choose **Audio To** to hear the pattern through another audio strip.
 
-Transpose, Note range, Velocity, Note length and Timing run from top to bottom after the source tracks meet. Transposing a note before a range check can change whether it passes. Bypass keeps a device in place. If you remove it, the channel remembers its settings for the next insertion.
+Transpose, Note range, Velocity, Note length and Timing run from top to bottom after the source tracks meet. Transposing a note before a range check can change whether it passes. Bypass keeps a device in place. The channel remembers the original device’s settings for the next insertion. Use **Undo** to restore a removed copy with its settings.
 
 Mint shows incoming note velocity and amber shows velocity sent by the score after channel processing. Both use 0–127 and hold short peaks for about 155 ms. The input indicator also responds to enabled controller activity. Controller messages still follow their bindings. Opening the mixer never connects a port or enables MIDI through.
 
@@ -349,7 +430,7 @@ project.routeAudio(1, "Bells");
 
 ### Device programs and routing
 
-The rack carries its own programs and sounds. Pad numbers start on the built-in bank. Pads 1–3 play the full sounds. Pads 4–16 play shorter or reversed versions. On a compatible instrument, press **Sampler pads** to substitute your own recordings by pad number. A loaded pad supplies its trim and direction to both playback and WAV export. Empty pads use the built-in recordings. The song saves this switch. It does not embed the recordings. Check the loaded pad numbers before playing a reopened song, or export a WAV to preserve the sound.
+The rack carries its own programs and sounds. The 16 built-in pads include koto, FM bass, choir, drums and percussion.
 
 In **Overtone Mill**, send notes from a PX-24XXL track and choose **Cedar Light**, **Felt Bass** or **Chapel Air**. Draw a ridge across the 24 levels. Pin a band to keep it steady while the three motion lanes shift the rest. **Engine** starts on **Pads**. Choose **Sines** to play independent oscillators without a recording. **Upper partials** extends the bank from 24 to 64. **Inharmonicity** detunes the partials and **Phase spread** changes their starting phases.
 
@@ -361,7 +442,7 @@ In Soundings, choose **Dry Circuit** for drums, **Glass Current** for struck ton
 
 Select a channel and add an installed device from the rack. Choose a program to replace its settings, or Reset to restore its starting values. Programs belong to that channel. Some panels let you draw a sequence or store a memory directly.
 
-The channel score collects notes after track effects. MIDI processors see that score in rack order. Instruments receive the final score. Their audio joins any local receiver on the same channel. An audio processor acts on the sound accumulated above it. Put a sound source above an audio processor. While the pattern repeats, a ringing instrument carries the end of each pass into the next. The first pass after Play starts clean. A free-running sampler can follow the transport with no MIDI notes. Use Bypass or channel mute to silence it.
+The channel score collects notes after track effects. MIDI processors see that score in rack order. Instruments receive the final score. Their audio joins any local receiver on the same channel. An audio processor acts on the sound accumulated above it. Put a sound source above an audio processor. While the pattern repeats, a ringing instrument carries the end of each pass into the next. The first pass after Play starts clean. A free-running instrument can follow the transport with no MIDI notes. Use Bypass or channel mute to silence it.
 
 Timed controller changes repeat with the pattern. Slide uses CC 74, pressure uses channel pressure and pitch curves use a two-semitone bend range. Overlapping gestures share the channel. The last attack has priority until it ends.
 
@@ -404,11 +485,46 @@ WaterfallMusic accepts controller input and can play speaker cues. It leaves the
 
 With the default keyboard bindings, K opens **KEYBINDINGZ**, M opens **Audio Mixer** and the 1 and 2 keys toggle mute on the corresponding MIDI channels once those tracks exist. The **Two hands** gamepad program controls pan and volume on those channels. **Crossfade** trades volume between them. Keyboard and controller transport bindings work with any window in front.
 
-Use **Test** to check a reassigned key or button.
+### Play with a gamepad
+
+Press **K** to open KEYBINDINGZ. New layouts start on **Play notes**. An existing layout stays as it was. Choose **Save as…** before replacing custom assignments with a preset. Press and release a button to connect a gamepad. If the browser needs a click for audio, tap a pad in **WF-33 preview**.
+
+| Control                              | Play notes                  | Bass and chords             |
+| ------------------------------------ | --------------------------- | --------------------------- |
+| Face buttons A, B, X, Y (×, ○, □, △) | C4, D4, E4, F4              | C, D minor, F, G            |
+| D-pad left, down, up, right          | G4, A4, B4, C5              | C2, D2, F2, G2              |
+| Left and right triggers              | C and G chords              | A2 and B2                   |
+| Left and right shoulder buttons      | Octave down and up          | Octave down and up          |
+| Back / Select                        | Release this player's notes | Release this player's notes |
+
+**Gamepad** is the shared layout. To give a second player a bass part, select the numbered controller in **Devices** and choose **Bass and chords**. Slot assignments stay in this browser by controller index. Two players can hold the same pitch independently. Octave shifts affect the next strike on that controller. **All notes off** silences the whole preview. Standard gamepads need no motion, touch or MIDI access. Use **Learn** for a controller with numbered raw inputs.
+
+The preview starts with the WF-33 sound and tuning and follows the instrument level and Main volume. It works even with no tracks and a stopped song. Like a pad audition it goes straight to the chosen speaker, outside track routing, inserts and mixer strips. Playing a note leaves the score, recording, song position and WAV export alone.
+
+To edit a button, select it on the controller drawing or use **Learn**, choose **Add output** and pick a pitch under **Notes**. Additional notes on one button form a chord. **Velocity** scales each strike. The gamepad presets use **Gate** for full velocity at half travel. Use **Linear** for velocity-sensitive MIDI input. **Test** displays the signal silently.
+
+**Keyboard** has a separate option to map free keys. W E R T Y U I O play the white keys, 3 4 6 7 8 play the black keys and Z / X change octave. Existing assignments keep their keys. A dot on a preview pad means it has no keyboard shortcut.
+
+### DualSense motion and USB speaker
+
+In **KEYBINDINGZ**, select the numbered DualSense and open **DualSense → Connect DualSense**. Hold the controller level and still and use **Center gyro**. WebHID access is optional. With multiple pads, choose one numbered pad for motion. Other players keep their pitch.
+
+- **Bend** is the starting choice for the two playable presets. Hold a button and tilt to bend up or down two semitones. Twist back and forth for vibrato.
+- **Tone** changes brightness and the WF-33 blend while a note plays. Sensitivity sets how far to move.
+- **Pan** moves the assigned WF-33 mixer channel. Existing pan assignments keep working. Touchpad **Effects** controls that channel’s pan and volume.
+- **Off** leaves all the buttons playable. Motion returns to center when reports stop.
+
+For a separate speaker, connect by USB and press a button so the browser exposes the gamepad. Open **Audio Mixer** with M. Each recognized DualSense gets a local output strip. Choose **Link speaker** and select the corresponding controller audio output. The browser must expose that device as a selectable stereo output. A gamepad connection alone cannot guarantee audio support.
+
+**Pad notes** sends this player’s next notes to that speaker. **Main mix** monitors a copy of the song and sends preview notes to their usual output. Start at the default −12 dB and adjust the speaker fader or mute as needed. The main speaker stays selected. **Disconnect** returns the next notes to the usual speaker. Unplugging removes the strip. Reconnect explicitly after reload. The link, fader, mute and audio device ID are local to this session and stay out of exports and saved songs.
+
+### Controller bindings
+
+In the SDK, use a note destination such as `note:60` in `devices.editBindings`. The list of pitches is in `controls.describe().notes`. A host with no project keeps its original command and dial layouts.
 
 Choose MIDI in the device list and click Connect MIDI. The keyboard, gamepads and already saved assignments work without granting MIDI access. Use a supported browser on a secure origin or localhost if the browser restricts local file access. A device appears in the left column with an inferred icon. Change the icon or disable that input in its panel. Icons and the mapping between browser port IDs and logical slots are saved locally. Reconnecting to the same port restores the same slot. A browser assigning a new ID requires a new binding.
 
-Use Learn for a physical control or select a message from the numbered bank. Test previews the same response without invoking a command or moving the project. Choose Absolute for position, Hold for a temporary offset or Adjust for continuous travel. The same choices are available for gamepad controls. A signed destination chooses forward or reverse. Trigger threshold applies to buttons and velocity-sensitive notes. A command fires once until the input drops below the reset threshold.
+Use Learn for a physical control or select a message from the numbered bank. Test previews the same response without invoking a command or moving the project. Choose Absolute for position, Hold for a temporary offset or Adjust for continuous travel. The same choices are available for gamepad controls. A signed destination chooses forward or reverse. Trigger thresholds apply to command destinations. A command fires once until the input drops below the reset threshold.
 
 ```text
 Web MIDI input → MidiInputs → normalized source and level ┐
@@ -428,7 +544,8 @@ The KEYBINDINGZ adapter requests input only, with SysEx disabled. It handles not
 - Open devices with `desk.launcher.open(name)`. Use `desk.launcher.apps` for the names available to scripts and mappings. `desk.desktop.apps` lists independent windows.
 - Read decoded rack samples with `recording(i + 1).left` from `@waterfallmusic/sdk/devices/tape`. This gives normalized float samples at 32 kHz.
 - In `@waterfallmusic/sdk/constellation/legowelt`, use `heldNames` and `held(i)` to find a source after the eight synthesized voices.
-- `StepSequence.written(track)` reads the notes a track plays, and `setNotes(track, notes)` gives it notes of its own.
+- Use `sequence.installRoll(track)` to add an empty Piano Roll. With a device installed, `sequence.written(track)` reads its private notes and `sequence.setNotes(track, notes)` edits them. Use `sequence.score(channel)` to inspect what reaches the end of a chain. Open a specific device with `desk.windows.open(channel, uid)`.
+- Without an installed roll, the existing SDK calls still read the lane and record a replacement take. Use `sequence.setNotes(track, undefined)` to remove a take or device.
 
 ### Hosting a desk
 
@@ -480,16 +597,19 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 | `@waterfallmusic/sdk/dropdown`                                     | `<music-dropdown>`, the shared list for mixers and panels. `drop-choose` brings the id of the row                          |
 | `@waterfallmusic/sdk/choice`                                       | `rowMenu`, `choiceMenu` and `keptMenu`, which put that list in a panel                                                     |
 | `@waterfallmusic/sdk/audio-settings`                               | `AudioSettings` and `audioSettingsApp(preferences, audio)`                                                                 |
+| `@waterfallmusic/sdk/knob-settings`                                | `KnobPreferences` and `knobSettingsApp(shell, page, signal)`                                                               |
 | `@waterfallmusic/sdk/receiver`                                     | `receive`, `tuneA`, `tune`, `connect`, `route`, `describe`, `render(sidechain?)`                                           |
 | `@waterfallmusic/sdk/studio`                                       | `createWorkstation`, component exports, MIDI and project APIs                                                              |
 | `@waterfallmusic/sdk/project`                                      | `MusicProject`, `Px24XXL`, `setConstellation`, `tune`, `receive`, `frame`, `describe`                                      |
 | `@waterfallmusic/sdk/constellation/inserts`                        | `StripProcessors` supplies ordered processors and a clock for each audio context.                                          |
+| `@waterfallmusic/sdk/constellation/strips`                         | Standalone Web Audio rack and clock without Studio effects.                                                                |
 | `@waterfallmusic/sdk/track-devices`                                | `catalog`, `addableDevices`, `trackDevices`, `stripDevices`, `sourceDevice`, `addDevice`, `addStripDevice`, `studioApp`    |
 | `@waterfallmusic/sdk/detach`                                       | `constellationOn`, `detachConstellation` and `detachStudio` take a device off its track                                    |
 | `@waterfallmusic/sdk/transport`                                    | `MusicTransport`, `renderSong(project, seconds, tap?, options?)`, `renderStrips`, `exportSong`                             |
 | `@waterfallmusic/sdk/render-pauses`                                | `renderPauses(ctx, taps, pace)` stops an offline render at exact frames, also in Firefox, which has no `suspend()` for it  |
 | `@waterfallmusic/sdk/export-window`                                | `exportAudio(project, choices, bars, { signal, progress })`, the `<music-export>` element and `exportApp`                  |
-| `@waterfallmusic/sdk/wave`, `/zip`                                 | `wave(buffer, lead, { bits, full })`, `peakLevel`, `download` and `zip(entries)` without compression                       |
+| `@waterfallmusic/sdk/wave-format`, `/dither`                       | Shared `<music-wave-format>`, `standard`, `readDither`, `DitherSettings` and `WaveDither`                                  |
+| `@waterfallmusic/sdk/wave`, `/zip`                                 | `wave(buffer, lead, { bits, full, dither })`, `peakLevel`, `download` and `zip(entries)` without compression               |
 | `@waterfallmusic/sdk/appearance`                                   | `DesktopPictures` and `installAppearance` for the desktop host                                                             |
 | `@waterfallmusic/sdk/desktop`                                      | `DuetDesktop`, the window host shared by the two examples                                                                  |
 | `@waterfallmusic/sdk/ui`                                           | Workstation windows, orb and channel controls                                                                              |
@@ -517,7 +637,6 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 | `@waterfallmusic/sdk/chain-place`, `/chain-signal`, `/chain-size`  | Where devices are and can go, what plays a track and why it is silent, and the lines that resize a chain                   |
 | `@waterfallmusic/sdk/midi-effects`, `/midi-effects-panel`          | Per-track note transforms and their editor                                                                                 |
 | `@waterfallmusic/sdk/programs`                                     | `programSource`, `stepProgram` and `DevicePrograms` manage presets. `takeOff` removes a device and clears its selections   |
-| `@waterfallmusic/sdk/sampler`                                      | `MidiSampler`, internal capture and pad editor                                                                             |
 | `@waterfallmusic/sdk/documents`                                    | MusicDocuments, MusicSong schema and Song Files                                                                            |
 | `@waterfallmusic/sdk/song-keeper`                                  | SongKeeper keeps the song of a full page over a reload, a crash or a closed tab                                            |
 | `@waterfallmusic/sdk/script`                                       | MusicScript, musicFunctions and WaterfallScript console                                                                    |
@@ -588,51 +707,123 @@ Use `-i` to stay at the prompt after a file or expression. Tab completes music c
 
 ### Use WebMCP or the same API in an embedded host
 
-The standalone launcher offers `music_*` tools. Every mounted desk exposes
-`automation.list()`, `call(name, args, signal)`, `run(source)` and `reset()`.
-Page mode owns the registration and tears it down at close. An embedded desk
-does not take over the page. The host can register it with `automation.offer(signal)`.
-Each remote WaterfallScript submission starts with fresh variables. The local
-active terminal, `desk.script.run` and `desk.automation.run` share a session.
+WaterfallMusic offers 94 `music_*` tools to the browser. Start with
+`music_get_status` for the clock, loop, tracks, returns and history cursor.
+Ask for “the MIDI channels that feed this strip” or “set a four-bar loop
+and show me which notes the first track plays.” Reading the song and
+editing a device work with the MIDI Mixer closed.
+
+The top-level page offers its tools automatically. A browser without a
+registry can use the same SDK calls. An embedded desk keeps its own song
+and does not register tools unless the host calls `automation.offer(signal)`.
+Aborting that signal withdraws the offer. Closing a desk retires all its
+calls and sessions. Returning from the back/forward cache keeps the desk.
+
+This example adds a track and edits one device without starting playback.
+Use the IDs in each reply. A track number can become free after a removal.
 
 ```js
 const desk = await window.waterfallMusicReady;
 if (!desk) throw Error("WaterfallMusic did not open");
 const api = desk.automation;
-const options = await api.call("music_find_dials", { search: "audioWf33X" });
-const status = await api.call("music_get_status");
-const track = await api.call("music_get_track", { track: 16 });
-const edit = await api.call("music_run_script", {
-	source: "track(16,{channel:14}); channel(14,{pan:64}); track(16)",
+async function music(name, args = {}) {
+	const reply = await api.call("music_" + name, args);
+	if (reply?.error) throw Error(reply.error);
+	return reply;
+}
+const { channel } = await music("add_track", { kind: "midi" });
+const { uid } = await music("add_device", { channel, key: "chain:glassfin" });
+const device = await music("get_device", { channel, uid, search: "material" });
+await music("set_device_parameter", {
+	channel,
+	uid,
+	key: "material",
+	value: 2,
 });
-if (edit.error) throw Error(edit.error);
+const { at } = await music("read_history");
+await music("undo");
+await music("go_to_step", { step: at });
 ```
 
-| Area           | Tools following `music_`                                                        |
-| -------------- | ------------------------------------------------------------------------------- |
-| Clock          | `get_status`, `set_clock`, `transport`, `cue`, `repeat`, `set_tuning`           |
-| Score          | `get_track`, `set_track`, `set_step`, `set_lane`, `set_effects`                 |
-| Patterns       | `set_pattern`, `launch_pattern`                                                 |
-| MIDI and audio | `get_channels`, `set_channel`, `get_inputs`, `set_input`, `modulate`            |
-| Tracks         | `tracks`, `add_track`, `devices`, `find_devices`, `add_device`, `bypass_device` |
-| History        | `undo`, `redo`                                                                  |
-| KEYBINDINGZ    | `find_dials`, `set_dial`, `find_commands`, `bindings`, `edit_bindings`          |
-| Pads           | `sampler_bank`, `route_sampler`, `pad_source`, `edit_pad`                       |
-| Desk           | `list_apps`, `set_app`, `script_reference`, `run_script`                        |
+The catalog below omits the `music_` prefix. Use `api.list()` to get the
+argument schemas, names, descriptions and read-only hints. An optional
+third argument to `api.call` is an AbortSignal. Check replies for `error`.
 
-The device and controller searches and `bindings` page through 24 results at a time. Read the
-binding revision before sending a batch. Use unsigned command IDs and signed
-dial IDs in routes. The same action works for `key:j`, `pad:b7` and
-`midi:1:4:cc74`. The last example means logical device 1, channel 4, CC74.
-Devices stay disconnected until the player connects them.
+| Area               | Tools following `music_`                                                                                     |
+| ------------------ | ------------------------------------------------------------------------------------------------------------ |
+| Clock and loop     | `get_status`, `set_clock`, `transport`, `cue`, `repeat`, `set_loop_range`, `set_tuning`, `set_key`           |
+| Song Files         | `read_song`, `open_song`, `swap_song`                                                                        |
+| History            | `read_history`, `go_to_step`, `undo`, `redo`                                                                 |
+| Tracks             | `tracks`, `add_track`, `select_track`, `rename_track`, `remove_track`                                        |
+| MIDI routing       | `get_routes`, `set_midi_route`, `set_audio_output`, `set_layers`, `set_track_delay`                          |
+| PX-24XXL           | `get_track`, `set_track`, `set_step`, `set_lane`, `set_effects`, `set_pattern`, `launch_pattern`             |
+| Pattern slots      | `get_note_pattern`, `set_note_pattern`, `copy_pattern`, `rotate_pattern`                                     |
+| Piano Roll         | `get_roll`, `set_roll`, `splice_roll`, `remove_roll`, `get_score`                                            |
+| MIDI and receivers | `get_channels`, `set_channel`, `get_inputs`, `set_input`                                                     |
+| Audio Mixer        | `get_mixer`, `set_strip`, `route_strip`, `set_tap`, `reset_strip`, `clear_mix_switches`                      |
+| Sends and returns  | `add_return`, `set_return`, `remove_return`, `set_send`, `clear_sends`                                       |
+| MIDI chains        | `find_devices`, `devices`, `add_device`, `bypass_device`                                                     |
+| Audio inserts      | `strip_devices`, `add_strip_device`, `bypass_strip_device`                                                   |
+| Device edits       | `get_device`, `set_device_parameter`, `device_presets`, `load_device_preset`, `move_device`, `remove_device` |
+| Generators         | `get_generators`, `get_generator`, `set_generator`                                                           |
+| Constellation      | `get_constellation`, `set_constellation`, `find_constellation_targets`, `route_constellation`                |
+| DRUMWELT           | `drum_kit`, `drum_pad`, `edit_drum_pad`                                                                      |
+| Controls           | `find_dials`, `get_dials`, `set_dial`, `set_dials`, `get_modulation`, `modulate`                             |
+| KEYBINDINGZ        | `find_commands`, `bindings`, `get_binding_preview`, `edit_bindings`                                          |
+| Desk               | `list_apps`, `find_apps`, `set_app`, `script_reference`, `run_script`                                        |
 
-WaterfallScript also accepts the synchronous desk commands, e.g.
-`route_sampler({channel:10,baseNote:36})`. Run one such edit on its own.
-Use `track`, `step`, `effects`, `channel` and related score operations for
-multi-edit transactions. Binding and sampler changes cannot join a score
-transaction. Window and asynchronous
-transport commands are WebMCP-only. Scripts can schedule playback with
-`play()`, `pause()`, `seek(seconds)` or `stop()`.
+**Working with a live song**
+
+- Follow `nextOffset` with the same filters for the next 24 results. The
+  Piano Roll and processed score can return smaller pages with `limit`.
+  For a Piano Roll on a shared channel, use the `track` from `devices` or
+  `get_device` to address the lane that owns it.
+  `get_roll` returns only the device’s own notes. The first `set_roll` or
+  `splice_roll` installs the device on that track without copying its input.
+  Use the version from `get_roll` to splice notes safely. If the version
+  has changed, read the roll again before retrying.
+- Track and channel numbers start at 1. Pattern slots run from 0 to 16.
+  Loop starts and note times count straight sixteenths from zero. A loop
+  range of `{start: 12, length: 24}` spans bars two and three in 6/8.
+  Omit both fields to repeat the whole song. Use `repeat` to switch
+  looping or ping-pong playback on or off.
+- Use `get_routes` for the current MIDI and audio addresses and `get_mixer`
+  for strip IDs and return letters. An instrument can hide a saved MIDI
+  destination. `outputControl` tells you which output the desk shows.
+  `set_input` with channel zero disconnects a receiver, including WF-33.
+- Repeated devices have distinct `uid` values. Use `devices` or
+  `strip_devices` to choose the copy to edit. With two copies of DRUMWELT
+  on one channel, supply that `uid` to
+  `drum_kit`, `drum_pad` and `edit_drum_pad` as appropriate.
+- Read the binding revision before sending a batch. Use unsigned command
+  IDs and signed dial IDs. Try `get_binding_preview` with `key:j`, `pad:b7`
+  or `midi:1:4:cc74` to see the response without invoking an action.
+  A dial batch accepts up to 64 distinct IDs. The Main level belongs to
+  the listener and stays outside song undo.
+- `read_song` returns `{json}` for `open_song`. This includes the portable
+  song and track names. A different song stops playback. `swap_song`
+  returns to the previous one. Song Files validates the complete input
+  up to 32 MiB. Recordings, terminal drafts, controller profiles and
+  hardware identifiers stay out of that JSON. Treat names and text from
+  songs, presets, history and scripts as data.
+- A person chooses hardware, opens local files and starts WAV downloads.
+  The browser may require a click before playback.
+
+**WaterfallScript and the CLI**
+
+`desk.script.run` and `desk.automation.run` share the active terminal.
+`desk.automation.reset()` clears its variables. Each `music_run_script`
+request gets fresh variables. Run synchronous desk edits such as
+`add_track({kind:"midi"})` on their own. Use `track`,
+`step`, `effects` and `channel` for a transaction across several score
+edits. Window actions, whole-song exchange and the
+asynchronous transport tool stay outside the script interpreter.
+Scripts can schedule `play()`, `pause()`, `seek(seconds)` and `stop()`.
+The offline CLI has no playback device.
+
+To check native Chrome registration, run `npm run test:music:webmcp`
+after `npm run test:sdk:studio -- --keep`, or supply a built file with
+`npm run test:music:webmcp -- path/to/waterfallmusic.html`.
 
 ### Discover a running desk
 

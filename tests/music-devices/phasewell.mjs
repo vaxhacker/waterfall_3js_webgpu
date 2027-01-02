@@ -1,5 +1,7 @@
+import './core-sdk.mjs'
+import { binding, drawnKeys } from '../music-key.mjs'
 import assert from 'node:assert/strict'
-import { device } from '../../examples/mixer/waterfallmusic/devices/phasewell.ts'
+const { device } = await import('../../examples/mixer/waterfallmusic/devices/phasewell.ts')
 
 // The first program, started from silence on every pass.
 const defaults = {
@@ -164,41 +166,41 @@ function screen(values = {}, tick = 0, channel = 7) {
   const tree = device.face({ ...common, html: tag, svg: tag, change, tick, channel, patch: state.patch })
   const blocks = collect(tree)
   const fragments = blocks.flatMap(b => b.values)
-  const functions = t => t.values.filter(v => typeof v === 'function')
   const board = blocks.find(t => t.strings[0].includes('class="pwEdit"'))
-  const [down, drawTool, reflectTool, stirRow, stirAll] = functions(board)
-  const sliders = blocks.filter(t => t.strings[0].startsWith('<div tabindex='))
-  const buttons = blocks.filter(t => t.strings[0].startsWith('<button'))
-  const path = fragments.find(v => typeof v === 'string' && /^M-?[0-9.]+ -?[0-9.]+L/.test(v))
-  return {
-    state, change, down, drawTool, reflectTool, stirRow, stirAll, fragments, path,
-    press: title => functions(buttons.find(b => b.values.includes(title)))[0](),
-    key: (i, key, shiftKey = false) => functions(sliders[i])[0]({ key, shiftKey, preventDefault() {} }),
+  const down = binding(board, '@pointerdown')
+  const keys = drawnKeys(tree)
+  const press = name => keys.find(k => k.name === name || k.name.startsWith(name + ' · ')).press()
+  const key = (name, key, shiftKey = false) => {
+    const slider = blocks.find(t => binding(t, 'aria-label') === name)
+    binding(slider, '@keydown')({ key, shiftKey, preventDefault() {} })
   }
+  const path = fragments.find(v => typeof v === 'string' && /^M-?[0-9.]+ -?[0-9.]+L/.test(v))
+  return { state, change, down, fragments, path, press, key }
 }
 
 function gesture(ui, x, y) {
   const listeners = new Map()
   let captured
   const pad = {
+    ownerDocument: new EventTarget(),
     children: [],
     getBoundingClientRect: () => ({ left: 10, width: 160, bottom: 114, height: 100 }),
     setPointerCapture: id => { captured = id },
     hasPointerCapture: id => captured === id,
-    releasePointerCapture: () => { captured = undefined },
     addEventListener: (key, listener) => listeners.set(key, listener),
     removeEventListener: key => listeners.delete(key),
   }
-  const event = (clientX, clientY) => ({
-    isPrimary: true, button: 0, pointerId: 2, currentTarget: pad, clientX, clientY,
+  const event = (type, clientX, clientY) => ({
+    type, isPrimary: true, button: 0, pointerId: 2, currentTarget: pad, clientX, clientY,
   })
-  ui.down(event(x, y))
+  ui.down(event('pointerdown', x, y))
   return {
-    move: (a, b) => listeners.get('pointermove')(event(a, b)),
+    move: (a, b) => listeners.get('pointermove')(event('pointermove', a, b)),
     end(name = 'pointerup') {
-      listeners.get(name)(event(x, y))
+      // The browser lets go of the pointer before it says so.
+      captured = undefined
+      listeners.get(name)(event(name, x, y))
       assert.equal(listeners.size, 0)
-      assert.equal(captured, undefined)
     },
   }
 }
@@ -211,8 +213,8 @@ assert.deepEqual(single.state.patch, makePatch({ time5: 87 }))
 const feedback = screen(single.state.patch)
 feedback.press('Feedback')
 const edited = screen(feedback.state.patch)
-edited.key(4, 'Home')
-edited.key(3, 'ArrowUp', true)
+edited.key('Phase Well Feedback 5', 'Home')
+edited.key('Phase Well Feedback 4', 'ArrowUp', true)
 edited.press('Delay')
 assert.equal(edited.state.patch.row, 6)
 assert.equal(edited.state.patch.time5, 87)
@@ -232,7 +234,7 @@ stale.end('pointercancel')
 assert.equal(frozen.state.patch.time2, 94)
 
 const pivot = screen({ time2: 95, time4: 25 })
-pivot.reflectTool()
+pivot.press('Reflect')
 const fan = screen(pivot.state.patch)
 const group = gesture(fan, 50, 80)
 group.move(50, 75)
@@ -244,25 +246,25 @@ assert.equal(fan.state.patch.time4, 50)
 group.move(50, 80)
 assert.deepEqual(fan.state.patch, pivot.state.patch)
 group.end('lostpointercapture')
-fan.drawTool()
+fan.press('Draw')
 assert.equal(fan.state.patch.tool, 0)
 
 const local = screen({ row: 1 })
-local.stirRow()
+local.press('Stir row')
 for (const [key, value] of Object.entries(defaults)) {
   if (key === 'row' || key === 'seed') continue
   assert.equal(value !== local.state.patch[key], key.startsWith('amp'), key)
 }
 const all = screen()
-all.stirAll()
+all.press('Stir all')
 const replay = screen()
-replay.stirAll()
+replay.press('Stir all')
 assert.deepEqual(replay.state.patch, all.state.patch)
 for (const prefix of rowNames) {
   for (const name of Object.keys(row(prefix, 0))) assert.notEqual(all.state.patch[name], defaults[name])
 }
 const fine = screen({ scatter: 1 })
-fine.stirRow()
+fine.press('Stir row')
 assert.equal(Math.abs(fine.state.patch.time5 - defaults.time5), 1)
 const switching = screen({ row: 5 })
 switching.press('Arc')

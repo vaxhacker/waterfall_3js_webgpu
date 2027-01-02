@@ -47,7 +47,7 @@ export function tapeRack(
       solo = auxKey(id, 'Solo')
     const position = auxKey(id, 'Pan')
     /** `feeding` keeps the effects running for this return's own sends while its output is closed. */
-    function update(s: RackFrame, routed: boolean, exclusive: boolean, wait: number, area?: AreaResponse, feeding = false) {
+    function update(s: RackFrame, routed: boolean, exclusive: boolean, wait: number | undefined, area?: AreaResponse, feeding = false) {
       // −60 dB would still pass 10^(−60/20) = 0.001 of the signal. Here the bottom
       // stop closes the return altogether, even when soloed.
       const open = routed && s[mute] < 0.5 && (!exclusive || s[solo] >= 0.5) && s[level] > -60
@@ -71,7 +71,7 @@ export function tapeRack(
     a,
     b,
     solo: (s: TapeDesign) => s.audioTapeASolo >= 0.5 || s.audioTapeBSolo >= 0.5,
-    update(s: RackFrame, sentA: boolean, sentB: boolean, exclusive: boolean, wait: number | readonly [number, number] = 0, area?: AreaResponse,
+    update(s: RackFrame, sentA: boolean, sentB: boolean, exclusive: boolean, wait: number | readonly [number | undefined, number | undefined] = 0, area?: AreaResponse,
       feedingA = false, feedingB = false) {
       if (idle !== undefined) {
         idle()

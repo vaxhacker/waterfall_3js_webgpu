@@ -19,6 +19,31 @@ const fields = text => {
   return { loopRange }
 }
 
+test('display frames fill a coarse audio block without advancing playback or running past a stall', async t => {
+  const { s, ctx, transport, run } = desk(t)
+  s.clock(120, 16)
+  await transport.play()
+  assert.ok(transport.playing, transport.error)
+  run(transport.start + .25)
+  let frame = 1000
+  performance.now.mock.mockImplementation(() => frame)
+  const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-7, actual + ' vs ' + expected)
+  near(transport.displayPosition, .25)
+  ctx.currentTime += .048
+  for (let i = 1; i <= 4; i++) {
+    frame += 16
+    near(transport.displayPosition, Math.min(.298, .25 + i * .016))
+    near(transport.position, .298)
+  }
+  ctx.currentTime += .2
+  frame += 16
+  near(transport.displayPosition, .448)
+  frame += 300
+  near(transport.displayPosition, transport.position)
+  transport.stop()
+  near(transport.displayPosition, transport.position)
+})
+
 test('an untouched song has no loop range and counts as its bar length implies', t => {
   const { s, docs, transport } = desk(t)
   for (const [length, beats, unit] of [
@@ -62,6 +87,50 @@ test('a loop range comes back, and goes with the song that had it', t => {
     ],
   )
   assert.equal(docs.save(), text)
+})
+
+for (const pingPong of [false, true])
+  test('Shift+Space never goes to the place where another song stopped' + (pingPong ? ' on its way back' : ''), async t => {
+    const { s, docs, transport, run } = desk(t)
+    transport.pingPong = pingPong
+    s.setStep(1, 1, { velocity: 100 })
+    const history = new api.MusicHistory(docs)
+    t.after(() => history.close())
+    docs.load(JSON.stringify({ ...JSON.parse(docs.save()), tempo: 90 }))
+    for (const step of ['undo', 'redo']) {
+      await transport.play()
+      assert.ok(transport.playing, transport.error)
+      // In sixteenths. With Ping-Pong the song turns back after 16 of them.
+      run(transport.start + ((pingPong ? 20.5 : 6.5) * 15) / s.tempo)
+      transport.stop()
+      assert.ok(transport.stopPoint > 6)
+      if (step === 'undo') {
+        // An edit of the same song keeps its place.
+        s.setStep(1, 5, { velocity: 80 })
+        history.look()
+        assert.ok(history.undo())
+        assert.ok(transport.stopPoint > 6)
+      }
+      assert.ok(history[step]())
+      transport.playOn()
+      assert.deepEqual([step, transport.position], [step, 0])
+      transport.stop()
+    }
+  })
+
+test('Undo past Open and Swap back keeps the place where this song stopped', async t => {
+  const { s, docs, transport, run } = desk(t)
+  s.setStep(1, 1, { velocity: 100 })
+  const history = new api.MusicHistory(docs)
+  t.after(() => history.close())
+  const before = history.line.at
+  docs.load(JSON.stringify({ ...JSON.parse(docs.save()), tempo: 90 }))
+  docs.revert()
+  await transport.play()
+  run(transport.start + (6.5 * 15) / s.tempo)
+  transport.stop()
+  assert.ok(history.go(before))
+  assert.ok(transport.stopPoint > 6)
 })
 
 test('a range from the first bar survives reopening while the song is shorter', t => {

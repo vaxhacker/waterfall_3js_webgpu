@@ -2,9 +2,11 @@
 
 Open **Mixer**, select a strip and choose **Add effect**. Each source, return and Master can hold one of each in any order. Try RIPTIDE before MISTBANK for a distorted attack in a clear room. Reverse them to push the reflections themselves into the clipper. Start with a low monitor level and match output levels when comparing settings.
 
-Both devices have six original presets. They use the normal rack power switch, meter, modulation and scene controls. Removing a device keeps its dials. Older scenes keep their processing order and control addresses. See [editable chains](EFFECT-CHAINS.md) for the fixed stages on each return and Master.
+Both devices use the normal rack power switch, meter, modulation and scene controls. Removing a device keeps its dials. Older scenes keep their processing order and control addresses. See [editable chains](EFFECT-CHAINS.md) for the fixed stages on each return and Master.
 
 ## RIPTIDE
+
+Use **Narrow spark** for a little edge behind the dry hit. **Parallel bite** sums the low midrange, the presence and the top edge before clipping, with some of the dry hit beside it. Check the level after changing the filters, since the paths can add at the same frequency.
 
 Open the waterfall menu to compare nine paths. Letters above the drop run before Drive, letters below it run after Drive and the separate stream underneath stays clean. Each filter menu shows its shape. The clipping menu plots each curve with the current Shape setting. Choose the circuit by its symbol or name.
 
@@ -33,6 +35,10 @@ The parallel wire leaves after Flatten. It avoids the whole drive section. The g
 5. Trim precedes the optional stereo sample limiter so positive trim still respects Ceiling. Auto makeup uses at most 9 dB of spare level. Inter-sample peaks and later stages can exceed this setting. The final Master protection stays in place.
 
 ## MISTBANK
+
+**Buildup** spreads the wet sound over time. The first wall stays in place. Use pre-delay to move that first wall and feedback to change how long the room rings. At zero, the buildup stage is bypassed.
+
+Try **Piano alcove** on a short note or **Snare gallery** on a single hit. Lock Mix at 100% to hear the room alone. Move Buildup between zero and the preset value. On a left impulse at 48 kHz, the time to half the stereo energy changes from 36 to 151 ms in Piano alcove and from 110 to 371 ms in Snare gallery. The control sets the sum of four all-pass delays, so the measured time depends on the room. For an immediate reflection try **Window seat**, **Rising shale** or **Silt after rain** with Buildup at zero.
 
 **Diffusion** controls how quickly separate echoes blend into a continuous sound. **Feedback** controls how long the tail lasts. **Motion** slowly moves the delay times. To hear the difference, choose **Slate chamber** on a short isolated hit. Set Motion to zero in both sections. Mute Late, then sweep Early diffusion from 0 to 100%. Bring Late back, mute Early and repeat the sweep on Late. Leave Feedback fixed during that comparison.
 

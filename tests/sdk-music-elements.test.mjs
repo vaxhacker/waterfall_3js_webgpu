@@ -130,20 +130,63 @@ test('indentation around named slots leaves the opening status visible until a h
   assert.equal(screen.querySelector('[slot=title]'), title)
 })
 
+test('Music has its own icons on a nested site and in a single offline file', async t => {
+  const head = async poster => {
+    const html = await mixerPage('waterfallmusic', poster)
+    const dom = new JSDOM(html.slice(0, html.indexOf('</head>')).replace('<head>', '<head><base href="../../">'), {
+      url: 'https://example.test/project/examples/waterfallmusic/',
+    })
+    t.after(() => dom.window.close())
+    return dom.window.document
+  }
+  const site = await head('preview.webp')
+  const offline = await head('data:,')
+  for (const doc of [site, offline]) {
+    assert.equal(doc.querySelector('meta[name=application-name]').content, 'WaterfallMusic')
+    assert.equal(doc.querySelector('meta[name=app-version]').content, manifest('.').version)
+    assert.ok(doc.querySelector('meta[name=theme-color]'))
+  }
+  for (const [size, name, type] of [
+    ['any', 'music-icon.svg', 'svg+xml'],
+    ['32x32', 'music-icon-32.png', 'png'],
+    ['180x180', 'music-icon-180.png', 'png'],
+  ]) {
+    const rel = size === '180x180' ? 'apple-touch-icon' : 'icon'
+    const selector = `link[rel="${rel}"][sizes="${size}"]`
+    assert.equal(site.querySelector(selector).href, `https://example.test/project/${name}`)
+    const file = readFileSync(`public/${name}`)
+    assert.equal(offline.querySelector(selector).href, `data:image/${type};base64,${file.toString('base64')}`)
+    if (type === 'png') assert.equal(`${file.readUInt32BE(16)}x${file.readUInt32BE(20)}`, size)
+  }
+})
+
 test('the Music page paints before the catalog and waits for the desktop and its first app', async t => {
   const html = await mixerPage('waterfallmusic')
-  for (const name of ['mixer', 'duet']) assert.doesNotMatch(await mixerPage(name), /music-opening/)
+  for (const name of ['mixer', 'duet']) assert.doesNotMatch(await mixerPage(name), /music-opening|music-icon/)
   const start = async (desk, song) => {
     const dom = new JSDOM(html, { runScripts: 'outside-only' })
     const { window } = dom
     t.after(() => window.close())
     const { document } = window
-    const [entry, pictures] = document.scripts
+    const [entry, pictures, tape, worker] = document.scripts
+    const pads = document.getElementById('music-pad-processor')
+    assert.equal(pads.type, 'text/plain')
+    assert.match(pads.textContent, /registerProcessor\(["']music-pad["']/)
+    assert.ok(pads.textContent.length < 200000, 'recordings stay in the host')
     assert.equal(pictures.id, 'desktop-pictures')
+    assert.equal(worker.id, 'wf33-edit-worker')
+    assert.equal(worker.type, 'text/plain')
+    assert.match(worker.textContent, /\.onmessage\s*=/)
+    assert.equal(tape.id, 'four-processor')
+    assert.equal(tape.type, 'text/plain')
+    assert.match(tape.textContent, /registerProcessor\(["']waterfall-four["']/)
     assert.ok(entry.textContent.length < 32 * 1024, 'Keep instruments out of the opening script')
     new Script(entry.textContent).runInContext(dom.getInternalVMContext())
     assert.equal(typeof window.waterfallMusicReady?.then, 'function')
     const screen = document.querySelector('music-opening')
+    assert.equal(screen.querySelector('[data-status]').textContent, 'Loading instruments…')
+    assert.ok(screen.querySelector('[slot=caption]').textContent.includes(`v${manifest('.').version}`))
+    assert.match(screen.querySelector('[slot=landscape]').src, /^data:image\/svg\+xml;base64,/)
     assert.ok(screen.compareDocumentPosition(entry) & window.Node.DOCUMENT_POSITION_FOLLOWING)
     window.waterfallMusic = desk
     window.waterfallMusicOpening = song
@@ -160,6 +203,7 @@ test('the Music page paints before the catalog and waits for the desktop and its
   let settled = false
   page.waterfallMusicReady.then(() => { settled = true })
   assert.ok(opening.isConnected)
+  assert.match(opening.textContent, /Opening studio/)
   assert.equal(opening.shadowRoot.querySelector('h1').textContent, 'WaterfallMusic')
   let finish
   shell.updateComplete = new Promise(resolve => { finish = resolve })
@@ -178,6 +222,7 @@ test('the Music page paints before the catalog and waits for the desktop and its
     let arrive
     const waiting = await start(undefined, new Promise(resolve => { arrive = resolve }))
     assert.ok(waiting.isConnected)
+    assert.match(waiting.textContent, /Restoring your song/)
     assert.doesNotMatch(waiting.textContent, /Reload/)
     if (found) waiting.ownerDocument.defaultView.waterfallMusic = { shell: { updateComplete: Promise.resolve(true) } }
     const tab = waiting.ownerDocument.defaultView
@@ -221,7 +266,10 @@ test('the Music page paints before the catalog and waits for the desktop and its
     assert.ok(failed.isConnected)
     assert.equal(failed.ownerDocument.querySelector('.backdrop'), null)
     const status = failed.shadowRoot.querySelector('[role=status]')
-    assert.match(status.querySelector('slot').assignedNodes()[0].textContent, /Reload/)
+    assert.match(status.querySelector('slot').assignedNodes()[0].textContent, /couldn’t start/)
+    assert.ok(failed.hasAttribute('failure'))
+    assert.equal(failed.querySelector('button').textContent, 'Reload')
+    assert.ok(failed.querySelector('[slot=landscape]'))
     assert.ok(status.querySelector('span').hidden)
   }
 })
@@ -441,7 +489,7 @@ test('changing instruments disconnects the old editor and retains host MIDI assi
   }), a)
   draw('foreverfalls')
   const previous = a.querySelector('.power')
-  for (const id of ['trailglass', 'darwin', 'gritmill', 'stackshack', 'tinharp', 'cascade8']) {
+  for (const id of ['trailglass', 'gritmill', 'stackshack', 'tinharp', 'cascade8']) {
     for (const channel of [16, 1, 0]) {
       const slot = api.fresh(id)
       slot.channel = channel
@@ -555,6 +603,14 @@ test('routed dials identify their sender and drop the label when disconnected', 
   assert.match(a.querySelector('.sender').textContent, / · 2$/)
   draw({})
   assert.equal(a.querySelector('.sender'), null)
+  // A host can freeze the rack but still edit individual destinations.
+  Object.freeze(source.patch)
+  const rack = Object.freeze({ cascade8: Object.freeze(source) })
+  draw(rack)
+  assert.match(a.querySelector('.sender').textContent, / · 2$/)
+  source.destinations[1] = ''
+  draw(rack)
+  assert.equal(a.querySelector('.sender'), null)
 })
 
 test('the public range control speaks a formatted value and still emits numeric edits', t => {
@@ -638,6 +694,22 @@ test('Riffle commits a stroke once, follows the host clock and cancels a stale e
   paint('pointerup', 15, 79)
   await resize(32)
   assert.deepEqual([...lane.values.slice(0, 2)], [32, 1])
+})
+
+test('a titled chain panel leaves factory matching to its titlebar', t => {
+  const { api, roots } = fixture(t)
+  const model = api.deviceBank.get('bufferbend')
+  let reads = 0
+  const device = { ...model, get presets() { reads++; return model.presets } }
+  const score = { length: 16, tempo: 120, channel: 1, notes: [], controls: [] }
+  const draw = (titled, patch = {}) => api.render(api.rackPanel(device, score, patch, () => {}, { titled }), roots[0])
+  draw(true)
+  assert.equal(reads, 0)
+  assert.equal(roots[0].querySelector('.identity'), null)
+  assert.throws(() => draw(true, { unknown: 42 }), /unknown/)
+  draw(false)
+  assert.ok(reads > 0)
+  assert.ok(roots[0].querySelector('.identity'))
 })
 
 test('two standalone rack editors isolate gesture lanes without opening a MIDI or audio host', t => {
@@ -804,26 +876,61 @@ test('a control leaves the panel while its mode does not use it, and keeps its v
   assert.equal(patch.free, 7)
 })
 
-test('Cascade Eight shows a supplied MIDI attack and drum receivers identify pad mode', t => {
-  const { api, roots: [root] } = fixture(t)
-  for (const id of ['cascade8', 'rainradarbox', 'junglegymbox']) {
-    const slot = { ...api.fresh(id), channel: 3, on: true }
-    if (id === 'cascade8') slot.patch.noteSource = 1
-    const draw = noteEvent => api.render(api.devicePanel({ [id]: slot }, id, () => {}, {
-      running: true, tick: 12.5, noteEvent,
-    }), root)
-    draw({ note: 65, velocity: 93, at: 12.25 })
-    if (id === 'cascade8') {
-      assert.match(root.textContent, /MIDI 65/)
-      draw()
-      assert.match(root.textContent, /Note start preview/)
-    } else {
-      assert.match(root.textContent, /MIDI pads/)
-      slot.channel = 0
-      draw()
-      assert.doesNotMatch(root.textContent, /MIDI pads/)
+test('a dragged slider stays under the hand while other controls come and go', async t => {
+  const { api, window, roots: [root] } = fixture(t)
+  const score = { notes: [], controls: [], length: 16, tempo: 120, channel: 1 }
+  // Each drag crosses the value that brings or hides another control, and ends on its far side.
+  for (const [id, label, drag, program] of [
+    ['windsock', 'Fall', [0.0625, 1, 4]],
+    ['windsock', 'Rise', [0.0625, 0, 4]],
+    ['stillroom', '1 · Smear', [5, 0, 5, 30, 0]],
+    ['rockecho', 'Echo limit', [3, 1, 4, 1]],
+    ['orbitloom', 'A · path', [2, 12, 3, 12], 'Opal Transit'],
+  ]) {
+    const device = api.deviceBank.get(id)
+    const { key } = device.dials.find(d => d.label === label)
+    let patch = { ...api.defaultsFor(device), ...device.presets.find(p => p.name === program)?.patch }
+    // Start where the other control is on the near side.
+    if (id === 'windsock') patch.rise = patch.fall = 0
+    const draw = () => api.render(api.rackPanel(device, score, patch, change), root)
+    function change(values) { patch = { ...patch, ...values }; draw() }
+    draw()
+    const labels = () => [...root.querySelectorAll('.deviceControls label')].map(el => el.title)
+    const name = device.title + ' ' + label
+    const slider = [...root.querySelectorAll('.deviceControls input')].find(el => el.getAttribute('aria-label') === name)
+    const before = labels(), wanted = { ...patch }
+    const point = (el, type) => el.dispatchEvent(Object.assign(
+      new window.MouseEvent(type, { bubbles: true, composed: true }), { pointerId: 1 }))
+    point(slider, 'pointerdown')
+    for (const value of drag) {
+      slider.value = String(value)
+      slider.dispatchEvent(new window.Event('input', { bubbles: true }))
+      wanted[key] = value
+      assert.deepEqual(patch, wanted, name + ' at ' + value)
+      assert.ok(slider.isConnected, name + ' at ' + value)
+      assert.equal(slider.getAttribute('aria-label'), name)
+      // A control that came or went before the slider would move it away from the pointer.
+      assert.deepEqual(labels(), before, name + ' at ' + value)
     }
+    point(window, 'pointerup')
+    await new Promise(done => window.setTimeout(done, 5))
+    assert.notDeepEqual(labels(), before, name + ' let go')
+    assert.ok(slider.isConnected)
+    api.render(api.nothing, root)
   }
+})
+
+test('Cascade Eight shows a supplied MIDI attack', t => {
+  const { api, roots: [root] } = fixture(t)
+  const slot = { ...api.fresh('cascade8'), channel: 3, on: true }
+  slot.patch.noteSource = 1
+  const draw = noteEvent => api.render(api.devicePanel({ cascade8: slot }, 'cascade8', () => {}, {
+    running: true, tick: 12.5, noteEvent,
+  }), root)
+  draw({ note: 65, velocity: 93, at: 12.25 })
+  assert.match(root.textContent, /MIDI 65/)
+  draw()
+  assert.match(root.textContent, /Note start preview/)
 })
 
 test('Riffle keeps folded slices, hidden dice rules and the side selected before unlinking', async t => {
@@ -1047,6 +1154,61 @@ test('the Riffle insert edits the host rack through reusable Lit controls, witho
     assert.ok(window.customElements.get(name))
 })
 
+test('a round dial goes on from where it is when Shift goes down or up in a drag', t => {
+  const { api, roots: [root], window } = fixture(t)
+  let rack = { cinderpool: api.fresh('cinderpool') }
+  const draw = () => api.render(api.devicePanel(rack, 'cinderpool', next => { rack = next; draw() }, { readRack: () => rack }), root)
+  draw()
+  const dial = root.querySelector('.rotor input[aria-label="Pan spread"]')
+  assert.deepEqual([dial.min, dial.max, dial.value], ['0', '100', '82'])
+  dial.setPointerCapture = () => {}
+  const drag = (type, up, shiftKey = false) => {
+    dial.dispatchEvent(Object.assign(new window.MouseEvent(type,
+      { clientX: 50, clientY: 300 - up, shiftKey, bubbles: true, cancelable: true }), { pointerId: 3, isPrimary: true }))
+    // A browser rounds to the step of 1, this page does not.
+    return Math.round(dial.valueAsNumber)
+  }
+  drag('pointerdown', 0)
+  // 130 px turn the whole range of 100, with Shift 1300 px.
+  assert.deepEqual([drag('pointermove', -13), drag('pointermove', -39)], [72, 52])
+  assert.deepEqual([drag('pointermove', -40, true), drag('pointermove', -65, true)], [52, 50])
+  assert.deepEqual([drag('pointermove', -65), drag('pointermove', -78)], [50, 40])
+  // It turns back at once from the end of its range.
+  assert.deepEqual([drag('pointermove', 200), drag('pointermove', 187)], [100, 90])
+  drag('lostpointercapture', 187)
+  drag('pointermove', 0)
+  assert.equal(dial.valueAsNumber, 90)
+  assert.equal(root.querySelector('.rotor input[aria-label="Pan spread"]'), dial)
+})
+
+test('a dial of an instrument stays under the hand while the one before it comes and goes', t => {
+  const { api, window, roots: [root] } = fixture(t)
+  // An Interval of 0 leaves nothing for Rate to move. A Crossfade of 250 ms or more leaves
+  // Grain size no room, because a grain is at least two fades long and at most 500 ms.
+  for (const [id, key, neighbour, turn] of [
+    ['foreverfalls', 'toneInterval', 'rate', [4, 0, 6]],
+    ['wildrice', 'fade', 'size', [240, 300, 200]],
+  ]) {
+    let rack = { [id]: api.fresh(id) }
+    const draw = () => api.render(api.devicePanel(rack, id, next => { rack = next; draw() }, { readRack: () => rack }), root)
+    draw()
+    const find = name => root.querySelector(`[data-key="${name}"] input`)
+    const dial = find(key)
+    const wanted = { ...rack[id].patch }
+    const shown = turn.map(value => {
+      dial.value = String(value)
+      dial.dispatchEvent(new window.Event('input', { bubbles: true }))
+      wanted[key] = value
+      // No other control of the patch moves with it.
+      assert.deepEqual({ ...rack[id].patch }, wanted, `${id} ${key} at ${value}`)
+      assert.equal(find(key), dial, `${id} ${key} at ${value}`)
+      return !!find(neighbour)
+    })
+    assert.deepEqual(shown, [true, false, true], `${id} ${neighbour}`)
+    api.render(api.nothing, root)
+  }
+})
+
 test('two panels cannot claim the same modulation target before repaint', t => {
   const { api, roots, window } = fixture(t)
   const ids = ['bendbank', 'cascade8']
@@ -1128,6 +1290,255 @@ test('Murmuration accumulates new formations, nest moves and phase switches betw
   assert.notEqual(patch().revert, revert)
   phase.click()
   assert.equal(patch().revert, revert)
+})
+
+test('playback only advances the chain clock and pad lights until an edit replaces the score', async t => {
+  const { outputFiles: [code] } = await bundle(`import '@waterfallmusic/sdk/track-chain'
+    export { addTo } from '@waterfallmusic/sdk/chain-place'
+    export { MusicProject } from '@waterfallmusic/sdk/project'`)
+  const { api, window } = fixture(t, code.text)
+  window.ResizeObserver = window.IntersectionObserver
+  const project = new api.MusicProject()
+  t.after(() => project.close())
+  const channel = project.addMidiTrack()
+  const { sequence } = project
+  const transport = Object.assign(new window.EventTarget(), { project, playing: true, position: .01 })
+  const ids = ['legowelt', 'bufferbend'].map(id => api.addTo(project, channel, 'chain:' + id))
+  sequence.clock(120, 16)
+  sequence.setStep(channel, 1, { note: 36, velocity: 104 })
+  sequence.setStep(channel, 2, { note: 37, velocity: 104 })
+  const views = ids.map(only => {
+    const view = Object.assign(window.document.createElement('music-track-chain'), { project, transport, channel, only })
+    window.document.body.append(view)
+    return view
+  })
+  const drawn = async () => { for (const view of views) await view.updateComplete }
+  await drawn()
+  const drum = views[0].shadowRoot.querySelector('legowelt-drum')
+  await drum.updateComplete
+  const lit = () => [...drum.shadowRoot.querySelectorAll('[data-hit]')].map(node => Number(node.dataset.pad))
+  const gate = () => views[1].shadowRoot.querySelector('.bb-beats [data-now]').textContent.trim()
+  const score = t.mock.method(sequence, 'score')
+  const chain = t.mock.method(sequence, 'chain')
+  const panel = t.mock.method(drum, 'render')
+  const warp = t.mock.method(drum.input, 'warp')
+  const tick = async time => {
+    transport.position = time
+    for (const view of views) {
+      view.drawn = -Infinity
+      view.tick()
+    }
+    await drum.updateComplete
+  }
+  const note = drum.shadowRoot.querySelector('[aria-label="Incoming note"]')
+  note.focus()
+  note.value = '52'
+  assert.deepEqual(lit(), [0])
+  assert.equal(gate(), '1')
+  await tick(.135)
+  assert.deepEqual(lit(), [1])
+  assert.equal(gate(), '2')
+  await tick(.24)
+  assert.deepEqual(lit(), [])
+  await tick(.01)
+  assert.deepEqual(lit(), [0])
+  assert.deepEqual([score, chain, panel, warp].map(call => call.mock.callCount()), [0, 0, 0, 0])
+  assert.equal(gate(), '1')
+  assert.equal(drum.shadowRoot.activeElement, note)
+  assert.equal(note.value, '52', 'light updates preserve the draft')
+  note.value = '36'
+  note.blur()
+
+  // A real edit, including one between paints, still reaches the open editor.
+  sequence.editChain(channel, { configure: 'legowelt', patch: { note1: 36 } })
+  sequence.setStep(channel, 2, { note: 36, velocity: 104 })
+  await drawn()
+  await drum.updateComplete
+  assert.deepEqual(lit(), [0, 1])
+  assert.ok(score.mock.callCount() > 0)
+  assert.ok(panel.mock.callCount() > 0)
+  await tick(.135)
+  assert.deepEqual(lit(), [0, 1])
+  transport.playing = false
+  transport.dispatchEvent(new window.Event('change'))
+  await drawn()
+  await drum.updateComplete
+  assert.deepEqual(lit(), [])
+  for (const view of views) view.remove()
+})
+
+/** A new song in a page of its own, and the chains of its tracks. */
+async function copies(t) {
+  const { outputFiles: [code] } = await bundle(`import '@waterfallmusic/sdk/track-chain'
+    export { addTo } from '@waterfallmusic/sdk/chain-place'
+    export { MusicProject } from '@waterfallmusic/sdk/project'
+    export { renderDevices } from '@waterfallmusic/sdk/devices/audio'`)
+  const { api, window } = fixture(t, code.text)
+  window.ResizeObserver = window.IntersectionObserver
+  window.AudioBuffer = class {
+    constructor({ length }) { this.data = [new window.Float32Array(length), new window.Float32Array(length)] }
+    getChannelData(side) { return this.data[side] }
+  }
+  const project = new api.MusicProject()
+  t.after(() => project.close())
+  const channel = project.addMidiTrack()
+  const show = async (playing, position) => {
+    const transport = Object.assign(new window.EventTarget(), { project, playing, position })
+    const view = Object.assign(window.document.createElement('music-track-chain'), { project, transport, channel })
+    window.document.body.append(view)
+    t.after(() => view.remove())
+    await view.updateComplete
+    return view
+  }
+  return { api, project, channel, show }
+}
+
+test('choosing a page in one copy of a device leaves the other copy on its own page', async t => {
+  const { api, project, channel, show } = await copies(t)
+  const view = await show(false, 0)
+  for (const [model, group] of [['driftbank', '.dbPages'], ['etchbox', '.ebTabs'], ['frostmill', '.panelMode']]) {
+    for (let i = 0; i < 2; i++) api.addTo(project, channel, 'chain:' + model)
+    await view.updateComplete
+    const pages = () => [...view.shadowRoot.querySelectorAll(`[data-model=${model}] ${group}`)]
+      .map(tabs => [...tabs.querySelectorAll('input')].findIndex(input => input.checked))
+    assert.deepEqual(pages(), [0, 0], model)
+    view.shadowRoot.querySelectorAll(`[data-model=${model}] ${group}`)[1].querySelectorAll('input')[1].click()
+    assert.deepEqual(pages(), [0, 1], model)
+  }
+})
+
+test('two One Waves on a track each draw a cursor in their own recording', async t => {
+  const { api, project, channel, show } = await copies(t)
+  const { sequence } = project
+  sequence.clock(120, 16)
+  sequence.setStep(channel, 1, { note: 60, velocity: 100, gate: 100 })
+  for (const tone of [0, 3]) {
+    const uid = api.addTo(project, channel, 'chain:onewave')
+    sequence.editChain(channel, { configure: uid.slice(uid.indexOf(':', 2) + 1), patch: { tone } })
+  }
+  api.renderDevices(project, project, [], true)
+  const view = await show(true, .02)
+  const heads = [...view.shadowRoot.querySelectorAll('music-one-wave')].map(panel => panel.playhead?.index)
+  assert.deepEqual(heads, [0, 0])
+})
+
+test('an effect panel shows the notes it plays by after Transpose joins the chain', async t => {
+  const { api, project, channel, show } = await copies(t)
+  const { sequence } = project
+  sequence.clock(120, 16)
+  sequence.setStep(channel, 1, { note: 60, velocity: 100, gate: 100 })
+  for (const id of ['glassfin', 'turnstile']) api.addTo(project, channel, 'chain:' + id)
+  // With keys, an even note holds Splice and an odd one holds Glide.
+  sequence.editChain(channel, { configure: 'turnstile', patch: { trigger: 1 } })
+  const view = await show(true, .02)
+  const held = () => [...view.shadowRoot.querySelectorAll('.turnstile-head[data-lit=true]')]
+    .map(head => head.getAttribute('aria-label'))
+  assert.deepEqual(held(), ['Splice Held'])
+  api.addTo(project, channel, 'chain:pitch')
+  sequence.editChain(channel, { set: { semitones: 1 } })
+  await view.updateComplete
+  assert.deepEqual(sequence.score(channel).notes.map(hit => hit.note), [61])
+  assert.deepEqual(held(), ['Glide Held'])
+})
+
+test('Constellation faces share one score per lap and read live tuning on their own clock', async t => {
+  const { outputFiles: [code] } = await bundle(`import '@waterfallmusic/sdk/track-chain'
+    export { panelSettings } from '@waterfallmusic/sdk/constellation/faces/host'
+    export { addTo } from '@waterfallmusic/sdk/chain-place'
+    export { MusicProject } from '@waterfallmusic/sdk/project'`)
+  const { api, window } = fixture(t, code.text)
+  window.ResizeObserver = window.IntersectionObserver
+  const project = new api.MusicProject()
+  t.after(() => project.close())
+  const channel = project.addMidiTrack()
+  const only = api.addTo(project, channel, 'constellation:cascade8')
+  const { sequence, receiver } = project
+  sequence.setStep(channel, 16, { note: 63, velocity: 100, delayMs: 375 })
+  const currentLap = sequence.currentLap.bind(sequence)
+  let reads = 0
+  sequence.currentLap = (...args) => { reads++; return currentLap(...args) }
+  let root = 330
+  const song = {
+    sequence, receiver, audio: { sampleRate: 48000 },
+    settings: new Proxy(project.settings, { ownKeys: () => assert.fail('enumerated the whole scene') }),
+    readLive(key) { assert.equal(key, 'audioRoot'); return root },
+  }
+  const settings = api.panelSettings(song)
+  const next = api.panelSettings(song)
+  assert.equal(settings.audioRoot, project.settings.audioRoot)
+  assert.equal(settings.root, 330)
+  receiver.tuneA(432)
+  song.audio.sampleRate = 96000
+  root = 220
+  assert.equal(settings.root, 220 * (432 / 440))
+  assert.equal(settings.sampleRate, 96000)
+  assert.equal(settings.noteAttackAt, next.noteAttackAt)
+  assert.equal(reads, 0, 'constructing a preview never reads notes')
+  const slot = project.constellation.cascade8
+  assert.equal(settings.noteAttackAt(slot, 15), undefined)
+  assert.equal(next.noteAttackAt(slot, 15.5), undefined)
+  assert.equal(reads, 1)
+  assert.equal(next.noteAttackAt(slot, 17.9), undefined)
+  assert.equal(settings.noteAttackAt(slot, 18).note, 63)
+  const filtered = { ...slot, patch: { ...slot.patch, noteFilter: 62 } }
+  assert.equal(next.noteAttackAt(filtered, 19), undefined)
+  assert.equal(reads, 2, 'one plan per lap, including the delayed score')
+  sequence.setStep(channel, 16, { note: 62, velocity: 100, delayMs: 375 })
+  assert.equal(next.noteAttackAt(filtered, 19).note, 62)
+  assert.equal(settings.noteAttackAt(slot, 15), undefined, 'seek back to the silent first pass')
+
+  const transport = Object.assign(new window.EventTarget(), { project, playing: true, position: .26, elapsed: .26 })
+  Object.defineProperty(window.document, 'hidden', { value: false })
+  const visible = new Map(), timers = new Map()
+  window.IntersectionObserver = class {
+    constructor(report) { this.report = report }
+    observe(target) {
+      visible.set(target, shown => this.report([{ target, isIntersecting: shown, intersectionRatio: Number(shown) }]))
+    }
+    unobserve(target) { visible.delete(target) }
+    disconnect() {}
+  }
+  window.setInterval = (tick, delay) => { timers.set(delay, tick); return delay }
+  window.clearInterval = delay => timers.delete(delay)
+  const chain = Object.assign(window.document.createElement('music-track-chain'), { project, transport, channel, only })
+  window.document.body.append(chain)
+  await chain.updateComplete
+  const face = chain.shadowRoot.querySelector('music-cascade8-studio')
+  await face.updateComplete
+  const before = face.settings
+  const drawn = reads
+  chain.drawn = -Infinity
+  chain.tick()
+  await face.updateComplete
+  assert.equal(face.settings, before, 'chain meter ticks leave this face on its own visible clock')
+  visible.get(face)(true)
+  timers.get(50)()
+  assert.ok(face.isUpdatePending)
+  await face.updateComplete
+  assert.equal(reads, drawn)
+  const cue = () => face.shadowRoot.querySelector('.scope').textContent
+  assert.match(cue(), /Start\s+\d+%/)
+  transport.elapsed += sequence.seconds
+  timers.get(50)()
+  await face.updateComplete
+  assert.match(cue(), /Now\s+\d+%/)
+  visible.get(face)(false)
+  assert.ok(!timers.has(50), 'scrolling out stops the clock')
+  visible.get(face)(true)
+  assert.ok(timers.has(50))
+  project.tune({ audioTempo: 135, audioSwing: 15 })
+  sequence.setBars(2)
+  await chain.updateComplete
+  await face.updateComplete
+  assert.equal(face.settings.audioTempo, 135)
+  assert.equal(face.settings.audioSwing, 15)
+  assert.equal(face.settings.loopSteps, 2 * sequence.length)
+  // The face can read its clock once more between Stop and the next paint.
+  transport.playing = false
+  transport.elapsed = undefined
+  assert.equal(face.readTick(), undefined)
+  chain.remove()
+  assert.ok(!timers.has(50), 'detaching stops the clock')
 })
 
 test('a rack window edits only the device still on its original track', async t => {
@@ -1226,4 +1637,37 @@ test('a rack window edits only the device still on its original track', async t 
   murmur.choose('Dawn chorus')
   murmur.root.querySelector('[title="Next formation"]').click()
   assert.deepEqual(murmur.slot(), added)
+})
+
+function quickStroke(window, surface) {
+  surface.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 })
+  surface.setPointerCapture = () => {}
+  for (const [type, clientX] of [['pointerdown', 0], ['pointerup', 99]]) {
+    surface.dispatchEvent(Object.assign(new window.MouseEvent(type, {
+      clientX, clientY: 1, bubbles: true, cancelable: true,
+    }), { pointerId: 4, isPrimary: true }))
+  }
+}
+
+test('Trail Glass includes the release point without a move event', t => {
+  const { api, roots: [a], window } = fixture(t)
+  const trail = api.fresh('trailglass')
+  trail.patch.tool = 0
+  const paths = []
+  api.render(api.devicePanel({ trailglass: trail }, 'trailglass', rack => paths.push(rack.trailglass.patch)), a)
+  quickStroke(window, a.querySelector('svg[data-drawing]'))
+  assert.equal(paths.length, 1)
+  assert.equal(paths[0]['count' + trail.patch.edit], 2)
+})
+
+test('Cellarium paints through the release without a move event', t => {
+  const { api, roots: [b], window } = fixture(t)
+
+  const effect = api.deviceBank.get('cellarium')
+  const seed = { ...api.defaultsFor(effect), seed0: 0 }
+  const score = { length: 16, bars: 1, tempo: 120, channel: 1, notes: [], controls: [] }
+  const rows = []
+  api.render(api.rackPanel(effect, score, seed, patch => rows.push(patch.seed0)), b)
+  quickStroke(window, b.querySelector('.cm-pen'))
+  assert.deepEqual(rows, [2 ** seed.seedSize - 1])
 })

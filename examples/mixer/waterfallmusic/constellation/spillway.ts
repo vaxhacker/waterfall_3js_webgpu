@@ -122,8 +122,9 @@ export function gateShape(p: Patch, lane: Lane, i: number) {
 
 export function timing(p: Patch, seconds: number, frame?: Frame) {
   const steps = p.division === divisions.length - 1 ? (frame?.barSteps ?? 16) : divisions[p.division!]![1]
+  // In seconds. The longest bar has 24 sixteenths, which take 12 s at 30 BPM.
   const delay = Math.min(
-    6,
+    12,
     p.delayMode ? p.delayMs! / 1000 : frame ? pulseSpan(frame, steps) : seconds * steps,
   )
   const width = p.spanMode ? p.windowMs! / 1000 : delay * spans[p.span!]![1]
@@ -173,7 +174,8 @@ type Message = Cue | { cancel: number }
  * The snapshot stores the current segment as it plays. It can loop indefinitely even after the
  * delay ring has wrapped. A reverse reader must wait until its last input sample actually exists. */
 export function spillwayKernel(rate: number, makeQueue: typeof pulseQueue = pulseQueue) {
-  const capacity = Math.ceil(rate * 8) + 2
+  // The longest delay is 12 s. A window of up to 2 s that plays backwards goes further back.
+  const capacity = Math.ceil(rate * 14) + 2
   const tape = new Float32Array(capacity * 2)
   const held = new Float32Array(2 * Math.ceil(2 * rate))
   const last = [0, 0],
@@ -450,6 +452,13 @@ export const device: Module = {
   help: 'Draw what enters the delay on Send and what plays back on Echo. Select a gate to shape its edges. At 100% repeat the current slice loops. Echo can duck the send without changing the source strip.',
   dials,
   create,
+  // Played backwards, the start of a window comes at its end, and the delay is no shorter
+  // than the window.
+  longestEcho(p, tempo) {
+    const seconds = 15 / tempo
+    const { delay, width } = timing(p, seconds, { step: 0, time: 0, seconds, root: 0, barSteps: 24 })
+    return Math.max(delay, width) + width
+  },
   presets: [
     { name: 'Double feature', patch: initial },
     {

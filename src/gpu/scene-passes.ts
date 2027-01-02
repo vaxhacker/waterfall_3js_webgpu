@@ -73,15 +73,31 @@ export const firstParts = {
 } as const satisfies Record<string, readonly ShaderPart[]>
 export type FirstPass = keyof typeof firstParts
 export const firstPasses = Object.keys(firstParts) as FirstPass[]
-export type OpeningDetails = Record<FirstPass, boolean>
+export type OpeningDetails = Record<FirstPass, boolean> & { rain?: boolean }
+export const quickPasses: readonly FirstPass[] = [
+  'spray',
+  'scanned',
+  'rocks',
+  'realCurtain',
+  'realGlisten',
+  'pool',
+  'sky',
+  'captureSky',
+]
 
 /**
  * Build the shared descriptors in startup order. Optional passes stay as
  * factories so describing a scene does not compile its unused shaders.
  * Both synchronous and asynchronous callers consume the same descriptors.
  */
-export function scenePasses(device: GPUDevice, format: GPUTextureFormat, plain: boolean) {
-  const initial = (key: FirstPass, ...omit: ShaderPart[]) => (plain ? [...omit, ...firstParts[key]] : omit)
+export function scenePasses(device: GPUDevice, format: GPUTextureFormat, plain: boolean, quick = false) {
+  const initial = (key: FirstPass, ...omit: ShaderPart[]) => {
+    if (!plain) return omit
+    // Keep the ordinary glass, surges, stained and boiling variants intact.
+    if (quick && quickPasses.includes(key)) omit.push('surfaceDetail')
+    if (quick && (key === 'sky' || key === 'captureSky')) omit.push('stormClouds')
+    return [...omit, ...firstParts[key]]
+  }
   const layouts = sceneLayouts(device)
   const { layout, redwoods } = layouts
   const {
@@ -419,6 +435,7 @@ export function scenePasses(device: GPUDevice, format: GPUTextureFormat, plain: 
         extra: bankPhase,
         flooding: true,
       }),
+    completeOutput: () => post('finish', { drawing: false, extra: finish, output: format }),
     extended: () => post('finish', { drawing: false, output: FLOAT, extra: finish }),
     litDrums: () => descriptor(drops, 'litDrumVS', 'barrelFS', { depth: 'read', blend: 'over' }),
     barrels: () => descriptor(env, 'barrelVS', 'barrelFS', { depth: 'read', blend: 'over' }),
@@ -454,6 +471,12 @@ export function scenePasses(device: GPUDevice, format: GPUTextureFormat, plain: 
       }),
     lavaStrands: () => descriptor(drops, 'lavaStrandVS', 'lavaStrandFS', { depth: 'read', blend: 'over' }),
     plume: () => descriptor(drops, 'plumeVS', 'plumeFS', { depth: 'read', blend: 'over' }),
+    leafWeather: () =>
+      descriptor(drops, 'weatherVS', 'weatherFS', {
+        depth: 'read',
+        blend: 'over',
+        without: ['precipitation'],
+      }),
     weather: () => descriptor(drops, 'weatherVS', 'weatherFS', { depth: 'read', blend: 'over' }),
     rainContacts: () =>
       descriptor(drops, 'rainContactVS', 'rainContactFS', {
@@ -714,7 +737,12 @@ export function scenePasses(device: GPUDevice, format: GPUTextureFormat, plain: 
       extra: airDepth,
     }),
     sky: descriptor(env, 'quad', 'atmosphere', { without: initial('sky'), depth: 'read', extra: panorama }),
-    output: post('finish', { drawing: false, extra: finish, output: format }),
+    output: post('finish', {
+      drawing: false,
+      extra: finish,
+      output: format,
+      without: plain && quick ? ['postExtras'] : [],
+    }),
     captureSky: descriptor(env, 'quad', 'captureSky', {
       frame: skyFrame,
       without: initial('captureSky'),
@@ -737,7 +765,7 @@ export function scenePasses(device: GPUDevice, format: GPUTextureFormat, plain: 
     name: string,
     constants = {},
   ): GPURenderPipelineDescriptor {
-    const module = withPart(spec.vertex.module, ...parts)
+    const module = withPart(spec.vertex.module, ...parts, 'surfaceDetail', 'stormClouds')
     return {
       ...spec,
       label: `${spec.label} ${name}`,
@@ -791,20 +819,35 @@ export function scenePasses(device: GPUDevice, format: GPUTextureFormat, plain: 
       }
       return withFeatures(spec, features, landNames[part])
     }, baseLand(pass))
-  const detailed = (pass: FirstPass) => () =>
-    withFeatures(
-      pass === 'curtain' || pass === 'glisten' || pass === 'realGlisten' || pass === 'realCurtain'
-        ? effects[pass]()
-        : core[pass],
-      firstParts[pass],
-      'complete',
-    )
+  // A first rain edit adds only the storm bank. Keep the clear-sky
+  // programs cached for reset and leave the other sky types on full detail.
+  const rainSky = (pass: 'sky' | 'captureSky') => () => {
+    const spec = core[pass]
+    const module = withPart(spec.vertex.module, 'stormClouds')
+    return {
+      ...spec,
+      label: spec.label + ' rain',
+      vertex: { ...spec.vertex, module },
+      fragment: { ...spec.fragment!, module },
+    }
+  }
+  const detailed =
+    (pass: FirstPass, refine = false) =>
+    () =>
+      withFeatures(
+        pass === 'curtain' || pass === 'glisten' || pass === 'realGlisten' || pass === 'realCurtain'
+          ? effects[pass]()
+          : core[pass],
+        refine ? [] : firstParts[pass],
+        refine ? 'refined' : 'complete',
+      )
   return {
     layouts,
     core,
     named,
     effects,
     detailed,
+    rainSky,
     landSpec,
     stainedSpec,
     boilingSpec,

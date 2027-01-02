@@ -9,10 +9,10 @@ import { rememberPrograms, restorePrograms } from '@waterfallmusic/sdk/programs'
 import { sameFields } from '@waterfallmusic/sdk/receiver'
 import { changed, difference, together, type Change, type Direction } from '@waterfallmusic/sdk/song-changes'
 import { stripPlace } from '@waterfallmusic/sdk/chain-place'
-import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
+import { chainDevice } from '@waterfallmusic/sdk/devices/bank'
 import { devices } from '@waterfallmusic/sdk/constellation/bank'
 import { rememberGrab, restoreGrab } from '@waterfallmusic/sdk/constellation/glaciermill'
-import { rememberReels, restoreReels } from '@waterfallmusic/sdk/constellation/threeweirs'
+import { reelStep, restoreReels, shelvesOf } from '@waterfallmusic/sdk/constellation/threeweirs'
 import { songTitle } from '@waterfallmusic/sdk/song-title'
 
 /** Parts of the session that need to travel with a song edit, but must
@@ -21,7 +21,6 @@ function localState({ project }: MusicDocuments, mixer?: MusicMixer) {
   return {
     state: project.editState(),
     programs: rememberPrograms(project.scene),
-    pads: project.sampler.rememberPads(),
     prints: mixer?.tracks.map(track => track.rememberPrint()) ?? [],
     mixes: mixer?.tracks.map(track => track.rememberMix()) ?? [],
   }
@@ -30,18 +29,19 @@ type Local = ReturnType<typeof localState>
 
 /** What devices recorded from the playing song. It can arrive long after the edit
  * that asked for it, so each step keeps what was there when the song left it. */
-const recorded = (song: object) => ({
-  grab: rememberGrab(song),
-  reels: rememberReels(song),
-  held: heldSounds(song),
+const recorded = (scene: object, song: MusicSong) => ({
+  grab: rememberGrab(scene),
+  tape: reelStep(scene, Object.keys(song.copies ?? {})),
+  held: heldSounds(scene),
 })
 type Recorded = ReturnType<typeof recorded>
 /** The samples of these, each once however many steps share them. */
 function recordedBytes(steps: Iterable<Recorded>) {
   const sounds = new Set<Float32Array>()
-  for (const { grab, reels, held } of steps) {
+  for (const { grab, tape, held } of steps) {
     if (grab?.ice) sounds.add(grab.ice.left).add(grab.ice.right)
-    for (const reel of reels?.reels ?? []) if (reel) sounds.add(reel.take.left).add(reel.take.right)
+    for (const shelf of shelvesOf(tape))
+      for (const reel of shelf.reels) if (reel) sounds.add(reel.take.left).add(reel.take.right)
     if (held) for (const sound of held.values()) for (const part of sound.parts) sounds.add(part)
   }
   return [...sounds].reduce((sum, part) => sum + part.byteLength, 0)
@@ -52,6 +52,9 @@ export interface SongStep extends HistoryStep {
   readonly at: number
   readonly name: string
   readonly track: string
+  /** The two sides in the musician's words, where the song file has an address. */
+  readonly before?: string
+  readonly after?: string
   readonly opened: boolean
   readonly change: Change | undefined
 }
@@ -63,27 +66,32 @@ interface Entry extends SongStep {
 
 // Keep a view selection in Save without spending an Undo step on it.
 // An insertion, removal, reorder or sound edit in the same turn still counts.
-function viewChange(delta: Change) {
+function viewChange(delta: Change, song: MusicSong) {
   const only = (change: Change, test: (key: string, child: Change) => boolean): boolean =>
     'fields' in change &&
     !change.order &&
     Object.entries(change.fields).every(([key, child]) => test(key, child))
   return only(delta, (group, value) => {
-    if (group === 'constellation')
-      return only(value, (id, slot) =>
-        only(
-          slot,
-          (key, patch) =>
-            key === 'patch' && only(patch, field => devices[id]?.viewKeys?.includes(field) === true),
-        ),
-      )
+    if (group === 'constellation' || group === 'copies')
+      return only(value, (id, slot) => {
+        const copy = song.copies?.[id]
+        const model = group === 'constellation' ? id : copy && 'module' in copy ? copy.module : undefined
+        return (
+          !!model &&
+          only(
+            slot,
+            (key, patch) =>
+              key === 'patch' && only(patch, field => devices[model]?.viewKeys?.includes(field) === true),
+          )
+        )
+      })
     if (group === 'chains')
       return only(value, (_, chain) =>
         only(
           chain,
           (key, patches) =>
             key === 'patches' &&
-            only(patches, (id, patch) => only(patch, field => deviceBank.get(id)?.viewKey === field)),
+            only(patches, (id, patch) => only(patch, field => chainDevice(id)?.viewKey === field)),
         ),
       )
     return false
@@ -153,14 +161,6 @@ function advanced(step: Entry, delta: Change) {
   return revised(step, change, other && { edit: combine(edit, own), delta: other })
 }
 
-function differentPads(a: Local, b: Local) {
-  const left = a.pads.current,
-    right = b.pads.current
-  if (left === right) return false
-  // Compare the identity of a recording, never walk its PCM frames.
-  return left.pads.some((pad, i) => pad?.source !== right.pads[i]?.source) || !sameFields(left, right)
-}
-
 export class MusicHistory extends EventTarget {
   readonly began = Date.now()
   readonly line: HistoryCursor = { at: 0, tip: 0, floor: 0 }
@@ -221,7 +221,7 @@ export class MusicHistory extends EventTarget {
 
   private readonly beforeOpen = () => this.look()
   private readonly beforeChange = () => {
-    if (!this.applying && !this.advancing) this.leaving ??= recorded(this.local.state.scene)
+    if (!this.applying && !this.advancing) this.leaving ??= recorded(this.local.state.scene, this.seen)
   }
   private readonly opened = () => this.look(true)
   close() {
@@ -242,6 +242,10 @@ export class MusicHistory extends EventTarget {
   }
   get memory() {
     return this.bytes
+  }
+  /** A drag or a held key is still adding to the current step. */
+  get holding() {
+    return this.held
   }
   step(id: number): SongStep | undefined {
     return this.steps.get(id)
@@ -272,6 +276,7 @@ export class MusicHistory extends EventTarget {
   end() {
     this.held = false
     if (this.queued) this.look()
+    this.dispatchEvent(new Event('release'))
   }
   private readonly queue = () => {
     if (this.applying || this.advancing || this.queued) return
@@ -345,7 +350,7 @@ export class MusicHistory extends EventTarget {
   look(opened = false) {
     if (this.applying || this.advancing || this.scope.signal.aborted) return false
     this.queued = false
-    const sounds = this.leaving ?? recorded(this.local.state.scene)
+    const sounds = this.leaving ?? recorded(this.local.state.scene, this.seen)
     this.leaving = undefined
     const program = this.program
     this.program = undefined
@@ -353,15 +358,14 @@ export class MusicHistory extends EventTarget {
     const next = localState(this.documents, this.mixer)
     const before = this.local
     const change = difference(this.seen, song)
-    const pads = differentPads(before, next)
     const print = next.prints.findIndex((take, i) => take.buffer !== before.prints[i]?.buffer)
     const mix = next.mixes.findIndex((strip, i) => !sameFields(strip.current, before.mixes[i]?.current))
-    const takes = pads || print >= 0 || mix >= 0
+    const takes = print >= 0 || mix >= 0
     const programs = !sameFields(before.programs, next.programs)
     // Swap back can change only the owner of the recordings. A host can
     // report the same Open again after the document event has handled it.
     const swapped = opened && before.state.scene !== next.state.scene
-    if (!swapped && !takes && change && viewChange(change)) {
+    if (!swapped && !takes && change && viewChange(change, song)) {
       this.seen = song
       this.local = next
       return false
@@ -373,10 +377,9 @@ export class MusicHistory extends EventTarget {
     }
     // Two branches can start with the same sound under different names.
     // Share unchanged snapshots, but keep the choice on each branch.
-    const modified =
-      swapped || takes || programs || next.pads !== before.pads || !sameFields(before.state, next.state)
+    const modified = swapped || takes || programs || !sameFields(before.state, next.state)
     const local = { before, after: modified ? next : before }
-    const words = songTitle(this.seen, song, change, opened, pads, print, bus =>
+    const words = songTitle(this.seen, song, change, opened, print, bus =>
       stripPlace(this.documents.project, bus),
     )
     if (!change && mix >= 0) {
@@ -463,10 +466,9 @@ export class MusicHistory extends EventTarget {
         restorePrograms(local.state.scene, programs)
         if (sounds) {
           restoreGrab(local.state.scene, sounds.grab)
-          restoreReels(local.state.scene, sounds.reels)
+          restoreReels(local.state.scene, sounds.tape.reels, sounds.tape.devices)
           restoreHeldSounds(local.state.scene, sounds.held)
         }
-        if (local.pads !== this.local.pads) local.pads.restore()
         for (const [i, take] of local.prints.entries())
           if (take.buffer !== this.local.prints[i]?.buffer) take.restore()
         for (const [i, strip] of local.mixes.entries()) if (strip !== this.local.mixes[i]) strip.restore()
@@ -475,7 +477,7 @@ export class MusicHistory extends EventTarget {
       return false
     }
     this.applying = true
-    this.leave(recorded(this.local.state.scene))
+    this.leave(recorded(this.local.state.scene, this.seen))
     try {
       if (!apply()) return false
       for (const step of updates.values()) this.replace(step)
@@ -513,7 +515,6 @@ export class MusicHistory extends EventTarget {
       }
     }
     for (const side of [step.local.before, step.local.after]) {
-      for (const source of side.pads.sources) include(source, source.channels.length * source.frames * 4)
       for (const { buffer } of side.prints)
         if (buffer) include(buffer, buffer.length * buffer.numberOfChannels * 4)
     }
@@ -556,6 +557,8 @@ export class MusicHistory extends EventTarget {
         ...next,
         clock: delta && !opened && !overlaps(edit, delta) ? { edit, delta } : undefined,
         name: 'Earlier edits',
+        before: '',
+        after: '',
         opened,
         parent: old.parent,
         change,

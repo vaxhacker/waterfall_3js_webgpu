@@ -1,4 +1,10 @@
 import type { Patch } from '@waterfallmusic/sdk/devices/types'
+import { prepareWarpSearch } from '@waterfallmusic/sdk/devices/warp-simd'
+
+let search: Awaited<ReturnType<typeof prepareWarpSearch>>
+void prepareWarpSearch().then(ready => {
+  search = ready
+})
 
 // All positions below are measured from the first playable frame. Both
 // channels take the same path through the recording, including during a splice.
@@ -18,6 +24,12 @@ interface Cursor {
 }
 
 const clamp = (x: number, min: number, max: number) => Math.max(min, Math.min(max, x))
+
+// A lag search compares the same 48 source frames with up to 512
+// different shifts. Each search fills this scratch space before reading it
+// and completes synchronously, even when several pads share the module.
+// Only indices are shared. No voice keeps a reference to another's audio.
+const probeFrames = new Float64Array(48)
 
 // Tabulate the windowed sinc once. For a fast read, scale the kernel in
 // source frames and apply it before decimating, including fractional strides.
@@ -232,9 +244,7 @@ export class WarpReader {
     // On Play tail, begin at the folded playhead. Let the old loop finish
     // its splice and phase out its still-running grains in loop coordinates.
     if (previous?.looping && !this.looping) {
-      previous.previous = undefined
-      this.previous = previous
-      this.fade = this.fadeLength
+      this.fadeFrom(previous)
       return
     }
     if (previous && this.looping === previous.looping && this.ping === previous.ping) {
@@ -253,19 +263,33 @@ export class WarpReader {
       // Crossfade engine changes and fresh window schedules at the same
       // source position. Never retain an unbounded chain on a slider drag.
       if (this.windows || previous.windows) {
-        previous.previous = undefined
-        this.previous = previous
-        this.fade = this.fadeLength
+        this.fadeFrom(previous)
         return
       }
       this.a = previous.a
       this.b = previous.b
+      // If a marker moves in the same block as key-up, the previous
+      // loop is still audible. Finish that fade on the retimed head.
+      this.previous = previous.previous
+      this.fade = previous.fade
       this.age = previous.age
       this.hop = previous.hop
       this.period = previous.period
+      // Moving a marker should not start a new pitch search on every edit.
+      this.analyseAt = this.time + Math.max(0, previous.analyseAt - previous.time)
       this.floor = this.guard ? previous.floor : 0
       if (this.hop > 0) this.detect(this.hop * v.speed)
     }
+  }
+
+  private fadeFrom(previous: WarpReader) {
+    // A new grain schedule and Play tail can arrive in either order.
+    // Skip an unheard intermediate head, otherwise let the in-progress
+    // fade finish. Bound a rapid series of edits to three readers.
+    if (previous.previous && previous.fade === previous.fadeLength) previous = previous.previous
+    if (previous.previous) previous.previous.previous = undefined
+    this.previous = previous
+    this.fade = this.fadeLength
   }
 
   // A single interior marker gives two linear segments with a common endpoint.
@@ -365,6 +389,23 @@ export class WarpReader {
     return error / (energy + 1e-12)
   }
 
+  private lagDistance(lag: number) {
+    let power = 0,
+      error = 0
+    const offset = lag * this.direction
+    for (let i = 0; i < probeFrames.length; i++) {
+      const x = probeFrames[i]!
+      const y = x + offset
+      const l = this.l[x]!,
+        r = this.r[x]!,
+        u = this.l[y]!,
+        v = this.r[y]!
+      power += l * l + r * r + u * u + v * v
+      error += (l - u) ** 2 + (r - v) ** 2
+    }
+    return power < 1e-8 ? 1 : error / power
+  }
+
   // Key mapping and source pitch can differ. Analyze a short stereo
   // window occasionally. Ignore the near-zero lag minimum and refine the first
   // repeated shape to fractional-sample accuracy. Keep the prior on noise.
@@ -375,29 +416,21 @@ export class WarpReader {
     this.analyseAt = this.time + Math.max(8192, 8 * this.hop)
     if (maxLag < 32) return
     const start = clamp(Math.round(this.fold(this.a)) - Math.floor(width / 4), 0, end - width)
-    const step = (width - maxLag - 1) / 48
-    const distance = (lag: number) => {
-      let power = 0,
-        error = 0
-      for (let i = 0; i < 48; i++) {
-        const n = start + Math.floor((i + ((i * 13) % 19) / 19) * step)
-        const x = this.origin + n * this.direction
-        const y = x + lag * this.direction
-        const l = this.l[x]!,
-          r = this.r[x]!,
-          u = this.l[y]!,
-          v = this.r[y]!
-        power += l * l + r * r + u * u + v * v
-        error += (l - u) ** 2 + (r - v) ** 2
-      }
-      return power < 1e-8 ? 1 : error / power
+    // Rebuild the indices for this trim and direction each time. Keep
+    // the original stagger and summation order for ties between periods.
+    const step = (width - maxLag - 1) / probeFrames.length
+    for (let i = 0; i < probeFrames.length; i++) {
+      const n = start + Math.floor((i + ((i * 13) % 19) / 19) * step)
+      probeFrames[i] = this.origin + n * this.direction
     }
+    const distances = search?.pitch(this.l, this.r, this.origin, this.direction, start, width, probeFrames)
+    const paired = maxLag - (maxLag % 8)
     let prior = 0,
-      mid = distance(4)
+      mid = distances ? distances(4) : this.lagDistance(4)
     let lag = 0,
       best = 0.18
     for (let i = 8; i <= maxLag; i += 4) {
-      const next = distance(i)
+      const next = distances && i <= paired ? distances(i) : this.lagDistance(i)
       if (mid < prior && mid <= next && mid < best) {
         best = mid
         lag = i - 4
@@ -409,14 +442,14 @@ export class WarpReader {
     if (!lag) return
     const center = lag
     for (let i = Math.max(3, center - 3); i <= center + 3; i++) {
-      const score = distance(i)
+      const score = this.lagDistance(i)
       if (score < best) {
         best = score
         lag = i
       }
     }
-    const l = distance(lag - 1),
-      r = distance(lag + 1)
+    const l = this.lagDistance(lag - 1),
+      r = this.lagDistance(lag + 1)
     const curvature = l + r - 2 * best
     if (curvature <= 1e-10) return
     const measured = lag + clamp((0.5 * (l - r)) / curvature, -0.5, 0.5)
@@ -447,8 +480,11 @@ export class WarpReader {
     if (score < 0.002) return best
     const probes = this.quality === 2 ? 128 : 48
     const stride = Math.max(1, Math.floor((hi - lo) / probes))
-    for (let pos = lo; pos <= hi; pos += stride) {
-      const value = this.difference(a, pos, step) + 0.003 * ((pos - exact) / radius) ** 2
+    const pairs = Math.floor((Math.floor((hi - lo) / stride) + 1) / 2)
+    const scores = search?.splice(this.l, this.r, this.origin, this.direction, a, step, lo, stride, pairs)
+    for (let pos = lo, index = 0; pos <= hi; pos += stride, index++) {
+      const difference = scores && index < pairs * 2 ? scores[index]! : this.difference(a, pos, step)
+      const value = difference + 0.003 * ((pos - exact) / radius) ** 2
       if (value < score) {
         score = value
         best = pos
@@ -648,20 +684,30 @@ export class WarpReader {
     this.time++
   }
 
+  // Measured on the output clock. A marker can change the rate of travel
+  // through the last part of a slice without changing its end time.
+  get remaining() {
+    return this.frames - this.time
+  }
+
+  private mixHeads(speed: number) {
+    this.tick(speed)
+    if (this.previous) {
+      this.previous.mixHeads(speed)
+      const mix = this.fade / this.fadeLength
+      this.left += (this.previous.left - this.left) * mix
+      this.right += (this.previous.right - this.right) * mix
+      if (!--this.fade) this.previous = undefined
+    }
+  }
+
   // A voice with a filter applies the trim fade after the filter instead.
   process(v: Cursor, deferEdge = false) {
     if (this.looping && v.mode !== 'loop') {
       this.looping = false
       this.seek(v)
     }
-    this.tick(v.speed)
-    if (this.previous) {
-      this.previous.tick(v.speed)
-      const mix = this.fade / this.fadeLength
-      this.left += (this.previous.left - this.left) * mix
-      this.right += (this.previous.right - this.right) * mix
-      if (!--this.fade) this.previous = undefined
-    }
+    this.mixHeads(v.speed)
     if (!deferEdge) {
       this.left *= this.edge
       this.right *= this.edge

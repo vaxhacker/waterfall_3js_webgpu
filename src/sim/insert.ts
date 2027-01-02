@@ -3,7 +3,7 @@ import { avenueInsert } from '@waterfallsim/studio/scene/avenue-insert'
 import { eqProbe, hostEnabled } from '@waterfallsim/studio/scene/processor-routing'
 import { analogKeys } from '@waterfallsim/studio/scene/analog-design'
 import { glideLead } from '@waterfallsim/sdk/audio/nodes'
-import { alignmentFade, alignmentFill, atAudioTime, eqSeconds, rackSeconds, workletSeconds } from '@waterfallsim/studio/scene/audio-timing'
+import { alignmentFade, alignmentFill, atAudioTime, eqSeconds, lightSeconds, lightWaits, rackSeconds, workletSeconds } from '@waterfallsim/studio/scene/audio-timing'
 import type { KeyReader } from '@waterfallsim/studio/scene/bus-glue'
 import { channelEffects, effectOrder, hostedOrder, insertOrder, type HostedInsert, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
@@ -148,11 +148,26 @@ function crossfade(from: AudioParam, to: AudioParam, start: number, end: number)
 // finish before the next transfer starts. The two gains always sum to one.
 const warmup = 0.038
 const transfer = 0.016
+
+// An export must distinguish a live dry fallback from a successful load.
+// Track the actual open inserts, including copies and parallel send racks.
+type AvenueUnits = Map<ReturnType<typeof avenueInsert>, TrackId>
+const printing = new WeakMap<BaseAudioContext, AvenueUnits>()
+export function watchAvenue(ctx: OfflineAudioContext): ReadonlyMap<ReturnType<typeof avenueInsert>, TrackId> {
+  const units: AvenueUnits = new Map()
+  printing.set(ctx, units)
+  return units
+}
+
 export function createInsert(
   id: TrackId, source: AudioNode, sink: AudioNode, key?: KeyReader, parallelInput?: AudioNode,
   library?: SpaceLibrary, sharedMaster = false, mountAvenue = avenueInsert,
+  // The name in the song of a nested effect, a further copy of one. It already passed
+  // through the strip tone, has no parallel peers and holds a sound of its own.
+  copy = '',
 ) {
   let avenue: ReturnType<typeof avenueInsert> | undefined
+  let printed: AvenueUnits | undefined
   let destination = sink
   const ctx = source.context
   const lead = glideLead(ctx)
@@ -160,11 +175,14 @@ export function createInsert(
   // may use the same frame on the way to the crossfader.
   const hosts = (s: InsertFrame) => hostedOrder(id === 'Master' && !sharedMaster ? {} : s, id)
   const frames = (entry: HostedInsert) => entry.frames(ctx.sampleRate, !!ctx.audioWorklet)
+  const hostedSeconds = (s: InsertFrame) => hosts(s).reduce((n, entry) => n + frames(entry), 0) / ctx.sampleRate
+  // A light effect keeps its processor when its few frames come or go.
+  const sameFrames = (a: HostedInsert, b: HostedInsert) => lightWaits.has(a.model ?? '') || frames(a) === frames(b)
   function sameHosts(path: Path, s: InsertFrame) {
     const next = hosts(s)
     return next === path.hosted || (next.length === path.hosted.length && next.every((entry, i) => {
       const was = path.hosted[i]!
-      return was.index === entry.index && was.key === entry.key && frames(was) === frames(entry)
+      return was.index === entry.index && was.key === entry.key && was.model === entry.model && sameFrames(was, entry)
     }))
   }
   // Preserve tails across edits unless two retained processors would form
@@ -176,7 +194,7 @@ export function createInsert(
     return path.extensions.filter(({ entry }) => {
       const { key } = entry
       const match = next.find(item => item.key === key)
-      if (!match || frames(entry) !== frames(match)) return false
+      if (!match || entry.model !== match.model || !sameFrames(entry, match)) return false
       if (shared.some(other => (before.indexOf(key) < before.indexOf(other)) !==
         (after.indexOf(key) < after.indexOf(other)))) return false
       shared.push(key)
@@ -189,6 +207,7 @@ export function createInsert(
   let pending: Fade | undefined
   let solo: EQSolo | undefined
   let closed = false
+  let retimed: (() => void) | undefined
   const isFlat = id !== 'Master' && !isReturn(id) && !parallelInput ? flatSource(id) : undefined
   let wire: GainNode | undefined
   let latestFlat: InsertFrame | undefined
@@ -203,7 +222,8 @@ export function createInsert(
   }
   function expand(inspect = false) {
     if (latestFlat && wire) {
-      const next = insertPath(id, channelEffects, source, destination, key, undefined, library)
+      const next = insertPath(id, channelEffects, source, destination, key, undefined, library,
+        undefined, undefined, undefined, undefined, undefined, undefined, undefined, () => retimed?.())
       // Start flat so the first live edit gets its usual gain smoothing
       // and sibling lookahead still waits for its delay line to fill.
       next.update({}, 0, true, false)
@@ -234,6 +254,7 @@ export function createInsert(
       // Until its first use a strip has no nodes for it. Then every path that
       // plays or fades moves behind it, and so do the later ones.
       avenue = mountAvenue(sink)
+      printed = printing.get(ctx)
       destination = avenue.input
       wire?.disconnect(sink)
       wire?.connect(destination)
@@ -243,6 +264,10 @@ export function createInsert(
     // On Master the volume sits in front. The console reacts to the mix, not to the slider.
     if (patch) avenue?.update(loudness === undefined ? patch : { ...patch, loudness: stepped(loudness) }, open)
     else avenue?.silence()
+    if (printed && avenue) {
+      if (open && patch?.power) printed.set(avenue, id)
+      else printed.delete(avenue)
+    }
   }
   const scope = followEQ(ctx, () => {
     const path = expand(true)
@@ -261,9 +286,18 @@ export function createInsert(
   // The filters and the compensating tap must change together.
   // A separate path keeps the old pair playing while the new pair fills.
   function changesDelay(path: Path, order: Order, s: InsertFrame, clock: number) {
+    let was = path.requestedClock
+    // In the same rack a light effect went on or off at most. For its few frames the strip
+    // only moves its own tap. A new path would cut the echo of a SPACEDUB beside it, or the
+    // ring of a Comb, as both start empty there.
+    const same = sameOrder(path.order, order) && sameHosts(path, s)
+    if (same) {
+      was -= path.lightClock
+      if (clock) clock -= lightSeconds(s, keys, order, ctx.sampleRate)
+    }
     // Both add up the same waits, in another order. That can differ in the last digit.
-    return Math.abs(path.requestedClock - clock) > 1e-9 ||
-      path.extra !== hosts(s).reduce((n, effect) => n + frames(effect), 0) / ctx.sampleRate ||
+    return Math.abs(was - clock) > 1e-9 ||
+      (!same && path.extra !== hostedSeconds(s)) ||
       (path.eq?.seconds ?? 0) !== (order.includes('EQ') ? eqSeconds(s, keys, ctx.sampleRate) : 0)
   }
   function change(order: Order, handoff: Handoff, s: InsertFrame, clock: number, wait?: number) {
@@ -297,7 +331,7 @@ export function createInsert(
     const retained = active && hosted.length && keep ? retainHosts(active, order, hosted,
       ['BLKH0LE', ...(restartRoom ? [] : ['Reverb'] as const), ...keep.map(stage => stage.name)]) : undefined
     const next = insertPath(id, order, source, destination, key, parallelInput, library,
-      restartRoom ? undefined : active?.reverb, active?.hole, keep, s.vintageFX?.[id], hosted, retained)
+      restartRoom ? undefined : active?.reverb, active?.hole, keep, s.vintageFX?.[id], hosted, retained, copy, () => retimed?.())
     next.eq?.scope.monitor(solo)
     const now = ctx.currentTime
     if (!active || now === 0) {
@@ -433,6 +467,7 @@ export function createInsert(
         } else if (wait !== undefined) fade.path.align(wait)
       }
     }
+    if (path.hosted.length) path.extra = hostedSeconds(s)
     path.update(s, wait, open, parallel, area, loudness, last)
     if (pending?.afterUpdate) {
       pending.afterUpdate()
@@ -455,6 +490,8 @@ export function createInsert(
   }
   return {
     scope, silence, clear,
+    /** Act when an effect has loaded or could not, which can change `seconds`. */
+    whenRetimed(act: () => void) { retimed = act },
     // Resolve on every read so an edit follows the replacement graph.
     tap(stage: InsertStage, release: (node: AudioNode) => void) {
       // An untouched source is already stereo and its tone stage is unity.
@@ -511,6 +548,7 @@ export function createInsert(
       active?.warmth?.silence()
       active?.gate?.silence()
       avenue?.silence()
+      if (avenue) printed?.delete(avenue)
       for (const stage of active?.extensions ?? []) stage.unit.silence()
       for (const b of active?.boards ?? []) b.pause()
       for (const stage of active?.colors ?? []) stage.unit.silence()
@@ -531,6 +569,7 @@ export function createInsert(
       closed = true
       silence()
       avenue?.close()
+      if (avenue) printed?.delete(avenue)
     },
   }
 }

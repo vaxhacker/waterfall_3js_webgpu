@@ -1,7 +1,7 @@
 import { picked } from './music-dropdown.mjs'
 import { play, plays, routeMenu } from './sdk-music-routes.mjs'
 import { closeDevice, deviceWindow, emptyTrackChecks, fillTracks, openDevice } from './sdk-music-tracks.mjs'
-import { returnChecks } from './sdk-music-returns-ui.mjs'
+import { checkTapeRow, returnChecks } from './sdk-music-returns-ui.mjs'
 import assert from 'node:assert/strict'
 
 /** Run against a freshly opened installed WaterfallMusic workstation. */
@@ -226,8 +226,24 @@ export async function stripRoutingChecks(page) {
   const returns = outputs.locator('.console > .channels')
   const returnB = await returns.locator('mix-strip[track="TapeB"]').boundingBox()
   const master = await outputs.locator('.console > mix-strip[track="Master"]').boundingBox()
-  if (await returns.evaluate(el => getComputedStyle(el).display === 'grid'))
-    assert.ok(Math.abs(master.x - returnB.x - returnB.width) < 2, 'Return B sits next to Master')
+  assert.equal(await outputs.locator('four-output').count(),0)
+  if (await returns.evaluate(el => getComputedStyle(el).display === 'grid')) {
+    assert.ok(Math.abs(master.x - returnB.x - returnB.width) < 2, 'Return B sits next to Main')
+  }
+  const tape = routeMenu(outputs, 'Main Tape To')
+  assert.equal(await tape.value(), '0')
+  assert.equal(await strips.getByRole('combobox', { name: / Tape To$/ }).count(), 16)
+  await checkTapeRow(outputs)
+  const first = strips.first()
+  const mono = routeMenu(first, await first.locator('music-route-menu[caption="Tape To"]').evaluate(el => el.label))
+  await tape.choose('1')
+  for (const lane of ['1', '2']) assert.match((await mono.row(lane)).blocked, /Main/)
+  await mono.choose('3')
+  await tape.choose('0')
+  await mono.choose('2')
+  assert.ok((await tape.row('1')).blocked)
+  await mono.choose('0')
+  assert.equal((await tape.row('1')).blocked, false)
   assert.equal(await strips.locator('mixer-channel-name').count(),16)
   assert.equal(await strips.locator('mixer-channel-monitor').count(), 0)
   assert.equal(await strips.getByRole('combobox',{name:/ Audio From$/}).count(),16)
@@ -274,6 +290,7 @@ export async function stripRoutingChecks(page) {
   assert.equal(await routeMenu(outputs,'Audio 02 Audio To').value(),'main')
   const stage = outputs.getByRole('combobox',{name:'Audio 12 tap',exact:true})
   assert.equal((await stage.innerText()).trim(),'Post FX')
+  await checkTapeRow(outputs)
   await incoming.choose('Field','pre')
   assert.match(await strips.nth(11).evaluate(el=>el.audioStrip.input),/Audio 2 · Pre FX/)
   assert.equal((await incoming.row('')).name, 'No Input')
@@ -295,9 +312,9 @@ export async function stripRoutingChecks(page) {
   await play(page,3,'Wf33',false)
   assert.equal(await plays(mixer,3), 'Empty')
   await play(page,3,'Wf33')
-  await play(page,16,'Sampler')
+  await play(page,16,'device:glassfin')
   assert.equal(await plays(mixer,10), 'Empty')
-  assert.equal(await plays(mixer,16), 'Sampler')
+  assert.equal(await plays(mixer,16), 'Glassfin')
   assert.equal(await routeMenu(mixer,'MIDI channel 16 MIDI To').count(),0)
   assert.equal(await audio(16).value(), await page.evaluate(() => window.waterfallMusic.project.tracks.audio[15]))
   await mixer.getByRole('button',{name:'Select MIDI channel 3',exact:true}).click()
@@ -316,7 +333,7 @@ export async function stripRoutingChecks(page) {
     sequence.setStep(3,1,{note:60,velocity:91})
     const snapshot = documents.save()
     project.receive('Wf33', 1)
-    project.sampler.route({channel:10})
+    sequence.editChain(16,{remove:'glassfin'})
     project.routeAudio(3,'Synth')
     sequence.setGenerator(3,{active:null,patches:{}})
     documents.load(snapshot)
@@ -325,7 +342,7 @@ export async function stripRoutingChecks(page) {
     odd.clock(120,1)
     odd.setGenerator(1,{active:'pebblegrid',patches:{}})
     return {input:notes('input'), output:notes('output'), saved:documents.save()===snapshot,
-      gate:project.channel('Rings'), receiver:project.channel('Wf33'), sampler:project.sampler.routing.channel,
+      gate:project.channel('Rings'), receiver:project.channel('Wf33'), instrument:sequence.chain(16).order.includes('glassfin'),
       bus:project.audioTo(3), generator:sequence.generator(3).active,
       odd:odd.messages().every(e=>e.seconds<=odd.seconds)}
   })
@@ -333,7 +350,7 @@ export async function stripRoutingChecks(page) {
   assert.deepEqual(result.output,result.input.map(n=>n+1))
   assert.equal(result.generator,'catchwater')
   assert.equal(result.receiver,3)
-  assert.equal(result.sampler,16)
+  assert.equal(result.instrument,true)
   assert.equal(result.gate,0)
   assert.equal(result.bus,'Drone')
   await closeDevice(page, 'generate-catchwater')

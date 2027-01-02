@@ -4,6 +4,7 @@ import { breakLoop, breakNames } from '@waterfallmusic/sdk/devices/breaks'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Patch } from '@waterfallmusic/sdk/devices/types'
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
+import { holdPointer } from '@waterfallsim/sdk/input/pointer'
 
 const limit = (a: number, l: number, h: number) => Math.min(h, Math.max(l, a))
 const wrap = (a: number, n: number) => a - n * Math.floor(a / n)
@@ -613,11 +614,7 @@ function face({ html, svg, patch: p, tick, change, now, tempo, notes }: Face) {
     (fn: (x: number, y: number, start: boolean, el: HTMLElement) => void) => (e: PointerEvent) => {
       const el = e.currentTarget as HTMLElement
       const start = e.type === 'pointerdown'
-      if (start) {
-        if (e.button !== 0 || e.isPrimary === false) return
-        el.setPointerCapture(e.pointerId)
-        el.focus({ preventScroll: true })
-      } else if (!el.hasPointerCapture(e.pointerId)) return
+      if (!holdPointer(e, { focus: true })) return
       e.preventDefault()
       const box = el.getBoundingClientRect()
       fn(

@@ -30,15 +30,12 @@ const heard = (project, n) => {
   return project.tracks.audio.includes(bus) && busAudible(project.settings, bus) && !!project.audioInputs().get(bus)
 }
 
-test('Undo brings the Sampler back to its track with its first note', t => {
-  const { project } = desk(t, 2)
-  const { sampler } = project
-  addDevice(project, 1, 'sampler')
-  sampler.route({ baseNote: 40 })
-  const undo = undoOf(t, project, () => on(project, 1, 'sampler').remove())
-  assert.equal(sampler.routing.channel, 0)
-  undo()
-  assert.deepEqual({ ...sampler.routing }, { channel: 1, baseNote: 40, keyPad: 0 })
+test('the retired Sampler cannot be added to a track', t => {
+  const { project, docs } = desk(t, 1)
+  const before = docs.save()
+  assert.equal('sampler' in project, false)
+  assert.throws(() => addDevice(project, 1, 'sampler'))
+  assert.equal(docs.save(), before)
 })
 
 test('with 16 audio tracks a new instrument shares a strip and is heard', t => {
@@ -251,10 +248,10 @@ test('no drag leaves an effect without a sound to work on', t => {
   assert.deepEqual(places('amp'), [3])
   assert.throws(() => on(project, 1, 'chain:glassfin').moveTo(3), RangeError)
   assert.deepEqual(keys(project, 1), ['chain:pitch', 'chain:glassfin', 'chain:amp', 'chain:cabinet'])
-  // WF-33 and the Sampler always join ahead of the first effect.
-  addDevice(project, 1, 'sampler')
+  // WF-33 always joins ahead of the first effect.
+  addDevice(project, 1, 'wf33')
   assert.deepEqual(places('amp'), [1, 3])
-  on(project, 1, 'sampler').remove()
+  on(project, 1, 'wf33').remove()
   // A song that has them the other way round can put them right, never worse.
   s.setChain(1, { ...s.chain(1), order: ['amp', 'cabinet', 'glassfin'], bypassed: [] })
   assert.deepEqual(keys(project, 1), ['chain:amp', 'chain:cabinet', 'chain:glassfin'])

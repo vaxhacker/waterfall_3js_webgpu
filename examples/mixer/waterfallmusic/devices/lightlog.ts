@@ -1,5 +1,6 @@
 import { keyButton } from '@waterfallmusic/sdk/choice'
 import type { Device, Dial, Face, Hit } from '@waterfallmusic/sdk/devices/types'
+import { holdPointer } from '@waterfallsim/sdk/input/pointer'
 
 const sharp = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
 const flat = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'G♭', 'G', 'A♭', 'A', 'B♭', 'B']
@@ -169,10 +170,7 @@ function face(f: Face) {
   }
   function scrub(e: PointerEvent) {
     const el = e.currentTarget as SVGSVGElement
-    if (e.type === 'pointerdown') {
-      if (e.button !== 0) return
-      el.setPointerCapture(e.pointerId)
-    } else if (!el.hasPointerCapture(e.pointerId)) return
+    if (!holdPointer(e, { anyFinger: true })) return
     const rect = el.getBoundingClientRect()
     change({ hold: position(((e.clientX - rect.left) * f.length) / rect.width) })
   }

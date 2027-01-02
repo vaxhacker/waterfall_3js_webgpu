@@ -40,7 +40,7 @@ test('Add Device lists only available sources and effects for the current destin
   assert.equal(offered(1, 'px'), false)
   assert.equal(offered(1, 'chain:jetsteps'), true)
   addDevice(p, 1, 'chain:jetsteps')
-  assert.equal(offered(1, 'chain:jetsteps'), false)
+  assert.equal(offered(1, 'chain:jetsteps'), true)
   assert.equal(offered(2, 'chain:jetsteps'), true)
   on(p, 1, 'chain:jetsteps').remove()
   assert.equal(offered(1, 'chain:jetsteps'), true)
@@ -56,7 +56,7 @@ test('Add Device lists only available sources and effects for the current destin
   assert.ok(offered(bus, 'strip:EQ+'))
   addStripDevice(p, bus, 'strip:EQ+')
   for (const place of [bus, 1]) {
-    assert.ok(!addable(place, p).some(({ key }) => key.startsWith('strip:EQ+')))
+    assert.ok(addable(place, p).some(({ key }) => key.startsWith('strip:EQ+')))
     assert.ok(offered(place, 'strip:Reverb'))
   }
   assert.ok(!addable(bus, p).some(({ kind }) => kind !== 'effect'))
@@ -115,7 +115,7 @@ test('Add Device hides a parked PX until its saved bar cycle fits again', t => {
   assert.ok(addable(1, p).some(e => e.key === 'px'))
 })
 
-test('Add Device brings a hosted effect along and leaves the strip it was on free', t => {
+test('Add Device gives another track an independent hosted effect', t => {
   const { project: p } = desk(t)
   p.addMidiTrack()
   const bus = p.addAudioTrack()
@@ -123,16 +123,17 @@ test('Add Device brings a hosted effect along and leaves the strip it was on fre
   const uid = addStripDevice(p, bus, key)
   assert.ok(!p.destination(1))
   assert.ok(addable(1, p).some(e => e.key === key))
-  assert.equal(addDevice(p, 1, key), uid)
+  assert.notEqual(addDevice(p, 1, key), uid)
+  assert.equal(stripDevices(p, bus)[0].uid, uid)
   // The strip was made by hand, so the track gets one of its own.
   assert.ok(p.destination(1) && p.destination(1) !== bus)
   assert.ok(on(p, 1, key))
-  assert.ok(!addable(1, p).some(e => e.key === key))
+  assert.ok(addable(1, p).some(e => e.key === key))
 })
 
 function expectedDeviceKeys() {
   return [
-    'px', 'roll', 'wf33', 'sampler',
+    'px', 'roll', 'wf33',
     ...Object.keys(generators).map(id => 'generator:' + id),
     ...['pitch', 'range', 'velocity', 'length', 'timing', ...deviceBank.keys()].map(id => 'chain:' + id),
     ...effects.map(id => 'strip:' + id),
@@ -186,7 +187,9 @@ test('devices on a track can be added, bypassed, moved and removed through one i
   const first = addDevice(project, n, 'chain:pitch')
   addDevice(project, n, 'chain:timing')
   assert.throws(() => addDevice(project, n, 'chain:nothing'), /Unknown device/)
-  assert.throws(() => addDevice(project, n, 'chain:pitch'), /already on this track/)
+  const next = addDevice(project, n, 'chain:pitch')
+  assert.notEqual(first, next)
+  trackDevices(project, n).find(d => d.uid === next).remove()
   const titles = () => trackDevices(project, n).map(d => d.entry.title)
   assert.deepEqual(titles(), ['PX-24XXL', 'Transpose', 'Timing'])
   const pitch = on(project, n, 'chain:pitch')
@@ -1097,7 +1100,7 @@ test('ordered roll keeps Millrace on the far side of Range and of a follower', t
   }
 })
 
-test('ordered Note Water Motel takes the original PX strikes on first edit and through power', t => {
+test('ordered Note Water Motel still follows PX when a roll is added after it', t => {
   const { p, s, docs, toggle } = chainDesk(t)
   addDevice(p, 1, 'generator:notemotel')
   const state = s.generator(1)
@@ -1110,8 +1113,9 @@ test('ordered Note Water Motel takes the original PX strikes on first edit and t
   addDevice(p, 1, 'roll')
   const history = songHistory(t, docs)
   const before = docs.save()
-  s.setNotes(1, s.written(1))
-  assert.deepEqual(heard(), [36, 43])
+  assert.deepEqual(s.written(1).notes, [])
+  s.setNotes(1, { length: 16, notes: [strike(5)] })
+  assert.deepEqual(heard(), [36, 43, 36])
   const captured = docs.save()
   assert.ok(history.undo())
   assert.equal(docs.save(), before)
@@ -1121,7 +1125,7 @@ test('ordered Note Water Motel takes the original PX strikes on first edit and t
   assert.equal(docs.save(), captured)
   toggle('generator:notemotel')
   docs.load(docs.save())
-  assert.deepEqual(heard(), [36, 43])
+  assert.deepEqual(heard(), [36, 43, 36])
 })
 
 test('ordered shared strip inserts a legacy generator in the same place through power', t => {
@@ -1299,7 +1303,6 @@ test('a chain lists the order the signal takes, and a move never changes the sou
   for (const id of ['spectraveil', 'pitch', 'amp', 'pulseforge', 'timing', 'cabinet', 'length'])
     sequence.editChain(n, { add: id })
   addDevice(project, n, 'wf33')
-  addDevice(project, n, 'sampler')
   addDevice(project, n, 'constellation:cascade8')
   addDevice(project, n, 'studio:bells')
   addDevice(project, n, 'constellation:tinharp')
@@ -1307,8 +1310,7 @@ test('a chain lists the order the signal takes, and a move never changes the sou
     'px',
     'chain:pitch', // Notes first, whatever stands before them.
     'chain:spectraveil',
-    'wf33', // Both join the chain before its first effect.
-    'sampler',
+    'wf33', // Joins the chain before its first effect.
     'chain:amp',
     'chain:pulseforge', // Makes notes and sound, so later note tools stay behind it.
     'chain:timing',
@@ -1350,7 +1352,11 @@ test('every device that fits a track goes there, is heard, comes off without a t
     const effect = key.startsWith('strip:') || (key.startsWith('constellation:') && kind === 'effect')
     // A circuit goes into EQ+, so that is the device on the strip.
     assert.equal(device?.entry.key, effect ? key.split(':', 2).join(':') : key)
-    assert.throws(() => addDevice(project, n, key), /already on this/, key)
+    if (kind === 'effect' || key.startsWith('chain:')) {
+      const copy = addDevice(project, n, key)
+      assert.notEqual(copy, uid)
+      trackDevices(project, n).find(d => d.uid === copy).remove()
+    } else assert.throws(() => addDevice(project, n, key), /already on this/, key)
     assert.equal(project.audioTo(n) !== 'off', kind === 'instrument' || effect, key)
     if (kind === 'instrument') {
       assert.ok(project.tracks.audio.includes(project.audioTo(n)), key)
@@ -1436,7 +1442,7 @@ test('a bypassed instrument is still an instrument on its track', t => {
     assert.equal(on(project, n, key).entry.kind, 'instrument')
   }
   assert.equal(project.audioInputs().size, 0, 'Neither one sounds')
-  for (const key of ['wf33', 'sampler', 'studio:choir']) {
+  for (const key of ['wf33', 'studio:choir']) {
     addDevice(project, n, key)
     assert.equal(on(project, n, key).canBypass, false)
     assert.throws(() => on(project, n, key).setBypassed(true), /no bypass/)
@@ -1544,7 +1550,6 @@ function everything(project) {
   sequence.editChain(1, { bypass: 'pitch', off: true })
   sequence.setTrack(16, { channel: 9 })
   project.receive('Wf33', 2)
-  project.sampler.route({ channel: 3 })
   mixerBuses.forEach(({ id, sources }, i) => {
     if (id === 'Wf33') return
     project.receive(id, (i % 16) + 1)
@@ -1718,7 +1723,7 @@ test('an effect gives a silent track a strip, and a refused one leaves no route'
   const [one, two] = [project.addMidiTrack(), project.addMidiTrack()]
   addDevice(project, one, 'strip:BLKH0LE')
   assert.equal(project.audioTo(one), mixerBuses[0].id)
-  assert.throws(() => addDevice(project, one, 'strip:BLKH0LE'), /BLKH0LE is already on this audio strip/)
+  assert.notEqual(addDevice(project, one, 'strip:BLKH0LE'), on(project, one, 'strip:BLKH0LE').uid)
   assert.throws(() => addDevice(project, two, 'strip:Nothing'), /Unknown device/)
   assert.throws(() => addStripDevice(project, 'Choir', 'strip:EQ'), /No such audio strip/)
   assert.throws(() => addStripDevice(project, 'Master', 'chain:amp'), /goes on a MIDI track/)
@@ -1760,7 +1765,14 @@ test('returns and the Master have the same effects', t => {
       const uid = addStripDevice(project, bus, 'strip:' + id)
       const device = stripDevices(project, bus).at(-1)
       assert.deepEqual([device.uid, device.entry.key, device.bypassed], [uid, 'strip:' + id, false])
-      assert.throws(() => addStripDevice(project, bus, 'strip:' + id), /already on this audio strip/)
+      const second = addStripDevice(project, bus, 'strip:' + id)
+      assert.notEqual(second, uid)
+      const copy = stripDevices(project, bus).find(d => d.uid === second)
+      copy.setBypassed(true)
+      copy.settings.write(copy.settings.factory.at(-1).patch)
+      assert.equal(stripDevices(project, bus).find(d => d.uid === second).bypassed, true)
+      assert.equal(stripDevices(project, bus).find(d => d.uid === uid).bypassed, false)
+      copy.remove()
       device.setBypassed(true)
       assert.equal(stripDevices(project, bus).at(-1).bypassed, true, bus + ' ' + id)
       device.setBypassed(false)
@@ -1786,7 +1798,10 @@ test('each vintage circuit goes into EQ+ and keeps its own knobs', t => {
   const bus = project.audioTo(n)
   assert.equal(eq().settings.read().model, 'classic')
   assert.equal(eq().bypassed, false)
-  assert.throws(() => addDevice(project, n, 'strip:EQ+:bells'), /EQ\+ is already .* Switch it to Pinpoint there/)
+  const id = addDevice(project, n, 'strip:EQ+:bells')
+  const bells = () => trackDevices(project, n).find(d => d.uid === id)
+  assert.equal(bells().settings.read().model, 'bells')
+  assert.equal(eq().settings.read().model, 'classic')
   eq().settings.write({ a: 4, lift: 9 })
   assert.equal(project.settings.vintageFX[bus]['EQ+'].values.a, 4)
   assert.ok(!('lift' in eq().settings.read()), 'That knob belongs to another circuit')
@@ -1896,7 +1911,6 @@ test('every kind of instrument connects a new channel, from every menu', t => {
     picker: p => addDevice(p, 1, 'chain:glassfin'),
     'strip menu': p => p.sequence.editChain(1, { add: 'glassfin' }),
     'WF-33': p => p.receive('Wf33', 1),
-    Sampler: p => p.sampler.route({ channel: 1 }),
     Constellation: p => p.receiveConstellation('tinharp', 1),
     Studio: p => p.receive('Bells', 1),
   })) {
@@ -2013,6 +2027,52 @@ test('an opened song connects only what never had an instrument', t => {
   assert.equal(p.audioTo(n), slots[n - 1])
 })
 
+test('a saved song keeps No Output, whatever became of the instrument it was chosen for', t => {
+  // A chain instrument, a receiver of the rack, one of the rack that plays by itself, and a Studio sound.
+  for (const key of ['chain:glassfin', 'constellation:tinharp', 'constellation:fogparlor', 'studio:choir', ''])
+    for (const fate of key ? ['plays', 'off', 'gone'] : ['never there']) {
+      const { project, docs } = desk(t)
+      const n = project.addMidiTrack()
+      const untouched = project.addMidiTrack()
+      if (key) addDevice(project, n, key)
+      project.routeAudio(n, 'off')
+      const device = key && on(project, n, key)
+      if (fate === 'off' && device.canBypass !== false) device.setBypassed(true)
+      if (fate === 'gone') device.remove()
+      const { project: opened, docs: other } = desk(t)
+      const file = docs.save()
+      other.load(file)
+      assert.equal(other.save(), file)
+      if (fate === 'off' && device.canBypass !== false) on(opened, n, key).setBypassed(false)
+      // The next instrument meets the same choice as it does before saving.
+      for (const p of [project, opened]) {
+        addDevice(p, n, 'chain:driftbank')
+        assert.equal(p.audioTo(n), 'off', key + ' ' + fate)
+        addDevice(p, untouched, 'chain:driftbank')
+        assert.notEqual(p.audioTo(untouched), 'off', key + ' ' + fate)
+      }
+    }
+})
+
+test('Swap back keeps No Output on a track that never had an instrument', t => {
+  const { project, docs } = desk(t)
+  const n = project.addMidiTrack()
+  project.routeAudio(n, 'off')
+  docs.clear()
+  docs.revert()
+  addDevice(project, n, 'chain:driftbank')
+  assert.equal(project.audioTo(n), 'off')
+})
+
+test('a song file cannot refuse an output to a track that has one', t => {
+  const { project, docs } = desk(t)
+  const n = project.addMidiTrack()
+  addDevice(project, n, 'chain:driftbank')
+  const song = JSON.parse(docs.save())
+  for (const noOutput of [[n], [], [n + 1], {}])
+    assert.throws(() => docs.load(JSON.stringify({ ...song, noOutput })), /without an output/)
+})
+
 test('no song grows past 16 audio channels by itself', t => {
   const p = empty(t)
   // Another strip holds the place of the matching one.
@@ -2055,27 +2115,258 @@ test('at 16 audio channels both direct edits and the picker prefer a free strip 
   }
 })
 
-test('the Piano Roll follows a playing lane until edited, and removing it restores the source', t => {
+test('a new Piano Roll starts empty and adds only its own notes alongside the live pattern', t => {
   const { project, docs } = desk(t)
-  const { sequence } = project
+  const { sequence: s } = project
   const n = project.addMidiTrack()
-  notes(sequence, n)
-  const original = sequence.written(n)
+  s.setStep(n, 1, { note: 60, velocity: 95, bar: 2 })
+  const initial = s.messages()
   const before = docs.save()
   assert.equal(addDevice(project, n, 'roll'), '1:roll')
   assert.deepEqual(keys(project, n), ['px', 'roll'])
-  assert.deepEqual(sequence.written(n), original)
+  assert.deepEqual(s.written(n), { length: 16, notes: [] })
+  assert.deepEqual(s.messages(), initial)
+  assert.throws(() => s.installRoll(n))
   docs.load(docs.save())
-  assert.deepEqual(keys(project, n), ['px', 'roll'])
-  assert.deepEqual(sequence.written(n), original)
-  sequence.setNotes(n, { length: 16, notes: [{ note: 30, at: 1, length: 2, velocity: 127 }] })
-  assert.equal(sequence.written(n).notes[0].note, 30)
+  assert.deepEqual(s.written(n).notes, [])
+  const heard = () => s.score(n).notes.map(h => h.note)
+  s.setNotes(n, { length: 16, notes: [strike(1)] })
+  assert.deepEqual(heard(), [60, 36, 36])
+  s.setStep(n, 1, { note: 64 })
+  assert.deepEqual(heard(), [64, 36, 36])
+  assert.deepEqual(s.written(n).notes, [strike(1)])
+  s.setStep(n, 1, { note: 60 })
   const edited = docs.save()
   const restore = undoOf(t, docs, () => on(project, n, 'roll').remove())
-  assert.deepEqual(sequence.written(n), original)
+  assert.deepEqual(s.messages(), initial)
   assert.equal(docs.save(), before)
   restore()
   assert.equal(docs.save(), edited)
+  s.setNotes(n, { length: 16, notes: [] })
+  assert.deepEqual(s.messages(), initial)
+})
+
+test('a private Piano Roll enters only at its own processor position, including on a shared send', t => {
+  const { p, s, docs } = chainDesk(t)
+  s.setStep(1, 1, { note: 60, velocity: 90 })
+  s.setRouting(1, { to: 2 })
+  s.setRouting(2, { feed: { source: 1, stage: 'channel', onStrip: true } })
+  addDevice(p, 2, 'chain:pitch')
+  on(p, 2, 'chain:pitch').settings.write({ semitones: 7 })
+  const pitches = before => s.score(2, before).notes.map(hit => hit.note)
+  const device = () => on(p, 2, 'roll')
+  const sent = () => s.messages().filter(e => e.bytes[0] === 145)
+  const original = sent()
+  addDevice(p, 2, 'roll')
+  assert.deepEqual(s.written(2).notes, [])
+  assert.deepEqual(sent(), original)
+  s.setNotes(2, { length: 16, notes: [strike(2)] })
+  assert.deepEqual(pitches('pitch'), [60])
+  assert.deepEqual(pitches('@2:roll'), [67])
+  assert.deepEqual(pitches(), [67, 36])
+  assert.equal(sent()[0].voice, original[0].voice)
+  assert.ok(s.hearsInput(2))
+  for (const stage of ['pre', 'post', 'channel-pre'])
+    assert.deepEqual(s.tap(2, stage).map(h => h.note), [60, 36])
+  s.setChannel(1, { solo: true })
+  assert.deepEqual(pitches(), [67])
+  assert.deepEqual(s.tap(2, 'channel-pre').map(h => h.note), [60])
+  s.setChannel(1, { solo: false })
+  device().moveTo(0)
+  assert.deepEqual(pitches('pitch'), [60, 36])
+  assert.deepEqual(pitches(), [67, 43])
+  device().setBypassed(true)
+  assert.deepEqual(sent(), original)
+  assert.deepEqual(s.written(2).notes, [strike(2)])
+  device().setBypassed(false)
+  device().moveTo(1)
+  on(p, 2, 'chain:pitch').remove()
+  addDevice(p, 2, 'chain:pitch')
+  on(p, 2, 'chain:pitch').settings.write({ semitones: -5 })
+  docs.load(docs.save())
+  assert.deepEqual(pitches(), [55, 31])
+  s.setRouting(2, { take: s.routing(2).take })
+  assert.deepEqual(pitches(), [55, 31], 'the remaining send still plays once')
+  s.setRouting(1, {})
+  assert.deepEqual(pitches(), [31])
+})
+
+test('a Piano Roll can start a chain and drive a follower, or add notes after it', t => {
+  const { p, s, docs } = chainDesk(t)
+  addDevice(p, 1, 'roll')
+  addDevice(p, 1, 'generator:acidrain')
+  const input = () => s.score(1, '@1:acidrain').notes.map(h => h.note)
+  assert.deepEqual(s.noteOrder(1), ['@1:roll', '@1:acidrain'])
+  assert.deepEqual(input(), [])
+  s.setNotes(1, { length: 16, notes: [strike(1, 6)] })
+  assert.deepEqual(input(), [36])
+  assert.ok(s.score(1).notes.length)
+  on(p, 1, 'roll').moveTo(1)
+  assert.deepEqual(input(), [])
+  assert.deepEqual(s.score(1).notes.map(h => h.note), [36])
+  docs.load(docs.save())
+  assert.deepEqual(input(), [])
+  on(p, 1, 'roll').moveTo(0)
+  assert.deepEqual(input(), [36])
+})
+
+test('a private roll stays separate from other lanes, parallel taps and selected bars', t => {
+  const { p, s } = chainDesk(t)
+  s.clock(120, 16)
+  for (const n of [1, 2]) {
+    addDevice(p, n, 'roll')
+    s.setNotes(n, { length: 32, notes: [{ ...strike(18), note: 50 + n }] })
+  }
+  s.setTrack(2, { channel: 1 })
+  s.setLayers(1, [3])
+  const pitches = n => s.score(n).notes.map(h => h.note).sort()
+  assert.deepEqual(pitches(1), [51, 52])
+  assert.deepEqual(pitches(3), [51])
+  assert.deepEqual(s.tap(2, 'post').map(h => h.note), [52])
+  s.setNotes(1, { length: 32, notes: [{ ...strike(18), note: 60 }] })
+  assert.deepEqual(s.written(2).notes.map(h => h.note), [52])
+  s.loopBars(2, 2)
+  assert.deepEqual(pitches(1), [52, 60])
+  assert.deepEqual(pitches(3), [60])
+  assert.deepEqual(s.score(1).notes.map(h => h.at), [2, 2])
+})
+
+test('a Piano Roll appends after unranked generators on every lane of a shared strip', t => {
+  const { p, s, docs } = chainDesk(t)
+  s.setStep(2, 1, { note: 36, velocity: 90 })
+  addDevice(p, 2, 'generator:spinrack')
+  s.setTrack(2, { channel: 1 })
+  const saved = docs.save()
+  addDevice(p, 1, 'roll')
+  assert.deepEqual(s.noteOrder(1), ['@2:px', '@2:spinrack', '@1:roll'])
+  s.setNotes(1, { length: 16, notes: [{ ...strike(2), note: 77 }] })
+  assert.deepEqual(s.score(1).notes.map(h => h.note), [36, 77])
+  docs.load(docs.save())
+  assert.deepEqual(s.noteOrder(1), ['@2:px', '@2:spinrack', '@1:roll'])
+  on(p, 1, 'roll').remove()
+  assert.equal(docs.save(), saved)
+})
+
+test('a rerouted Piano Roll stays before processors added on a shorter strip', t => {
+  const { p, s } = chainDesk(t)
+  addDevice(p, 1, 'chain:length')
+  addDevice(p, 1, 'chain:range')
+  addDevice(p, 1, 'roll')
+  s.setNotes(1, { length: 16, notes: [strike(1)] })
+  s.setTrack(1, { channel: 3 })
+  addDevice(p, 3, 'chain:pitch')
+  on(p, 3, 'chain:pitch').settings.write({ semitones: 12 })
+  assert.deepEqual(s.noteOrder(3), ['@1:roll', 'pitch'])
+  assert.deepEqual(s.score(3).notes.map(h => h.note), [48])
+})
+
+test('Note Water Motel pulses on an untouched roll and stays quiet on bypassed input', t => {
+  const { p, s } = chainDesk(t)
+  addDevice(p, 1, 'roll')
+  addDevice(p, 1, 'generator:notemotel')
+  assert.ok(s.score(1).notes.length)
+  s.setNotes(1, { length: 16, notes: [strike(0)] })
+  assert.ok(s.score(1).notes.length)
+  on(p, 1, 'roll').setBypassed(true)
+  assert.deepEqual(s.score(1).notes, [])
+  on(p, 1, 'roll').setBypassed(false)
+  s.setNotes(1, { length: 16, notes: [] })
+  assert.deepEqual(s.score(1).notes, [], 'a deliberately silent input stays silent')
+})
+
+test('inserting a Piano Roll preserves simultaneous strike order across lanes and layers', t => {
+  const { p, s } = chainDesk(t)
+  s.setStep(1, 1, { note: 82, velocity: 92 })
+  s.setStep(2, 1, { note: 77, velocity: 93 })
+  s.setTrack(2, { channel: 1 })
+  const both = s.messages()
+  addDevice(p, 1, 'roll')
+  assert.deepEqual(s.messages(), both)
+  on(p, 1, 'roll').remove()
+  s.setTrack(2, { channel: 2 })
+  addDevice(p, 3, 'generator:millrace')
+  s.setGenerator(1, { ...s.generator(3), layer: true })
+  const layered = s.messages()
+  addDevice(p, 1, 'roll')
+  assert.deepEqual(s.messages(), layered)
+})
+
+test('a soloed shared send drives a follower without the receiving Piano Roll on pre-FX taps', t => {
+  const { p, s } = chainDesk(t)
+  s.setRouting(1, { to: 2 })
+  s.setNotes(1, { length: 16, notes: [strike(0), strike(2)] })
+  s.setRouting(2, { feed: { source: 1, stage: 'channel', onStrip: true } })
+  addDevice(p, 2, 'roll')
+  addDevice(p, 2, 'generator:spinrack')
+  s.setNotes(2, { length: 16, notes: [strike(1)] })
+  s.setChannel(1, { solo: true })
+  assert.deepEqual(s.tap(2, 'channel-pre').map(h => h.note), [36, 48])
+  assert.deepEqual(s.score(2).notes.map(h => h.note), [36, 48])
+})
+
+test('a soloed shared send keeps only the upstream roll when track timing moves both across a bar', t => {
+  const { p, s } = chainDesk(t)
+  s.clock(120, 16)
+  s.setRouting(1, { to: 2 })
+  s.setRouting(2, { feed: { source: 1, stage: 'channel', onStrip: true } })
+  for (const n of [1, 2]) {
+    addDevice(p, n, 'roll')
+    s.setNotes(n, { length: 32, notes: [{ ...strike(16, 2), note: 60 + n }] })
+  }
+  s.setEffects(2, { offsetMs: -100 })
+  assert.deepEqual(s.score(2).notes.map(h => h.note).sort(), [61, 62])
+  s.setChannel(1, { solo: true })
+  const first = () => s.score(2).notes.map(h => [h.note, h.at])
+  const whole = first()
+  assert.deepEqual(whole, [[61, 15.2]])
+  s.loopBars(0, 2)
+  assert.deepEqual(first(), whole)
+  assert.deepEqual(s.tap(2, 'channel-pre').map(h => h.note), [61])
+})
+
+test('explicitly copying an SDK snapshot to a Piano Roll imports notes without generator ownership', t => {
+  const { p, s } = chainDesk(t)
+  addDevice(p, 1, 'chain:pitch')
+  addDevice(p, 1, 'generator:millrace')
+  const part = s.written(1)
+  assert.ok(part.notes.some(h => h.source === 'millrace'))
+  addDevice(p, 1, 'roll')
+  assert.deepEqual(s.written(1).notes, [])
+  s.setNotes(1, part)
+  assert.deepEqual(s.written(1).notes, part.notes.map(({ source, ...hit }) => hit))
+  on(p, 1, 'generator:millrace').remove()
+  assert.equal(s.score(1).notes.length, part.notes.length)
+})
+
+test('same pitch and onset on PX and the Piano Roll have independent releases', t => {
+  const { p, s } = chainDesk(t)
+  s.setStep(1, 1, { note: 36, velocity: 100, gate: 100 })
+  const events = () => s.messages().filter(e => e.bytes[0] === 144 || e.bytes[0] === 128)
+  const px = events()
+  addDevice(p, 1, 'roll')
+  s.setNotes(1, { length: 16, notes: [strike(0, 4)] })
+  const both = events()
+  assert.equal(both.length, 4)
+  assert.deepEqual(both.filter(h => h.voice === px[0].voice), px)
+  const extra = both.filter(h => h.voice !== px[0].voice)
+  assert.equal(extra[0].voice, extra[1].voice)
+  assert.ok(extra[1].seconds > px[1].seconds)
+})
+
+test('an untouched roll follows meter changes and inserting it leaves a generator running', t => {
+  const { p, s } = chainDesk(t)
+  addDevice(p, 1, 'generator:millrace')
+  const before = s.messages()
+  addDevice(p, 1, 'roll')
+  assert.deepEqual(s.messages(), before)
+  assert.deepEqual(s.noteOrder(1), ['@1:millrace', '@1:roll'])
+  assert.deepEqual(s.written(1).notes, [])
+  s.clock(120, 12)
+  assert.equal(s.written(1).length, 12)
+  s.setNotes(1, { length: 12, notes: [strike(1)] })
+  assert.equal(s.bars, 1)
+  assert.ok(s.score(1).notes.length > 1)
+  assert.deepEqual(s.written(1).notes, [strike(1)])
 })
 
 test('installing a roll preserves every source and its position in an ordered chain', t => {
@@ -2095,11 +2386,153 @@ test('installing a roll preserves every source and its position in an ordered ch
   assert.deepEqual(s.score(n).notes, score)
   docs.load(docs.save())
   assert.deepEqual(s.score(n).notes, score)
-  s.setNotes(n, s.written(n))
-  // Capturing a generated part rounds fractional step times.
-  const heard = events => events.map(h => [h.at.toFixed(9), h.length.toFixed(9), h.note, h.velocity])
-  assert.deepEqual(heard(s.score(n).notes), heard(score))
+  assert.deepEqual(s.written(n).notes, [])
+  s.setNotes(n, { length: 16, notes: [strike(1)] })
+  assert.equal(s.score(n).notes.length, score.length + 1)
+  assert.deepEqual(s.written(n).notes, [strike(1)])
   on(p, n, 'roll').remove()
   assert.deepEqual(s.score(n).notes, score)
   assert.equal(docs.save(), before)
+})
+
+test('reopening a saved chain reserves its copy IDs on a new branch', t => {
+  const { project, docs } = desk(t)
+  const n = project.addMidiTrack()
+  addDevice(project, n, 'chain:pitch')
+  const previous = addDevice(project, n, 'chain:pitch')
+  const again = desk(t)
+  again.docs.load(docs.save())
+  trackDevices(again.project, n).find(d => d.uid === previous).remove()
+  assert.notEqual(addDevice(again.project, n, 'chain:pitch'), previous)
+})
+
+test('an added instrument copy publishes only its final position ahead of effects', t => {
+  const { project } = desk(t)
+  const n = project.addMidiTrack()
+  addDevice(project, n, 'chain:glassfin')
+  addDevice(project, n, 'chain:amp')
+  const orders = []
+  project.addEventListener('change', () => orders.push(keys(project, n)))
+  addDevice(project, n, 'chain:glassfin')
+  assert.deepEqual(orders, [['chain:glassfin', 'chain:glassfin', 'chain:amp']])
+})
+
+test('two Transpose devices play at their own positions with independent bypass, undo and saved settings', t => {
+  const { project, docs } = desk(t)
+  const n = project.addMidiTrack()
+  addDevice(project, n, 'px')
+  notes(project.sequence, n)
+  const line = (p = project) => p.sequence.score(n).notes.map(hit => hit.note)
+  const initial = line()
+  assert.ok(initial.length)
+  const low = addDevice(project, n, 'chain:pitch')
+  const range = addDevice(project, n, 'chain:range')
+  const high = addDevice(project, n, 'chain:pitch')
+  const row = (id, p = project) => trackDevices(p, n).find(d => d.uid === id)
+  row(low).settings.write({ semitones: -12 })
+  row(high).settings.write({ semitones: 7 })
+  row(range).settings.write({ highNote: 53 })
+  assert.deepEqual(line(), initial.map(note => note - 5))
+  row(high).setBypassed(true)
+  assert.deepEqual(line(), initial.map(note => note - 12))
+  row(high).setBypassed(false)
+  row(high).moveTo(row(range).index)
+  assert.deepEqual(line(), [])
+  row(range).remove()
+  const undo = undoOf(t, docs, () => row(low).remove())
+  assert.deepEqual(line(), initial.map(note => note + 7))
+  undo()
+  const file = docs.save()
+  const again = desk(t)
+  again.docs.load(file)
+  assert.deepEqual(line(again.project), initial.map(note => note - 5))
+  assert.equal(row(high, again.project).settings.read().semitones, 7)
+  const bad = JSON.parse(file)
+  bad.chains[n - 1].patches[row(high).chainId].semitones = 99
+  assert.throws(() => docs.load(JSON.stringify(bad)), /Pitch/)
+  assert.equal(docs.save(), file)
+})
+
+test('an untouched legacy roll leaves ranked and unranked sources in their saved order', t => {
+  const { p, s, docs } = chainDesk(t)
+  s.setStep(1, 1, { note: 63, velocity: 80 })
+  s.setGenerator(1, { active: null, patches: {}, stages: [
+    { id: 'millrace', after: 0, rank: 0, layer: true },
+    { id: 'px', after: 0, rank: 1 },
+    { id: 'spinrack', after: 0 },
+  ] })
+  const initial = s.noteOrder(1)
+  assert.deepEqual(initial, ['@1:millrace', '@1:px', '@1:spinrack'])
+  s.setRouting(1, { take: { active: false, length: 16, notes: [] } })
+  const saved = docs.save()
+  docs.load(saved)
+  assert.equal(docs.save(), saved)
+  assert.deepEqual(s.noteOrder(1), [...initial, '@1:roll'])
+  s.setNotes(1, { length: 16, notes: [strike(2)] })
+  assert.deepEqual(s.noteOrder(1), [...initial, '@1:roll'])
+  on(p, 1, 'roll').remove()
+  assert.deepEqual(s.noteOrder(1), initial)
+})
+
+test('removing a roll leaves a later PX behind the other lane’s follower', t => {
+  const { p, s, docs } = chainDesk(t)
+  s.setStep(2, 1, { note: 36, velocity: 90 })
+  addDevice(p, 2, 'generator:spinrack')
+  s.setTrack(2, { channel: 1 })
+  addDevice(p, 1, 'roll')
+  addDevice(p, 1, 'px')
+  s.setStep(1, 2, { note: 77, velocity: 80 })
+  const before = heardOn(s, 1)
+  assert.deepEqual(s.noteOrder(1), ['@2:px', '@2:spinrack', '@1:roll', '@1:px'])
+  on(p, 1, 'roll').remove()
+  docs.load(docs.save())
+  assert.deepEqual(s.noteOrder(1), ['@2:px', '@2:spinrack', '@1:px'])
+  assert.deepEqual(heardOn(s, 1), before)
+})
+
+test('parallel channels and MIDI taps preserve equal-time roll attacks in chain order', t => {
+  const { p, s } = chainDesk(t)
+  s.setStep(1, 1, { note: 60, velocity: 90 })
+  addDevice(p, 1, 'roll')
+  s.setNotes(1, { length: 16, notes: [strike(0)] })
+  s.setLayers(1, [2])
+  const check = expected => {
+    for (const stage of ['pre', 'post', 'channel-pre', 'channel'])
+      assert.deepEqual(s.tap(1, stage).map(hit => hit.note), expected, stage)
+    for (const n of [1, 2]) assert.deepEqual(s.score(n).notes.map(hit => hit.note), expected)
+  }
+  check([60, 36])
+  on(p, 1, 'roll').moveTo(0)
+  check([36, 60])
+})
+
+test('a new roll appends after a follower rerouted from a longer strip', t => {
+  const { p, s } = chainDesk(t)
+  addDevice(p, 2, 'chain:length')
+  addDevice(p, 2, 'generator:spinrack')
+  s.setTrack(2, { channel: 1 })
+  addDevice(p, 1, 'roll')
+  assert.deepEqual(s.noteOrder(1), ['@2:spinrack', '@1:roll'])
+  addDevice(p, 1, 'px')
+  assert.deepEqual(s.noteOrder(1), ['@2:spinrack', '@1:roll', '@1:px'])
+})
+
+test('an inactive SDK take with notes stays bypassed until explicitly powered on', t => {
+  const { p, s, docs } = chainDesk(t)
+  s.setStep(1, 1, { note: 60, velocity: 90 })
+  s.setRouting(1, { take: { length: 16, notes: [strike(2)], active: false } })
+  const saved = docs.save()
+  docs.load(saved)
+  const roll = () => on(p, 1, 'roll')
+  const notes = () => s.score(1).notes.map(hit => hit.note)
+  assert.equal(roll().bypassed, true)
+  assert.deepEqual(notes(), [60])
+  assert.equal(docs.save(), saved)
+  roll().setBypassed(false)
+  assert.deepEqual(notes(), [60, 36])
+  roll().setBypassed(true)
+  s.setNotes(1, { length: 16, notes: [strike(3)] })
+  assert.deepEqual(notes(), [60])
+  roll().setBypassed(false)
+  assert.deepEqual(notes(), [60, 36])
 })

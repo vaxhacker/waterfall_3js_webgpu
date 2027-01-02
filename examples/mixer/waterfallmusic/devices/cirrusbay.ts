@@ -12,6 +12,7 @@ import {
 } from '@waterfallmusic/sdk/devices/driftbank'
 import { stripFromTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Hit, Patch, Score, Source } from '@waterfallmusic/sdk/devices/types'
+import { holdPointer } from '@waterfallsim/sdk/input/pointer'
 
 const letters = [...'ABCDEFGH']
 const whiteKeys = [0, 2, 4, 5, 7, 9, 11, 12]
@@ -337,15 +338,29 @@ function render(p: Patch, frame: AudioFrame) {
     return t < attack ? t / attack : 1 - (1 - sustain) * Math.min(1, (t - attack) / decay)
   }
 
-  function voice(note: Hit, index: number) {
+  // From its onset over the release of its key to its last frame
+  const voices = notes.map(note => {
     const start = Math.round(note.at * step)
     const boundary = (Math.floor(start / pass) + 1) * pass
     const latched = boundary >= length - 1 ? length : boundary
     const off = p.gate ? latched : Math.round((note.at + note.length) * step)
-    // Bound the number of sounding voices including release tails. The ninth
-    // onset retires the oldest voice with a short fade into the handoff.
-    const next = notes[index + 8]
-    const end = Math.min(length, off + release, next ? Math.round(next.at * step) : length)
+    return { start, off, end: Math.min(length, off + release) }
+  })
+  // At most eight voices sound at once, release tails included. For a ninth the oldest
+  // tail fades out into its onset, or the oldest held key when there is no tail. Voices
+  // that ended before don't count, so a long key outlasts any number of short ones.
+  let live: typeof voices = []
+  for (const next of voices) {
+    live = live.filter(old => old.end > next.start)
+    if (live.length === 8) {
+      const tail = live.findIndex(old => old.off <= next.start)
+      live.splice(Math.max(0, tail), 1)[0]!.end = next.start
+    }
+    live.push(next)
+  }
+
+  function voice(note: Hit, index: number) {
+    const { start, off, end } = voices[index]!
     if (end <= start) return
     const releaseLevel = amp(off - start)
     const uncut = frame.open && end === length
@@ -603,6 +618,7 @@ export const device: Device = {
     const liveX = x(current.start + blend * (next.start - current.start))
     const liveY = y(current.size + blend * (next.size - current.size))
     const point = (e: PointerEvent) => {
+      if (!holdPointer(e)) return
       const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
       const px = (400 * (e.clientX - rect.left)) / rect.width
       const py = (130 * (e.clientY - rect.top)) / rect.height
@@ -712,15 +728,7 @@ export const device: Device = {
           aria-valuemin="0" aria-valuemax="100" aria-valuenow=${selected.start}
           aria-valuetext=${selected.start + ' percent, ' + selected.size + ' milliseconds'}
           @keydown=${nudge}
-          @pointerdown=${(e: PointerEvent) => {
-            if (e.button === 0 && e.isPrimary) {
-              ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-              point(e)
-            }
-          }}
-          @pointermove=${(e: PointerEvent) => {
-            if ((e.currentTarget as HTMLElement).hasPointerCapture(e.pointerId)) point(e)
-          }}>
+          @pointerdown=${point} @pointermove=${point}>
           <svg viewBox="0 0 400 130" preserveAspectRatio="none" aria-hidden="true">
             ${strip ? svg`<path d=${overview(strip)} fill="none" stroke="#ffe2b8" stroke-width=".94" opacity=".82"/>` : null}
             ${[18, 109, 200, 291, 382].map(v => svg`<path d=${'M' + v + ' 9v112'} stroke="#96c3d5" opacity=".25" stroke-dasharray="2 4"/>`)}

@@ -1,3 +1,5 @@
+import { compiledAudioKernel, kernelNode, prepareAudioKernel } from '@waterfallsim/sdk/audio/kernel'
+
 /** Bands that move with their own level. The still EQ keeps every band at rest,
  * whatever its engine. Here each one adds only its change: the filter at the
  * gain of this sample over the filter at rest. One section takes the zeros
@@ -121,9 +123,82 @@ export interface DynamicState {
   lanes: readonly (readonly (DynamicPast | undefined)[])[]
 }
 
+// Generated from tools/eq-wasm/kernel.wat. The offline player and the SDK
+// have no binary loader. Compile once on the host while the worklet loads.
+const eqBytes = 'AGFzbQEAAAABFwNgA39/fABgAX8AYAl/f3x8fHx8fHwAAwQDAAECBQQBAQICBxACBm1lbW9yeQIAA3J1bgACCu8JA60DAwV8Bn8HeyACRAAAAAAAAD5AoEQAAAAAAAAQQKIhAyADqyEIIAhB8AFGBEBB7wEhCAtBAEH4ACAIQfgASRshCiAIQQFrIQkgCSAKSARAIAohCQsgCSAKQfUAaksEQCAKQfUAaiEJCyADIAm4oSEEIAREAAAAAAAA8D+hIQUgBEQAAAAAAAAAQKEhBiAERAAAAAAAAAhAoSEHIAWaIAaiIAeiRAAAAAAAABhAo/0UIQ4gBCAGoiAHokQAAAAAAADgP6L9FCEPIASaIAWiIAeiRAAAAAAAAOA/ov0UIRAgBCAFoiAGokQAAAAAAAAYQKP9FCERIAkgAWwhCyAIIAFsIQwgACABaiENA0AgDiAL/QAEgED98gEhEiASIA8gCyABav0ABIBA/fIB/fABIRIgEiAQIAsgAUECbGr9AASAQP3yAf3wASESIBIgESALIAFBA2xq/QAEgED98gH98AEhEiAM/QAEgEAhEyAMIAFq/QAEgEAhFCAAIBMgFP32ASATIBT99wEgEv32Af33Af0LBAAgC0EQaiELIAxBEGohDCAAQRBqIgAgDUkNAAsLkgICAn8EfANAIAErA5AeIQMgASsDmB4hBCABKwOQISADoyEFIAErA6AhIAErA6AeoyEGIAIgAzkDgCQgAkQAAAAAAADwP0QAAAAAAADwPyADIAMgBKCioKM5A4gkIAIgBjkDkCQgAiAGIAErA5ghIAWiIAShojkDmCQgAiAGIAUgBaJEAAAAAAAA8D+hojkDoCQgASsDgCEhAyABKwOIISEEIAErA4AeIAOjIQUgAiADOQOoJCACRAAAAAAAAPA/RAAAAAAAAPA/IAMgAyAEoKKgozkDsCQgAiABKwOIHiAFoiAEoTkDuCQgAiAFIAWiRAAAAAAAAPA/oTkDwCQgAkHIAGohAiABQShqIgEgAEkNAAsLqQQDBX8DfAZ7IAFBKGwhCSABQcAAbCEKRAAAAAAAAPh/IRBEAAAAAAAA+H8hDgNAIAIgBiAEIAKhoqAhAiADIAYgBSADoaKgIQMgAiALKwMAIAOioCEPIAIgEGIgDiAPYnIEQCACIBBiBEAgAiEQQYAeIAkgByAIIAKkpRAACyAPIQ5BgCEgCSAHIAggD6SlEAAgCRABCyALIAv9XQOACP1XA4AQASERQQAhDEEAIQ0DQCAM/QAEgBkhEiAM/QAEkBkhEyAN/QoDgCQhFCASIBQgESAT/fEB/fIB/fABIA39CgOIJP3yASEVIBMgFCAV/fIB/fABIRYgDCAVIBX98AEgEv3xAf0LBIAZIAwgFiAW/fABIBP98QH9CwSQGSAN/QoDkCQgEf3yASAN/QoDmCQgFf3yAf3wASAN/QoDoCQgFv3yAf3wASERIAz9AASgGSESIAz9AASwGSETIA39CgOoJCEUIBIgFCARIBP98QH98gH98AEgDf0KA7Ak/fIBIRUgEyAUIBX98gH98AEhFiAMIBUgFf3wASAS/fEB/QsEoBkgDCAWIBb98AEgE/3xAf0LBLAZIBEgDf0KA7gkIBX98gEgDf0KA8AkIBb98gH98AH98AEhESANQcgAaiENIAxBwABqIgwgCkkNAAsgCyAR/VsDgAgAIAsgEf1bA4AQASALQQhqIgsgAEEIbEkNAAtBgBggAjkDAEGIGCADOQMAQZAYIA45AwAL'
+
+export function prepareEQ() {
+  return prepareAudioKernel(eqBytes, 50)
+}
+
+export function dynamicNode(ctx: BaseAudioContext, options: AudioWorkletNodeOptions) {
+  const compiled = compiledAudioKernel(eqBytes)
+  return kernelNode(ctx, dynamicProcessor, options, compiled ? { eqModule: compiled } : undefined)
+}
+
+// Serialized once per AudioWorkletGlobalScope. All its processors execute
+// serially. Borrow the same 128 KiB scratch even across stacked EQs, but
+// never store a band's history there between calls. Offsets below are bytes.
+function eqBlock(module: WebAssembly.Module) {
+  try {
+    const { memory, run } = new WebAssembly.Instance(module).exports
+    if (!(memory instanceof WebAssembly.Memory) || typeof run !== 'function' || memory.buffer.byteLength !== 131072) return
+    const data = memory.buffer
+    const moves = new Float64Array(data, 0, 128)
+    const left = new Float64Array(data, 1024, 128), right = new Float64Array(data, 2048, 128)
+    const final = new Float64Array(data, 3072, 3), pairs = new Float64Array(data, 3200, 64)
+    const rows = new Float64Array(data, 8192, 241 * 40)
+    // Make exact-length views here. A short quantum must not allocate a
+    // subarray in process(). Only the first 'frames' samples are consumed.
+    const curves = Array.from({ length: 9 }, (_, n) => ({
+      still: new Float64Array(data, 3840, 5 * n), terms: new Float64Array(data, 4224, 5 * n),
+    }))
+    let enabled = true
+    return (
+      table: DynamicTable, frames: number, movement: Float64Array, sound: readonly Float64Array[],
+      gain: number, scale: number, toGain: number, toScale: number, glide: number,
+      still: Float64Array, terms: Float64Array, state: Float64Array,
+    ) => {
+      const { sections, low, high } = table
+      const curve = curves[sections]
+      if (!enabled || !curve || !sections || table.rows.length !== 241 * sections * 5 ||
+        !(low >= -30 && high <= 30 && low <= high)) return
+      const count = 4 * sections, stereo = sound.length > 1
+      rows.set(table.rows)
+      moves.set(movement)
+      left.set(sound[0]!)
+      if (stereo) right.set(sound[1]!)
+      for (let i = 0; i < count; i++) {
+        pairs[2 * i] = state[i]!
+        pairs[2 * i + 1] = stereo ? state[count + i]! : 0
+      }
+      try {
+        run(frames, sections, gain, scale, toGain, toScale, glide, low, high)
+      } catch {
+        // No state or samples have been committed yet. Replay this very
+        // block with the reference shaper and keep it for the rest.
+        enabled = false
+        return
+      }
+      still.set(curve.still)
+      terms.set(curve.terms)
+      for (let i = 0; i < count; i++) {
+        state[i] = pairs[2 * i]!
+        if (stereo) state[count + i] = pairs[2 * i + 1]!
+      }
+      sound[0]!.set(left)
+      if (stereo) sound[1]!.set(right)
+      return final
+    }
+  } catch {
+    // A clone can arrive even when instantiation fails in this scope.
+    return undefined
+  }
+}
+
 /** Runs in the worklet from its own source text, so it only uses what is
  * declared inside. No allocation except when an edit arrives. */
-export function dynamicKernel(rate: number, setup: DynamicSetup, past?: DynamicState) {
+export function dynamicKernel(rate: number, setup: DynamicSetup, past?: DynamicState, accelerate?: ReturnType<typeof eqBlock>) {
   const steps = 4, half = 30 * steps, size = 128
   const coefficient = (seconds: number) => -Math.expm1(-1 / (rate * seconds))
   // Gain and Scale go as fast here as in the filters of Classic. If the still
@@ -294,6 +369,21 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: DynamicS
         scale = toScale
       },
       run(moves: Float64Array, sound: readonly Float64Array[], frames: number) {
+        // A curve handoff may need two tables, or a held gain as the
+        // departing filter closes. Run that transition in the reference
+        // loop. Ordinary detector motion and gain/scale glides use SIMD.
+        if (accelerate && !blend && share === 1 && toShare === 1) {
+          const end = accelerate(table, frames, moves, sound, gain, scale, toGain, toScale, glide, still, terms, state)
+          if (end) {
+            gain = end[0]!
+            scale = end[1]!
+            db = end[2]!
+            // The JS coefficient cache predates this block. Rebuild it
+            // on the first scalar sample, even at a stationary gain.
+            tuned = rested = NaN
+            return
+          }
+        }
         for (let n = 0; n < frames; n++) {
           gain += glide * (toGain - gain)
           scale += glide * (toScale - scale)
@@ -406,21 +496,32 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: DynamicS
       excess = voice.adopt(before.filters, rise - fall, extra)
     }
 
-    function trigger(x: number, j: number, g: number, divisor: number, direct: number, middle: number, bottom: number, firm: boolean) {
-      // The same section as the bands, or a dragged frequency would leave the
-      // energy of the old filter ringing in the new one.
-      const a = memory[j]!, b = memory[j + 1]!
-      const mid = (a + g * (x - b)) / divisor, low = b + g * mid
-      memory[j] = 2 * mid - a
-      memory[j + 1] = 2 * low - b
-      const y = direct * x + middle * mid + bottom * low
-      const next = memory[j + 2]! + rms * (y * y - memory[j + 2]!)
-      memory[j + 2] = next > 1e-30 ? next : 0
-      // A sine's squared amplitude ripples at twice its frequency. The
-      // peak hold would catch that ripple and drive the steeper knee too far.
-      const settled = firm ? memory[j + 3]! + rms * (next - memory[j + 3]!) : next
-      memory[j + 3] = settled > 1e-30 ? settled : 0
-      return memory[j + 3]!
+    // Run each ear with its four delay values in locals. The movement
+    // buffer can hold the linked detector power until detect consumes it.
+    function trigger(input: Float64Array, j: number, frames: number, firm: boolean) {
+      const [g, k, direct, middle, bottom] = band.trigger
+      const divisor = 1 + g * (g + k)
+      let a = memory[j]!, b = memory[j + 1]!, mean = memory[j + 2]!, smooth = memory[j + 3]!
+      for (let n = 0; n < frames; n++) {
+        // The same section as the bands, or a dragged frequency would leave
+        // the energy of the old filter ringing in the new one.
+        const x = input[n]!
+        const mid = (a + g * (x - b)) / divisor, low = b + g * mid
+        a = 2 * mid - a
+        b = 2 * low - b
+        const y = direct * x + middle * mid + bottom * low
+        const next = mean + rms * (y * y - mean)
+        mean = next > 1e-30 ? next : 0
+        // A sine's squared amplitude ripples at twice its frequency. The
+        // peak hold would catch that ripple and drive the steeper knee too far.
+        const settled = firm ? smooth + rms * (next - smooth) : next
+        smooth = settled > 1e-30 ? settled : 0
+        moves[n] = j ? Math.max(moves[n]!, smooth) : smooth
+      }
+      memory[j] = a
+      memory[j + 1] = b
+      memory[j + 2] = mean
+      memory[j + 3] = smooth
     }
 
     // The manual knee widens with travel. At its edges the parabola meets
@@ -443,10 +544,10 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: DynamicS
     // Hold the detector in local numbers while the block runs. Only the
     // last sample needs to leave its history for a reading or the next block.
     function detect(one: Float64Array, two: Float64Array, frames: number) {
-      const [g, k, direct, middle, bottom] = band.trigger
-      const divisor = 1 + g * (g + k)
       const fixed = band.threshold, auto = fixed === undefined
       const firm = !!band.firm && !auto
+      trigger(one, 0, frames, firm)
+      if (ears > 1) trigger(two, 4, frames, firm)
       // Mind the old range, matey. During a drag it still has its own knee.
       const width = firm ? knee(span) : 0, oldWidth = firm ? knee(was) : 0
       let powerNow = power, levelNow = level, loudNow = loud, learnedFrames = seed
@@ -457,8 +558,7 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: DynamicS
         if (remaining) remaining = Math.abs(remaining) > 1e-6 ? remaining * (1 - glide) : 0
         const left = one[n]!, right = two[n]!
         if (openingNow) openingNow = openingNow > 1e-6 ? openingNow * (1 - glide) : 0
-        powerNow = trigger(left, 0, g, divisor, direct, middle, bottom, firm)
-        if (ears > 1) powerNow = Math.max(powerNow, trigger(right, 4, g, divisor, direct, middle, bottom, firm))
+        powerNow = moves[n]!
         // A full-scale sine has a mean square of one half.
         levelNow = 10 * Math.log10(Math.max(1e-30, 2 * powerNow))
         const audible = levelNow > -90
@@ -650,6 +750,8 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: DynamicS
 export function dynamicSource() {
   return `
   const kernel = ${dynamicKernel.toString()}
+  const makeBlock = ${eqBlock.toString()}
+  let block
   // Every processor of a page can see the others here. A new one takes over
   // what the bands of the one before have heard, without a break.
   const kernels = new Map()
@@ -657,7 +759,11 @@ export function dynamicSource() {
     constructor({processorOptions}) {
       super()
       const { setup, id, after } = processorOptions
-      this.kernel = kernel(sampleRate, setup, kernels.get(after)?.state())
+      this.midSide = setup.mode === 1
+      this.failed = false
+      this.renderEnd = processorOptions.renderEnd
+      if (processorOptions.eqModule && block === undefined) block = makeBlock(processorOptions.eqModule) ?? null
+      this.kernel = kernel(sampleRate, setup, kernels.get(after)?.state(), processorOptions.eqModule && block)
       if (id) kernels.set(id, this.kernel)
       this.open = true
       this.watched = false
@@ -666,16 +772,41 @@ export function dynamicSource() {
         if (data === 'close') {
           this.open = false
           kernels.delete(id)
-        } else if (typeof data === 'boolean') this.watched = data
+          if (this.renderEnd && !this.failed) this.finish()
+        } else if (this.failed) return
+        else if (typeof data === 'boolean') this.watched = data
         else this.kernel.update(data)
       }
     }
+    // Offline only. The same port carries failures, so closing a path
+    // cannot overtake an earlier fault while the page is busy.
+    finish() {
+      this.renderEnd = 0
+      this.port.postMessage('finished')
+    }
     process(inputs, outputs) {
       if (!this.open) return false
-      this.kernel.process(inputs[0], outputs[0])
-      if (this.watched && currentTime >= this.due) {
-        this.due = currentTime + .04
-        this.port.postMessage(this.kernel.read())
+      if (!this.failed) {
+        try {
+          this.kernel.process(inputs[0], outputs[0])
+          if (this.watched && currentTime >= this.due) {
+            this.due = currentTime + .04
+            this.port.postMessage(this.kernel.read())
+          }
+          if (this.renderEnd && currentFrame + outputs[0][0].length >= this.renderEnd) this.finish()
+          return true
+        } catch {
+          this.failed = true
+          this.port.postMessage('failed')
+        }
+      }
+      // Keep the lane encoding until the page can take over the wet path.
+      const input = inputs[0], output = outputs[0]
+      for (let i = 0; i < output[0].length; i++) {
+        const a = input[0]?.[i], b = input[1]?.[i]
+        const l = Number.isFinite(a) ? a : 0, r = Number.isFinite(b) ? b : 0
+        output[0][i] = this.midSide ? (l + r) / 2 : l
+        if (output[1]) output[1][i] = this.midSide ? (l - r) / 2 : r
       }
       return true
     }

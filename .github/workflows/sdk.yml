@@ -12,15 +12,15 @@ concurrency:
 
 jobs:
   sdk:
-    # Each part packs and installs the SDK for itself, so they run side by side. In one job
-    # they took 27 to 36 minutes, depending on the machine, and ran into its limit.
+    # The serial Core tests alone took 37 minutes before 1.31. Split them
+    # across runners and keep one process at a time on each for audio timing.
     name: Public imports and clean SDK builds / ${{ matrix.part }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        part: [core, desktops, donut]
+        part: [core, core-2, desktops, donut]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -36,9 +36,15 @@ jobs:
       - name: Reject every private implementation import
         if: matrix.part == 'core'
         run: npm run check:sdk
+      - name: Run Core SDK tests (1 of 2)
+        if: matrix.part == 'core'
+        run: npm run test:sdk:1
+      - name: Run Core SDK tests (2 of 2)
+        if: matrix.part == 'core-2'
+        run: npm run test:sdk:2
       - name: Test five Core installs, desktop and touch controls, and offline audio
         if: matrix.part == 'core'
-        run: npm run test:sdk -- --browser
+        run: npm run test:sdk:browser
       - name: Exercise installed desktop SDKs, offline apps, touch input and video cleanup
         if: matrix.part == 'desktops'
         run: npm run test:sdk:studio -- --check --browser

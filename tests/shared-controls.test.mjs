@@ -6,6 +6,8 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
+      import './src/ui/spectra-scope'
+      export const SpectraScope = elements.get('spectra-scope')
       import './src/ui/eq-plot'
       export const EqPlot = elements.get('eq-plot')
       export { toneCurve } from './src/sim/equalizer'
@@ -13,7 +15,7 @@ const { outputFiles } = await build({
       export { videoPreview } from './src/ui/video-preview'
       export { tabIndexFor } from './src/ui/tab-keys'
       export { channelStatus, outputPath } from './src/ui/channel-status'
-      export { peakDb } from './src/ui/visible-meter'
+      export { peakDb, VisibleMeter } from './src/ui/visible-meter'
       export { amplitudeDb } from './src/audio/meter-session'
       export { busGain } from './src/sim/mixer'
       export { GestureAxis } from './src/ui/gesture-axis'
@@ -29,7 +31,7 @@ const { outputFiles } = await build({
 })
 const {
   observeSize, videoPreview, tabIndexFor, channelStatus, outputPath, GestureAxis, controls, defaults,
-  EqPlot, toneCurve, peakDb, amplitudeDb, busGain,
+  EqPlot, SpectraScope, toneCurve, peakDb, VisibleMeter, amplitudeDb, busGain,
 } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 test('EQ inspection keeps deep finite gain distinct from the curve floor and silence', () => {
@@ -224,5 +226,167 @@ test('dry and wet paths follow their own gates, including a soloed return withou
     assert.equal(path({ ...wet, ['audioMix' + bus + 'TapeB']: -60 }).blocked, 'Dry and sends off')
     assert.equal(path({ ...wet, ['audioMix' + bus + 'TapeA']: -9 }).path, 'Dry off · via A+B')
     assert.equal(path({ audioTapeBMute: 1 }).blocked, '')
+  }
+})
+
+test('visible readouts share a cadence and leave independently on hide or disconnect', () => {
+  const timers = new Map()
+  let observe
+  const page = Object.assign(new EventTarget(), { hidden: false })
+  const globals = {
+    window: {
+      setInterval(tick, ms) { timers.set(tick, ms); return tick },
+      clearInterval(tick) { timers.delete(tick) },
+    },
+    document: page,
+    ShadowRoot: class {},
+    IntersectionObserver: class {
+      constructor(callback) { observe = callback }
+      observe() {}
+      unobserve() {}
+    },
+  }
+  const previous = Object.getOwnPropertyDescriptors(globalThis)
+  const meters = []
+  function readout(ms) {
+    const host = {
+      isConnected: true, paints: 0,
+      getRootNode: () => page, closest: () => null,
+      addController(meter) { meters.push(meter) },
+      requestUpdate() { this.paints++ },
+    }
+    const meter = VisibleMeter.shared(host, ms, () => true)
+    meter.hostConnected()
+    observe([{ target: host, isIntersecting: true, intersectionRatio: 1 }])
+    return host
+  }
+  try {
+    Object.assign(globalThis, globals)
+    const a = readout(40), b = readout(40), c = readout(33)
+    assert.deepEqual([...timers.values()], [40, 33])
+    const tick = timers.keys().next().value
+    tick()
+    assert.deepEqual([a.paints, b.paints, c.paints], [1, 1, 0])
+    meters[0].hostDisconnected()
+    tick()
+    assert.deepEqual([a.paints, b.paints], [1, 2])
+    page.hidden = true
+    page.dispatchEvent(new Event('visibilitychange'))
+    assert.equal(timers.size, 0)
+    tick()
+    assert.equal(b.paints, 2)
+    page.hidden = false
+    page.dispatchEvent(new Event('visibilitychange'))
+    assert.deepEqual([...timers.values()], [40, 33])
+    for (const meter of meters) meter.hostDisconnected()
+    assert.equal(timers.size, 0)
+  } finally {
+    for (const meter of meters) meter.hostDisconnected()
+    for (const key of Object.keys(globals)) {
+      if (previous[key]) Object.defineProperty(globalThis, key, previous[key])
+      else delete globalThis[key]
+    }
+  }
+})
+
+test('covered EQ traces slow down without replacing the reader or changing a frozen trace', () => {
+  const frames = new Set(), timers = new Map()
+  const globals = {
+    document: { hidden: false },
+    requestAnimationFrame(cb) { frames.add(cb); return cb },
+    cancelAnimationFrame(cb) { frames.delete(cb) },
+    window: { setTimeout(cb, ms) { timers.set(cb, ms); return cb } },
+    clearTimeout(cb) { timers.delete(cb) },
+  }
+  const previous = Object.getOwnPropertyDescriptors(globalThis)
+  try {
+    const plot = new EqPlot()
+    Object.assign(globalThis, globals)
+    let opens = 0, closes = 0, paints = 0
+    Object.defineProperty(plot, 'isConnected', { value: true })
+    Object.assign(plot, {
+      studio: true, fft: true,
+      scope: { open() { opens++; return { read: () => false, close() { closes++ } } } },
+      clear() { paints++ },
+    })
+    plot.coverage(true, 1)
+    assert.equal(frames.size, 1)
+    plot.coverage(true, .32)
+    assert.equal(frames.size, 0)
+    assert.deepEqual([...timers.values()], [80])
+    plot.coverage(true, .05)
+    assert.deepEqual([...timers.values()], [200])
+    const last = paints
+    plot.coverage(true, .04)
+    assert.equal(paints, last)
+    plot.coverage(true, 1)
+    assert.equal(frames.size, 1)
+    assert.equal(timers.size, 0)
+    assert.deepEqual([opens, closes], [1, 0])
+    plot.frozen = true
+    plot.coverage(true, .1)
+    plot.coverage(false, 0)
+    assert.equal(paints, last + 1)
+    assert.equal(frames.size + timers.size, 0)
+    assert.deepEqual([opens, closes], [1, 1])
+  } finally {
+    for (const key of Object.keys(globals)) {
+      if (previous[key]) Object.defineProperty(globalThis, key, previous[key])
+      else delete globalThis[key]
+    }
+  }
+})
+
+test('SPECTRASCOPE and its projection share a clock and retire independently on failure or hide', () => {
+  const timers = new Map()
+  const globals = {
+    document: { hidden: false, createElement() { return {} } },
+    ResizeObserver: class {},
+    ImageData: class { data = new Uint8ClampedArray(4) },
+    window: {
+      setInterval(tick, ms) { timers.set(tick, ms); return tick },
+      clearInterval(tick) { timers.delete(tick) },
+    },
+  }
+  const previous = Object.getOwnPropertyDescriptors(globalThis)
+  const views = []
+  try {
+    Object.assign(globalThis, globals)
+    const counts = [0, 0]
+    for (const i of [0, 1]) {
+      const scope = new SpectraScope()
+      views.push(scope)
+      Object.defineProperty(scope, 'isConnected', { value: true })
+      Object.assign(scope, { visible: true, playing: true, audible: true, paint() {},
+        audio: { state: 'running', scopeTap() { counts[i]++ } } })
+      if (i) scope.setAttribute('projection', '')
+      scope.sync()
+    }
+    assert.deepEqual([...timers.values()], [50])
+    assert.deepEqual(counts, [1, 1])
+    const once = () => { for (const tick of [...timers.keys()]) tick() }
+    once()
+    assert.deepEqual(counts, [2, 2])
+    for (const view of views) view.reduced.matches = true
+    once()
+    assert.deepEqual([...timers.values()], [250])
+    assert.deepEqual(counts, [3, 3])
+    const log = console.error
+    try {
+      console.error = () => {}
+      views[0].stopAnalysis(Error('blocked FFT'))
+    } finally { console.error = log }
+    views[0].sync()
+    once()
+    assert.deepEqual(counts, [3, 4])
+    views[1].visible = false
+    views[1].sync()
+    assert.equal(timers.size, 0)
+  } finally {
+    for (const view of views) view.stop()
+    for (const key of Object.keys(globals)) {
+      if (previous[key]) Object.defineProperty(globalThis, key, previous[key])
+      else delete globalThis[key]
+    }
   }
 })

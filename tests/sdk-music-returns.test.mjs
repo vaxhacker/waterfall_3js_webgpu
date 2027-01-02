@@ -4,7 +4,7 @@ import {
   exportPlan, songHistory, MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, audioNodes, checkedMixRouting, checkedReturns, createMixer, createMusicControllers,
   constellation, mixerGraph as graph, defaults, renderStrips, mixKey, mixTiming,
   loopCeiling, loopGrowth, loopKnee, loopLimit, mixerBuses, onlyStrip, resetSends, returnSendTop, returnState, returnStrips,
-  sendsOf, signalPaths, spareStrips, stemPlans, stripState, freezeName, holeName, ownSounds, soundShelf, trackDevices,
+  deviceKeys, sendsOf, signalPaths, spareStrips, stemPlans, stripState, freezeName, holeName, ownSounds, soundShelf, stripDevices, trackDevices,
 } from './midi/workstation.mjs'
 
 function desk(t, audio = 3) {
@@ -893,18 +893,29 @@ async function effectInFiles(p, strips, level) {
   return peaks
 }
 
-/** Record a short take on the first reel of the song, as Play does. */
-function recordReel(p, patch) {
+/** Record a short take on the first reel of a device, as Play does. A further copy has a name. */
+function recordReel(p, patch, name) {
   let script
   const node = () => ({ connect: to => to, disconnect() {} })
   const ctx = { sampleRate: 48000, currentTime: 0, createGain: node, createScriptProcessor: () => script = node() }
-  const unit = constellation.threeweirs.create(ctx, node())
+  const unit = constellation.threeweirs.create(ctx, node(), undefined, name)
   unit.stream(p.scene, patch)
   unit.update({ ...patch, record1: 1, record2: 0, record3: 0 }, 48, 120)
   const sides = [0, 1].map(() => new Float32Array(4800).fill(.25))
   const buffer = { length: 4800, getChannelData: side => sides[side] }
   script.onaudioprocess({ inputBuffer: buffer, outputBuffer: { getChannelData: () => new Float32Array(4800) } })
   unit.close()
+}
+
+/** One effect on a strip, as the first of its kind or as a copy whose first one is gone. */
+function soleEffect(p, strip, id, patch, copied = false) {
+  addStripDevice(p, strip, 'constellation:' + id)
+  const slot = p.constellation[id]
+  const set = { ...slot, level: 100, patch: { ...slot.patch, ...patch } }
+  p.setConstellation(copied ? {} : { [id]: set })
+  const uid = copied ? p.addCopy({ module: id, ...set }) : undefined
+  if (id === 'threeweirs') recordReel(p, set.patch, uid)
+  return () => copied ? p.editCopy(uid, copy => ({ ...copy, on: false })) : p.setConstellation({ [id]: { ...set, on: false } })
 }
 
 for (const [id, patch] of [
@@ -937,6 +948,8 @@ for (const [id, patch] of [
   ]) {
     const p = new MusicProject()
     t.after(() => p.close())
+    // The stand-ins can't run the tape of return A, and an export refuses a file without it.
+    p.tune({ audioTapeAHeadBypass: 1 })
     const strips = [0, 1, 2].map(() => p.addAudioTrack())
     addStripDevice(p, build(p, ...strips), 'constellation:' + id)
     const slot = p.constellation[id]
@@ -1486,6 +1499,70 @@ function transfer(node, end) {
   return (node.gain?.value ?? 1) * slope * [...node.targets].reduce((sum, to) => sum + transfer(to, end), 0)
 }
 
+// A browser makes each delay line in a loop at least 128 frames long, whatever it is asked for.
+test('the loop of a return has one delay line, whatever the return waits for', async t => {
+  const before = globalThis.AudioWorkletNode
+  t.after(() => { globalThis.AudioWorkletNode = before })
+  const [c, d] = spareStrips
+  const to = (mode, levels) => ({ mode, levels })
+  for (const rate of [44100, 48000, 96000]) for (const [label, returns, hops] of [
+    ['after the level', { [c]: to('post', { Falls: -3, [c]: -12 }), [d]: to('post', { Falls: -3 }) }, 1],
+    ['before the pan', { [c]: to('pre', { Falls: -3, [c]: -12 }), [d]: to('post', { Falls: -3 }) }, 1],
+    ['by way of another return', { [c]: to('post', { Falls: -3, [d]: -12 }), [d]: to('post', { [c]: -12 }) }, 2],
+  ]) {
+    const { ctx, mixer, main } = graph(true, rate)
+    ctx.audioWorklet = { async addModule() {} }
+    globalThis.AudioWorkletNode = class {
+      constructor() {
+        Object.assign(this, ctx.createGain(), { port: { postMessage() {}, close() {} } })
+      }
+    }
+    // Original HD on D takes longer than the standard model on C, so C has a wait left.
+    const s = { ...quietSends(), alignTapeAndUndertow: true, hostedChains: {}, effectChains: { [c]: ['AUDIOWARMER'], [d]: ['AUDIOWARMER'], TapeA: [], TapeB: [] } }
+    for (const [id, model] of [[c, 0], [d, 5]]) {
+      const keys = deviceKeys(id)
+      Object.assign(s, { [keys.audioWarmModel]: model, [keys.audioWarmBypass]: 0, [keys.audioWarmMix]: 50 })
+    }
+    /** The delay lines on each way from the input of C to this node, in frames, past no other one. */
+    const lines = (end, past) => {
+      const ways = []
+      const follow = (node, seen, found) => {
+        if (seen.length && node === end) return ways.push(found)
+        if (seen.includes(node) || node === past || node.gain?.value === 0) return
+        const next = node.delayTime ? [...found, Math.round(node.delayTime.value * rate)] : found
+        for (const target of node.targets) follow(target, [...seen, node], next)
+      }
+      follow(mixer.inputs[c], [], [])
+      return ways
+    }
+    const wait = Math.round(mixTiming(s, undefined, rate, true, returns).returns * rate)
+    const own = rate < 80000 ? 4 : 2
+    const check = (loop, out, when) => {
+      const name = `${label} at ${rate} Hz, ${when}`
+      const around = lines(mixer.inputs[c])
+      if (loop) assert.ok(around.length, name)
+      for (const way of around) assert.deepEqual(way, Array(hops).fill(0), name)
+      // Straight to Main, not through the other return.
+      assert.deepEqual(lines(main, mixer.inputs[d]), [[out]], name + ', to Main')
+      // An export skips this much of the file of a return.
+      assert.equal(Math.round((mixer.tapSeconds(c, 'mixer') - mixer.tapSeconds(c, 'pre')) * rate), wait, name + ', in its own file')
+    }
+    mixer.submix({}, undefined, {}, returns)
+    mixer.update(s)
+    await mixer.ready
+    mixer.update(s)
+    check(true, wait - own, 'loaded')
+    // Without the send back it waits just as long, and then once more with it.
+    mixer.submix({}, undefined, {}, { [c]: to('post', { Falls: -3 }), [d]: to('post', { Falls: -3 }) })
+    mixer.update(s)
+    check(false, wait - own, 'without the send back')
+    mixer.submix({}, undefined, {}, returns)
+    mixer.update(s)
+    check(true, wait - own, 'with it again')
+    mixer.close()
+  }
+})
+
 test('two full feedback mixes decay and a one-way send passes unity without a limiter', t => {
   const { p, strips: [bus] } = desk(t)
   const { mixer, tape } = graph()
@@ -1852,6 +1929,115 @@ test('a held effect on an ordinary strip can be its only source for an export', 
     held.drop()
     assert.deepEqual(p.routedStrips(), [])
   }
+  // A copy has a sound of its own.
+  const uid = p.addCopy({ module: 'highmist', ...slot, strip: second })
+  assert.deepEqual(p.routedStrips(), [])
+  soundShelf(output, uid, second).keep({ parts: [Float32Array.of(.125)] })
+  assert.deepEqual(p.routedStrips(), [second])
+  p.editCopy(uid, copy => ({ ...copy, on: false }))
+  assert.deepEqual(p.routedStrips(), [])
+  for (const [effect, name] of [['BLKH0LE', holeName], ['Reverb', freezeName]]) {
+    addStripDevice(p, second, 'strip:' + effect)
+    for (const place of [second, addStripDevice(p, second, 'strip:' + effect)]) {
+      const held = soundShelf(output, name(place), second)
+      held.keep({ parts: [Float32Array.of(.125)] })
+      assert.deepEqual(p.routedStrips(), [second], place)
+      held.drop()
+      assert.deepEqual(p.routedStrips(), [], place)
+    }
+  }
+})
+
+test('a copy that goes takes only its own held sound along, and History brings it back', t => {
+  const capture = place => 'Reverb capture ' + place
+  // Two of each on one strip: the name of the first one's sound, and that of the copy's.
+  for (const [key, first, copy] of [
+    ['constellation:highmist', () => 'highmist', uid => uid],
+    ['strip:BLKH0LE', holeName, holeName], ['strip:Reverb', freezeName, freezeName], ['strip:Reverb', capture, capture],
+  ]) {
+    const { p, strips: [strip, second] } = desk(t)
+    const output = { sampleRate: 48000 }
+    ownSounds(output, () => p.scene)
+    const history = songHistory(t, p)
+    const uids = [addStripDevice(p, strip, key), addStripDevice(p, strip, key)]
+    assert.match(uids[1], /^copy:/)
+    history.look()
+    const names = [first(strip), copy(uids[1])], shelf = name => soundShelf(output, name, strip)
+    const heard = () => names.map(name => shelf(name).read()?.parts[0][0])
+    const old = names.map(shelf)
+    for (const [i, unit] of old.entries()) unit.keep({ parts: [Float32Array.of((i + 1) / 4)] })
+    assert.deepEqual(heard(), [.25, .5], names + '')
+    // Another strip changes nothing.
+    p.takeInserts(second)
+    assert.deepEqual(heard(), [.25, .5])
+    stripDevices(p, strip).find(({ uid }) => uid === uids[1]).remove()
+    assert.deepEqual(heard(), [.25, undefined], 'removed')
+    history.look()
+    // Its processor can still be on its way out.
+    old[1].keep({ parts: [Float32Array.of(1)] })
+    assert.deepEqual(heard(), [.25, undefined])
+    history.undo()
+    assert.deepEqual(heard(), [.25, .5], 'Undo')
+    // It is the same device again, so this one counts.
+    old[1].keep({ parts: [Float32Array.of(.75)] })
+    assert.deepEqual(heard(), [.25, .75])
+    history.redo()
+    assert.deepEqual(heard(), [.25, undefined], 'Redo')
+    old[1].keep({ parts: [Float32Array.of(1)] })
+    assert.deepEqual(heard(), [.25, undefined])
+    history.undo()
+    assert.deepEqual(heard(), [.25, .75])
+    // The strip goes with both of them.
+    p.takeInserts(strip)
+    assert.deepEqual(heard(), [undefined, undefined])
+    history.look()
+    history.undo()
+    assert.deepEqual(heard(), [.25, .75], 'Undo of the strip')
+  }
+})
+
+test('a Highmist finds its frozen sound on every way back, and a copy never that of another one', t => {
+  // As in 1.30: what comes after the removal is too late, unless Undo was faster.
+  const arrivals = {
+    'before the removal': ({ freeze, remove }) => { freeze(); remove(); return true },
+    'after the removal': ({ freeze, remove }) => { remove(); freeze() },
+    'after Undo': ({ h, freeze, remove }) => { remove(); h.undo(); freeze(); return true },
+    'after Undo and Redo': ({ h, freeze, remove }) => { remove(); h.undo(); h.redo(); freeze() },
+    'after another one took the name': ({ freeze, remove, follow }) => { remove(); follow(freeze) },
+  }
+  for (const copy of [false, true])
+    for (const older of [undefined, .125])
+      for (const [when, arrive] of Object.entries(arrivals)) {
+        const { p, docs, strips: [strip, second] } = desk(t), h = songHistory(t, docs)
+        const output = { sampleRate: 48000 }
+        ownSounds(output, () => p.scene)
+        const add = bus => {
+          const uid = addStripDevice(p, bus, 'constellation:highmist')
+          h.look()
+          return { uid, shelf: () => soundShelf(output, uid.replace('constellation:', ''), strip) }
+        }
+        const keep = (shelf, value) => shelf.keep({ parts: [Float32Array.of(value)] })
+        const heard = device => device.shelf().read()?.parts[0][0]
+        const first = copy && add(strip)
+        if (first) keep(first.shelf(), -1)
+        const device = add(strip), added = h.line.at
+        if (older) keep(device.shelf(), older)
+        p.sequence.clock(136)
+        h.look()
+        const last = h.line.at, pending = device.shelf()
+        const arrived = arrive({
+          h,
+          freeze: () => keep(pending, .5),
+          remove: () => { stripDevices(p, strip).find(({ uid }) => uid === device.uid).remove(); h.look() },
+          follow: freeze => { const next = add(second); freeze(); keep(next.shelf(), -.25) },
+        })
+        const name = [copy ? 'copy' : 'single', older, when].join(', ')
+        assert.ok(h.go(added), name)
+        assert.equal(heard(device), older, name)
+        assert.ok(h.go(last), name)
+        assert.equal(heard(device), arrived ? .5 : older, name)
+        if (first) assert.equal(heard(first), -1, name)
+      }
 })
 
 test('held audio follows a strip through Undo and cannot reach its replacement', t => {

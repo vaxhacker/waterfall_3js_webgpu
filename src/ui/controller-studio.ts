@@ -47,8 +47,11 @@ const layoutName = (source: string) => source.startsWith('raw:') ? `Raw · ${sou
 
 export class ControllerStudio extends LitElement {
   static override styles = [shared, lcd, styles]
-  static override properties = { router: { attribute: false }, preview: { type: Boolean }, settings: { attribute: false }, live: { attribute: false } }
+  static override properties = { notePanel: { attribute: false }, router: { attribute: false }, preview: { type: Boolean }, settings: { attribute: false }, live: { attribute: false } }
   protected sceneFields?: SceneBindings
+  declare notePanel?: (view: {
+    disabled: boolean; revision: number; keyboard: boolean; port: number | undefined; buttons: readonly string[] | undefined
+  }) => unknown
   declare router?: Devices
   declare preview: boolean
   declare settings: Settings
@@ -131,7 +134,7 @@ export class ControllerStudio extends LitElement {
   private get program() { return this.devices.program(this.port) }
   private get routes() { return this.program.routes[this.selected] ?? empty }
   private get hardware() { return this.port === undefined ? undefined : this.input.ports.connected.get(this.port) }
-  private source(id: string) { return this.input.inputId(id, this.port) }
+  private source(id: string) { return this.input.displayId(id, this.port) }
   private follows(id: string) {
     const key = plainInput(id)
     if (this.midi?.port !== midiSource(key)?.port || this.keyboard !== key.startsWith('key:') || this.source(key) !== id) return false
@@ -254,7 +257,7 @@ export class ControllerStudio extends LitElement {
     const id = this.selected
     const live = this.live ?? this.settings
     const links = this.routes
-    const level = d.level(d.inputId(id, this.port))
+    const level = d.level(d.displayId(id, this.port))
     if (this.listening) return this.instructions(this.moving ? `Move ${layoutName(this.moving.source)}` : 'Listening for input…',
       'Press a key, move a gamepad or MIDI control, or select a source below.')
     if (this.resetting) return this.instructions('Restore default bindings?', 'This resets all controller slots, bindings, shortcuts and DualSense settings, and clears the current take. Saved presets stay available.',
@@ -290,7 +293,10 @@ export class ControllerStudio extends LitElement {
     </div>
     ${!d.host && (id === 'key:arrowleft' || id === 'key:arrowright') ? html`<small>In tours this key changes stops.
       With no outputs it also browses scenes on the canvas.</small>` : nothing}
-    <binding-outputs .sceneFields=${this.sceneFields} .targets=${d.host} .rows=${links.map(link => ({ link, signal: d.signal(link), envelope: d.envelope(link) }))}
+    <binding-outputs .sceneFields=${this.sceneFields} .targets=${d.host} .rows=${links.map((link, i) => {
+        const active = d.links(d.displayId(id, this.port))?.[i] ?? link
+        return { link, signal: d.signal(active), envelope: d.envelope(active) }
+      })}
       .input=${level} .base=${this.settings} .live=${live}
       @edit-output=${(e: CustomEvent<number>) => this.edit(e.detail)}></binding-outputs>
     <div class="actions">
@@ -347,7 +353,7 @@ export class ControllerStudio extends LitElement {
       <input type="search" aria-label="Filter bindings" placeholder="Filter by input or destination" .value=${this.filter}
         @input=${(e: InputEvent) => { this.filter = (e.target as HTMLInputElement).value; this.requestUpdate() }}>
       <div class="matrix">
-        ${repeat(rows, ([source]) => source, ([source, links]) => html`<button class="route" ?data-live=${!!this.devices.level(this.devices.inputId(source, this.port))}
+        ${repeat(rows, ([source]) => source, ([source, links]) => html`<button class="route" ?data-live=${!!this.devices.level(this.devices.displayId(source, this.port))}
           @click=${() => this.pick(source)}>
           <b>${layoutName(source)}</b><span>→</span>
           <span>${links.map(link => this.nameFor(link.target)).join(' · ')}</span>
@@ -374,8 +380,13 @@ export class ControllerStudio extends LitElement {
     const levels = this.port === undefined ? input.snapshot() : input.padSnapshot(this.port)
     for (const [id, value] of readings ?? []) levels.set(id, Math.max(levels.get(id) ?? 0, value))
     const blocked = readings?.has(selected) && !level
+    const calibration = this.keyboard || this.midi ? nothing : this.controls(false)
     return html`<div class="monitor">
-      ${this.keyboard || this.midi ? nothing : this.controls(false)}
+      ${!this.midi && this.notePanel ? this.notePanel({
+        disabled: !!d.learn || d.testing || this.preview || !!this.moving || this.resetting,
+        revision: d.revision, keyboard: this.keyboard, port: this.port, buttons: this.hardware?.model.buttons,
+      }) : nothing}
+      ${this.notePanel ? nothing : calibration}
       ${this.midi ? midiPanel(d.midi, selected, levels, id => this.listening ? this.capture(id) : this.pick(id)) : html`<input-mirror .layout=${this.keyboard ? 'keyboard' : 'gamepad'}
         .buttons=${this.hardware?.model.buttons} .selected=${selected} .levels=${levels} @mirror-input=${this.onMirror}></input-mirror>`}
       <div class="signal" ?data-live=${!!level}>
@@ -413,6 +424,7 @@ export class ControllerStudio extends LitElement {
           this.feedbackOpen = !this.feedbackOpen
         }}>${this.feedbackOpen ? 'Bindings' : d.host?.haptics === false ? 'Sound cues' : 'Haptics & sound'}</button>
       </aside>`}
+      ${this.notePanel ? calibration : nothing}
     </div>`
   }
 
@@ -432,7 +444,7 @@ export class ControllerStudio extends LitElement {
     if (typeof choice === 'string' && choice.startsWith('midi:')) {
       return this.pick(Object.keys(this.devices.routes).find(id => id.startsWith(choice + ':')) ?? choice + ':1:cc1', true)
     }
-    this.pick(choice === 'keyboard' ? (this.devices.host ? 'key: ' : 'key:w') : 'pad:b11', true)
+    this.pick(choice === 'keyboard' ? (this.devices.host ? 'key: ' : 'key:w') : this.devices.host?.notes ? 'pad:b0' : 'pad:b11', true)
   }
 
   private devicesList() {
@@ -444,7 +456,7 @@ export class ControllerStudio extends LitElement {
       port, model:connected.get(port)?.model ?? identify(''), connected:connected.has(port),
       active:!!this.input.padReadings(port)?.size, title:this.devices.program(port).title,
     }))
-    return html`<controller-list .rows=${rows} .midi=${this.devices.midi.describe()} .current=${this.midi ? 'midi:'+this.midi.port : this.keyboard ? 'keyboard' : this.port ?? 'gamepad'}
+    return html`<controller-list .padsFirst=${!!this.notePanel} .rows=${rows} .midi=${this.devices.midi.describe()} .current=${this.midi ? 'midi:'+this.midi.port : this.keyboard ? 'keyboard' : this.port ?? 'gamepad'}
       .removable=${this.port !== undefined && book.slots.has(this.port)}
       @pick-device=${(e: CustomEvent) => this.chooseDevice(e.detail)}
       @add-device=${() => {
@@ -469,7 +481,7 @@ export class ControllerStudio extends LitElement {
       .disabled=${!!this.editing || !!this.listening || this.resetting || !!this.moving}
       @load-program=${({ detail }: CustomEvent<Program>) => {
         d.setProgram(this.port, detail)
-        this.pick('pad:b7', true)
+        this.pick(d.host?.notes ? 'pad:b0' : 'pad:b7', true)
         this.changed()
       }}
       @save-program=${({ detail }: CustomEvent<string>) => {
@@ -520,12 +532,12 @@ export class ControllerStudio extends LitElement {
     const connected = this.senseOpen ? d.triggers.connected : this.midi ? d.midi.connected : this.keyboard || (d.enabled && input.hasPad)
     return html`<article ?inert=${this.preview}>
       <nav>
-        <button aria-pressed=${this.senseOpen} @click=${() => {
+        ${d.host?.notes && (this.keyboard || this.midi) ? nothing : html`<button aria-pressed=${this.senseOpen} @click=${() => {
           this.cancel()
           this.senseOpen = !this.senseOpen
           if (this.senseOpen && (this.keyboard || this.midi)) this.selected = 'pad:b11'
           this.requestUpdate()
-        }}>DualSense</button>
+        }}>DualSense</button>`}
         <span class="status" title=${status} ?data-live=${connected}>
           ${this.monitoring ? (d.host ? 'Testing · Controls paused' : 'Testing · Scene controls paused') : status}</span>
         <button class="test" aria-pressed=${this.monitoring} @click=${this.monitor}>${this.monitoring ? 'End test' : 'Test'}</button>
@@ -535,7 +547,7 @@ export class ControllerStudio extends LitElement {
       <div class="workspace">${this.devicesList()}<div class="panel">
       ${this.senseOpen ? sensePanel(d, () => this.changed(), () => this.requestUpdate(), this.chooseSpeaker, this.speaker,
         this.hardware?.model.hid ? this.port : undefined) :
-        html`${this.midi ? nothing : this.keyboard ? d.host ? nothing : html`<shortcut-editor scope="Explorer" .commands=${explorerCommands} .layout=${d.explorer.layout}
+        html`${this.midi ? nothing : this.keyboard ? d.host && !d.host.explorerShortcuts ? nothing : html`<shortcut-editor scope="Explorer" .commands=${explorerCommands} .layout=${d.explorer.layout}
         .chord=${explorerChord} .assign=${this.assignExplorer} @learn-shortcut=${this.cancel}
         @reset-shortcuts=${() => { d.explorer.reset(); this.saveExplorer() }}>
         <p>For Explorer and its panels. Use Command for Ctrl on a Mac.</p>
@@ -553,7 +565,8 @@ export class ControllerStudio extends LitElement {
 customElements.define('controller-studio', ControllerStudio)
 
 /** Install the same controller editor in a standalone Studio desktop. */
-export function controllerApp(devices: Devices, speaker?: (useDefault: boolean) => Promise<string>): DesktopApp {
+export function controllerApp(devices: Devices, speaker?: (useDefault: boolean) => Promise<string>,
+  notePanel?: ControllerStudio['notePanel']): DesktopApp {
   type SpeakerRequest = CustomEvent<{ useDefault: boolean; done: (message: string) => void }>
   async function choose({ detail }: SpeakerRequest) {
     try {
@@ -562,6 +575,6 @@ export function controllerApp(devices: Devices, speaker?: (useDefault: boolean) 
   }
   return {
     id: 'bindings', title: appTitles.bindings, width: 1040, icon: 'keys',
-    view: () => html`<controller-studio .router=${devices} @choose-speaker=${choose}></controller-studio>`,
+    view: () => html`<controller-studio .router=${devices} .notePanel=${notePanel} @choose-speaker=${choose}></controller-studio>`,
   }
 }

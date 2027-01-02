@@ -1,4 +1,5 @@
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
+import { followPointer } from '@waterfallsim/sdk/input/pointer'
 
 const names = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B']
 const pitchName = (n: number) => names[n % 12]! + (Math.floor(n / 12) - 1)
@@ -261,12 +262,10 @@ function kick(state: Face, current: Candidate | undefined) {
 // Pointer capture keeps a stroke on the panel while crossing the gaps between
 // keys. Each stroke uses one brush and, in automatic mode, one new seed.
 function drawKeys(e: PointerEvent, { change, patch, readPatch }: Face) {
-  if (!e.isPrimary || e.button !== 0) return
   const row = e.currentTarget as HTMLElement
   const keys = Array.from(row.querySelectorAll('button'))
   const first = keys.findIndex(key => key.contains(e.target as Node))
   if (first < 0) return
-  row.setPointerCapture(e.pointerId)
   const start = readPatch?.() ?? patch
   const erase = !!(start.pool! & (1 << first))
   let pool = start.pool!
@@ -283,18 +282,13 @@ function drawKeys(e: PointerEvent, { change, patch, readPatch }: Face) {
     change(editPool(start, pool))
   }
   const move = (pos: PointerEvent) => {
-    if (pos.pointerId !== e.pointerId) return
     const index = keys.findIndex(key => {
       const r = key.getBoundingClientRect()
       return pos.clientX >= r.left && pos.clientX < r.right && pos.clientY >= r.top && pos.clientY < r.bottom
     })
     if (index >= 0 && index !== last) paint(index)
   }
-  row.addEventListener('pointermove', move)
-  row.addEventListener('lostpointercapture', () => row.removeEventListener('pointermove', move), {
-    once: true,
-  })
-  paint(first)
+  if (followPointer(e, move)) paint(first)
 }
 
 function keyboard(state: Face) {

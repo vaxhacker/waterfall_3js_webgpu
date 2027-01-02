@@ -2,7 +2,7 @@
 // The audio test uses an in-memory clock and a wire in place of the mixer.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { bundle, desk as playing, Sound } from './transport/sound-desk.mjs'
+import { bundle, desk as playing } from './transport/sound-desk.mjs'
 import {
   MusicDocuments, MusicHistory, MusicProject, MusicTransport, addDevice, trackDevices,
   takeOff, mixKey, savedPatch,
@@ -74,6 +74,7 @@ test('the authored song finds quiet edits, simultaneous changes and opens on two
 test('every edit in the piano roll is a step with its name', t => {
   const { p, s, h, edit } = desk(t)
   edit(() => p.addMidiTrack())
+  edit(() => addDevice(p, 1, 'roll'))
   const pitches = () => s.written(1).notes.map(hit => hit.note)
   const draw = note => edit(() => s.setNotes(1, { length: 16, notes: [...s.written(1).notes, { at: 0, length: 4, note, velocity: 100 }] }))
   draw(60)
@@ -90,6 +91,108 @@ test('every edit in the piano roll is a step with its name', t => {
   assert.deepEqual(pitches(), [])
   assert.ok(h.undo())
   assert.deepEqual(pitches(), [60, 64], 'The notes come back after ×')
+})
+
+test('private Piano Roll notes, position and bypass survive undo, reuse of a track and recovery', t => {
+  const { p, s, docs, h, edit } = desk(t)
+  p.addMidiTrack()
+  p.addMidiTrack()
+  s.setStep(1, 1, { note: 36, velocity: 99 })
+  s.setRouting(2, { feed: { source: 1, stage: 'post' } })
+  addDevice(p, 1, 'roll')
+  addDevice(p, 2, 'roll')
+  const empty = docs.save()
+  h.look()
+  const draw = (n, note) => edit(() => s.setNotes(n, {
+    length: 16, notes: [{ at: n, length: 1, velocity: 90, note, curves: { pressure: [0, 56, 0] } }],
+  }))
+  draw(1, 48)
+  draw(2, 72)
+  const both = docs.save()
+  const heard = () => s.score(2).notes.map(hit => hit.note)
+  assert.deepEqual(heard(), [36, 48, 72])
+  assert.deepEqual(docs.inspect(both).hits.slice(0, 2), [2, 1])
+  assert.deepEqual(docs.describe().routes, { rolls: 2, feeds: 1 })
+  const stage = s.rollStage(1)
+  edit(() => s.setRollStage(1, { ...stage, rank: 12, bypass: true }))
+  const bypassed = docs.save()
+  assert.deepEqual(docs.inspect(bypassed).hits.slice(0, 2), [1, 1])
+  assert.deepEqual(docs.describe().routes, { rolls: 1, feeds: 1 })
+  assert.deepEqual(heard(), [36, 72])
+  assert.ok(h.undo())
+  assert.equal(docs.save(), both)
+  assert.ok(h.redo())
+  assert.equal(docs.save(), bypassed)
+  edit(() => p.removeMidiTrack(1))
+  assert.deepEqual(heard(), [72])
+  edit(() => assert.equal(p.addMidiTrack(), 1))
+  assert.equal(s.hasRoll(1), false)
+  assert.ok(h.undo())
+  assert.ok(h.undo())
+  assert.equal(docs.save(), bypassed)
+  const restored = desk(t)
+  restored.docs.recover(bypassed, empty)
+  assert.deepEqual(restored.s.rollStage(1), { ...stage, rank: 12, bypass: true })
+  assert.deepEqual(restored.s.written(1).notes[0].curves.pressure, [0, 56, 0])
+  assert.deepEqual(restored.s.written(2).notes.map(hit => hit.note), [72])
+  restored.docs.revert()
+  assert.equal(restored.docs.save(), empty)
+  for (const n of [1, 2]) assert.deepEqual(restored.s.written(n).notes, [])
+})
+
+test('old Piano Roll recordings keep replacement playback and only an empty monitor upgrades on edit', t => {
+  const { s, docs } = desk(t)
+  const hit = { at: 1, length: 1, note: 67, velocity: 100 }
+  for (const n of [1, 2]) s.setStep(n, 1, { note: 36, velocity: 99 })
+  s.setRouting(1, { take: { active: true, length: 16, notes: [{ ...hit, source: '@input' }] } })
+  s.setRouting(2, { take: { active: false, length: 16, notes: [] } })
+  const old = docs.save()
+  docs.clear()
+  docs.load(old)
+  assert.equal(docs.save(), old)
+  assert.deepEqual(s.score(1).notes.map(n => n.note), [67])
+  assert.deepEqual(s.written(2).notes, [])
+  s.setNotes(2, { length: 16, notes: [hit] })
+  assert.deepEqual(s.score(2).notes.map(n => n.note), [36, 67])
+  const saved = docs.save()
+  const { routing } = JSON.parse(saved)
+  assert.equal(routing[0].take.position, undefined)
+  assert.ok(routing[1].take.position)
+  assert.deepEqual(docs.inspect(saved).hits.slice(0, 2), [1, 2])
+})
+
+test('a song preview counts a Piano Roll and the generator beside it only once each', t => {
+  const { p, s, docs } = desk(t)
+  p.addMidiTrack()
+  addDevice(p, 1, 'generator:millrace')
+  const phrase = docs.describe().hits[0]
+  assert.ok(phrase > 0)
+  addDevice(p, 1, 'roll')
+  assert.equal(docs.inspect(docs.save()).hits[0], phrase)
+  s.setNotes(1, { length: 16, notes: [{ at: 0, length: 1, note: 90, velocity: 83 }] })
+  assert.equal(docs.inspect(docs.save()).hits[0], phrase + 1)
+})
+
+test('song routing rejects malformed Piano Roll positions and references to upstream notes', t => {
+  const { s, docs } = desk(t)
+  const take = {
+    active: true, length: 16, position: { after: 0, rank: 0 },
+    notes: [{ at: 1, length: 1, note: 67, velocity: 100 }],
+  }
+  s.setRouting(1, { take })
+  take.position.rank = 12
+  assert.equal(s.routing(1).take.position.rank, 0)
+  const before = docs.save()
+  for (const patch of [
+    ...[null, {}, { after: -1 }, { after: 1025 }, { after: 0, rank: .5 }, { after: 0, rank: 1025 },
+      { after: 0, bypass: 1 }, { after: 0, id: 'px' }].map(position => ({ position })),
+    { captured: ['millrace'] }, { notes: [{ ...take.notes[0], source: '@input' }] },
+  ]) {
+    const song = JSON.parse(before)
+    Object.assign(song.routing[0].take, patch)
+    assert.throws(() => docs.load(JSON.stringify(song)), /Invalid (piano roll position|roll note source)/)
+  }
+  assert.equal(docs.save(), before)
 })
 
 const api = await bundle(`
@@ -472,6 +575,38 @@ test('transport position, user level and temporary controls stay outside the tre
   assert.equal(p.settings.audioLevel, 37)
 })
 
+test('Undo lets go of a held Pitch Pool button, in the same song and past Open', t => {
+  const { h, s, p, docs, edit } = desk(t)
+  edit(() => p.addMidiTrack())
+  // The pan below turns this track. A strip without one ignores it.
+  edit(() => p.addAudioTrack())
+  edit(() => s.setGenerator(1, { active: 'pitchpool', patches: {} }))
+  const notes = () => s.score(1).notes.length
+  const all = notes()
+  assert.ok(all)
+  const pan = value => p.tune({ audioMixFallsPan: value })
+  // Neither step changes the score, so its notes are not written anew.
+  const steps = {
+    'the same song': () => edit(() => pan(45)),
+    'another song': () => {
+      const file = JSON.parse(docs.save())
+      docs.load(JSON.stringify({ ...file, settings: { ...file.settings, audioMixFallsPan: -45 } }))
+    },
+  }
+  for (const [song, step] of Object.entries(steps)) {
+    step()
+    const release = s.holdGenerator(1, 'pitchpool', { hush: 1 })
+    assert.equal(notes(), 0)
+    const edits = s.performanceVersion
+    assert.ok(h.undo())
+    assert.equal(notes(), all, song)
+    assert.equal(s.performanceVersion, edits + 1, 'the notes are planned once')
+    // The finger leaves the button later, and nothing is left to do.
+    release()
+    assert.deepEqual([notes(), s.performanceVersion], [all, edits + 1])
+  }
+})
+
 test('one history step covers a route, layer, channel or removal and redo returns its branch', t => {
   const { p, s, h, docs, edit } = desk(t)
   for (let i = 0; i < 3; i++) p.addMidiTrack()
@@ -505,22 +640,6 @@ test('one history step covers a route, layer, channel or removal and redo return
   check(() => p.removeMidiTrack(2))
   check(() => p.removeAudioTrack(b))
   check(() => p.removeReturn('A'))
-})
-
-test('sampler edits stay on their branch with one copy of the take', t => {
-  const { h, p, edit } = desk(t)
-  const bank = p.sampler
-  edit(() => bank.loadBuffer(1, new Sound({ length: 48000 })))
-  const afterTake = h.memory
-  const old = edit(() => bank.edit(1, { root: 52 }))
-  assert.ok(h.undo())
-  assert.equal(bank.pad(1).root, 60)
-  edit(() => bank.edit(1, { root: 48 }))
-  assert.ok(h.memory - afterTake < 48000, 'no PCM copies')
-  assert.ok(h.go(0))
-  assert.equal(bank.pad(1), null)
-  assert.ok(h.go(old))
-  assert.equal(bank.pad(1).root, 52)
 })
 
 test('a corrupt destination and an unknown id leave the song and cursor alone', t => {
@@ -667,8 +786,9 @@ const recorders = await bundle(`
   export { MusicTransport } from '@waterfallmusic/sdk/transport'
   export { MusicDocuments } from '@waterfallmusic/sdk/documents'
   export { MusicHistory } from '@waterfallmusic/sdk/history'
-  export { addDevice, addStripDevice } from '@waterfallmusic/sdk/track-devices'
+  export { addDevice, addStripDevice, stripDevices } from '@waterfallmusic/sdk/track-devices'
   export { devices } from '@waterfallmusic/sdk/constellation/bank'
+  export { watchHeldSounds } from '@waterfallsim/studio/scene/held-sound'
   export { readHopper, copyGrab, rememberGrab } from '@waterfallmusic/sdk/constellation/glaciermill'
   export { copyReels, rememberReels, tapePanel } from '@waterfallmusic/sdk/constellation/threeweirs'
 `)
@@ -688,7 +808,7 @@ function recorder(t, id, patch, limit) {
   t.after(() => { h.close(); transport.close(); song.close() })
   /** What comes in, and one block of 512 samples of what goes out. */
   const input = { value: 0 }
-  function player(scene = song.scene) {
+  function player(scene = song.scene, address) {
     let script
     const node = () => ({
       connect: n => n, disconnect() {}, getFloatTimeDomainData: a => a.fill(input.value),
@@ -697,7 +817,7 @@ function recorder(t, id, patch, limit) {
       currentTime: 0, sampleRate: 48000, createAnalyser: node, createChannelSplitter: node, createWaveShaper: node,
       createGain: node, createScriptProcessor: () => script = node(),
     }
-    const unit = recorders.devices[id].create(ctx, node())
+    const unit = recorders.devices[id].create(ctx, node(), 'Master', address)
     const update = (frames = 1) => {
       while (frames--) {
         ctx.currentTime += .016
@@ -723,6 +843,28 @@ function recorder(t, id, patch, limit) {
   const step = (p, values) => { change(values); h.look(); p?.update() }
   return { song, h, now, change, step, player, input }
 }
+
+test('a finished grab or tape notifies recovery even if the edit was already saved', t => {
+  for (const id of ['glaciermill', 'threeweirs']) {
+    const glacier = id === 'glaciermill'
+    const { song, player, step, input } = recorder(t, id, glacier ? { seconds: 2 } : { slot: 0, delay1: 0 })
+    input.value = .25
+    const p = player()
+    step(p, glacier ? { take: 1, kept: 0 } : { record1: 2 })
+    let saved = false
+    recorders.watchHeldSounds(song.scene, () => {
+      saved ||= glacier ? !!recorders.rememberGrab(song.scene)?.ice : !!recorders.rememberReels(song.scene)?.reels[0]
+    })
+    if (glacier) p.update(145)
+    else {
+      for (let i = 0; i < 22; i++) p.block()
+      step(p, { record1: 0 })
+      p.block()
+    }
+    p.close()
+    assert.ok(saved, id)
+  }
+})
 
 test('Undo and Redo bring back the grab that Glacier Mill had at that step', t => {
   const { song, h, now, step, player, input } = recorder(t, 'glaciermill', { seconds: 2 })
@@ -776,6 +918,24 @@ test('Undo of a grab that was still to come finds it once it is there', t => {
   p.update()
   assert.deepEqual(recorders.readHopper(now()).trace, trace)
   p.close()
+})
+
+test('two Three Weirs inserts keep separate recordings through the export snapshot', t => {
+  const { song, player, input } = recorder(t, 'threeweirs', { delay1: 0, level1: 100, level2: 0, level3: 0 })
+  const uid = recorders.addStripDevice(song, 'Master', 'constellation:threeweirs')
+  for (const [address, value] of [[undefined, .25], [uid, -.5]]) {
+    input.value = value
+    const p = player(song.scene, address)
+    for (let i = 0; i < 20; i++) p.block()
+    p.close()
+  }
+  const exported = {}
+  recorders.copyReels(song.scene, exported)
+  for (const scene of [song.scene, exported]) {
+    const shelf = recorders.rememberReels(scene)
+    assert.equal(shelf.reels[0].take.left[0], .25)
+    assert.equal(shelf.copies.get(uid).reels[0].take.left[0], -.5)
+  }
 })
 
 test('Undo of the first tape set empties the reels, and an armed one records again', async t => {
@@ -892,6 +1052,260 @@ test('Undo past a new recording brings back the old tape, and Redo the new one',
   assert.equal(tape(), -.5)
   assert.ok(p.block() < 0)
   p.close()
+})
+
+/** What the first Three Weirs of a song has on its reels, or the copy of this name. */
+const reelsOf = (song, name) => {
+  const all = recorders.rememberReels(song)
+  return (name === 'threeweirs' ? all : all?.copies?.get(name))?.reels ?? []
+}
+/** Two strips for any number of Three Weirs, with their History. */
+function weirs(t, limit) {
+  const song = new recorders.MusicProject(), transport = new recorders.MusicTransport(song)
+  const h = new recorders.MusicHistory(new recorders.MusicDocuments(song, transport), undefined, limit)
+  t.after(() => { h.close(); transport.close(); song.close() })
+  const strips = [song.addAudioTrack(), song.addAudioTrack()]
+  const add = strip => { const uid = recorders.addStripDevice(song, strip, 'constellation:threeweirs'); h.look(); return uid }
+  const remove = (strip, gone) => { recorders.stripDevices(song, strip).find(({ uid }) => uid === gone).remove(); h.look() }
+  /** Play one of them with this level coming in, and return what stops it. */
+  const play = (name, level, set) => {
+    let script
+    const node = () => ({ connect: n => n, disconnect() {} })
+    const unit = recorders.devices.threeweirs.create({
+      currentTime: 0, sampleRate: 48000, createGain: node, createScriptProcessor: () => script = node(),
+    }, node(), strips[0], name)
+    const { patch } = song.copies[name] ?? song.constellation.threeweirs
+    unit.stream(song.scene, patch)
+    unit.update({ ...patch, ...set }, 60, 120)
+    for (let i = 0; i < 20; i++) script.onaudioprocess({
+      inputBuffer: { length: 512, getChannelData: () => new Float32Array(512).fill(level) },
+      outputBuffer: { getChannelData: () => new Float32Array(512) },
+    })
+    return () => unit.close()
+  }
+  /** What the song has for it now. An export takes the same, and the next Play. */
+  const tape = name => {
+    const copy = {}
+    recorders.copyReels(song.scene, copy)
+    return reelsOf(copy, name)[0]?.take.left[0] ?? 0
+  }
+  return { song, h, strips, add, remove, play, tape }
+}
+
+test('every Three Weirs has reels of its own, and History gives each of them back', t => {
+  const { song, h, strips, add, remove, play, tape } = weirs(t)
+  const first = 'threeweirs'
+  const heard = (...names) => names.map(tape)
+  assert.equal(add(strips[0]), 'constellation:threeweirs')
+  const [near, far] = [add(strips[0]), add(strips[1])]
+  for (const [name, level] of [[first, .125], [near, .25], [far, .5]]) play(name, level)()
+  assert.deepEqual(heard(first, near, far), [.125, .25, .5], 'after Stop')
+  const copy = {}
+  recorders.copyReels(song.scene, copy)
+  assert.deepEqual([first, near, far].map(name => reelsOf(copy, name)[0].take.left[0]), [.125, .25, .5], 'an export')
+
+  // One of the copies goes and another one comes. Nobody else notices.
+  remove(strips[0], near)
+  const next = add(strips[0])
+  assert.notEqual(next, near)
+  assert.deepEqual(heard(first, next, far), [.125, 0, .5], 'a new one begins with empty reels')
+  play(next, .75)()
+  assert.deepEqual(heard(first, next, far), [.125, .75, .5])
+  assert.ok(h.undo() && h.undo())
+  assert.deepEqual(heard(first, near, far), [.125, .25, .5], 'Undo')
+  assert.ok(h.redo() && h.redo())
+  assert.deepEqual(heard(first, next, far), [.125, .75, .5], 'Redo')
+  // This one leaves its first reel empty, and it stays so.
+  const last = add(strips[0])
+  play(last, .125, { record1: 0 })()
+  remove(strips[0], last)
+  play(next, -.5)()
+  assert.ok(h.undo())
+  assert.deepEqual(heard(first, last, far), [.125, 0, .5])
+})
+
+test('the first recording of a Three Weirs outlives the Undo of an edit before it', t => {
+  const { song, h, change, player, input } = recorder(t, 'threeweirs', { delay1: 0, level1: 100, level2: 0, level3: 0 })
+  song.sequence.clock(130)
+  h.look()
+  input.value = .25
+  const p = player()
+  for (let i = 0; i < 20; i++) p.block()
+  p.close()
+  assert.ok(h.undo())
+  assert.equal(song.sequence.tempo, 120)
+  change({ record1: 0 })
+  input.value = 0
+  const next = player()
+  next.block()
+  assert.ok(next.block() > .1, 'the reel turns')
+  next.close()
+})
+
+// The last takes come about 0.1 s after a device goes, and Undo can be faster.
+const arrivals = {
+  'before the removal': ({ stop, remove }) => { stop(); remove() },
+  'after the removal': ({ stop, remove }) => { remove(); stop() },
+  'after Undo': ({ h, stop, remove }) => { remove(); h.undo(); stop() },
+  'after Undo and Redo': ({ h, stop, remove }) => { remove(); h.undo(); h.redo(); stop() },
+  'after another one took the name': ({ stop, remove, follow }) => { remove(); follow(stop) },
+}
+/** All ways back to the step before the removal and to the one that added the device. */
+const ways = {
+  'single Undos': ({ h, added, last, tape }) => {
+    while (h.line.at !== last) assert.ok(h.undo())
+    const before = tape()
+    assert.ok(h.undo())
+    return [before, tape()]
+  },
+  'straight to the addition': ({ h, added, last, tape }) => {
+    h.go(added)
+    const first = tape()
+    h.go(last)
+    return [tape(), first]
+  },
+  'straight to the step before the removal, and forward again': ({ h, added, last, tape }) => {
+    h.go(last)
+    const before = tape()
+    h.go(added)
+    const first = tape()
+    assert.ok(h.redo())
+    assert.equal(tape(), before)
+    return [before, first]
+  },
+}
+
+for (const copy of [false, true])
+  test(`the last take of a removed ${copy ? 'copy of ' : ''}Three Weirs is there on every way back`, t => {
+    // The first one shares its reels with the next one of its name, as in 1.30. So its takes are
+    // sure to come back only if they are there when it goes.
+    for (const older of ['none', 'of the same step', 'of the step that added it'])
+      for (const [when, arrive] of Object.entries(arrivals).slice(0, copy ? undefined : 1))
+        for (const [way, back] of Object.entries(ways)) {
+          const { song, h, strips, add, remove, play, tape } = weirs(t)
+          const nameOf = uid => uid.replace('constellation:', '')
+          // The first one stays and has a take of its own. What is added next is a copy.
+          if (copy) play(nameOf(add(strips[0])), -1)()
+          const uid = add(strips[0]), name = nameOf(uid), added = h.line.at
+          if (older === 'of the step that added it') play(name, .125)()
+          song.sequence.clock(136)
+          h.look()
+          const last = h.line.at
+          if (older === 'of the same step') play(name, .125)()
+          const stop = play(name, .5)
+          arrive({
+            h, stop, added,
+            remove: () => remove(strips[0], uid),
+            follow: stop => { const next = nameOf(add(strips[1])); stop(); play(next, -.25)() },
+          })
+          const first = older === 'of the step that added it' ? .125 : .5
+          assert.deepEqual(back({ h, added, last, tape: () => tape(name) }), [.5, first], [older, when, way].join(', '))
+          if (copy) assert.equal(tape('threeweirs'), -1)
+          h.close()
+        }
+  })
+
+for (const copy of [false, true])
+  test(`a ${copy ? 'copy of ' : ''}Three Weirs that came back after its removal keeps what it records then`, t => {
+    const { song, h, strips, add, remove, play, tape } = weirs(t)
+    if (copy) add(strips[0])
+    const uid = add(strips[0]), name = uid.replace('constellation:', ''), added = h.line.at
+    // A processor can be gone without a last word, for example with its audio context.
+    play(name, .25)
+    play(name, .125)()
+    song.sequence.clock(136)
+    h.look()
+    const last = h.line.at
+    // All other takes are there when it goes.
+    remove(strips[0], uid)
+    assert.ok(h.go(added))
+    const stop = play(name, .5)
+    // History goes on while it records, and the take comes at Stop.
+    assert.ok(h.redo())
+    assert.equal(h.line.at, last)
+    stop()
+    assert.equal(tape(name), .5)
+    assert.ok(h.redo())
+    assert.ok(h.undo())
+    assert.equal(tape(name), .5)
+  })
+
+test('History brings no reels of one song into another', t => {
+  const { song, h, strips, add, play, tape } = weirs(t)
+  const name = 'threeweirs'
+  add(strips[0])
+  const files = [125, 130].map(tempo => { song.sequence.clock(tempo); return h.documents.save() })
+  // The song itself is all that tells the devices of two opened files apart.
+  h.documents.load(files[0])
+  const first = h.line.at
+  play(name, .25)()
+  h.documents.load(files[1])
+  song.sequence.clock(136)
+  h.look()
+  assert.ok(h.undo())
+  assert.equal(tape(name), 0)
+  assert.ok(h.go(first))
+  assert.equal(tape(name), .25)
+})
+
+test('only History keeps the reels of a removed Three Weirs, as long as it has room', t => {
+  // Ten blocks of 512 samples on two sides of three reels are 245760 bytes, as 32-bit
+  // floats in rings of 2048. Room for the takes of about two devices.
+  const { song, h, strips, add, remove, play, tape } = weirs(t, 500_000)
+  const held = () => [...recorders.rememberReels(song.scene)?.copies?.keys() ?? []]
+  // The first one of a kind has the address of its module. All others have a name each.
+  add(strips[1])
+  const uid = add(strips[0])
+  play(uid, .25)()
+  const first = h.line.at
+  for (const level of [.375, .5, .625, .75]) {
+    const copy = add(strips[1])
+    play(copy, level)()
+    remove(strips[1], copy)
+    assert.deepEqual(held(), [uid])
+  }
+  remove(strips[0], uid)
+  assert.deepEqual(held(), [])
+  const next = add(strips[0])
+  // Long enough to push all else out.
+  for (const level of [-.25, -.5, -.75]) {
+    play(next, level)()
+    song.sequence.clock(120 - 20 * level)
+    h.look()
+  }
+  assert.ok(![...h.recordings.keys()].includes(first), 'its own takes have gone')
+  // It comes back without those of any other one.
+  assert.ok(h.go(first))
+  assert.equal(tape(uid), 0)
+  assert.ok(h.go(h.line.tip))
+  assert.equal(tape(next), -.75)
+})
+
+test('turning a page in any Riffle is saved and takes no step', t => {
+  const song = new recorders.MusicProject(), transport = new recorders.MusicTransport(song)
+  const docs = new recorders.MusicDocuments(song, transport), h = new recorders.MusicHistory(docs)
+  t.after(() => { h.close(); transport.close(); song.close() })
+  const uids = [0, 1].map(() => recorders.addStripDevice(song, 'Master', 'constellation:rifflelive'))
+  h.look()
+  const edit = {
+    'constellation:rifflelive': set => song.setConstellation({
+      rifflelive: { ...song.constellation.rifflelive, patch: { ...song.constellation.rifflelive.patch, ...set } },
+    }),
+    'copy:1': set => song.editCopy('copy:1', copy => ({ ...copy, patch: { ...copy.patch, ...set } })),
+  }
+  for (const uid of uids) {
+    const { size } = h
+    edit[uid]({ lane: 3, rules: 1 })
+    h.look()
+    assert.equal(h.size, size, uid + ', another page')
+    edit[uid]({ lane: 4, lock: 1 })
+    h.look()
+    assert.equal(h.size, size + 1, uid + ', an edit of the sound')
+    assert.ok(h.undo())
+    assert.ok(h.redo())
+  }
+  const saved = JSON.parse(docs.save())
+  assert.deepEqual([saved.constellation.rifflelive.patch.lane, saved.copies['copy:1'].patch.lane], [4, 4])
 })
 
 test('long recordings give way before any step does', t => {

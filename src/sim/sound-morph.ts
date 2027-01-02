@@ -341,6 +341,20 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   readImage() {
     if (!this.quiet) return this.meters.get(this.fade.image.output).image()
   }
+  /** Independent stereo copy after the limiter. Speaker mute and choosing
+   * a different monitor cannot silence the recorder or feed it back. */
+  masterTap() {
+    const source = this.fade.masterOut
+    const node = this.ctx.createGain()
+    source.connect(node)
+    let open = true
+    return { node, close: () => {
+      if (!open) return
+      open = false
+      try { source.disconnect(node) } catch { /* The context may already be closed. */ }
+      node.disconnect()
+    } }
+  }
   /** Original float master before monitor protection and listener gain. */
   get exportSource() { return this.fade.recording.port }
   get limiter() {
@@ -401,6 +415,14 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
    * Acquire after update, and reacquire when the host switches decks. */
   input(bus: Bus): GainNode | undefined {
     return this.lead?.inputs[bus]
+  }
+  manualMix(key: string, value: number) {
+    if (!this.patchSources || this.quiet || this.passage || this.mix || this.releaseAt > 0 ||
+        this.ctx.state !== 'running' || 'startRendering' in this.ctx) return false
+    if (key === 'audioLevel' && (this.fade.master.processing || !(value >= 0 && value <= 100))) return false
+    if (!this.lead?.manualMix(key, value)) return false
+    if (key === 'audioLevel') this.levels.listen(Math.min(value, this.ceiling?.() ?? 100))
+    return true
   }
   private readonly taps = new Set<{ refresh(): void; close(): void }>()
   private refreshViews() {

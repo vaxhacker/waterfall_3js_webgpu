@@ -64,7 +64,35 @@ test('the public song commands open the three modulation apps without a host cat
   const opened = []
   const controls = createMusicControllers(mix, id => opened.push(id), new StepSequence())
   for (const id of ['lfo', 'octopus', 'sensor']) controls.invoke('@open.' + id)
+  assert.throws(() => controls.invoke('@open.sampler'), /Unknown music command/)
   assert.deepEqual(opened, ['lfo', 'octopus', 'sensor'])
+})
+
+test('retired instrument shortcuts are removed without losing other assignments or gamepad presets', () => {
+  const devices = open(new StepSequence())
+  devices.save()
+  const old = JSON.parse(store.get(key))
+  const [keep] = old.routes['pad:b11']
+  const removed = { ...keep, target: '@open.sampler' }
+  old.routes['pad:b13'] = [removed]
+  const retired = ['rainradarbox', 'junglegymbox', 'darwin', 'eightings', 'foldwater']
+    .map(id => ({ ...keep, target: '@open.constellation-' + id }))
+  old.routes['key:j'] = [removed, ...retired, keep]
+  const program = { ...devices.host.presets[0], routes: { 'pad:b13': [removed, ...retired], 'pad:b11': [keep] } }
+  old.controllers.slots = [[1, program]]
+  old.controllers.saved = [program]
+  store.set(key, JSON.stringify(old))
+  const restored = open(new StepSequence())
+  assert.equal(restored.saveState, 'saved')
+  assert.deepEqual(restored.routes['key:j'], [keep])
+  assert.equal(restored.routes['pad:b13'], undefined)
+  assert.throws(() => restored.bind('pad:b13', [removed]), /Invalid controller binding/)
+  assert.equal(store.get(key), JSON.stringify(old))
+  restored.save()
+  const saved = JSON.parse(store.get(key))
+  assert.doesNotMatch(store.get(key), /@open\.sampler|rainradarbox|junglegymbox|darwin|eightings|foldwater/)
+  assert.deepEqual(saved.controllers.slots[0][1].routes, { 'pad:b11': [keep] })
+  assert.deepEqual(saved.controllers.saved[0].routes, { 'pad:b11': [keep] })
 })
 
 test('a smaller host never overwrites links it does not know', () => {

@@ -1,5 +1,5 @@
 import { choiceMenu, keyButton } from '@waterfallmusic/sdk/choice'
-import { noteLimit, playerNotes, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
+import { noteLimit, playerNotes, slotKey, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
 import { stripFromTake } from '@waterfallmusic/sdk/devices/tape'
 import type {
   AudioFrame,
@@ -11,6 +11,7 @@ import type {
   Score,
   Source,
 } from '@waterfallmusic/sdk/devices/types'
+import { holdPointer } from '@waterfallsim/sdk/input/pointer'
 
 const slots = Array.from({ length: 8 }, (_, i) => i + 1)
 const reels = ['Tide glass', 'Silver reed', 'Clay rim', 'Arc wire', 'Rain veil']
@@ -145,15 +146,15 @@ export function sceneClock() {
   const clocks = new WeakMap<Face['change'], { run: Run; tick: number; rounds: number }>()
   function record(patch: Patch, f: AudioFrame) {
     if (!f.scheduled) return
-    const { channel, notes, controls, tempo, length, bars = 1 } = f
+    const { notes, controls, tempo, length, bars = 1 } = f
     const steps = Math.round((passFrames(f) * tempo) / (15 * f.rate))
     const once = steps * (f.heard ?? 1)
     const run = { patch, notes, controls, tempo, length, bars, steps, once, offset: length - steps }
-    tracks(f.player).set(channel, run)
+    tracks(f.player).set(slotKey(f), run)
   }
   function view(state: Face) {
     const { tick, now, change, patch } = state
-    const run = tracks(state.player).get(state.channel)
+    const run = tracks(state.player).get(slotKey(state))
     if (
       !run ||
       run.tempo !== state.tempo ||
@@ -677,6 +678,15 @@ function period(source: Source, fraction: number) {
   return 0
 }
 
+/** Where a voice starts, how long its key is down and how long its release rings, in frames. */
+function span(p: Patch, f: AudioFrame, h: Hit) {
+  const unit = (f.rate * 15) / f.tempo
+  const start = Math.round(h.at * unit)
+  const gate = Math.max(1, Math.round((h.at + h.length) * unit) - start)
+  const release = Math.max(1, Math.round(((p.envelope ? p.release! : 4) * f.rate) / 1000))
+  return { start, gate, release }
+}
+
 // A grain takes its own snapshot of the shift, random position and stereo balance.
 // Reverse direction at either end so even tiny and one-frame pads have legal reads.
 function voice(
@@ -693,9 +703,7 @@ function voice(
   draw: () => number,
 ) {
   const unit = (f.rate * 15) / f.tempo
-  const start = Math.round(h.at * unit)
-  const gate = Math.max(1, Math.round((h.at + h.length) * unit) - start)
-  const release = Math.max(1, Math.round(((p.envelope ? p.release! : 4) * f.rate) / 1000))
+  const { start, gate, release } = span(p, f, h)
   const duration = Math.min(stop - start, gate + release)
   if (duration <= 1) return
   left.fill(0, 0, duration)
@@ -855,12 +863,25 @@ function render(p: Patch, f: AudioFrame) {
   const draw = generator(p.seed!)
   const left = new Float32Array(f.left.length),
     right = new Float32Array(left.length)
-  for (const [i, hit] of hits.entries()) {
-    // Twelve simultaneous clouds, with oldest voice retirement on dense chords.
-    const next = hits[i + 12]
-    const stop = next ? Math.min(left.length, Math.round((next.at * 15 * f.rate) / f.tempo)) : left.length
-    voice(p, f, source, path, cycles, hit, p.trigger ? [] : notes, stop, left, right, draw)
+  const clouds = hits.map(hit => {
+    const { start, gate, release } = span(p, f, hit)
+    const off = start + gate
+    return { hit, start, off, end: Math.min(left.length, off + release) }
+  })
+  // At most twelve clouds sound at once, release tails included. One more takes the place
+  // of the oldest tail, or of the oldest held key when there is no tail. Clouds that ended
+  // before don't count, so a long key outlasts any number of short ones.
+  let live: typeof clouds = []
+  for (const next of clouds) {
+    live = live.filter(old => old.end > next.start)
+    if (live.length === 12) {
+      const tail = live.findIndex(old => old.off <= next.start)
+      live.splice(Math.max(0, tail), 1)[0]!.end = next.start
+    }
+    live.push(next)
   }
+  for (const { hit, end } of clouds)
+    voice(p, f, source, path, cycles, hit, p.trigger ? [] : notes, end, left, right, draw)
   output(p, f)
   releaseEnd(f)
 }
@@ -917,17 +938,16 @@ function face(input: Face) {
     return { [gx]: Math.round(1000 * x) / 10, [gy]: Math.round(420 - 412 * y) }
   }
   function down(e: PointerEvent) {
-    if (e.button !== 0 || !e.isPrimary) return
+    if (!holdPointer(e)) return
     const target = e.currentTarget as HTMLElement
-    target.setPointerCapture(e.pointerId)
     target.dataset.scanning = String(edit)
     position(e)
   }
   function drag(e: PointerEvent) {
-    const target = e.currentTarget as HTMLElement
-    if (target.hasPointerCapture(e.pointerId)) position(e)
+    if (e.isPrimary && holdPointer(e)) position(e)
   }
   function end(e: PointerEvent) {
+    if (!e.isPrimary) return
     const target = e.currentTarget as HTMLElement
     if (target.hasPointerCapture(e.pointerId) && target.dataset.scanning === String(edit)) {
       change(position(e), { scene: edit, source: pick, [gx]: x, [gy]: view.size })
@@ -1158,7 +1178,7 @@ function face(input: Face) {
           title="Across sets start, up lengthens the grain"
           @pointerdown=${down} @pointermove=${drag} @pointerup=${end}
           @lostpointercapture=${(e: PointerEvent) => {
-            delete (e.currentTarget as HTMLElement).dataset.scanning
+            if (e.isPrimary) delete (e.currentTarget as HTMLElement).dataset.scanning
           }}
           @keydown=${adjust}>
           <svg aria-hidden="true" viewBox="0 0 720 136" preserveAspectRatio="none">
@@ -1217,7 +1237,7 @@ function face(input: Face) {
     <div class="dbPages" role="group" aria-label="Drift Bank editor">
       ${groups.map(
         (group, i) => html`<label>
-        <input type="radio" name=${'driftBankEditor' + state.channel} value=${i} ?checked=${i === 0}>
+        <input type="radio" name=${'driftBankEditor' + slotKey(state)} value=${i} ?checked=${i === 0}>
         ${group.label}
       </label>`,
       )}

@@ -1,3 +1,5 @@
+import { resolveObjectURL } from 'node:buffer'
+import { runInNewContext } from 'node:vm'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
@@ -14,9 +16,12 @@ const studio = createRequire(resolve('src/package.json'))
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { addDevice, studioApp } from '@waterfallmusic/sdk/track-devices'
+      export { addDevice, addStripDevice, stripDevices, studioApp } from '@waterfallmusic/sdk/track-devices'
       export { MusicProject } from '@waterfallmusic/sdk/project'
-      export { MusicTransport, renderSong, renderStrips } from '@waterfallmusic/sdk/transport'
+      export { MusicTransport, renderSong, renderStrips, exportSong } from '@waterfallmusic/sdk/transport'
+      export { ownSounds, soundShelf } from '@waterfallsim/studio/scene/held-sound'
+      export { createInsert } from '@waterfallsim/studio/scene/insert'
+      export * as four from '@waterfallmusic/sdk/four-routing'
       export { exportAudio } from '@waterfallmusic/sdk/export-window'
       export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
       export { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
@@ -38,7 +43,7 @@ const { outputFiles } = await build({
   bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements,
   footer: { js: '//# sourceURL=music-export.js' },
 })
-const { addDevice, studioApp, trackDevices, MusicProject, MusicTransport, renderSong, renderStrips, exportAudio, generators, generatorDefaults, devices, fresh } = await import(
+const { ownSounds, soundShelf, four, addDevice, addStripDevice, stripDevices, studioApp, trackDevices, MusicProject, MusicTransport, renderSong, renderStrips, exportSong, exportAudio, generators, generatorDefaults, devices, fresh, createInsert } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
 
@@ -68,6 +73,7 @@ class Clock {
       disconnect() { delete this.to },
     }
   }
+  createBufferSource() { return { ...this.createGain(), start() {}, stop() {} } }
   createStereoPanner() { return { ...this.createGain(), pan: this.createGain().gain } }
   createWaveShaper() { return this.createGain() }
   inputs = new Map()
@@ -129,11 +135,60 @@ function desk(t) {
   const song = new MusicProject()
   const ctx = new Clock()
   ctx.context = ctx
+  const audio = song.audio
   song.audio = ctx
   const transport = new MusicTransport(song)
   t.after(() => { transport.close(); song.close() })
-  return { song, transport, ctx }
+  return { song, transport, ctx, audio }
 }
+
+function pendingFreeze(t) {
+  const { song } = desk(t)
+  const live = { sampleRate: 48000 }
+  ownSounds(live, () => song.scene)
+  const shelf = soundShelf(live, 'prismist')
+  const request = shelf.capture(() => {})
+  const rendered = []
+  globalThis.OfflineAudioContext = class extends Clock {
+    async startRendering() {
+      rendered.push(soundShelf(this, 'prismist').read())
+      return { length: 1, sampleRate: this.sampleRate, getChannelData: () => Float32Array.of(.5) }
+    }
+  }
+  return { song, request, shelf, rendered }
+}
+
+test('export keeps the recording requested at Freeze even after an immediate thaw', async t => {
+  const { song, request, shelf, rendered } = pendingFreeze(t)
+  const bounce = renderSong(song, .1)
+  await setImmediate()
+  assert.equal(rendered.length, 0)
+  const sound = request.finish({ parts: [Float32Array.of(.125)] })
+  assert.ok(sound)
+  shelf.drop()
+  await bounce
+  assert.deepEqual(rendered, [sound])
+  assert.equal(shelf.read(), undefined)
+})
+
+test('thaw, cancellation and a missing Freeze reply cannot deliver silence or block a retry', async t => {
+  const { song, request, shelf, rendered } = pendingFreeze(t)
+  const controller = new AbortController()
+  const cancelled = renderSong(song, .1, undefined, { signal: controller.signal })
+  controller.abort()
+  await assert.rejects(cancelled, { name: 'AbortError' })
+  const expired = renderSong(song, .1)
+  t.mock.timers.tick(2001)
+  await assert.rejects(expired, /Freeze/)
+  const stale = renderSong(song, .1)
+  shelf.drop()
+  await assert.rejects(stale, /Freeze/)
+  assert.equal(rendered.length, 0)
+  request.finish({ parts: [Float32Array.of(.5)] })
+  assert.equal(shelf.read(), undefined)
+  await renderSong(song, .1)
+  assert.deepEqual(rendered, [undefined])
+})
 
 function twoStems(t, level = .25) {
   const { song } = desk(t)
@@ -165,7 +220,7 @@ test('Stale strip and range choices still produce one WAV for the requested bars
 test('silence describes the saved samples at the chosen bit depth', async t => {
   const { song } = twoStems(t, .000012)
   for (const [bits, normalize, silent] of [[16, false, true], [16, true, false], [24, false, false], [32, false, false]]) {
-    const file = await exportAudio(song, { bits, normalize, loop: false }, 1)
+    const file = await exportAudio(song, { bits, normalize, loop: false, dither: 'off' }, 1)
     const samples = new Uint8Array(await file.blob.arrayBuffer(), bits === 32 ? 58 : 44)
     assert.equal(samples.every(x => !x), silent)
     assert.equal(file.silent, silent)
@@ -270,12 +325,43 @@ test('mixed files include each instrument once when a return plays through anoth
   assert.deepEqual(await mix([a, b]), separate)
 })
 
+test('the SDK mix and the export window agree on 16-bit dither', async t => {
+  const { song } = twoStems(t)
+  const sdk = await exportSong(song, song.sequence.seconds)
+  const desk = await exportAudio(song, { bits: 16, normalize: false, loop: false }, song.sequence.bars)
+  assert.equal(sdk.silent, desk.silent)
+  assert.equal(sdk.clipped, desk.clipped)
+  assert.deepEqual(await sdk.blob.arrayBuffer(), await desk.blob.arrayBuffer())
+})
+
 test('cancelling the mix stops before encoding', async t => {
   const { song, passes } = twoStems(t)
   const abort = new AbortController()
   abort.abort()
   await assert.rejects(exportAudio(song, { bits: 16 }, 1, { signal: abort.signal }), { name: 'AbortError' })
   assert.equal(passes.length, 0)
+})
+
+test('the progress bar leaves time to cancel WAV encoding after the render', async t => {
+  const { song } = desk(t)
+  audioBuffer(t)
+  globalThis.OfflineAudioContext = class extends Clock {
+    async startRendering() {
+      return new AudioBuffer({ length: this.length, sampleRate: this.sampleRate, numberOfChannels: 2 })
+    }
+  }
+  song.addAudioTrack()
+  const job = new AbortController()
+  let last = 0
+  await assert.rejects(exportAudio(song, { bits: 24, normalize: true }, 2, {
+    signal: job.signal,
+    progress(done) {
+      assert.ok(done >= last)
+      last = done
+      if (done > 0.951) job.abort()
+    },
+  }), { name: 'AbortError' })
+  assert.ok(last > 0.95 && last < 1)
 })
 
 function recordingStore(t, result) {
@@ -297,12 +383,13 @@ function recordingStore(t, result) {
   return () => read
 }
 
-/** An offline graph that renders one block of Three Weirs Circus, from silence. */
-function renderReels() {
+/** An offline graph that renders one block of Three Weirs Circus, from silence. With more
+ * than one on Main, `index` is the place of the one that is heard. */
+function renderReels(index = 0) {
   globalThis.OfflineAudioContext = class extends Clock {
     tap() { return { node: this.createGain(), close() {} } }
     updateScene(frame) {
-      this.stage ??= frame.hostedChains.Master[0].create(this.createGain())
+      this.stage ??= frame.hostedChains.Master[index].create(this.createGain())
       this.stage.update(true)
     }
     get ready() { return this.stage?.ready }
@@ -338,15 +425,23 @@ test('an export hears the saved Three Weirs tape set from the first block', asyn
   assert.ok(left.some(x => Math.abs(x) > .001))
 })
 
-test('an export hears a Three Weirs take that is newer than the tape set', async t => {
+for (const repeated of [false, true]) test('an export hears a Three Weirs take that is newer than the tape set' +
+  (repeated ? ' after removing the original insert' : ''), async t => {
   const { song } = desk(t)
   audioBuffer(t)
   const rack = fresh('threeweirs')
   // Only the first reel sounds. The set holds it, although Record is on.
   let patch = { ...rack.patch, slot: 1, record1: 1, level1: 100, level2: 0, level3: 0, delay1: 0 }
+  let copy
+  if (repeated) {
+    const source = addStripDevice(song, 'Master', 'constellation:threeweirs')
+    copy = addStripDevice(song, 'Master', 'constellation:threeweirs')
+    stripDevices(song, 'Master').find(row => row.uid === source).remove()
+  }
   const set = edit => {
     patch = { ...patch, ...edit }
-    song.setConstellation({ threeweirs: { ...rack, on: true, patch } })
+    if (copy) song.editCopy(copy, slot => ({ ...slot, on: true, patch }))
+    else song.setConstellation({ threeweirs: { ...rack, on: true, patch } })
   }
   set({})
   const samples = new Float32Array(1024).fill(.1)
@@ -388,6 +483,41 @@ test('an export hears a Three Weirs take that is newer than the tape set', async
   assert.ok(Math.abs(await heard() - saved) < 1e-6)
 })
 
+test('an export hears the take of each Three Weirs', async t => {
+  const { song } = desk(t)
+  audioBuffer(t)
+  for (let i = 0; i < 2; i++) addStripDevice(song, 'Master', 'constellation:threeweirs')
+  // Only the first reel sounds, and it loops what it recorded.
+  const set = record1 => {
+    const quiet = { record1, level1: 100, level2: 0, level3: 0, delay1: 0 }
+    const { threeweirs } = song.constellation
+    song.setConstellation({ threeweirs: { ...threeweirs, patch: { ...threeweirs.patch, ...quiet } } })
+    song.editCopy('copy:1', copy => ({ ...copy, patch: { ...copy.patch, ...quiet } }))
+  }
+  set(1)
+  const scripts = [], node = () => ({ ...new Clock().createGain(), context: live })
+  const live = {
+    currentTime: 0, sampleRate: 48000, createGain: node, createDelay: () => ({ ...node(), delayTime: {} }),
+    createScriptProcessor: () => scripts[scripts.push(node()) - 1],
+  }
+  const stages = song.inserts.order.Master.map(place => place.create(node()))
+  for (const stage of stages) stage.update(true)
+  for (const [i, script] of scripts.entries()) script.onaudioprocess({
+    inputBuffer: { length: 512, getChannelData: () => new Float32Array(512).fill([.1, .2][i]) },
+    outputBuffer: { getChannelData: () => new Float32Array(512) },
+  })
+  set(0)
+  for (const stage of stages) stage.update(true)
+  for (const stage of stages) stage.close()
+  const heard = []
+  for (const i of [0, 1]) {
+    renderReels(i)
+    heard.push(Math.atanh(Math.max(...(await renderSong(song, .02)).getChannelData(0))))
+  }
+  assert.ok(heard[0] > .001)
+  assert.ok(Math.abs(heard[1] / heard[0] - 2) < .01, heard + '')
+})
+
 test('Glacier Mill checks for a saved take before rendering even the first grain', async t => {
   const { song } = desk(t)
   const rack = fresh('glaciermill')
@@ -403,7 +533,6 @@ test('Glacier Mill checks for a saved take before rendering even the first grain
       grains.push(read())
       return { getChannelData: () => new Float32Array(length) }
     }
-    createBufferSource() { return { ...this.createGain(), start() {}, stop() {} } }
   }
   await renderSong(song, .02)
   assert.ok(grains.length)
@@ -441,6 +570,29 @@ test('aborting from the final progress callback still cancels the render', async
   }), { name: 'AbortError' })
 })
 
+test('a bounce keeps Pitch Pool Mute as heard when the export began', async t => {
+  const { song } = desk(t)
+  audioBuffer(t)
+  const s = song.sequence
+  s.clock(120, 16)
+  s.setGenerator(1, { active: 'pitchpool', patches: { pitchpool: generatorDefaults(generators.pitchpool) } })
+  song.receive('Wf33', 1)
+  const saved = s.score(1).notes
+  assert.ok(saved.length)
+  const heard = []
+  t.mock.method(Object.getPrototypeOf(song.receiver), 'render', function () {
+    heard.push(this.sequence.score(1).notes)
+    return new Sound({ length: this.sequence.seconds * 48000 })
+  })
+  const release = s.holdGenerator(1, 'pitchpool', { hush: 1 })
+  assert.deepEqual(s.score(1).notes, [])
+  const file = renderSong(song, s.seconds)
+  release()
+  await file
+  assert.deepEqual(heard, [[]])
+  assert.deepEqual(s.score(1).notes, saved)
+})
+
 test('export opens on the next Play downbeat after Stop, then turns only later pages', async t => {
   const { song, transport, ctx } = desk(t)
   const s = song.sequence
@@ -461,11 +613,16 @@ test('export opens on the next Play downbeat after Stop, then turns only later p
 
   const attacks = score => score.messages().filter(e => e.bytes[0] >> 4 === 9)
     .map(e => [e.seconds, ...e.bytes])
+  audioBuffer(t)
+  song.receive('Wf33', 1)
   const saved = s.describe()
   const shown = attacks(s)
   const laps = []
-  // An export plays a sampler of its own. Listen to that one and to the desk's.
-  t.mock.method(Object.getPrototypeOf(song.sampler), 'render', score => { laps.push(attacks(score)) })
+  // The export has a separate receiver. Observe both scores at the same point in playback.
+  t.mock.method(Object.getPrototypeOf(song.receiver), 'render', function () {
+    laps.push(attacks(this.sequence))
+    return new Sound({ length: this.sequence.seconds * 48000 })
+  })
   await renderSong(song, s.seconds * 3)
   assert.deepEqual(s.describe(), saved)
   assert.deepEqual(attacks(s), shown)
@@ -535,7 +692,7 @@ test('a muted modulator track moves a different track by the same amount in Play
 test('Studio bypass reaches the live and offline graph without deleting saved links', async t => {
   const { song, transport, ctx } = desk(t)
   const at = id => studioApp(song, id)
-  const pan = 'audioMixFallsPan'
+  const pan = 'audioMix' + song.addAudioTrack() + 'Pan'
   song.tune({ octopus: { source: 'octopusInput', targets: [{ key: pan, low: -50, high: 50, at: 50, home: 0, curve: 1 }] } })
   for (const bit of [1, 16]) song.connect('audioBells', bit, true)
   song.connect('octopusInput', 1, true)
@@ -596,6 +753,290 @@ test('a print keeps both edges of the bar and trims only stages before its tap',
   }
 })
 
+test('Waterfall Four leaves every input unpatched until the mixer assigns it', async t => {
+  const { song } = desk(t)
+  const a = song.addAudioTrack(), b = song.addAudioTrack()
+  const routes = () => four.fourRoutes(song)
+  const patch = (bus, lane) => four.routeFour(song, bus, lane)
+  assert.equal(routes().size, 0)
+  assert.throws(() => patch(a, 5), RangeError)
+  assert.throws(() => patch(a, 1.5), RangeError)
+  assert.throws(() => patch('Master', 2), RangeError)
+  let changes = 0
+  const unsubscribe = four.onFourRoutes(song, () => changes++)
+  assert.equal(patch(a, 2), true)
+  assert.equal(patch(b, 4), true)
+  const before = routes()
+  assert.equal(patch(b, 2), false, 'a busy lane cannot steal the previous patch')
+  assert.equal(patch(a, 2), true)
+  assert.equal(patch('Master', 1), false, 'stereo cannot claim just the free left input')
+  assert.deepEqual(routes(), new Map([[a, 2], [b, 4]]))
+  assert.equal(changes, 2, 'refused and redundant patches do not notify')
+  assert.equal(patch(a, 3), true)
+  assert.equal(patch('Master', 1), true)
+  assert.equal(patch(a, 1), false)
+  assert.equal(patch(b, 2), false)
+  assert.deepEqual(routes(), new Map([[a, 3], [b, 4], ['Master', 1]]))
+  assert.deepEqual(before, new Map([[a, 2], [b, 4]]), 'the snapshot for a take is stable')
+  await assert.rejects(four.startFour(song, routes(), 1, AbortSignal.abort(), () => {}), { name: 'AbortError' })
+  unsubscribe()
+  patch('Master', 0)
+  assert.equal(patch(a, 1), true)
+  assert.equal(patch('Master', 1), false, 'the left input is in use')
+  assert.equal(patch(b, 2), true)
+  assert.equal(changes, 4)
+  song.removeAudioTrack(a)
+  assert.equal(song.addAudioTrack(), a)
+  assert.deepEqual(routes(), new Map([[b, 2]]), 'a replacement strip does not inherit its Tape To')
+  patch(b, 0)
+  assert.equal(routes().size, 0)
+})
+
+// Exercise the shipped worklet source, including quanta with no connected channels.
+// Steady oscillators do not detect a recorder that collapses gaps in the clock.
+test('Four counts silent quanta across page boundaries and commits only once after Stop', async t => {
+  const { song, ctx, transport, audio: mixer } = desk(t)
+  const a = song.addAudioTrack(), b = song.addAudioTrack()
+  four.routeFour(song, a, 3)
+  four.routeFour(song, b, 1)
+  const previous = globalThis.AudioWorkletNode
+  t.after(() => { if (previous) globalThis.AudioWorkletNode = previous; else delete globalThis.AudioWorkletNode })
+  let Processor, worklet, stop, stops = 0, attached = 0
+  Object.assign(ctx, {
+    state: 'running', sampleRate: 48000,
+    addEventListener() {}, removeEventListener() {},
+    tap() { attached++; return { node: ctx.createGain(), close: () => { attached-- } } },
+    createChannelMerger: () => ctx.createGain(),
+    audioWorklet: {
+      async addModule(url) {
+        runInNewContext(await resolveObjectURL(url).text(), {
+          AudioWorkletProcessor: class { port = {} },
+          registerProcessor(name, implementation) { Processor = implementation },
+        })
+      },
+    },
+  })
+  globalThis.AudioWorkletNode = class {
+    constructor(context, name, options) {
+      worklet = new Processor(options)
+      worklet.port.postMessage = data => this.port.onmessage({ data })
+      this.port = { close() {}, postMessage(data) {
+        if (data !== 'stop') return
+        stops++
+        stop = () => worklet.port.onmessage({ data })
+      } }
+    }
+  }
+  const record = frames => four.startFour(song, four.fourRoutes(song), frames / 48000, new AbortController().signal, () => {})
+  for (const size of [128, 256]) {
+    ctx.renderQuantumSize = size
+    const take = await record(10 * size + 41)
+    const tone = value => new Float32Array(size).fill(value)
+    for (let i = 0; i < 10; i++) {
+      const input = i === 1 ? [tone(.5), tone(-.25)] : i === 9 ? [tone(.75)] : []
+      assert.equal(worklet.process([input]), true)
+    }
+    assert.equal(worklet.process([[]]), false, 'even a trailing rest reaches the take limit')
+    const tracks = await take.done
+    const expected = Array.from({ length: 4 }, () => new Float32Array(10 * size + 41))
+    expected[2].set(tone(.5), size)
+    expected[0].set(tone(-.25), size)
+    expected[2].set(tone(.75), 9 * size)
+    assert.deepEqual(tracks, expected)
+    assert.equal(attached, 0)
+    const silent = await record(size)
+    assert.equal(worklet.process([[]]), false)
+    assert.ok((await silent.done).every(lane => lane.length === size && lane.every(x => !x)))
+  }
+  const partial = await record(48000)
+  worklet.process([[new Float32Array(256).fill(.125)]])
+  partial.stop()
+  partial.stop()
+  four.routeFour(song, a, 0)
+  four.routeFour(song, b, 3)
+  four.routeFour(song, a, 1)
+  stop()
+  const audio = await partial.done
+  assert.equal(stops, 1)
+  assert.equal(attached, 0)
+  assert.deepEqual(audio[2], new Float32Array(256).fill(.125))
+  assert.deepEqual(audio[0], new Float32Array(256))
+
+  // Use the real transport and FallsAudio shutdown. A worklet can have an
+  // unsent partial page when the user stops the song instead of the deck.
+  const events = new EventTarget()
+  ctx.addEventListener = events.addEventListener.bind(events)
+  ctx.removeEventListener = events.removeEventListener.bind(events)
+  let closes = 0
+  ctx.close = async () => {
+    closes++
+    ctx.state = 'closed'
+    events.dispatchEvent(new Event('statechange'))
+  }
+  song.audio = mixer
+  const open = () => {
+    ctx.state = 'running'
+    mixer.enabled = true
+    mixer.studio = { ctx, tap: () => ctx.tap(), close() {} }
+  }
+  for (const halt of [transport.stop, transport.pause]) {
+    open()
+    const before = closes
+    const last = await record(48000)
+    worklet.process([[new Float32Array(1024).fill(.25)]])
+    worklet.process([[new Float32Array(256).fill(.75)]])
+    halt()
+    assert.equal(mixer.context, undefined, 'the mixer is immediately reusable')
+    assert.equal(closes, before, 'the retiring context must wait for the recorder')
+    last.stop()
+    stop()
+    const recorded = await last.done
+    assert.deepEqual(recorded[0], new Float32Array(1280).fill(.25).fill(.75, 1024))
+    assert.equal(attached, 0)
+    await setImmediate()
+    assert.equal(closes, before + 1)
+    assert.equal(stops, before + 2, 'only one Stop sent per take')
+  }
+
+  open()
+  const interrupted = await record(48000)
+  worklet.process([[new Float32Array(1024).fill(.5)]])
+  interrupted.stop()
+  transport.stop()
+  // A lost reply must neither strand the old device nor close the new one.
+  const replacement = { state: 'running', close() { this.state = 'closed' } }
+  mixer.studio = { ctx: replacement, close() {} }
+  t.mock.timers.tick(1000)
+  assert.equal(interrupted.incomplete, true)
+  assert.deepEqual((await interrupted.done)[0], new Float32Array(1024).fill(.5))
+  await setImmediate()
+  assert.equal(closes, 3)
+  assert.equal(attached, 0)
+  assert.equal(replacement.state, 'running')
+  assert.equal(mixer.context, replacement)
+})
+
+
+test('Four refuses a failed or late worklet before attaching a single mixer tap', async t => {
+  const { song, ctx } = desk(t)
+  const bus = song.addAudioTrack()
+  four.routeFour(song, bus, 2)
+  const previous = globalThis.AudioWorkletNode
+  t.after(() => { if (previous) globalThis.AudioWorkletNode = previous; else delete globalThis.AudioWorkletNode })
+  globalThis.AudioWorkletNode = class {}
+  let attached = 0
+  const start = (addModule, signal = new AbortController().signal) => {
+    ctx.context = {
+      state: 'running', sampleRate: 48000, audioWorklet: { addModule },
+      createChannelMerger() { attached++; throw Error('late activation') },
+    }
+    return four.startFour(song, four.fourRoutes(song), 1, signal, () => {})
+  }
+  await assert.rejects(start(async () => { throw Error('module refused') }), /Four input failed to load.*module refused/)
+  const delayed = deferred()
+  const late = start(() => delayed.promise)
+  t.mock.timers.tick(10001)
+  await assert.rejects(late, /too long/)
+  const abort = new AbortController()
+  const cancelled = start(() => delayed.promise, abort.signal)
+  abort.abort()
+  await assert.rejects(cancelled, { name: 'AbortError' })
+  delayed.resolve()
+  await setImmediate()
+  assert.equal(attached, 0)
+})
+
+test('Waterfall Four takes only armed live inputs, preserves Main stereo and releases taps', async t => {
+  const { song, ctx } = desk(t)
+  const [a, b] = [song.addAudioTrack(), song.addAudioTrack()]
+  const connected = [], closed = []
+  let recorder
+  function tap(bus) {
+    connected.push(bus)
+    return { node: ctx.createGain(), close: () => closed.push(bus) }
+  }
+  Object.assign(ctx, {
+    state: 'running', sampleRate: 48000,
+    addEventListener() {}, removeEventListener() {},
+    tap(bus, stage) { assert.equal(stage, 'mixer'); return tap(bus) },
+    masterTap() { return tap('Master') },
+    createChannelMerger() { return ctx.createGain() },
+    createChannelSplitter(count) {
+      assert.equal(count, 2)
+      return { ...ctx.createGain(), connect(_, side, index) { assert.equal(index, side + 1) } }
+    },
+  })
+  const previous = globalThis.AudioWorkletNode
+  t.after(() => { if (previous) globalThis.AudioWorkletNode = previous; else delete globalThis.AudioWorkletNode })
+  globalThis.AudioWorkletNode = class {
+    constructor(context, name, options) {
+      assert.equal(context, ctx)
+      assert.equal(name, 'waterfall-four-input')
+      assert.equal(options.numberOfOutputs, 0)
+      this.inputs = options.processorOptions.channels
+      this.port = {
+        close() {},
+        postMessage(message) {
+          if (message === 'stop') this.onmessage({ data: { page: [], used: 0, done: true } })
+        },
+      }
+      recorder = this
+    }
+  }
+  const abort = new AbortController()
+  const capture = routes => four.startFour(song, routes, 1, abort.signal, () => {})
+  await assert.rejects(capture(four.fourRoutes(song)), /Tape To/)
+  assert.deepEqual(connected, [])
+  four.routeFour(song, a, 3)
+  four.routeFour(song, b, 4)
+  four.routeFour(song, 'Master', 1)
+  const armed = new Map([[b, 4], ['Master', 1]])
+  await assert.rejects(capture(armed), /requires AudioWorklet/)
+  assert.deepEqual(connected, [])
+  ctx.audioWorklet = { async addModule() {} }
+  const take = await capture(armed)
+  assert.deepEqual(connected, [b, 'Master'])
+  assert.equal(recorder.inputs, 3)
+  const length = 1024
+  const packet = samples => recorder.port.onmessage({
+    data: { page: samples.map(x => new Float32Array(length).fill(x)), used: length, done: false },
+  })
+  packet([.25, .5, -.5])
+  packet([.125, -.25, .75])
+  take.stop()
+  const lanes = await take.done
+  assert.deepEqual(lanes.map(x => x.length), Array(4).fill(2 * length))
+  assert.deepEqual(lanes.map(x => x[0]), [.5, -.5, 0, .25])
+  assert.deepEqual(lanes.map(x => x.at(-1)), [-.25, .75, 0, .125])
+  assert.deepEqual(closed, connected)
+  assert.equal(recorder.port.onmessage, null)
+
+  for (const error of ['processor', 'port']) {
+    const failed = await capture(armed)
+    packet([.25, .5, -.5])
+    if (error === 'processor') recorder.onprocessorerror()
+    else recorder.port.onmessageerror()
+    await assert.rejects(failed.done, /Try Record again/)
+    assert.deepEqual(closed, connected)
+    assert.equal(recorder.port.onmessage, null)
+  }
+
+  const cancelled = await capture(armed)
+  packet([.25, .5, -.5])
+  abort.abort()
+  await assert.rejects(cancelled.done, { name: 'AbortError' })
+  assert.deepEqual(closed, connected)
+  assert.equal(recorder.port.onmessage, null)
+  const unplugged = await four.startFour(song, armed, 1, new AbortController().signal, () => {})
+  four.routeFour(song, a, 0)
+  assert.ok(recorder.port.onmessage, 'unplugging an unrecorded input leaves the recorder alone')
+  four.routeFour(song, b, 0)
+  await assert.rejects(unplugged.done, /input disconnected/)
+  assert.deepEqual(closed, connected)
+  await assert.rejects(four.startFour(song, armed, 1, new AbortController().signal, () => {}), /Tape To/)
+  assert.deepEqual(connected, Array(5).fill([b, 'Master']).flat())
+})
+
 test('solo prints and paired stems fold the tail after their own compensated bar', async t => {
   const { song } = desk(t)
   const buses = [song.addAudioTrack(), song.addAudioTrack()]
@@ -651,6 +1092,80 @@ test('solo prints and paired stems fold the tail after their own compensated bar
     })
     assert.deepEqual(heard, buses)
   }
+})
+
+test('an export refuses a failed Avenue only if the file uses that insert', async t => {
+  const { song } = desk(t)
+  audioBuffer(t)
+  const bus = song.addAudioTrack(), other = song.addAudioTrack()
+  song.tune({ audioLimiterBypass: 1 })
+  const key = 'strip:Avenue'
+  addStripDevice(song, bus, key)
+  const fixed = stripDevices(song, bus).at(-1)
+  const before = globalThis.AudioWorkletNode
+  t.after(() => { if (before) globalThis.AudioWorkletNode = before; else delete globalThis.AudioWorkletNode })
+  let strip = bus, broken = true, later = false, crash = false, renders = 0
+  globalThis.AudioWorkletNode = class {
+    constructor(ctx) {
+      Object.assign(this, ctx.createGain(), { port: { postMessage() {}, close() {} } })
+      ctx.processor = this
+    }
+  }
+  // Keep the real insert, its dry fallback and its ready promise in the test mixer.
+  globalThis.OfflineAudioContext = class extends Clock {
+    output = this.createGain()
+    rack = createInsert(strip, this.createGain(), this.output, undefined, undefined, undefined, true, undefined, 'copy:1')
+    audioWorklet = { async addModule() { if (broken) throw Error('module rejected') } }
+    tap() { return { node: this.createGain(), close() {} } }
+    tapSeconds() { return 0 }
+    updateScene(frame) {
+      const open = (!later || this.currentTime > 0) && !frame['audioMix' + strip + 'Mute']
+      this.rack.update({ ...frame, effectChains: { [strip]: [] } }, 0, open)
+    }
+    get ready() { return this.rack.ready }
+    close() { this.rack.close() }
+    async startRendering() {
+      renders++
+      if (crash) this.processor.onprocessorerror()
+      return new Sound({ length: this.length })
+    }
+  }
+  const failed = /Waterfall Avenue is unavailable on Audio /
+  await assert.rejects(renderSong(song, .01), failed)
+  assert.equal(renders, 0, 'failed installation must stop the render before the first sample')
+  await renderSong(song, .01, { bus, stage: 'pre' })
+  await renderSong(song, .01, { bus: other, stage: 'post' })
+  await renderStrips(song, [other], .01, { mixed: true }, () => {})
+  await assert.rejects(renderSong(song, .01, { bus, stage: 'post' }), failed)
+  song.routeStrip(bus, other)
+  await assert.rejects(renderSong(song, .01, { bus: other, stage: 'pre' }), failed)
+  song.tune({ ['audioMix' + bus + 'Mute']: 1 })
+  await renderSong(song, .01)
+  song.tune({ ['audioMix' + bus + 'Mute']: 0 })
+  fixed.setBypassed(true)
+  await renderSong(song, .01)
+  addStripDevice(song, bus, key)
+  await assert.rejects(renderSong(song, .01), failed, 'the copy still runs')
+  strip = 'TapeA'
+  addStripDevice(song, strip, key)
+  song.setSend(bus, 'A', -3)
+  song.routeReturn('A', other)
+  song.renameReturn('A', 'Slap')
+  const auxiliary = /Waterfall Avenue is unavailable on Return A · Slap/
+  await assert.rejects(renderSong(song, .01, { bus: other, stage: 'pre' }), auxiliary)
+  await renderSong(song, .01, { bus, stage: 'post' })
+  strip = 'Master'
+  addStripDevice(song, strip, key)
+  const master = /Waterfall Avenue is unavailable on Master/
+  await renderSong(song, .01, { bus, stage: 'post' })
+  await assert.rejects(renderSong(song, .01), master)
+  later = true
+  await assert.rejects(renderSong(song, .04), master, 'first enabled after the first block')
+  later = false
+  broken = false
+  await renderSong(song, .01)
+  crash = true
+  await assert.rejects(renderSong(song, .01), master, 'processor error in the final block')
 })
 
 test('a file fails when an EQ of the song cannot move, also one that a lane opens later', async t => {

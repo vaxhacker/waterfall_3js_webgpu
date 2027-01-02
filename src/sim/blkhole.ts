@@ -2,18 +2,37 @@ import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
 import { audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import { afterFade } from '@waterfallsim/studio/scene/audio-timing'
 import { holeFields, type HoleFrame } from '@waterfallsim/studio/scene/blkhole-design'
-import { holeProcessor, holeSource } from '@waterfallsim/studio/scene/blkhole-processor'
-import { atRate, hasSong, soundShelf } from '@waterfallsim/studio/scene/held-sound'
+import { type HoleRecall, holeProcessor, holeSource } from '@waterfallsim/studio/scene/blkhole-processor'
+import { atRate, hasSong, soundShelf, type HeldSound } from '@waterfallsim/studio/scene/held-sound'
 
 const install = audioModule(holeSource)
 
-/** The name of a strip's tank among the held sounds of a song. */
+/** The name of a strip's tank among the held sounds of a song. A further copy of the
+ * effect gives its own name in place of the strip. */
 export const holeName = (strip: string) => 'BLKH0LE ' + strip
+
+// Retiring a dry tank must not lose a Freeze captured during this render.
+// Each file starts with its own view of the song and never writes back.
+function freezeShelf(ctx: BaseAudioContext, name: string, strip?: string) {
+  const shared = soundShelf(ctx, holeName(name), strip)
+  if (!('startRendering' in ctx)) return shared
+  let held = shared.read()
+  return {
+    read: () => held,
+    restored: () => false,
+    keep(sound: Omit<HeldSound, 'rate'>) {
+      held = { ...sound, rate: ctx.sampleRate }
+    },
+    drop() {
+      held = undefined
+    },
+  }
+}
 
 /** Load only when inserted and wet. The dry route remains available on
  * failure. A moving rack crossfades sends into one shared, persistent tank.
  * With a strip, a frozen tail is kept in the song and outlives this output. */
-export function blkholeInsert(destination: AudioNode, strip?: string) {
+export function blkholeInsert(destination: AudioNode, strip?: string, name = strip) {
   const ctx = destination.context
   const nodes = audioNodes(ctx)
   const inlet = nodes.gain(1), outlet = nodes.gain(0)
@@ -28,7 +47,7 @@ export function blkholeInsert(destination: AudioNode, strip?: string) {
   // The live pedal never changes the stored Freeze bit or the undo history.
   let pedal = false, latched = false
   // The tank closes with its output, and when Mix or Bypass rests it.
-  let shelf: ReturnType<typeof soundShelf> | undefined
+  let shelf: ReturnType<typeof freezeShelf> | undefined
   // What the tank held when its input closed. The pedal closes it too.
   let tail: Float32Array[] | undefined
   function store() {
@@ -106,7 +125,7 @@ export function blkholeInsert(destination: AudioNode, strip?: string) {
     try {
       await install(ctx)
       if (token !== generation || ctx.state === 'closed') return
-      if (strip && hasSong(ctx)) shelf ??= soundShelf(ctx, holeName(strip), strip)
+      if (name && hasSong(ctx)) shelf ??= freezeShelf(ctx, name, strip)
       const held = current.audioHoleHold >= .5
       // Freeze can have been released while nothing played.
       if (!held) shelf?.drop()
@@ -156,8 +175,14 @@ export function blkholeInsert(destination: AudioNode, strip?: string) {
       changed = true
     }
     mix = frame.audioHoleMix / 100
+    // Undo puts an earlier tail on the shelf. Take that one instead of a new copy.
+    const sound = node && latched && shelf?.restored() ? shelf.read() : undefined
     if (meters.state === 'idle' || (meters.state === 'unavailable' && !failure.lasts)) ready = load(++generation)
-    else if (node && changed) {
+    else if (node && sound) {
+      tail = undefined
+      const recall: HoleRecall = { settings: current, held: atRate(sound, ctx.sampleRate) }
+      node.port.postMessage(recall)
+    } else if (node && changed) {
       publish()
       store()
     }

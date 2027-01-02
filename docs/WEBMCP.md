@@ -4,6 +4,17 @@ An AI agent in your browser can work WaterfallSim for you. Ask it for “a slow 
 
 [WebMCP](https://developer.chrome.com/docs/ai/webmcp) is a way for a web page to offer tools to an agent. The page offers them by itself. There is nothing to install or turn on in WaterfallSim.
 
+## WaterfallMusic
+
+Open WaterfallMusic to work with a song. Its tools use the `music_` prefix.
+Start with `music_get_status`, then use `music_get_routes` and
+`music_get_mixer` to follow a track from its MIDI input to the audio output.
+For example, ask the agent to “show which tracks send to Return A, lower
+each send by 3 dB and leave the mixer closed.” Use `music_read_history` and
+`music_go_to_step` to revisit a version. See the
+[WaterfallMusic tool list and examples](../examples/mixer/waterfallmusic/README.md#use-webmcp-or-the-same-api-in-an-embedded-host)
+for device editing, piano rolls, song exchange and controller setup.
+
 ## Browsers
 
 | Browser | |

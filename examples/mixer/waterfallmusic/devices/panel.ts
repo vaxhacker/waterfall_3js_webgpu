@@ -1,16 +1,18 @@
+import { knobKey, knobTurn } from '@waterfallsim/studio/ui/knob-response'
 import { choiceMenu, keyButton } from '@waterfallmusic/sdk/choice'
 import { defaultsFor, deviceView, patchFor } from '@waterfallmusic/sdk/devices/bank'
 import { registerOneWave } from '@waterfallmusic/sdk/devices/one-panel'
 import { registerPads } from '@waterfallmusic/sdk/devices/pad-view'
 import { registerStepLane } from '@waterfallmusic/sdk/step-lane'
-import type { Device, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
-import { openValue } from '@waterfallmusic/sdk/devices/types'
+import type { Device, Dial, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { openValue, slotKey } from '@waterfallmusic/sdk/devices/types'
 import { guitarDevices } from '@waterfallmusic/sdk/guitar/devices'
 import { registerGuitar } from '@waterfallmusic/sdk/guitar/face'
 import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import type { StepSequence } from '@waterfallmusic/sdk/sequence'
 import { rangeInput } from '@waterfallsim/sdk/controls'
 import { html, svg } from 'lit'
+import { AsyncDirective, directive } from 'lit/async-directive.js'
 import { guard } from 'lit/directives/guard.js'
 
 // A transport tick changes the playhead without changing the programs.
@@ -61,6 +63,11 @@ export function devicePanel(
   })
 }
 
+type PanelOptions = Pick<
+  Face,
+  'audition' | 'copy' | 'player' | 'outputMessages' | 'readPatch' | 'titled' | 'now'
+>
+
 /** Mount a channel device in an independent host. The supplied snapshot
  * stays read-only. An edit is a partial patch and may carry preconditions
  * for a long gesture whose starting patch could have changed. */
@@ -69,22 +76,83 @@ export function rackPanel(
   score: Score,
   patch: Patch,
   change: Face['change'],
-  {
-    tick = 0,
-    now = () => -1,
-    titled,
-    audition,
-    player,
-    outputMessages,
-    readPatch,
-  }: { tick?: number; now?: () => number; titled?: boolean } & Pick<
-    Face,
-    'audition' | 'player' | 'outputMessages' | 'readPatch'
-  > = {},
+  options: PanelOptions & { tick?: number } = {},
 ) {
-  const own = { audition, player, outputMessages, readPatch }
-  return drawPanel(device, score, patchFor(device, patch), change, tick, now, change, titled, own)
+  return preparePanel(device, score, patch, change, options)(options.tick ?? 0)
 }
+
+/** A visible chain can draw many playhead positions from one validated
+ * snapshot. The next edit replaces this reader and its private patch. */
+export function preparePanel(
+  device: Device,
+  score: Score,
+  patch: Patch,
+  change: Face['change'],
+  { now = () => -1, titled, audition, copy, player, outputMessages, readPatch }: PanelOptions,
+) {
+  const own = { audition, copy, player, outputMessages, readPatch }
+  const values = patchFor(device, patch)
+  return (tick: number) => drawPanel(device, score, values, change, tick, now, change, titled, own)
+}
+
+type ListedSettings = [
+  device: Device,
+  owner: object,
+  channel: number,
+  patch: Patch,
+  /** Every setting that can appear in the list, in its order. */
+  fields: readonly Dial[],
+  draw: (used: readonly Dial[], press: (event: PointerEvent) => void) => unknown,
+]
+
+/** The settings listed below a face. Turning one can bring or hide others: a
+ * first bit of Rise in Windsock brings its Smoothing menu. While a hand holds a
+ * slider the list keeps its shape, because a setting that comes or goes before
+ * it would pull the slider from under the pointer. */
+const settingsList = directive(
+  class extends AsyncDirective {
+    /** The pointers now holding a slider of this list. */
+    private readonly hands = new Set<number>()
+    private used: readonly Dial[] = []
+    private latest?: ListedSettings
+
+    private readonly press = (event: PointerEvent) => {
+      if (!(event.target as HTMLElement).matches('input[type=range]')) return
+      this.hands.add(event.pointerId)
+      // The hand can let go anywhere on the page.
+      window.addEventListener('pointerup', this.release, true)
+      window.addEventListener('pointercancel', this.release, true)
+    }
+    private readonly release = (event: PointerEvent) => {
+      if (!this.hands.delete(event.pointerId) || this.hands.size) return
+      this.forget()
+      // The slider still has to finish its own release, where it was held.
+      window.setTimeout(() => {
+        if (this.isConnected && !this.hands.size && this.latest) this.setValue(this.render(...this.latest))
+      }, 0)
+    }
+    private forget() {
+      this.hands.clear()
+      window.removeEventListener('pointerup', this.release, true)
+      window.removeEventListener('pointercancel', this.release, true)
+    }
+    protected override disconnected() {
+      this.forget()
+    }
+
+    render(...latest: ListedSettings) {
+      const [device, owner, channel, patch, fields, draw] = latest
+      // Another device in the same place has a list of its own.
+      if (this.latest?.[0] !== device) this.forget()
+      this.latest = latest
+      if (!this.hands.size) this.used = fields.filter(field => field.shown?.(patch) ?? true)
+      const { used, press } = this
+      return guard([device, owner, channel, ...used.flatMap(f => [f.key, patch[f.key]])], () =>
+        draw(used, press),
+      )
+    }
+  },
+)
 
 function drawPanel(
   d: Device,
@@ -96,14 +164,25 @@ function drawPanel(
   owner: object,
   /** The titlebar around it shows the name and the presets. */
   titled = false,
-  desk: Pick<Face, 'audition' | 'player' | 'outputMessages' | 'readPatch'> = {},
+  desk: Pick<Face, 'audition' | 'copy' | 'player' | 'outputMessages' | 'readPatch'> = {},
 ) {
   const n = score.channel
   // The guitar face owns its power and program selector where no titlebar has them.
   if (guitarDevices.some(model => model === d)) {
     registerGuitar()
     const before = deviceView(d, score, tick, now, patch)
-    return html`<div class="unit" data-model=${d.id} data-kind=${d.kind}>
+    const reveal = (event: Event) => {
+      const target = event.target
+      if (!(target instanceof Element) || !target.closest('.deviceControls')) return
+      const unit = event.currentTarget as HTMLElement
+      const radio = unit.querySelector<HTMLInputElement>(
+        target.closest('[data-advanced]')
+          ? '.panelMode input[value=values]'
+          : '.panelMode input:not([value])',
+      )
+      if (radio) radio.checked = true
+    }
+    return html`<div class="unit" @reveal-control=${reveal} data-model=${d.id} data-kind=${d.kind}>
       ${d.face({ ...before, html, svg, illustratedDial, patch, change, titled, ...desk })}
     </div>`
   }
@@ -112,7 +191,9 @@ function drawPanel(
   if (d.id === 'onewave') registerOneWave()
   if (d.id === 'legowelt') registerPads()
   if (d.id === 'riffle') registerStepLane()
-  let programs = banks.get(d)
+  // A rack titlebar already compares and displays the program. Only
+  // standalone faces need a second bank of fully expanded patches.
+  let programs = titled ? [] : banks.get(d)
   if (!programs) {
     programs = d.presets.map(p => patchFor(d, p.patch))
     banks.set(d, programs)
@@ -120,20 +201,26 @@ function drawPanel(
   const program = programs.findIndex(p =>
     d.dials.every(f => f.key === d.viewKey || p[f.key] === patch[f.key]),
   )
-  const shown = (advanced: boolean) =>
-    d.dials.filter(field => !field.hidden && !!field.advanced === advanced && (field.shown?.(patch) ?? true))
-  const buildControls = (advanced: boolean) => {
-    const fields = shown(advanced)
-    if (!fields.length) return null
-    return html`<div class="deviceControls" ?data-advanced=${advanced}>${fields.map(field => {
+  const buildControls = (
+    advanced: boolean,
+    fields: readonly Dial[],
+    used: readonly Dial[],
+    press: (event: PointerEvent) => void,
+  ) => {
+    if (!used.length) return null
+    // A setting that is not in use leaves its place empty. Lit tells the rows
+    // apart by their place, so the slider being dragged never becomes the next one.
+    const rows = fields.map(field => {
+      if (!used.includes(field)) return null
       const value = patch[field.key]!
       const name = d.title + ' ' + field.label
       const set = (v: number) => change({ [field.key]: openValue(field, v, value) })
       if (field.choices) {
         const picture = illustratedDial(field, value, set, name)
-        if (picture) return html`<label class="selector"><span>${field.label}</span>${picture}</label>`
+        if (picture)
+          return html`<label data-control=${field.key} class="selector"><span>${field.label}</span>${picture}</label>`
         const index = value - field.min
-        return html`<label class="selector" title=${name}>
+        return html`<label data-control=${field.key} class="selector" title=${name}>
           <span>${field.label}</span>
           <span class="selectorCap" aria-hidden="true">
             ${field.choices.length === 2 ? html`<i data-position=${index}></i>` : null}
@@ -147,22 +234,26 @@ function drawPanel(
       const linear = advanced || /(?:level|gain|mix|pan|balance|volume|wet|dry|\d+)$/i.test(field.key)
       const span = field.max - field.min
       const position = span > 0 ? Math.min(1, Math.max(0, (value - field.min) / span)) : 0
-      return html`<label class=${linear ? 'rail' : 'dial'} title=${name}
+      return html`<label data-control=${field.key} class=${linear ? 'rail' : 'dial'} title=${name}
         style=${`--travel:${position * 100}%;--angle:${position * 270 - 135}deg`}>
         ${linear ? null : html`<i aria-hidden="true"><b></b></i>`}
         <span>${field.label}</span>
         <output>${Number(value.toFixed(4))} ${field.unit ?? ''}</output>
-        ${rangeInput({ ...field, unit: field.unit ?? '', name, value, tip: field.label, change: set })}
+        ${rangeInput({ ...field, response: linear ? 'slider' : 'dial', unit: field.unit ?? '', name, value, tip: field.label, change: set })}
       </label>`
-    })}</div>`
+    })
+    return html`<div class="deviceControls" ?data-advanced=${advanced} @pointerdown=${press}>${rows}</div>`
   }
-  const controls = (advanced: boolean) =>
-    guard([d, owner, n, ...shown(advanced).flatMap(f => [f.key, patch[f.key]])], () =>
-      buildControls(advanced),
+  const controls = (advanced: boolean) => {
+    const fields = d.dials.filter(field => !field.hidden && !!field.advanced === advanced)
+    return settingsList(d, owner, n, patch, fields, (used, press) =>
+      buildControls(advanced, fields, used, press),
     )
+  }
   // A device keeps the same view when moved, reordered or recalled.
   const view = Array.from(d.id).reduce((value, letter) => (value * 31 + letter.charCodeAt(0)) % 5, 0)
   const before = deviceView(d, score, tick, now, patch)
+  const group = d.id + '-' + slotKey({ channel: n, copy: desk.copy })
   return html`<div class="unit" data-model=${d.id} data-kind=${d.kind} data-view=${view}
     style=${`--light:${d.accent};--surface:${d.surface};--cascade:var(--cascade-${view})`}>
     ${
@@ -191,12 +282,12 @@ function drawPanel(
     ${
       !ownControls && d.dials.some(f => f.advanced)
         ? html`<div class="panelMode" role="group" aria-label=${d.title + ' view'}>
-      <label><input type="radio" name=${n + '-' + d.id} checked>Panel</label>
-      <label><input type="radio" name=${n + '-' + d.id} value="values">Parameters</label>
+      <label><input type="radio" name=${group} checked>Panel</label>
+      <label><input type="radio" name=${group} value="values">Parameters</label>
     </div>`
         : null
     }
-    <div class="art">${d.face({ ...before, html, svg, illustratedDial, patch, change, ...desk })}</div>
+    <div class="art" data-device-ranges>${d.face({ ...before, html, svg, knobTurn, knobKey, illustratedDial, patch, change, ...desk })}</div>
     ${ownControls ? null : controls(false)}
     ${ownControls ? null : controls(true)}
   </div>`

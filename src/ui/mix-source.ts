@@ -29,6 +29,10 @@ export class MixSourceRow extends LitElement {
   private change(patch: Partial<MixSource>) {
     this.dispatchEvent(new CustomEvent('source-edit', { detail: { ...this.source, ...patch } }))
   }
+  async showShape() {
+    this.expanded = true
+    await this.updateComplete
+  }
   override focus() { this.renderRoot.querySelector('button')?.focus() }
   protected override render() {
     const { source, label, letter, value, time } = this

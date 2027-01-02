@@ -1,5 +1,5 @@
 import { Reader, settingsFor } from '@waterfallmusic/sdk/devices/one-engine'
-import { waveDials } from '@waterfallmusic/sdk/devices/one-model'
+import { normalizeWave, waveDials } from '@waterfallmusic/sdk/devices/one-model'
 import { panGains } from '@waterfallmusic/sdk/devices/stereo-pan'
 import type { Dial, Hit, Patch, Source } from '@waterfallmusic/sdk/devices/types'
 
@@ -226,18 +226,30 @@ function padPlayback(voice: Patch, tempo: number) {
     loopEnd: voice.loopEnd!,
   }
 }
+const warpDials = waveDials.filter(d => d.key === 'grainMs' || d.key.startsWith('warp'))
+export function sameWarp(a: Patch, b: Patch) {
+  return warpDials.every(d => a[d.key] === b[d.key])
+}
+
 export class PadVoice {
   private readonly reader: Reader
   readonly slice: number
+  private amp?: Float32Array
   private remaining = 0
   private heldLeft = 0
   private heldRight = 0
+  private readonly pan: ReturnType<typeof panGains>
+  private readonly gain: number
+  private readonly wet: number
+  private readonly scale: number
   constructor(
     rate: number,
     private args: PadStart,
   ) {
     const a = strike(args.patch, args.velocity, args.turn)
     this.slice = a.slice
+    // Hold should freeze the recording, never the attack or release.
+    if ((args.patch.chop ?? 1) > 1 || args.patch.crush) this.amp = new Float32Array(512)
     const r = new Reader(rate, args.root, args.sound.rate)
     this.reader = r
     r.receive({
@@ -246,6 +258,13 @@ export class PadVoice {
       s: padPlayback(a.voice, args.tempo),
       bank: { table: new Float32Array(), usable: false },
     })
+    // Levels, pan and crushing are fixed for this strike. Live Warp
+    // changes only the time reader, so keep these out of the block loop.
+    this.pan = panGains(r.s.pan / 100)
+    this.gain = r.s.level / 100
+    this.wet = args.patch.crush! / 100
+    const offset = (a.velocity * args.patch.bitVelocity!) / 127
+    this.scale = 2 ** (Math.max(2, Math.min(16, args.patch.bits! + Math.round(offset))) - 1)
     // With a fixed seed the random source follows the strike count.
     const warm = new Float32Array((args.turn * 31 + args.patch.seed!) % 257)
     r.render(warm, warm)
@@ -260,9 +279,7 @@ export class PadVoice {
     })
   }
   get active() {
-    // A held value can outlast the reader by a few frames. Finish that hold
-    // even if an unrelated event splits the block right after the release.
-    return this.reader.voices.length > 0 || (this.remaining > 0 && !!(this.heldLeft || this.heldRight))
+    return this.reader.voices.length > 0
   }
   get released() {
     return this.reader.voices[0]?.rest !== Infinity
@@ -276,15 +293,21 @@ export class PadVoice {
   slide(value: number) {
     this.reader.receive({ type: 'slide', value })
   }
-  render(l: Float32Array, r: Float32Array) {
-    this.reader.render(l, r)
+  // Keep the strike's exact slice, scattered pitch, envelope and read heads.
+  // The shared reader can retime an active voice without a new note-on.
+  warp(settings: Patch, tempo: number) {
     const s = this.reader.s
-    const pan = panGains(s.pan / 100),
-      gain = s.level / 100
-    const { bits, crush, holdFrames, bitVelocity } = this.args.patch
-    const offset = (response(this.args.patch, this.args.velocity) * bitVelocity!) / 127
-    const scale = 2 ** (Math.max(2, Math.min(16, bits! + Math.round(offset))) - 1)
-    const wet = crush! / 100
+    if (s.tempo === tempo && sameWarp(s.patch, settings)) return
+    const patch = { ...s.patch }
+    for (const { key, value } of warpDials) patch[key] = settings[key] ?? value
+    this.reader.receive({ type: 'set', s: { ...s, patch: normalizeWave(patch), tempo } })
+  }
+  render(l: Float32Array, r: Float32Array) {
+    if (this.amp && this.amp.length < l.length) this.amp = new Float32Array(l.length)
+    const amp = this.amp
+    this.reader.renderBlock(l, r, false, amp, (this.args.patch.chop ?? 1) > 1)
+    const { pan, gain, wet, scale } = this
+    const holdFrames = this.args.patch.holdFrames!
     for (let j = 0; j < l.length; j++) {
       let a = l[j]!,
         b = r[j]!
@@ -293,14 +316,15 @@ export class PadVoice {
         if (this.remaining <= 0) {
           this.heldLeft = Math.round(a * scale) / scale
           this.heldRight = Math.round(b * scale) / scale
-          this.remaining = holdFrames!
+          this.remaining = holdFrames
         }
         this.remaining--
         a += (this.heldLeft - a) * wet
         b += (this.heldRight - b) * wet
       }
-      l[j] = gain * (a * pan.left[0] + b * pan.right[0])
-      r[j] = gain * (a * pan.left[1] + b * pan.right[1])
+      const level = gain * (amp?.[j] ?? 1)
+      l[j] = level * (a * pan.left[0] + b * pan.right[0])
+      r[j] = level * (a * pan.left[1] + b * pan.right[1])
     }
   }
 }

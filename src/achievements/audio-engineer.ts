@@ -154,7 +154,7 @@ export function engineerProgress(s: Settings, start: Settings) {
         moved('audioMistEarlyBalance') && moved('audioMistLateBalance') &&
         value('audioMistEarlyBalance') <= -50 && value('audioMistLateBalance') >= 50) best('mistSides')
     }
-    if (active('SPACEDUB') && value('audioDubModel') === 2 && !value('audioDubCut')) {
+    if (active('SPACEDUB') && value('audioDubModel') === 2 && value('audioEchoMachine') !== 7 && !value('audioDubCut')) {
       const mode = value('audioEchoMode')
       if (echoHeads(mode).length === 3 && value('audioEchoDistance') === 2) {
         const times = ['audioEchoTime', 'audioEchoTime2', 'audioEchoTime3'] as const

@@ -60,3 +60,286 @@ test('audio strips follow a drag before the live frame without repainting their 
   assert.equal(one.shadowRoot.querySelector('audio-fader'), fader)
   mixer.remove()
 })
+
+test('automated pan and sends update the live rack while the bank keeps its saved dials', async t => {
+  const { desk: { project, desktop, shell } } = musicDesk(t)
+  const ids = Array.from({ length: 16 }, () => project.addAudioTrack())
+  await desktop.open('mixer')
+  const mixer = shell.shadowRoot.querySelector('sound-mixer')
+  await mixer.updateComplete
+  const strips = [...mixer.shadowRoot.querySelectorAll('.generators mix-strip')]
+  assert.equal(strips.length, ids.length)
+  const rack = mixer.shadowRoot.querySelector('.editor mix-strip')
+  const pan = rack.shadowRoot.querySelector('audio-fader[mode=Pan]')
+  const send = rack.shadowRoot.querySelector('audio-fader[mode=TapeA]')
+  const dial = strips[0].shadowRoot.querySelector('.send-A')
+  const saved = dial.value
+  const paints = []
+  for (const strip of strips) strip.addController({ hostUpdated() { paints.push(strip.track) } })
+  const settle = async expected => {
+    await mixer.updateComplete
+    await Promise.all([...strips, rack].map(strip => strip.updateComplete))
+    assert.deepEqual(paints.splice(0), expected)
+  }
+
+  const frame = { ...mixer.base }
+  for (const id of ids) frame[`audioMix${id}Pan`] = -28
+  mixer.settings = frame
+  await settle([])
+  assert.equal(pan.value, -28)
+  const wet = { ...frame }
+  for (const id of ids) wet[`audioMix${id}TapeA`] = -12
+  mixer.settings = wet
+  await settle([])
+  assert.equal(send.value, -12)
+  assert.equal(dial.value, saved)
+
+  mixer.base = { ...mixer.base, [send.key]: -9 }
+  await settle([ids[0]])
+  assert.equal(dial.value, -9)
+  assert.equal(send.saved, -9)
+  assert.equal(send.value, -12)
+  mixer.settings = { ...wet, [`audioMix${ids[1]}Dry`]: -7 }
+  await settle([ids[1]])
+  assert.equal(strips[1].shadowRoot.querySelector('audio-fader').value, -7)
+})
+
+test('a vertical strip with no separate saved scene follows its live sends', async t => {
+  const { desk: { project }, window } = musicDesk(t)
+  const strip = window.document.createElement('mix-strip')
+  Object.assign(strip, { track: 'Falls', haptics: false, settings: { ...project.settings, audioMixFallsTapeA: -9 } })
+  window.document.body.append(strip)
+  await strip.updateComplete
+  const send = strip.shadowRoot.querySelector('.TapeA')
+  assert.equal(send.value, -9)
+  strip.settings = { ...strip.settings, audioMixFallsTapeA: -17 }
+  await strip.updateComplete
+  assert.equal(send.value, -17)
+  strip.remove()
+})
+
+test('a held fader paints locally, absorbs delayed acknowledgements and releases to automation', async t => {
+  const { api, window, errors } = musicDesk(t)
+  const fader = Object.assign(window.document.createElement('audio-fader'), {
+    strip: api.mixerBuses.find(strip => strip.id === 'Falls'),
+    mode: 'Dry', value: -21, saved: -4, scene: {},
+  })
+  window.document.body.append(fader)
+  await fader.updateComplete
+  const input = fader.shadowRoot.querySelector('input')
+  const readout = fader.shadowRoot.querySelector('precise-value')
+  input.hasPointerCapture = () => false
+  const pointer = type => input.dispatchEvent(Object.assign(
+    new window.MouseEvent(type, { bubbles: true, composed: true }), { pointerId: 7 },
+  ))
+  const edits = []
+  fader.addEventListener('tune', e => edits.push(e.detail[fader.key]))
+  const move = value => {
+    input.valueAsNumber = value
+    input.dispatchEvent(new window.Event('input'))
+  }
+  pointer('pointerdown')
+  await fader.updateComplete
+  let draws = 0
+  fader.addController({ hostUpdated() { draws++ } })
+  move(-12)
+  move(-13.5)
+  assert.deepEqual(edits, [-12, -13.5], 'publish every edit synchronously')
+  await fader.updateComplete
+  assert.equal(input.getAttribute('aria-valuetext'), '-13.5 dB')
+  assert.equal(readout.text, '-13.5')
+  assert.equal(draws, 1)
+  fader.saved = -13.5
+  fader.value = -27
+  await fader.updateComplete
+  assert.equal(draws, 1, 'acknowledgement and live tick leave the hand alone')
+  assert.equal(input.valueAsNumber, -13.5)
+  pointer('pointerup')
+  await fader.updateComplete
+  assert.equal(readout.live, '-27.0')
+  assert.equal(input.getAttribute('aria-valuetext'), '-13.5 dB · Live -27.0 dB')
+
+  // Revert a refused native move and its cancellation in one Lit batch.
+  pointer('pointerdown')
+  move(-9)
+  pointer('pointercancel')
+  await fader.updateComplete
+  assert.equal(input.valueAsNumber, -13.5)
+  assert.equal(input.hasAttribute('data-manual-hold'), false)
+  assert.deepEqual(edits, [-12, -13.5, -9])
+  assert.deepEqual(errors, [])
+  fader.remove()
+})
+
+test('the pan pointer and accessible value follow key repeats before the host repaints', async t => {
+  const { api, window } = musicDesk(t)
+  const fader = Object.assign(window.document.createElement('audio-fader'), {
+    strip: api.mixerBuses[0], mode: 'Pan', saved: 0, value: 0,
+  })
+  window.document.body.append(fader)
+  await fader.updateComplete
+  const input = fader.shadowRoot.querySelector('input')
+  const turn = () => fader.shadowRoot.querySelector('.rotary').style.getPropertyValue('--turn')
+  const center = turn()
+  const key = (type, repeat = false) => input.dispatchEvent(new window.KeyboardEvent(type, {
+    key: 'ArrowRight', repeat, bubbles: true, composed: true, cancelable: true,
+  }))
+  input.focus()
+  for (const value of [1, 2]) {
+    key('keydown', value === 2)
+    await fader.updateComplete
+    input.valueAsNumber = value
+    input.dispatchEvent(new window.Event('input'))
+    await fader.updateComplete
+    assert.equal(input.getAttribute('aria-valuetext'), value + '% right')
+    assert.notEqual(turn(), center)
+  }
+  fader.saved = 2
+  fader.value = -8
+  key('keyup')
+  await fader.updateComplete
+  assert.equal(input.getAttribute('aria-valuetext'), '2% right · Live L 8')
+  assert.equal(fader.shadowRoot.activeElement, input)
+  fader.remove()
+})
+
+test('the toolbar handle, meter and accessible text follow the range before the host listens', async t => {
+  const { window } = musicDesk(t)
+  const fader = Object.assign(window.document.createElement('stream-fader'), { value: 25, unit: '%' })
+  window.document.body.append(fader)
+  await fader.updateComplete
+  const input = fader.shadowRoot.querySelector('input')
+  const meter = fader.shadowRoot.querySelector('twin-meter')
+  const visible = () => [
+    fader.shadowRoot.querySelector('.carrier').style.transform,
+    meter.limit, input.getAttribute('aria-valuetext'), input.valueAsNumber,
+  ]
+  const start = visible()
+  const heard = []
+  fader.addEventListener('fader-input', event => heard.push([event.detail, ...visible()]))
+  input.value = '75'
+  input.dispatchEvent(new window.Event('input'))
+  assert.deepEqual(heard, [[75, 'translateX(75%)', .75, '75 %', 75]])
+  input.dispatchEvent(new window.Event('pointercancel'))
+  await fader.updateComplete
+  assert.deepEqual(visible(), start, 'a host that declined the movement remains authoritative')
+  fader.value = 0
+  await fader.updateComplete
+  assert.deepEqual(visible(), ['translateX(0%)', 0, '0 %', 0])
+  fader.remove()
+})
+
+test('Music Main retains an edit until the live desk catches up, while a scene follows the mix', async t => {
+  const { desk: { project }, window } = musicDesk(t)
+  const old = { ...project.settings, audioLevel: 40 }
+  const mixer = Object.assign(window.document.createElement('sound-mixer'), {
+    preview: true, externalTransport: true, haptics: false, base: old, settings: old, audioStrips: new Map(),
+  })
+  window.document.body.append(mixer)
+  await mixer.updateComplete
+  const strip = mixer.shadowRoot.querySelector('mix-strip[track="Master"]')
+  const check = async level => {
+    await mixer.updateComplete
+    await strip.updateComplete
+    const fader = strip.shadowRoot.querySelector('audio-fader')
+    await fader.updateComplete
+    const input = fader.shadowRoot.querySelector('input')
+    assert.equal(input.valueAsNumber, level)
+    assert.equal(input.getAttribute('aria-valuetext'), level + '%')
+  }
+  await check(40)
+  mixer.base = { ...old, audioLevel: 65 }
+  await check(65)
+  mixer.settings = mixer.base
+  await check(65)
+  mixer.base = old
+  await check(40)
+  mixer.externalTransport = false
+  await check(65)
+  mixer.remove()
+})
+
+test('MIDI knobs sample the release coordinate exactly once and ignore cancellation', async t => {
+  const { desk: { project, sequence, transport }, window } = musicDesk(t)
+  const channel = project.addMidiTrack()
+  sequence.setChannel(channel, { pan: 64 })
+  const mixer = Object.assign(window.document.createElement('midi-channel-mixer'), { sequence, transport })
+  window.document.body.append(mixer)
+  await mixer.updateComplete
+  const input = mixer.shadowRoot.querySelector(`[aria-label="MIDI channel ${channel}"] [data-control="pan"] input`)
+  input.setPointerCapture = () => {}
+  input.checkVisibility = () => true
+  const point = (type, clientX) => input.dispatchEvent(Object.assign(
+    new window.MouseEvent(type, { bubbles: true, clientX }), { pointerId: 7 },
+  ))
+  const changes = []
+  input.addEventListener('input', () => changes.push(input.valueAsNumber))
+  point('pointerdown', 0)
+  point('pointerup', 32)
+  assert.ok(sequence.channel(channel).pan > 64)
+  await mixer.updateComplete
+  point('pointerdown', 32)
+  point('pointermove', 0)
+  point('pointerup', 32)
+  assert.deepEqual(changes, [changes[0], 64, changes[0]])
+  point('pointerdown', 32)
+  point('pointercancel', 0)
+  point('pointerup', 0)
+  assert.equal(changes.length, 3)
+  mixer.remove()
+})
+
+test('a MIDI meter resolves its output only on demand and forgets the last route after an edit', async t => {
+  const { desk: { project, sequence, transport }, window } = musicDesk(t)
+  const channel = project.addMidiTrack()
+  const mixer = Object.assign(window.document.createElement('midi-channel-mixer'), { sequence, transport })
+  window.document.body.append(mixer)
+  await mixer.updateComplete
+  const route = project.audioTo.bind(project)
+  const reads = []
+  project.audioTo = n => {
+    reads.push(n)
+    return route(n)
+  }
+  const sample = () => {
+    reads.length = 0
+    mixer.meters()
+    return reads.includes(channel)
+  }
+  assert.equal(sample(), true)
+  assert.equal(sample(), false)
+  project.routeAudio(channel, project.addAudioTrack())
+  await mixer.updateComplete
+  assert.equal(sample(), true)
+  assert.equal(sample(), false)
+  mixer.remove()
+})
+
+test('the bank and editor agree after opposite fader moves in one turn', async t => {
+  const { desk: { project, desktop, shell }, window } = musicDesk(t)
+  const id = project.addAudioTrack()
+  const key = 'audioMix' + id + 'Dry'
+  project.tune({ [key]: 0 })
+  await desktop.open('mixer')
+  const mixer = shell.shadowRoot.querySelector('sound-mixer')
+  await mixer.updateComplete
+  await mixer.selectSource(id)
+  const fader = section => mixer.shadowRoot.querySelector(section + ' mix-strip[track="' + id + '"]')
+    .shadowRoot.querySelector('audio-fader[mode=Dry]')
+  const bank = fader('.generators'), editor = fader('.editor')
+  const input = fader => fader.shadowRoot.querySelector('input[type=range]')
+  const set = (fader, value) => {
+    const range = input(fader)
+    range.valueAsNumber = value
+    range.dispatchEvent(new window.Event('input', { bubbles: true, composed: true }))
+    assert.equal(project.settings[key], value)
+  }
+  for (const [first, last] of [[editor, bank], [bank, editor]]) {
+    set(first, -44)
+    set(last, 0)
+    await mixer.updateComplete
+    await Promise.all([editor.updateComplete, bank.updateComplete])
+    assert.equal(input(first).valueAsNumber, 0)
+    assert.equal(input(last).valueAsNumber, 0)
+  }
+})

@@ -46,6 +46,43 @@ function print(settings, hz = 1000, rate = 48000, seconds = 0.5, volume = 0.25) 
   return { l, r, harmonic, meter, pitch, gain: db(Math.SQRT2 * rms(l) / volume) }
 }
 
+test('a cassette between two reels clears valve and oxide history even at the same quality', () => {
+  for (const settings of [{ TubePre: 15, RecordValve: 1 }, { Stock: 1, Saturation: 60 }]) {
+    const resume = level => {
+      const deck = m.createTapeDeck(48000)
+      const reel = { ...m.neutralTape, ...settings }
+      const x = new Float32Array(2048).fill(level), a = x.slice(), b = x.slice()
+      deck.process(reel, x, x, a, b)
+      x.fill(0)
+      deck.process({ ...reel, Machine: 7 }, x, x, a, b)
+      x.fill(.1)
+      deck.process(reel, x, x, a, b)
+      return a
+    }
+    assert.deepEqual(resume(.4), resume(0))
+  }
+})
+
+test('direct tape input drops only the damaged samples before the heads and meters', () => {
+  for (const Machine of [0, 6, 7]) for (const mode of ['wet', 'insert']) {
+    const run = bad => {
+      const deck = m.createTapeDeck(48000, { mode })
+      const frame = { ...m.neutralTape, Machine }
+      const l = new Float32Array(257).fill(.12), r = new Float32Array(257).fill(-.08)
+      const a = l.slice(), b = r.slice()
+      l[13] = bad ? NaN : 0
+      r[91] = bad ? Infinity : 0
+      deck.process(frame, l, r, a, b)
+      l.fill(.12)
+      r.fill(-.08)
+      for (let i = 0; i < 8; i++) deck.process(frame, l, r, a, b)
+      const { inputL, inputR, outputL, outputR, peakL, peakR } = deck.meter
+      return [a, b, inputL, inputR, outputL, outputR, peakL, peakR]
+    }
+    assert.deepEqual(run(true), run(false))
+  }
+})
+
 test('tape speed moves the head resonance and high cut while leaving midband pitch intact', () => {
   const air = m.tapeSpeeds.map((Speed) => print({ Speed }, 10000).gain)
   assert.ok(air[0] < -12 && air[4] > -0.6 && air.every((x, i) => !i || x > air[i - 1]), JSON.stringify(air))
@@ -133,14 +170,14 @@ test('a bypassed or unavailable tape worklet leaves the original audio graph int
 
 test('all tape dials and sends support both modulation systems, legacy scenes, presets and exact saved links', async () => {
   const keys = [...m.tapeKeys, ...m.mixerKeys.filter((k) => /Tape[AB]$/.test(k))]
-  assert.equal(m.tapeKeys.length, 173)
-  assert.equal(new Set(keys).size, 173 + 2 * m.mixerBuses.length)
+  assert.equal(m.tapeKeys.length, 173 + 3 * 49)
+  assert.equal(new Set(keys).size, 173 + 3 * 49 + 2 * m.mixerBuses.length)
   for (const { id } of m.mixerBuses) {
     assert.ok(keys.includes(`audioMix${id}TapeA`))
     assert.ok(keys.includes(`audioMix${id}TapeB`))
   }
   const legacy = { ...m.defaults }
-  let s = { ...m.defaults, audioTapeBypass: 0, audioTapeTubePre: 6.125, audioTapeBSpeed: 3.775, audioMixDrumsTapeA: -12.28 }
+  let s = { ...m.defaults, audioTapeBypass: 0, audioTapeTubePre: 6.125, audioTapeMachine: 9, audioTapeShellStock: 5, audioTapeBShellLift: .47, audioTapeBSpeed: 3.775, audioMixDrumsTapeA: -12.28 }
   for (const key of keys) {
     assert.ok(m.assignable(key))
     delete legacy[key]
@@ -335,6 +372,16 @@ test('hard polarity changes and control edits leave no alternating tail at low r
     for (let i = 0; i < 256; i++) assert.ok(Math.abs(tube.tick(0)) < 1e-6)
     assert.equal(tube.meter.faults, 0)
   }
+})
+
+test('cassette fields append after every legacy control, including the Noise Machine strip', () => {
+  const addresses = Object.keys(m.defaults)
+  const offset = addresses.findIndex(key => key.includes('TapeShell'))
+  const bank = addresses.slice(offset)
+  assert.equal(bank.length, 49 * (m.mixerBuses.length + 3))
+  assert.ok(bank.every(key => /Tape[AB]?Shell/.test(key)))
+  assert.ok(bank.includes('audioFxNoiseMachineTapeShellStock'))
+  assert.throws(() => m.readAppPatch({ audioTapeShellMonitor: 1.4 }, new Set(['audioTapeShellMonitor'])), /hardware/)
 })
 
 test('each tape panel, linked edit and rack switch addresses the same local head', () => {

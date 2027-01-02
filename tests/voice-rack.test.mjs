@@ -8,6 +8,8 @@ const { outputFiles } = await build({
       export { voiceGuard } from './src/sim/voice-guard'
       export { createVoiceRack, voiceBuilders } from './src/sim/voice-rack'
       export { PulseClock } from './src/sim/pulse-clock'
+      export { audioNodes } from './src/sim/audio-nodes'
+      export { scripturePresets } from './src/sim/scripture-design'
       export { eventLog } from './src/sim/event-log'
       export * from './src/sim/strike-design'
       export * from './src/sim/settings'
@@ -29,7 +31,7 @@ const { outputFiles } = await build({
   minify: true,
   write: false,
 })
-const { voiceGuard, createVoiceRack, eventLog, PulseClock, voiceBuilders, mixerBuses, instruments, fieldRecordings, audioPresets, soundBank, strikes, defaults, assignable, validateSettings, renderSettings, sceneMask, ChainFollower, SceneSensor } = await import(
+const { voiceGuard, createVoiceRack, eventLog, PulseClock, audioNodes, scripturePresets, voiceBuilders, mixerBuses, instruments, fieldRecordings, audioPresets, soundBank, strikes, defaults, assignable, validateSettings, renderSettings, sceneMask, ChainFollower, SceneSensor } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
 
@@ -298,10 +300,10 @@ const playable = {
 }
 const routes = { audioSteelStrike: 16, audioSankyokuStrike: 16, audioDidgeridooStrike: 16 }
 
-function performanceRack(edge) {
+function performanceRack(edge, strips) {
   const hits = []
   const ctx = { currentTime: 0 }
-  const inputs = { Steel: 'pan', Didgeridoo: 'drone', Sankyoku: 'strings' }
+  const inputs = { Steel: 'pan', Didgeridoo: 'drone', Sankyoku: 'strings', ...strips }
   const voice = (_, id) => ({
     update() {}, silence() {}, close() {},
     play(note, velocity) {
@@ -395,6 +397,104 @@ test('held signals never strike on startup, pause, scene rewind, rerouting or op
   sample(t, s)
   sample(t + 1, s, 1)
   assert.equal(hits.length, 3)
+})
+
+test('a hit on the first beat of a song loop strikes on every pass, and a held signal still does not', () => {
+  const s = { ...playable, routes }
+  const passes = (strips, signal) => {
+    const { hits, sample } = performanceRack(undefined, strips)
+    // Four passes of a bar of two seconds, a frame every 50 ms.
+    for (let i = 0; i < 160; i++) sample(i / 20, s, signal(i % 40), (i % 40) / 20)
+    return hits.filter(([id]) => id === 'pan').length
+  }
+  const beat = frame => Number(frame < 20), held = () => 1
+  // The first pass begins with Play, which never strikes.
+  assert.equal(passes({ genericStrips: true }, beat), 3)
+  assert.equal(passes({ genericStrips: true }, held), 0)
+  assert.equal(passes({}, beat), 0, 'a scene that starts over waits for a fresh rise')
+})
+
+/** The recorded slices that the real SCRIPTURE starts, as [step, place in the recording]. */
+async function reading(t, { beats, strips, seconds = 24, patch }) {
+  const globals = { document: globalThis.document, OfflineAudioContext: globalThis.OfflineAudioContext }
+  t.after(() => {
+    for (const [key, value] of Object.entries(globals)) {
+      if (value === undefined) delete globalThis[key]
+      else globalThis[key] = value
+    }
+  })
+  globalThis.document = { getElementById: () => null }
+  globalThis.OfflineAudioContext = class {
+    async decodeAudioData() { return { duration: 90 } }
+  }
+  t.mock.method(globalThis, 'fetch', async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) }))
+  // A device without sound. Every parameter takes what is written to it.
+  const param = () => {
+    const quiet = () => {}
+    return {
+      value: 0, setValueAtTime: quiet, setTargetAtTime: quiet, linearRampToValueAtTime: quiet,
+      cancelScheduledValues: quiet, cancelAndHoldAtTime: quiet,
+    }
+  }
+  const node = () => ({
+    connect: to => to, disconnect() {}, addEventListener() {}, start() {}, stop() {},
+    gain: param(), pan: param(), delayTime: param(), frequency: param(), Q: param(), offset: param(), playbackRate: param(),
+  })
+  const slices = []
+  const ctx = {
+    currentTime: 0, sampleRate: 48000, createGain: node, createStereoPanner: node, createBiquadFilter: node,
+    createDelay: node, createChannelMerger: node, createChannelSplitter: node, createConstantSource: node, createWaveShaper: node,
+    createBufferSource: () => Object.assign(node(), {
+      start(at, offset) { slices.push(Object.assign(this, { at, offset })) },
+      stop(at) { this.end = Math.min(this.end ?? Infinity, at) },
+    }),
+  }
+  const clock = new PulseClock(), nodes = audioNodes(ctx)
+  const { Scripture } = voiceBuilders()
+  const rack = createVoiceRack(nodes, { Scripture: node(), ...strips }, { Scripture }, clock)
+  clock.resume(0)
+  let chosen, s
+  for (let i = 0; i < seconds * 25; i++) {
+    const now = i / 25
+    ctx.currentTime = now
+    for (const slice of slices) if (slice.end <= now) slice.onended?.()
+    // Copying all settings costs more than the reader does, so copy them only for another preset.
+    const preset = patch(now)
+    if (preset !== chosen) s = { ...defaults, audioTempo: 120, audioSwing: 0, audioScripture: 48, ...preset }
+    chosen = preset
+    // At 120 BPM a beat lasts half a second.
+    rack.update(s, now % (beats / 2))
+    rack.schedule(s, now + .008, now + .25)
+    clock.schedule(now, now + .25, .125, 0, p => rack.pulse(s, p.step, p.swung, p.seconds))
+    await new Promise(setImmediate)
+  }
+  rack.close()
+  return slices.filter(slice => slice.end > slice.at + .01).map(slice => [Math.round(slice.at * 8), slice.offset.toFixed(2)])
+}
+
+test('SCRIPTURE reads on over the passes of a one-bar song with every preset in time', async t => {
+  const song = { genericStrips: true }
+  for (const { name, patch } of scripturePresets.filter(preset => preset.patch.audioScriptureTiming)) {
+    const long = await reading(t, { beats: 400, strips: song, patch: () => patch })
+    assert.ok(long.length > 2, name)
+    assert.deepEqual(await reading(t, { beats: 4, strips: song, patch: () => patch }), long, name)
+  }
+  // Chosen while the song plays.
+  const [free, timed] = ['Night watch', 'Testimony'].map(name => scripturePresets.find(preset => preset.name === name).patch)
+  const change = now => now < 7 ? free : timed
+  assert.ok((await reading(t, { beats: 4, strips: song, patch: change })).filter(([step]) => step > 56).length > 4)
+})
+
+test('SCRIPTURE starts again when a scene does, and Once reads on every pass of a song', async t => {
+  const { patch } = scripturePresets.find(preset => preset.name === 'First light')
+  const once = { ...patch, audioScriptureMode: 1 }
+  for (const [strips, settings, same] of [[{}, patch, true], [{ genericStrips: true }, once, true], [{ genericStrips: true }, patch, false]]) {
+    // Eight bars, 128 steps. The first pass still loads its recording, so compare the next two.
+    const slices = await reading(t, { beats: 32, strips, patch: () => settings, seconds: 48 })
+    const pass = n => slices.filter(([step]) => step >= 128 * n && step < 128 * n + 120).map(([step, offset]) => [step - 128 * n, offset])
+    assert.ok(pass(1).length > 2)
+    ;(same ? assert.deepEqual : assert.notDeepEqual)(pass(2), pass(1))
+  }
 })
 
 test('a retired voice consumes a strike that stays high until it returns', () => {

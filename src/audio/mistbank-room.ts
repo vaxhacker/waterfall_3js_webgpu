@@ -246,3 +246,56 @@ export function mistbankRoom(
   }
   return { tuneEarly, tuneLate, early, late }
 }
+
+/** Spread both returns in time without crossfeeding the channels. Every
+ * stage still passes part of the first reflection at its original time. */
+export function mistbankBuildup(rate: number, line: typeof delayLine) {
+  const fade = Math.max(1, Math.round(rate * .018))
+  const out = { l: 0, r: 0 }
+  function stage(share: number, gain: number) {
+    const samples = (ms: number) => Math.round(.001 * rate * share * ms) | 1
+    const l = line(samples(700), fade), r = line(samples(700), fade)
+    let delay = 1
+    function scatter() {
+      // H(z) = (z^-d - gain) / (1 - gain z^-d). Read the old state
+      // before pushing. tap() crossfades fixed read heads during edits.
+      const x = l.tap(delay) - gain * out.l
+      const y = r.tap(delay) - gain * out.r
+      l.push(out.l + gain * x)
+      r.push(out.r + gain * y)
+      out.l = x
+      out.r = y
+    }
+    return {
+      scatter,
+      tune(ms: number) { delay = samples(ms) },
+      clear() { l.clear(); r.clear() },
+    }
+  }
+  const sections = [stage(.169, .54), stage(.213, -.61), stage(.291, .57), stage(.327, -.64)]
+  const bank = { set, tick, active: false }
+  let amount = 0, target = 0
+  function set(ms: number, initial: boolean) {
+    target = ms > 0 ? fade : 0
+    if (initial) amount = target
+    bank.active = amount > 0 || target > 0
+    if (target) for (let i = 0; i < sections.length; i++) sections[i]!.tune(ms)
+  }
+  function tick(l: number, r: number) {
+    out.l = l
+    out.r = r
+    for (let i = 0; i < sections.length; i++) sections[i]!.scatter()
+    if (amount !== target) {
+      amount += amount < target ? 1 : -1
+      out.l = l + (out.l - l) * amount / fade
+      out.r = r + (out.r - r) * amount / fade
+      // Re-enabling must not replay a frozen chunk of a previous tail.
+      if (!amount) {
+        bank.active = false
+        for (let i = 0; i < sections.length; i++) sections[i]!.clear()
+      }
+    }
+    return out
+  }
+  return bank
+}

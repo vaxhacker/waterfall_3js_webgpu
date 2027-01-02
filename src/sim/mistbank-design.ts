@@ -84,6 +84,8 @@ export const mistbank = defineDials({
   audioMistSag: valveSag,
   audioMistBypass: [0, 'Bypass', 0, 1, 1, '',
     'Pass the original sound without changing the room settings.'],
+  audioMistBuildup: [0, 'Buildup', 0, 700, 1, 'ms',
+    'Spread the wet sound over time after the first reflections arrive. Zero leaves both returns unchanged.'],
 })
 export type MistbankKey = keyof typeof mistbank.defaults
 export type MistbankFrame = typeof mistbank.defaults & { audioTempo: number; loudness?: number }
@@ -102,7 +104,8 @@ export function mistbankTimes(s: MistbankFrame) {
   const early = earlyScale * (.043 + .01437 + .0061 * Math.log(.001) / Math.log(scatter))
   const feedback = .978 * (1 - (1 - .01 * s.audioMistFeedback) ** 2.6)
   const late = lateScale * .038 * Math.log(.001) / Math.log(feedback)
-  return { pre, early, late, earlyScale, lateScale }
+  const buildup = .001 * (s.audioMistBuildup ?? 0)
+  return { pre, early, late, earlyScale, lateScale, buildup }
 }
 
 const { audioMistBypass: _bypass, ...room } = mistbank.defaults
@@ -139,4 +142,33 @@ export const mistbankPresets = {
   'After the bow': { ...room, audioMistPre: 126, audioMistEarlyLevel: -60, audioMistEarlyCut: 145,
     audioMistLateSize: 66, audioMistLateMotion: 48, audioMistLateDiffusion: 90,
     audioMistFeedback: 64, audioMistLateLight: 78, audioMistDuck: 71, audioMistSpeed: 52, audioMistMix: 41 },
+  'Window seat': { ...room, audioMistPre: 6, audioMistEarlySize: 18, audioMistEarlyLevel: -1,
+    audioMistEarlyDiffusion: 38, audioMistCross: 22, audioMistLateLevel: -8, audioMistFeedback: 27,
+    audioMistLateSize: 17, audioMistEarlyCut: 108, audioMistMode: 1, audioMistEarlyBalance: -12,
+    audioMistLateBalance: 18, audioMistDuck: 0, audioMistEarlyMotion: 0, audioMistLateMotion: 0,
+    audioMistMix: 19, audioMistOutput: -1 },
+  'Rising shale': { ...room, audioMistPre: 28, audioMistEarlySize: 81, audioMistEarlyDiffusion: 84,
+    audioMistEarlyLevel: -6.5, audioMistLateSize: 53, audioMistLateLevel: -1, audioMistFeedback: 55,
+    audioMistLateLight: 61, audioMistDuck: 0, audioMistEarlyMotion: 0, audioMistLateMotion: 0,
+    audioMistMix: 31, audioMistOutput: -1 },
+  'Silt after rain': { ...room, audioMistPre: 48, audioMistEarlyLevel: -7, audioMistEarlySize: 52,
+    audioMistEarlyMotion: 8, audioMistLateSize: 66, audioMistLateMotion: 24, audioMistLateDiffusion: 95,
+    audioMistFeedback: 72, audioMistLateCut: 155, audioMistLateLight: 65, audioMistMode: 1,
+    audioMistEarlyBalance: -22, audioMistLateBalance: 30, audioMistDuck: 44, audioMistSpeed: 27,
+    audioMistMix: 29, audioMistOutput: -1 },
+  // Wood close by: soft walls a few metres away, and a short warm tail that swells under the note.
+  'Piano alcove': { ...room, audioMistBuildup: 110, audioMistPre: 9, audioMistEarlySize: 27,
+    audioMistEarlyCut: 65, audioMistCross: 36, audioMistEarlyLight: 55, audioMistEarlyDiffusion: 48,
+    audioMistEarlyMotion: 5, audioMistEarlyGain: -2, audioMistEarlyHz: 2600, audioMistEarlyWidth: 1.5,
+    audioMistLateSize: 30, audioMistLateCut: 120, audioMistFeedback: 42, audioMistLateLight: 40,
+    audioMistLateDiffusion: 72, audioMistLateMotion: 12, audioMistLateGain: -4, audioMistLateHz: 3000,
+    audioMistEarlyLevel: -4, audioMistLateLevel: -1, audioMistDuck: 10, audioMistMix: 25, audioMistOutput: -1 },
+  // A long stone hall. The lows stay out of it, and it makes way for each hit before it blooms.
+  'Snare gallery': { ...room, audioMistBuildup: 260, audioMistPre: 16, audioMistEarlySize: 50,
+    audioMistEarlyCut: 190, audioMistCross: 55, audioMistEarlyLight: 90, audioMistEarlyDiffusion: 58,
+    audioMistEarlyMotion: 10, audioMistEarlyGain: 2.5, audioMistEarlyHz: 2300, audioMistEarlyWidth: 1.4,
+    audioMistLateSize: 62, audioMistLateCut: 240, audioMistFeedback: 46, audioMistLateLight: 88,
+    audioMistLateDiffusion: 78, audioMistLateMotion: 18, audioMistLateGain: 3, audioMistLateHz: 6000,
+    audioMistEarlyLevel: -6, audioMistLateLevel: -1.5, audioMistDuck: 26, audioMistSpeed: 32,
+    audioMistMix: 28, audioMistOutput: -1 },
 } satisfies Record<string, typeof room>

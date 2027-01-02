@@ -10,6 +10,10 @@ import {
   rigPrograms,
 } from '@waterfallmusic/sdk/guitar/design'
 import { dryStage, renderEffect, type StereoFrame } from '@waterfallmusic/sdk/guitar/kernel'
+import { prepareTubes } from '@waterfallmusic/sdk/guitar/tubes'
+
+// Compile the tubes while the page opens, long before the first Play.
+void prepareTubes()
 
 const identity = {
   Pedal: {
@@ -40,11 +44,12 @@ export const guitarDevices = guitarRig.map(title => ({
   kind: 'effect' as const,
   dials: rigFields[title].map(key => {
     const [value, label, min, max, step, unit] = rigDials[key]
-    const choices = key.endsWith('Model')
-      ? capsuleNames
-      : key.endsWith('Rail')
-        ? cabinetRails
-        : rigOptions[key as keyof typeof rigOptions]
+    const choices =
+      title === 'Cabinet' && key.endsWith('Model')
+        ? capsuleNames
+        : title === 'Cabinet' && key.endsWith('Rail')
+          ? cabinetRails
+          : rigOptions[key as keyof typeof rigOptions]
     return {
       key,
       value,

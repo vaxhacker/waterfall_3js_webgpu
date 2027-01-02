@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { hit, modules, render, rms, tone, peakHz } from './music-dsp.mjs'
+import { db, hit, modules, render, rms, tone, peakHz } from './music-dsp.mjs'
 
 const { bank: { deviceBank, patchFor, deviceView, processDevice }, tape: { recording } } =
   await modules({ bank: 'devices/bank', tape: 'devices/tape' })
@@ -102,6 +102,31 @@ test('Overtone Mill spends a released bank before stealing a held key', () => {
   const quiet = tail([{ ...notes[0], velocity: 1 }, ...notes.slice(1)])
   const loud = tail(notes)
   assert.ok(rms(loud.map((v, i) => v - quiet[i])) > 1e-4)
+})
+
+test('a long key of Cirrus Bay and Drift Bank outlasts any number of short ones', () => {
+  const sources = Array.from({ length: 16 }, (_, i) => recording(i + 1))
+  for (const [id, patch, voices] of [
+    ['cirrusbay', { gate: 0, release: 20, echo: 0 }, 8],
+    ['driftbank', { trigger: 1, envelope: 1, release: 20, mix: 0 }, 12],
+  ]) {
+    const d = deviceBank.get(id)
+    // The sound of the first key alone, in the last beat. Only its velocity differs between the two
+    // renders, so the others are the same in both and cancel.
+    const first = (key, others) => {
+      const [loud, quiet] = [100, 1].map(velocity =>
+        render(d, patch, { notes: [{ ...key, velocity }, ...others], sources, length: 16 }).left)
+      return rms(loud.map((v, i) => v - quiet[i]), 72000)
+    }
+    const held = hit(36, 15.9), alone = first(held, [])
+    const short = Array.from({ length: 15 }, (_, i) => hit(72 + i % 4, .5, i + 1))
+    assert.ok(alone > 1e-3, `${id} ${alone}`)
+    assert.ok(Math.abs(db(first(held, short) / alone)) < 3, `${id} loses its held key, ${db(first(held, short) / alone)} dB`)
+    // With more keys down than it has voices, the oldest still makes room.
+    const keys = n => Array.from({ length: n }, (_, i) => hit(60 + i, 15 - i * .1, 1 + i * .1))
+    assert.ok(first(held, keys(voices - 1)) > alone / 2, `${id} has ${voices} voices`)
+    assert.ok(first(held, keys(voices)) < alone / 1e3, `${id} has no more than ${voices} voices`)
+  }
 })
 
 test('Glassfin follows moving bends and One Wave responds to both note slide and channel CC74', () => {

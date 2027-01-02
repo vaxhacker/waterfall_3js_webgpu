@@ -31,12 +31,12 @@ test('processors imports independently without a desktop, DOM, controller or sce
   assert.equal(typeof api.createRack, 'function')
   for (const path of Object.keys(metafile.inputs)) {
     if (consumer && path !== '<stdin>') assert.ok(path.startsWith('node_modules/'), path)
-    if (consumer && /^node_modules\/@waterfallsim\/sdk\/audio\/[-a-z]+\.js$/.test(path)) continue
+    if (consumer && /^node_modules\/@waterfallsim\/sdk\/(audio|input)\/[-a-z]+\.js$/.test(path)) continue
     const file = path.replace('node_modules/@waterfallmusic/sdk/', 'examples/mixer/')
       .replace('node_modules/@waterfallsim/studio/', '')
     if (file === '<stdin>' || file.startsWith('src/audio/')) continue
-    // Helpers that use no page either. held-sound imports nothing at all.
-    if (/^src\/sim\/(audio-module|audio-nodes|held-sound|note)\.ts$/.test(file)) continue
+    // Helpers that use no page either. audio-render, held-sound, playback-batch and the two for drags and slider keys import nothing at all.
+    if (/^src\/(sim\/(audio-module|audio-nodes|audio-render|held-sound|note|playback-batch)|controls\/(pointer-hold|slide-key))\.ts$/.test(file)) continue
     assert.match(file, /^examples\/mixer\/waterfallmusic\/(processors|midi-effects|choice|(devices|generators|constellation|guitar)\/[a-z0-9-]+)\.ts$/)
     assert.doesNotMatch(file, /\/(audio|controls|face|panel|scheduler)\.ts$/)
   }

@@ -23,6 +23,7 @@ import {
   writeTrail,
   type Point,
 } from '@waterfallmusic/sdk/constellation/trailglass'
+import { followPointer } from '@waterfallsim/sdk/input/pointer'
 
 const ink = '#102927',
   cream = '#ffedc3',
@@ -130,7 +131,6 @@ function save(face: Face, points: Point[], index: number) {
 
 // Keep the pencil stroke local until release. A cancelled gesture leaves the saved drawing untouched.
 function begin(e: PointerEvent, face: Face, points: Point[]) {
-  if (!e.isPrimary || e.button !== 0) return
   const chart = e.currentTarget as SVGSVGElement
   const ghost = chart.querySelector<SVGPolylineElement>('[data-pencil]')!
   const original = chart.dataset.drawing
@@ -156,7 +156,6 @@ function begin(e: PointerEvent, face: Face, points: Point[]) {
     })
   } else index = draft.length
   function drag(event: PointerEvent) {
-    if (event.pointerId !== e.pointerId) return
     const point = xy(event)
     if (!tool) {
       const last = draft.at(-1)
@@ -167,22 +166,13 @@ function begin(e: PointerEvent, face: Face, points: Point[]) {
     draft[index] = point
     ghost.setAttribute('points', line(draft.length === 1 ? [point, point] : draft))
   }
-  function end(event: PointerEvent) {
-    if (event.pointerId !== e.pointerId) return
-    chart.removeEventListener('pointermove', drag)
-    chart.removeEventListener('lostpointercapture', end)
-    chart.removeEventListener('pointercancel', end)
-    chart.removeEventListener('pointerup', end)
+  function end(last: PointerEvent, done: boolean) {
+    if (done) drag(last)
     ghost.removeAttribute('points')
-    if (event.type === 'pointerup' && chart.isConnected && original === chart.dataset.drawing)
-      save(face, draft, index)
+    if (done && chart.isConnected && original === chart.dataset.drawing) save(face, draft, index)
   }
+  if (!followPointer(e, drag, end)) return
   chart.focus({ preventScroll: true })
-  chart.setPointerCapture(e.pointerId)
-  chart.addEventListener('pointermove', drag)
-  chart.addEventListener('lostpointercapture', end)
-  chart.addEventListener('pointercancel', end)
-  chart.addEventListener('pointerup', end)
   drag(e)
 }
 

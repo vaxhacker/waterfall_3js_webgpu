@@ -1,10 +1,11 @@
 import { appAutomation, command, type AppCommand } from '@waterfallsim/sdk/automation'
-import { type HostKey, shapes } from '@waterfallsim/studio/controls/bindings'
-import { batchLimit } from '@waterfallsim/studio/controls/profiles'
+import { type HostKey, Router, shapes } from '@waterfallsim/studio/controls/bindings'
+import { batchLimit, sourceId } from '@waterfallsim/studio/controls/profiles'
 import { lowestA, highestA } from '@waterfallsim/studio/scene/concert-pitch'
 import { musicInputs, type InputId } from '@waterfallmusic/sdk/gates'
 import { divisions, target } from '@waterfallsim/studio/scene/px24'
-import type { Parameter } from '@waterfallsim/studio/scene/settings'
+import { routeDestination } from '@waterfallsim/studio/scene/route-units'
+import type { Parameter, RouteRange } from '@waterfallsim/studio/scene/settings'
 import { musicParameters, type MusicControllers, type MusicMixer } from '@waterfallmusic/sdk/controllers'
 import { midiEffectFields } from '@waterfallmusic/sdk/midi-effects'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
@@ -12,27 +13,32 @@ import type { MusicHistory } from '@waterfallmusic/sdk/history'
 import { catalog, addDevice, trackDevices } from '@waterfallmusic/sdk/track-devices'
 import { MusicScript, musicFunctions } from '@waterfallmusic/sdk/script'
 import { channelNumbers } from '@waterfallmusic/sdk/sequence'
+import type { MusicDocuments } from '@waterfallmusic/sdk/documents'
+import type { BeatUnit } from '@waterfallmusic/sdk/time-signature'
+import { routesCommands, selectedMidi } from '@waterfallmusic/sdk/automation-routes'
+import { mixerCommands } from '@waterfallmusic/sdk/automation-mixer'
+import { devicesCommands, rollAddress } from '@waterfallmusic/sdk/automation-devices'
+import { generatorsCommands } from '@waterfallmusic/sdk/automation-generators'
+import { scoreCommands, stepFields } from '@waterfallmusic/sdk/automation-score'
+import { drumCommands } from '@waterfallmusic/sdk/automation-drumwelt'
+import { documentCommands, songCommands } from '@waterfallmusic/sdk/automation-song'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 
-const number = (minimum: number, maximum: number, description = '') => ({
-  type: 'number',
-  minimum,
-  maximum,
-  description,
-})
-const integer = (min: number, max: number, description = '') => ({
-  ...number(min, max, description),
-  type: 'integer',
-})
-const text = { type: 'string', minLength: 1, maxLength: 160 }
-const flag = { type: 'boolean' }
-const pick = (values: readonly string[]) => ({ type: 'string', enum: values })
-const read = { readOnly: true }
-const track = integer(1, 16, 'One-based source index in the saved song.')
-const channel = integer(1, 16, 'MIDI channel, numbered from one.')
-const byte = integer(0, 127)
+import {
+  byte,
+  channel,
+  flag,
+  integer,
+  number,
+  pageOf,
+  paging,
+  pick,
+  read,
+  text,
+  track,
+} from '@waterfallmusic/sdk/automation-input'
+
 const bus = pick(musicInputs.map(b => b.id))
-const paging = { search: { type: 'string', maxLength: 100 }, offset: integer(0, 100000) }
 const identifiers = new Set<string>(musicParameters)
 const fx = Object.fromEntries(
   Object.entries(midiEffectFields).map(([key, item]) => [key, integer(item.min, item.max, item.tip)]),
@@ -42,15 +48,15 @@ const parameter = (value: unknown) => {
   if (!identifiers.has(String(value))) throw Error('Choose a Studio setting from find_dials.')
   return value as Parameter
 }
-function pageOf<T>(all: T[], offset: unknown) {
-  const start = Number(offset ?? 0)
-  return { count: all.length, offset: start, items: all.slice(start, start + 24) }
-}
 
 export function musicControllerCommands(controls: MusicControllers): AppCommand[] {
   const { devices } = controls
-  const { dials, commands } = devices.host!
+  const { dials, commands, notes } = devices.host!
   const keys = Object.keys(dials) as HostKey[]
+  const dial = (id: HostKey) => {
+    if (!Object.hasOwn(dials, id)) throw Error('Unknown dial. Use find_dials.')
+    return { id, ...dials[id], value: controls.read(id) }
+  }
   const summary = () => ({
     revision: devices.revision,
     deadZone: Math.round(devices.deadZone * 100),
@@ -65,7 +71,10 @@ export function musicControllerCommands(controls: MusicControllers): AppCommand[
       action: pick(['set', 'remove', 'clear', 'move', 'gamepads']),
       source,
       to: source,
-      target: { ...text, description: 'Command ID or signed dial ID such as +@midi1.volume.' },
+      target: {
+        ...text,
+        description: 'Command, note such as note:60, or signed dial such as +@midi1.volume.',
+      },
       amount: integer(0, 100),
       shape: pick(shapes),
       mode: pick(['Adjust', 'Absolute', 'Hold']),
@@ -88,9 +97,46 @@ export function musicControllerCommands(controls: MusicControllers): AppCommand[
           keys.filter(key => (key + ' ' + dials[key]!.title).toLowerCase().includes(term)),
           offset,
         )
-        return { ...result, items: result.items.map(id => ({ id, ...dials[id], value: controls.read(id) })) }
+        return { ...result, items: result.items.map(dial) }
       },
       read,
+    ),
+    command(
+      'get_dials',
+      'Read music controls',
+      'Read a set of exact dial IDs from find_dials in request order, including current values and bounds.',
+      { ids: { type: 'array', minItems: 1, maxItems: 64, items: text } },
+      ['ids'],
+      ({ ids }) => (ids as HostKey[]).map(dial),
+      read,
+    ),
+    command(
+      'set_dials',
+      'Change several music controls',
+      'Change up to 64 distinct Studio dials and existing MIDI faders together. Use exact IDs and steps from find_dials. Add missing MIDI tracks first.',
+      {
+        edits: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 64,
+          items: {
+            type: 'object',
+            additionalProperties: false,
+            required: ['id', 'value'],
+            properties: { id: text, value: { type: 'number' } },
+          },
+        },
+      },
+      ['edits'],
+      ({ edits }) => {
+        const values = new Map<HostKey, number>()
+        for (const { id, value } of edits as { id: HostKey; value: number }[]) {
+          if (values.has(id)) throw Error('Give each dial only once.')
+          values.set(id, value)
+        }
+        controls.setMany(values)
+        return Array.from(values.keys(), dial)
+      },
     ),
     command(
       'set_dial',
@@ -108,12 +154,12 @@ export function musicControllerCommands(controls: MusicControllers): AppCommand[
     command(
       'find_commands',
       'Search controller commands',
-      'Find controller targets for transport, apps and switches. Use offset for the next page.',
+      'Find controller targets for notes, transport, apps and switches. Use offset for the next page.',
       paging,
       [],
       ({ search = '', offset }) =>
         pageOf(
-          Object.entries(commands)
+          Object.entries({ ...commands, ...notes })
             .filter(pair => pair.join(' ').toLowerCase().includes(String(search).toLowerCase()))
             .map(([id, title]) => ({ id, title })),
           offset,
@@ -142,6 +188,37 @@ export function musicControllerCommands(controls: MusicControllers): AppCommand[
       read,
     ),
     command(
+      'get_binding_preview',
+      'Preview a controller input',
+      'Simulate an input on a private router. Inspect the response in percent after the hold and optional release without playing notes, invoking commands or moving controls.',
+      { source, level: integer(0, 100), holdMs: integer(0, 4000), releaseMs: integer(0, 4000) },
+      ['source', 'level'],
+      args => {
+        const id = sourceId(args.source)
+        const links = devices.routes[id] ?? []
+        const router = new Router(() => {})
+        router.routes = { [id]: links }
+        router.test(true)
+        router.tryInput(id, Number(args.level) / 100)
+        const advance = (ms: number) => router.advanceControls(ms / 1000, devices.host!, controls.read)
+        advance(Number(args.holdMs ?? 4000))
+        const held = links.map(link => router.signal(link) * 100)
+        if (args.releaseMs !== undefined) {
+          router.tryInput('', 0)
+          advance(Number(args.releaseMs))
+        }
+        return {
+          source: id,
+          outputs: links.map((link, i) => ({
+            target: link.target,
+            held: held[i],
+            ...(args.releaseMs !== undefined && { released: router.signal(link) * 100 }),
+          })),
+        }
+      },
+      read,
+    ),
+    command(
       'edit_bindings',
       'Edit KEYBINDINGZ',
       'Apply one validated batch to the current revision. Set or remove a source/target pair, clear or move a source, or change gamepad filtering.',
@@ -158,7 +235,7 @@ export function musicControllerCommands(controls: MusicControllers): AppCommand[
   ]
 }
 
-/** The desk and embedded clients share the same public controllers, sampler,
+/** The desk and embedded clients share the same public controllers,
  * clock and score. There are no simulated clicks or DOM reads here. */
 export function musicCommands(
   project: MusicProject,
@@ -174,18 +251,42 @@ export function musicCommands(
   },
   launch: (id: string) => unknown,
   history?: MusicHistory,
+  documents?: MusicDocuments,
 ): AppCommand[] {
-  const apps = () =>
-    desktop.apps.map(({ id, title }) => ({
+  const apps = () => {
+    const active = desktop.active
+    return desktop.apps.map(({ id, title }) => ({
       id,
       title,
       open: desktop.isOpen(id),
-      active: desktop.active === id,
+      active: active === id,
     }))
+  }
   return [
     ...musicSongCommands(project, transport, history),
+    ...(documents ? documentCommands(documents) : []),
+    command(
+      'find_apps',
+      'Search windows and devices',
+      'Find app and device IDs for set_app. Filter by name or open state without changing focus.',
+      { ...paging, open: flag },
+      [],
+      ({ search = '', offset, open }) => {
+        const term = String(search).toLowerCase()
+        return pageOf(
+          apps().filter(
+            app =>
+              (open === undefined || app.open === open) &&
+              (app.id + ' ' + app.title).toLowerCase().includes(term),
+          ),
+          offset,
+        )
+      },
+      { ...read, untrusted: true, script: false },
+    ),
     command('list_apps', 'Inspect desktop', 'List music windows, IDs and current focus.', {}, [], apps, {
       readOnly: true,
+      untrusted: true,
       script: false,
     }),
     command(
@@ -213,14 +314,27 @@ export function musicSongCommands(
   transport: MusicTransport,
   history?: MusicHistory,
 ): AppCommand[] {
-  const { sequence, sampler } = project
-  const padNumber = integer(1, 16, 'Sampler pad, numbered from one.')
+  const { sequence } = project
   const status = () => {
     const { error: playbackError, ...clock } = transport.describe()
     return {
       ...clock,
       playbackError,
       length: sequence.length,
+      signature: sequence.signature,
+      bars: sequence.bars,
+      chosenBars: sequence.chosenBars ?? null,
+      key: sequence.key ?? null,
+      songSteps: transport.songSteps,
+      loopRange: transport.loopRange,
+      pingPong: transport.pingPong,
+      selectedChannel: selectedMidi(project),
+      tracks: project.tracks,
+      returns: project.returns,
+      mainLevel: project.settings.audioLevel,
+      ...(history && {
+        history: { at: history.line.at, canUndo: history.canUndo, canRedo: history.canRedo },
+      }),
       swing: project.settings.audioSwing,
       tuning: project.receiver.tuning,
       version: sequence.version,
@@ -235,6 +349,7 @@ export function musicSongCommands(
     steps: sequence.steps(n),
     pattern: sequence.pattern(n),
   })
+  const sources = ['A', 'B', 'C', 'D', 'SC']
   const inputs = () =>
     musicInputs.map(({ id, name }) => ({
       id,
@@ -246,7 +361,7 @@ export function musicSongCommands(
     command(
       'get_status',
       'Inspect transport',
-      'Read clock, play state, cue position, active step, length, looping and reference pitch.',
+      'Start here. Read the clock, key, time signature, bars, loop region, playback, tuning, tracks, returns, Main level and history cursor.',
       {},
       [],
       status,
@@ -264,12 +379,23 @@ export function musicSongCommands(
     command(
       'set_clock',
       'Set tempo and length',
-      'Set BPM and optionally the loop length in sixteenths and shared swing percent.',
-      { tempo: integer(30, 300), length: integer(1, 24), swing: integer(0, 50) },
+      'Set BPM and optionally sixteenths per bar, beat unit, shared swing percent and song length in bars. Zero bars follows patterns and rolls.',
+      {
+        tempo: integer(30, 300),
+        length: integer(1, 24),
+        swing: integer(0, 50),
+        unit: { type: 'integer', enum: [4, 8, 16] },
+        bars: integer(0, 16),
+      },
       ['tempo'],
       args => {
         project.batch(() => {
-          sequence.clock(Number(args.tempo), Number(args.length ?? sequence.length))
+          sequence.clock(
+            Number(args.tempo),
+            Number(args.length ?? sequence.length),
+            args.unit as BeatUnit | undefined,
+          )
+          if (args.bars !== undefined) sequence.setBars(Number(args.bars) || undefined)
           if (args.swing !== undefined) project.tune({ audioSwing: Number(args.swing) })
         })
         return status()
@@ -281,9 +407,18 @@ export function musicSongCommands(
       'Start, pause or stop the shared clock. Stop rewinds all tracks. Browser audio may require a user gesture.',
       { action: pick(['play', 'pause', 'stop']) },
       ['action'],
-      async ({ action }) => {
-        if (action === 'play') await transport.play()
-        else if (action === 'pause') transport.pause()
+      async ({ action }, signal) => {
+        if (action === 'play') {
+          if (
+            !transport.playing &&
+            !transport.starting &&
+            project.audio.state !== 'running' &&
+            globalThis.navigator?.userActivation?.hasBeenActive === false
+          )
+            throw Error('Click the page once before starting sound.')
+          await transport.play(signal)
+          if (transport.error) throw Error(transport.error)
+        } else if (action === 'pause') transport.pause()
         else transport.stop()
         return status()
       },
@@ -304,10 +439,11 @@ export function musicSongCommands(
     command(
       'repeat',
       'Set loop mode',
-      'Enable or disable repeat on the main transport.',
-      { loop: flag },
+      'Enable or disable repeat on the main transport. Optionally reverse the interior sixteenths on the return trip.',
+      { loop: flag, pingPong: flag },
       ['loop'],
       args => {
+        if (args.pingPong !== undefined) transport.pingPong = Boolean(args.pingPong)
         transport.loop = Boolean(args.loop)
         return status()
       },
@@ -351,14 +487,7 @@ export function musicSongCommands(
         track,
         slot: integer(0, 16),
         step: integer(1, 24),
-        note: byte,
-        velocity: byte,
-        gate: integer(1, 100),
-        bar: integer(1, 16),
-        shift: integer(0, 16),
-        delayMs: integer(0, 499),
-        releaseVelocity: integer(-1, 127),
-        time: integer(1, 31),
+        ...stepFields,
       },
       ['track', 'step'],
       ({ track, step, slot, ...patch }) => {
@@ -461,7 +590,7 @@ export function musicSongCommands(
     command(
       'set_input',
       'Route an audio strip',
-      'Choose one MIDI receive channel. Zero disconnects a gate. WF-33 always receives a channel.',
+      'Choose one MIDI receive channel for WF-33 or a gate. Zero disconnects the receiver.',
       { bus, channel: integer(0, 16) },
       ['bus', 'channel'],
       args => {
@@ -470,65 +599,79 @@ export function musicSongCommands(
       },
     ),
     command(
+      'get_modulation',
+      'Inspect Studio modulation',
+      'List connected Studio settings. For all sources, depths and ranges on one control, pass its find_dials key without the @studio. prefix.',
+      { key: text, ...paging },
+      [],
+      ({ key, search = '', offset }) => {
+        const s = project.settings
+        const term = String(search).toLowerCase()
+        const keys =
+          key === undefined
+            ? (Object.keys(s.routes).filter(
+                k => identifiers.has(k) && k.toLowerCase().includes(term),
+              ) as Parameter[])
+            : [parameter(key)]
+        const page = pageOf(keys, offset)
+        return {
+          ...page,
+          items: page.items.map(key => ({
+            key,
+            ...routeDestination(key),
+            sources: sources.map((source, index) => {
+              const bit = 1 << index
+              return {
+                source,
+                enabled: !!((s.routes[key] ?? 0) & bit),
+                amount: s.routeAmounts[key]?.[bit] ?? 1,
+                range: s.routeRanges[key]?.[bit] ?? null,
+              }
+            }),
+          })),
+        }
+      },
+      read,
+    ),
+    command(
       'modulate',
       'Connect modulation',
-      'Route A, B, C, D or SC to a Studio key from find_dials. Omit the @studio. prefix.',
-      { key: text, source: pick(['A', 'B', 'C', 'D', 'SC']), enabled: flag },
+      'Route an LFO or SC to a key from get_modulation. Omit @studio. Depth is signed. Set range in destination units, or clearRange for ordinary depth. Disconnecting retains settings.',
+      {
+        key: text,
+        source: pick(sources),
+        enabled: flag,
+        amount: number(-1, 1),
+        clearRange: flag,
+        range: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['min', 'max', 'scale', 'curve'],
+          properties: {
+            min: { type: 'number' },
+            max: { type: 'number' },
+            scale: number(0, 100),
+            curve: number(0.1, 5),
+            sourceMin: number(0, 100, 'SC only. Give both source endpoints.'),
+            sourceMax: number(0, 100, 'SC only. Give both source endpoints.'),
+          },
+        },
+      },
       ['key', 'source', 'enabled'],
       args => {
-        const key = parameter(args.key),
-          bit = 1 << ['A', 'B', 'C', 'D', 'SC'].indexOf(String(args.source))
-        project.connect(key, bit, Boolean(args.enabled))
+        const key = parameter(args.key)
+        const bit = 1 << sources.indexOf(String(args.source))
+        if (args.amount !== undefined || args.range || args.clearRange) {
+          if (!args.enabled || (args.range && args.clearRange))
+            throw Error('Enable the route and choose at most one of range or clearRange.')
+          project.route({
+            key,
+            bit,
+            amount: Number(args.amount ?? project.settings.routeAmounts[key]?.[bit] ?? 1),
+            ...(args.range ? { range: args.range as RouteRange } : args.clearRange ? { range: null } : {}),
+          })
+        } else project.connect(key, bit, Boolean(args.enabled))
         return { key, mask: project.settings.routes[key] ?? 0 }
-      },
-    ),
-    command(
-      'pad_source',
-      'Inspect a sampler pad',
-      'Read pad settings. Captured audio stays in the current session.',
-      { pad: padNumber },
-      ['pad'],
-      ({ pad }) => ({ settings: sampler.pad(Number(pad)) }),
-      read,
-    ),
-    command(
-      'sampler_bank',
-      'Read sampler',
-      'Read base note, channel, chromatic pad and trim settings for all sixteen pads. Audio and file names stay local.',
-      {},
-      [],
-      () => sampler.describe(),
-      read,
-    ),
-    command(
-      'route_sampler',
-      'Route sampler',
-      'Set the MIDI input, first drum note and chromatic pad. Use keyPad zero for consecutive pad mode.',
-      { channel: integer(0, 16), baseNote: integer(0, 112), keyPad: integer(0, 16) },
-      [],
-      args => {
-        sampler.route(args)
-        return sampler.routing
-      },
-    ),
-    command(
-      'edit_pad',
-      'Edit sampler pad',
-      'Trim by frame (exclusive end), set root, cents, level, gate and reverse on an already loaded pad.',
-      {
-        pad: integer(1, 16),
-        start: integer(0, Number.MAX_SAFE_INTEGER),
-        end: integer(1, Number.MAX_SAFE_INTEGER),
-        root: byte,
-        cents: integer(-2400, 2400),
-        level: integer(0, 100),
-        gate: flag,
-        reverse: flag,
-      },
-      ['pad'],
-      ({ pad, ...patch }) => {
-        sampler.edit(Number(pad), patch)
-        return sampler.pad(Number(pad))
       },
     ),
     command(
@@ -571,15 +714,16 @@ export function musicSongCommands(
     command(
       'devices',
       'List track devices',
-      'Read the device chain on a MIDI channel in signal order.',
+      'Read a MIDI chain in signal order. For each Piano Roll, use its track for get_roll and edits.',
       { channel },
       ['channel'],
       ({ channel }) =>
-        trackDevices(project, Number(channel)).map(({ uid, entry, bypassed }) => ({
-          uid,
-          key: entry.key,
-          title: entry.title,
-          bypassed,
+        trackDevices(project, Number(channel)).map(device => ({
+          uid: device.uid,
+          key: device.entry.key,
+          title: device.entry.title,
+          bypassed: device.bypassed,
+          ...rollAddress(device),
         })),
       read,
     ),
@@ -589,15 +733,7 @@ export function musicSongCommands(
       'Put a catalog device on a MIDI track. Song-wide devices move from their previous track.',
       { channel, key: text },
       ['channel', 'key'],
-      ({ channel, key }) => {
-        try {
-          return { uid: addDevice(project, Number(channel), String(key)) }
-        } catch (error) {
-          // WaterfallScript reserves RangeError for excessive nesting.
-          if (error instanceof RangeError) throw Error(error.message, { cause: error })
-          throw error
-        }
-      },
+      ({ channel, key }) => ({ uid: addDevice(project, Number(channel), String(key)) }),
     ),
     command(
       'bypass_device',
@@ -612,18 +748,13 @@ export function musicSongCommands(
         return { uid, bypassed }
       },
     ),
-    ...(history
-      ? [
-          command('undo', 'Undo song edit', 'Undo the last edit in the shared song history.', {}, [], () => {
-            if (!history.undo()) throw Error('Nothing to undo.')
-            return true
-          }),
-          command('redo', 'Redo song edit', 'Redo the next edit in the shared song history.', {}, [], () => {
-            if (!history.redo()) throw Error('Nothing to redo.')
-            return true
-          }),
-        ]
-      : []),
+    ...routesCommands(project),
+    ...mixerCommands(project),
+    ...devicesCommands(project),
+    ...generatorsCommands(project),
+    ...scoreCommands(project),
+    ...drumCommands(project),
+    ...songCommands(project, transport, history),
   ]
 }
 

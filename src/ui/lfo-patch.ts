@@ -27,7 +27,7 @@ export class LfoPatch extends SettingsPanel {
               const range = s.routeRanges[key]?.[bit]
               const label = targetLabel(s, key)
               const amount = percent(s.routeAmounts[key]?.[bit] ?? 1)
-              return html`<button class="route" style=${'--signal:' + lfoColors[id]}
+              return html`<button class="route" data-lane=${id} data-target=${key} style=${'--signal:' + lfoColors[id]}
                 aria-label=${'Go to ' + label + ' · LFO ' + id + ' ' + amount}
                 @click=${() => jumpTo(this, key)}>
                 <b>${id}</b><span>${label}</span><output class="lcd">${routeDigits(amount)}%</output>

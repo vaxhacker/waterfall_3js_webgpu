@@ -1,7 +1,9 @@
+import { kernelNode } from '@waterfallsim/sdk/audio/kernel'
 import { watchMeter } from '@waterfallsim/studio/scene/worklet-meter'
 import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
 import { afterFade } from '@waterfallsim/sdk/audio/nodes'
 import { fieldFrame, followsScene, sceneIR, micKeys, type FieldArea, type FieldMix } from '@waterfallsim/studio/scene/field-mic-design'
+import { prepareStudioBlock } from '@waterfallsim/studio/audio/field/block'
 import { fieldRoomProcessor, fieldRoomSource } from '@waterfallsim/studio/audio/field/room-processor'
 import type { VoiceNodes } from '@waterfallsim/studio/scene/voice'
 
@@ -91,14 +93,14 @@ export function createFieldRoom(nodes: VoiceNodes, target: GainNode) {
 
   function start() {
     loading = true
-    ready = load(ctx).then(() => {
+    ready = Promise.all([load(ctx), prepareStudioBlock()]).then(([, module]) => {
       if (closed || !on || ctx.state === 'closed') return
       const frame = fieldFrame(settings, space)
-      const node = new AudioWorkletNode(ctx, fieldRoomProcessor, {
+      const node = kernelNode(ctx, fieldRoomProcessor, {
         numberOfInputs: 2, numberOfOutputs: 1, outputChannelCount: [2],
         channelCountMode: 'max', channelInterpretation: 'discrete',
         processorOptions: { ...frame, live: !('startRendering' in ctx) },
-      })
+      }, module ? { block: module } : undefined)
       node.onprocessorerror = unavailable
       node.port.onmessage = ({ data }: MessageEvent<Float32Array>) => {
         levels.set(data)

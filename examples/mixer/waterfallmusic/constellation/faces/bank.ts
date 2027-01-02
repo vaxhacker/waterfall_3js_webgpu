@@ -1,15 +1,12 @@
-import { face as rainradarbox } from '@waterfallmusic/sdk/constellation/faces/rainradar'
-import { face as junglegymbox } from '@waterfallmusic/sdk/constellation/faces/junglegym'
+import { face as rainradar } from '@waterfallmusic/sdk/constellation/faces/rainradar'
+import { face as junglegym } from '@waterfallmusic/sdk/constellation/faces/junglegym'
 import { face as notemotelbox } from '@waterfallmusic/sdk/constellation/faces/notemotel'
-import { face as darwin } from '@waterfallmusic/sdk/constellation/faces/darwin'
 import { face as chopmarina } from '@waterfallmusic/sdk/constellation/faces/chopmarina'
 import { face as wetheaven } from '@waterfallmusic/sdk/constellation/faces/wetheaven'
 import { face as foreverfalls } from '@waterfallmusic/sdk/constellation/faces/foreverfalls'
 import { face as glaciermill } from '@waterfallmusic/sdk/constellation/faces/glaciermill'
 import { face as glasslake } from '@waterfallmusic/sdk/constellation/faces/glasslake'
 import { face as floodbell } from '@waterfallmusic/sdk/constellation/faces/floodbell'
-import { face as eightings } from '@waterfallmusic/sdk/constellation/faces/eightings'
-import { face as foldwater } from '@waterfallmusic/sdk/constellation/faces/foldwater'
 import { face as beaconrock } from '@waterfallmusic/sdk/constellation/faces/beaconrock'
 import { face as slatequarry } from '@waterfallmusic/sdk/constellation/faces/slatequarry'
 import { face as facets } from '@waterfallmusic/sdk/constellation/faces/facets'
@@ -67,13 +64,14 @@ import { face as spincycle } from '@waterfallmusic/sdk/constellation/faces/spinc
 import { face as cascade8 } from '@waterfallmusic/sdk/constellation/faces/cascade8'
 import type { Draw } from '@waterfallmusic/sdk/constellation/faces/types'
 
+// The drum editors belong to the generators. Only Note Water Motel also has a MIDI instrument.
+export const patternFaces: Record<string, Draw> = { rainradar, junglegym, notemotelbox }
+
 export const faces: Record<string, Draw> = {
   foreverfalls,
   glaciermill,
   glasslake,
   floodbell,
-  eightings,
-  foldwater,
   beaconrock,
   slatequarry,
   facets,
@@ -129,10 +127,7 @@ export const faces: Record<string, Draw> = {
   knobcreek,
   spincycle,
   cascade8,
-  rainradarbox,
-  junglegymbox,
   notemotelbox,
-  darwin,
   chopmarina,
   wetheaven,
 }

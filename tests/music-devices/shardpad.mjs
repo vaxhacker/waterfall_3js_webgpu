@@ -1,6 +1,7 @@
+import './core-sdk.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { device } from '../../examples/mixer/waterfallmusic/devices/shardpad.ts'
+const { device } = await import('../../examples/mixer/waterfallmusic/devices/shardpad.ts')
 
 const base=Object.freeze(Object.fromEntries(device.dials.map(d=>[d.key,d.value])))
 const row=(id,value)=>Object.fromEntries(Array.from({length:8},(_,i)=>[id+i,value]))
@@ -218,6 +219,8 @@ function panel(values={},now=()=>-1) {
     const target={
       getBoundingClientRect:()=>({left:30,bottom:120,width:300,height:100}),
       setPointerCapture:id=>assert.equal(id,81),
+      hasPointerCapture:id=>id===81,
+      ownerDocument:new EventTarget(),
       addEventListener:(name,cb)=>listeners.set(name,cb),
       removeEventListener:(name,cb)=>{assert.equal(listeners.get(name),cb);listeners.delete(name)},
       style:{setProperty(){},removeProperty(){}}

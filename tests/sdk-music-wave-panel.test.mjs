@@ -14,7 +14,7 @@ const { outputFiles, metafile } = await build({
   absWorkingDir: consumer ?? process.cwd(),
   stdin: {
     resolveDir: consumer ?? resolve('examples/mixer'),
-    contents: `export { OneWavePanel, registerOneWave } from '@waterfallmusic/sdk/elements'
+    contents: `export { OneWavePanel, registerOneWave, rackPanel } from '@waterfallmusic/sdk/elements'
       export { oneWave } from '@waterfallmusic/sdk/devices/one-wave'
       export { region, settingsFor } from '@waterfallmusic/sdk/devices/one-engine'
       export { waveTones, toneAudio, toneRate } from '@waterfallmusic/sdk/devices/one-tones'
@@ -88,7 +88,7 @@ function touchControl(window, control, pointerId = 1) {
   control.hasPointerCapture = id => capture === id
   return (type, x, target = control) => {
     if (type === 'pointerdown') capture = pointerId
-    const event = new window.MouseEvent(type, { bubbles: true, clientX: x, cancelable: true })
+    const event = new window.MouseEvent(type, { bubbles: true, composed: true, clientX: x, cancelable: true })
     Object.assign(event, { pointerType: 'touch', pointerId, isPrimary: true })
     target.dispatchEvent(event)
     if (type === 'pointerup') capture = undefined
@@ -182,6 +182,74 @@ test('Warp, sample loop, envelopes and modulation edit only numeric voice parame
     assert.ok(api.oneWave.dials.some(dial => dial.key === key), key)
     assert.ok(Number.isFinite(value), key)
   }
+  view.dispose()
+})
+
+test('One Wave previews two Warp drags, then saves once unless a recall wins', async t => {
+  const { api, mount, window } = fixture(t)
+  const view = await mount('main', { ...api.oneWave.presets[1].patch, mode: 0, warp: 2 }, 120)
+  const { panel, find, set, edits } = view
+  const source = touchControl(window, find('[aria-label="Source marker"]'), 3)
+  const output = touchControl(window, find('[aria-label="Output marker"]'), 4)
+  const path = () => find('.wt-trace path:last-of-type').getAttribute('d')
+  const first = path()
+  source('pointerdown', 50)
+  output('pointerdown', 50)
+  for (const value of [40, 25, 10]) {
+    await set('Source marker', value)
+    await set('Output marker', 100 - value)
+  }
+  assert.notEqual(path(), first)
+  assert.deepEqual(edits, [])
+  source('pointerup', 10)
+  assert.deepEqual(edits, [])
+  output('pointerup', 90)
+  await panel.updateComplete
+  assert.deepEqual(edits, [{ warpAnchor: 10, warpTarget: 90 }])
+  source('pointerdown', 10)
+  await set('Source marker', 20)
+  panel.patch = { ...panel.patch, warpAnchor: 60 }
+  await panel.updateComplete
+  await set('Source marker', 35)
+  source('pointerup', 35)
+  await panel.updateComplete
+  assert.equal(edits.length, 1)
+  assert.equal(find('[aria-label="Source marker"]').valueAsNumber, 60)
+  await set('Source marker', 61)
+  assert.equal(panel.patch.warpAnchor, 61)
+  view.dispose()
+})
+
+test('a second Warp gesture sees the accepted edit and reset beats a held marker', async t => {
+  const { api, mount, window } = fixture(t)
+  const view = await mount('main', { ...api.oneWave.presets[1].patch, mode: 0, warp: 2, warpAnchor: 50, warpTarget: 50 }, 120)
+  const { panel, find, set, click } = view
+  let latest = panel.patch
+  const originals = []
+  panel.readPatch = () => latest
+  panel.change = (edit, expected) => {
+    if (expected) originals.push(expected.warpAnchor)
+    latest = { ...latest, ...edit }
+  }
+  const source = touchControl(window, find('[aria-label="Source marker"]'), 3)
+  for (const value of [13, 32]) {
+    source('pointerdown', 50)
+    await set('Source marker', value)
+    source('pointerup', value)
+    await panel.updateComplete
+    assert.equal(find('[aria-label="Source marker"]').valueAsNumber, value)
+  }
+  assert.deepEqual(originals, [50, 13])
+  panel.patch = latest = { ...latest, warpAnchor: 50 }
+  await panel.updateComplete
+  source('pointerdown', 50)
+  await set('Source marker', 10)
+  await click('[aria-label="Reset markers"]')
+  await set('Source marker', 22)
+  source('pointerup', 22)
+  await panel.updateComplete
+  assert.equal(latest.warpAnchor, 50)
+  assert.equal(find('[aria-label="Source marker"]').valueAsNumber, 50)
   view.dispose()
 })
 
@@ -409,6 +477,68 @@ test('Source BPM measures snapped samples without moving the trim handles', asyn
   }
 })
 
+test('One Wave moves the three cursors without rendering its controls again', async t => {
+  const { api, window } = fixture(t)
+  const host = window.document.querySelector('main')
+  const score = { tempo: 120, channel: 1, length: 4, notes: [], controls: [] }
+  const patch = { ...api.oneWave.presets[0].patch, mode: 0, warp: 2, warpAnchor: 25, warpTarget: 50 }
+  const edits = []
+  const show = (tick, values = {}) => api.render(api.rackPanel(
+    api.oneWave, score, { ...patch, ...values }, changes => edits.push([tick, { ...changes }]), { tick },
+  ), host)
+  show(-1)
+  const panel = host.querySelector(tag)
+  await panel.updateComplete
+  const section = panel.shadowRoot.querySelector('.instrument')
+  const wave = () => section.querySelector('.ow-head')
+  const warp = () => section.querySelector('.wt-head')
+  let renders = 0
+  const render = panel.render.bind(panel)
+  panel.render = () => { renders++; return render() }
+  for (let tick = 0; tick < 120; tick++) {
+    show(tick)
+    panel.playhead = { waveform: tick % 100, source: 25 }
+    await panel.updateComplete
+    assert.equal(wave().style.getPropertyValue('--ow-head'), tick % 100 + '%')
+    assert.equal(warp().style.getPropertyValue('--wt-source'), '25%')
+    assert.equal(warp().style.getPropertyValue('--wt-output'), '50%')
+  }
+  assert.equal(section.style.getPropertyValue('--ow-head'), '')
+  assert.equal(section.style.getPropertyValue('--wt-source'), '')
+  assert.equal(section.style.getPropertyValue('--wt-output'), '')
+  assert.equal(renders, 0)
+  const volume = section.querySelector('[aria-label="Volume"]')
+  volume.value = '0'
+  volume.dispatchEvent(new window.Event('input', { bubbles: true }))
+  assert.deepEqual(edits, [[119, { level: 0 }]])
+  show(120, { warpTarget: 70 })
+  panel.playhead = { waveform: 20, source: 25 }
+  await panel.updateComplete
+  assert.equal(warp().style.getPropertyValue('--wt-output'), '70%')
+  assert.equal(renders, 1)
+  panel.playhead = undefined
+  await panel.updateComplete
+  assert.equal(section.hasAttribute('data-playing'), false)
+  assert.equal(wave().style.getPropertyValue('--ow-head'), '')
+  assert.equal(warp().style.getPropertyValue('--wt-source'), '')
+  assert.equal(warp().style.getPropertyValue('--wt-output'), '')
+  assert.equal(renders, 1)
+
+  // The waveform is keyed by mode. Redraw the new nodes at the current
+  // position without waiting for the next clock tick.
+  const old = wave()
+  panel.playhead = { waveform: 13, source: 25 }
+  show(121, { mode: 2 })
+  await panel.updateComplete
+  assert.notEqual(wave(), old)
+  assert.equal(warp(), null)
+  assert.equal(wave().style.getPropertyValue('--ow-head'), '13%')
+  show(122, { mode: 0, warpTarget: 60 })
+  await panel.updateComplete
+  assert.equal(wave().style.getPropertyValue('--ow-head'), '13%')
+  assert.equal(warp().style.getPropertyValue('--wt-output'), '60%')
+})
+
 test('One Wave follows the latest sounding note in the rendered pass, including reverse and warp', async t => {
   const { api, window } = fixture(t)
   const host = window.document.querySelector('main')
@@ -431,7 +561,9 @@ test('One Wave follows the latest sounding note in the rendered pass, including 
     const section = panel.shadowRoot.querySelector('.instrument')
     assert.ok(section.querySelector('.ow-wave .ow-head') && section.querySelector('.wt-trace .wt-head'))
     if (!section.hasAttribute('data-playing')) return
-    return ['--ow-head', '--wt-source', '--wt-output'].map(key => parseFloat(section.style.getPropertyValue(key)))
+    const wave = section.querySelector('.ow-head').style
+    const warp = section.querySelector('.wt-head').style
+    return [wave.getPropertyValue('--ow-head'), warp.getPropertyValue('--wt-source'), warp.getPropertyValue('--wt-output')].map(parseFloat)
   }
   const near = (values, expected) => {
     for (const [i, v] of expected.entries()) assert.ok(Math.abs(values[i] - v) < 0.01, values)

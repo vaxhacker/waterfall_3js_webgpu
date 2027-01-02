@@ -5,6 +5,8 @@ import { html, svg } from 'lit'
 import { rangeInput } from '@waterfallsim/sdk/controls'
 import { lanes, sprayTools } from '@waterfallmusic/sdk/constellation/sprayglass'
 import type { Draw } from '@waterfallmusic/sdk/constellation/faces/types'
+import { dragPoint } from '@waterfallsim/sdk/input/pointer'
+import { slideKey } from '@waterfallsim/sdk/input/slider'
 
 const waveNames = ['Sine', 'Triangle', 'Ramp', 'Square']
 
@@ -119,43 +121,17 @@ export const face: Draw = ({ patch: p, tick, change, sampleRate = 44100 }) => {
       min = i === 1 ? 5 : 0
     const set = (next: number) => write(key, Math.max(min, Math.min(100, next)))
     function move(e: PointerEvent) {
-      const node = e.currentTarget as SVGGElement
-      if (!node.hasPointerCapture(e.pointerId)) return
-      const matrix = node.ownerSVGElement?.getScreenCTM()
-      if (matrix) {
-        const local = new DOMPoint(e.clientX, e.clientY).matrixTransform(matrix.inverse())
-        set((158 - local.y) / 1.2)
-      }
-    }
-    function grab(e: PointerEvent) {
-      if (e.button !== 0) return
-      const node = e.currentTarget as SVGGElement
-      node.focus()
-      node.setPointerCapture(e.pointerId)
-      move(e)
+      const at = dragPoint(e, { anyFinger: true, focus: true })
+      if (at) set((158 - at.y) / 1.2)
     }
     function adjust(e: KeyboardEvent) {
-      const amount = e.shiftKey ? 10 : 1
-      const steps: Record<string, number> = {
-        ArrowLeft: -amount,
-        ArrowDown: -amount,
-        ArrowRight: amount,
-        ArrowUp: amount,
-        Home: -100,
-        End: 100,
-        PageUp: 10,
-        PageDown: -10,
-      }
-      const delta = steps[e.key]
-      if (typeof delta !== 'number') return
-      e.preventDefault()
-      e.stopPropagation()
-      set(p[key]! + delta)
+      const to = slideKey(e, p[key]!, min, 100, { page: 10 })
+      if (to !== undefined) set(to)
     }
     return svg`<g role="slider" tabindex="0" aria-label=${'Grain ' + key}
       aria-valuemin=${min} aria-valuemax="100" aria-valuenow=${p[key]} aria-valuetext=${p[key]! + '%'}
       aria-orientation="vertical" style="cursor:ns-resize;touch-action:none"
-      @pointerdown=${grab} @pointermove=${move} @keydown=${focusedKey(adjust)}>
+      @pointerdown=${move} @pointermove=${move} @keydown=${focusedKey(adjust)}>
       <rect x=${x - 28} y="8" width="56" height="176" fill="transparent"/>
       <circle cx=${x} cy=${y} r="15" fill="#190d29" stroke=${gems[i]} stroke-width="1.5"/>
       <path d="M${x} ${y - 11}l11 11-11 11-11-11Z" fill=${gems[i]}/>

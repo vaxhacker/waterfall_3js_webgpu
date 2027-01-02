@@ -129,8 +129,9 @@ export class DeviceWindows extends EventTarget {
   /** The window of a device, or without one of the whole chain. A uid is one
    * device in the song. A chain goes by its place. */
   idOf(place: ChainPlace, uid?: string) {
+    // A shared strip can be reached through multiple tracks. A roll has exactly one owner.
     for (const [id, view] of this.views)
-      if (view.uid === uid && (uid !== undefined || view.place === place)) return id
+      if (view.uid === uid && (view.place === place || (uid !== undefined && view.key !== 'roll'))) return id
     return undefined
   }
   /** The devices that have a window, by catalog key. */
@@ -217,6 +218,8 @@ export class DeviceWindows extends EventTarget {
       },
       icon: entry?.key === 'roll' ? 'piano' : 'sliders',
       width: entry ? deviceWidth(entry.key) : 900,
+      // The windowed rack fills the body with a solid case. Only the title needs glass.
+      opaque: true,
       // One size for this device on every track.
       size: entry ? 'device-' + entry.key : 'device-chain',
       // Read the place on every draw: a device keeps its window when it moves.

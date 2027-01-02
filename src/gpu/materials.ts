@@ -185,8 +185,8 @@ export class MaterialStream {
     pass.end()
     this.device.queue.submit([cmd.finish()])
   }
-  async prepare() {
-    const sheet = await decode(starter)
+  async prepare(input = decode(starter)) {
+    const sheet = await input
     try {
       if (this.stopped) return
       for (let z = 0; z < layers.length; z++) {
@@ -672,16 +672,34 @@ export async function allocateAtlas(device: GPUDevice, maximum: MaterialSide) {
   throw Error('The GPU could not allocate the smallest texture set. Close other graphics apps and reload.')
 }
 
-export async function loadRock(device: GPUDevice, redraw: () => void, side: MaterialSide = 2048) {
-  const texture = await allocateAtlas(device, side)
-  const stream = new MaterialStream(device, texture, redraw)
-  streams.set(texture, stream)
+export async function loadRock(
+  device: GPUDevice,
+  redraw: () => void,
+  side: MaterialSide = 2048,
+  overlap = false,
+) {
+  // Firefox can queue the allocation response behind unrelated shaders.
+  // Decode just the starter while waiting. Keep every GPU upload outside
+  // the allocation error scope, including after a fallback to a smaller atlas.
+  const starterImage = overlap ? decode(starter) : undefined
+  void starterImage?.catch(() => {})
+  let texture: GPUTexture | undefined
+  let stream: MaterialStream | undefined
   try {
-    await stream.prepare()
+    texture = await allocateAtlas(device, side)
+    stream = new MaterialStream(device, texture, redraw)
+    streams.set(texture, stream)
+    await stream.prepare(starterImage)
     return texture
   } catch (error) {
-    stream.stop()
-    texture.destroy()
+    // Once handed over, prepare owns the bitmap even when an upload fails.
+    if (!stream)
+      void starterImage?.then(
+        image => image.close(),
+        () => {},
+      )
+    stream?.stop()
+    texture?.destroy()
     throw error
   }
 }

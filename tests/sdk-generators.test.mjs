@@ -161,7 +161,6 @@ test('The running clock recalls a queued generator before scheduling gates with 
     sequence,
     audio: { context },
     clips: { events: new EventTarget() },
-    sampler: new EventTarget(),
     update() {},
   })
   const clock = new MusicTransport(project)
@@ -233,8 +232,7 @@ test('a shared effect preserves receiver buses and cannot overwrite reusable dry
   })
   const sequence = new StepSequence()
   sequence.clock(120, 2)
-  const pool = []
-  const project = { sequence, receiver: { tuning: 440 }, sampler: { instrumentSources: () => pool } }
+  const project = { sequence, receiver: { tuning: 440 } }
   const make = (source, value) => {
     const buffer = new Buffer({ length: 12000 })
     buffer.getChannelData(0)[0] = value
@@ -386,7 +384,6 @@ test('a queued recall schedules the built-in receiver at the same boundary and c
   const project = Object.assign(new EventTarget(), {
     sequence, audio: { context, input: () => ({}) },
     clips: { events: new EventTarget() },
-    sampler: Object.assign(new EventTarget(), { render() {} }),
     destination: (_, source) => source,
     receiver: {
       channel: 1,
@@ -470,11 +467,10 @@ test('strip gates and the audio buffers follow MIDI when a delayed note crosses 
       }
       const quiet = () => {}
       const project = Object.assign(new EventTarget(), {
-        sequence, update: quiet, frame: () => ({}), submix: [], sendModes: {}, stripFeeds: {}, returnLanes: {}, placements: { placed: [] }, inserts: { clock: () => ({ begin: quiet, update: quiet, pulse: quiet, stop: quiet }) }, gateRouting: () => new Map(), destination: (_, source) => source,
+        sequence, settings: { audioSwing: 0 }, update: quiet, frame: () => ({}), submix: [], sendModes: {}, stripFeeds: {}, returnLanes: {}, placements: { placed: [] }, inserts: { clock: () => ({ begin: quiet, update: quiet, pulse: quiet, stop: quiet }) }, gateRouting: () => new Map(), destination: (_, source) => source,
         instruments: { source: node => node },
         audio: { context, resume: async () => {}, close: quiet, playbackWindow: quiet, input: () => ({}) },
         clips: { events: new EventTarget(), playbackContext: quiet, stop: quiet },
-        sampler: Object.assign(new EventTarget(), { render: quiet, stopAudition: quiet }),
         receiver: {
           channel: 1, staticPatch: () => '',
           // One click per attack, as loud as its velocity.

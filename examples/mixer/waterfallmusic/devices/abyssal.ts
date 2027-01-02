@@ -10,7 +10,7 @@ import type {
   Score,
   Source,
 } from '@waterfallmusic/sdk/devices/types'
-import { playerNotes, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
+import { playerNotes, slotKey, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
 
 const clamp = (x: number, low = 0, high = 1) => Math.max(low, Math.min(x, high))
 const mod = (x: number, n: number) => ((x % n) + n) % n
@@ -1665,7 +1665,7 @@ const played = playerNotes<{ bars: number; bar: number; cycle: number }>()
 function rememberPass(p: Patch, f: AudioFrame, passes: number) {
   const bars = (f.bars ?? passes) / passes
   const bar = Math.round(f.length / (bars * passes))
-  played(f.player).set(f.channel, { bars, bar, cycle: motionBars(p, bar) })
+  played(f.player).set(slotKey(f), { bars, bar, cycle: motionBars(p, bar) })
 }
 
 // The stereo limiter has already set the level. Only round the last 1%
@@ -2790,7 +2790,7 @@ function ownClock(s: Face, at = s.now?.() ?? s.tick) {
   const { bars = 1, length, patch: p } = s
   const bar = length / bars
   const cycle = motionBars(p, bar)
-  const last = played(s.player).get(s.channel)
+  const last = played(s.player).get(slotKey(s))
   let own = cycle
   if (last?.cycle === cycle && last.bar === Math.round(bar) && !(bars % last.bars)) own = last.bars
   else while (own < bars && bars % own) own += cycle

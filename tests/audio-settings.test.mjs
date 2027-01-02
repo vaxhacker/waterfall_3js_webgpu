@@ -77,6 +77,11 @@ test('the menus start on Auto, save each choice and follow changes made elsewher
   assert.deepEqual([select(panel, 'Buffer size').text, select(panel, 'Sample rate').text], ['2048 samples · 42.7 ms', 'Auto'])
   await w.choose(panel, 'Buffer size', '')
   assert.equal(w.preferences.value.buffer, undefined)
+  await w.choose(panel, 'Sample rate', '96000')
+  await w.choose(panel, 'Buffer size', '4096')
+  assert.equal(select(panel, 'Buffer size').text, '4096 samples · 42.7 ms')
+  assert.match(panel.shadowRoot.textContent, /Higher rates use more CPU/)
+  assert.equal(w.page.opened, 0)
 })
 
 test('Buffer size is left out where the browser has no such option', async t => {
@@ -207,6 +212,10 @@ test('buffer times follow the rate that is playing, not one the browser refused'
   w.preferences.set({ rate: 44100, buffer: 4096 })
   await settle()
   assert.equal(select(panel, 'Buffer size').text, '4096 samples · 85.3 ms')
+  w.preferences.set({ rate: 96000 })
+  await settle()
+  assert.equal(select(panel, 'Buffer size').text, '4096 samples · 85.3 ms')
+  assert.match(panel.shadowRoot.textContent, /Playing at 48 kHz/)
 })
 
 test('the readings show the rate and the buffer in use', async t => {

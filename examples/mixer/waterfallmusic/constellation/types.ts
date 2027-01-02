@@ -36,6 +36,8 @@ export type NoteGrid = {
   barSteps?: number | undefined
   length: number
   channels: ReadonlyMap<number, readonly Attack[]>
+  /** Ordinary pulses use this index. A seek can also need keys from earlier steps. */
+  atStep?(channel: number, step: number): readonly Attack[]
   /** The notes of the lap before, if they are not the same. A delayed note is
    * missing from the first lap. */
   before?: ReadonlyMap<number, readonly Attack[]>
@@ -61,7 +63,8 @@ export type Frame = {
   late?: number
 }
 export interface Processor {
-  /** Local recordings needed before the first offline pulse. */
+  /** What an export has to wait for now: local recordings, or an audio processor that
+   * does not have all its messages yet. */
   readonly ready?: Promise<void> | undefined
   /** A processor that started successfully can still fail during rendering. */
   readonly unavailable?: boolean
@@ -127,6 +130,10 @@ export interface Module {
   prepare?: (context: BaseAudioContext, patch: Patch, frame: Frame, note: number, ask?: boolean) => boolean
   /** Fixed processing delay in frames. Musical delays stay in the sound. */
   latency?: (patch: Patch) => number
+  /** Seconds after which a sound can still come back from an effect, where that can be more
+   * than six. The export of a loop listens that long for the end. It does not know the bar
+   * here, so take the longest one, 24 sixteenths. */
+  longestEcho?: (patch: Patch, tempo: number) => number
   /** Wet signal percentage for a newly inserted effect. */
   initialMix?: number
   /** An effect that also sounds with nothing coming in, such as a recorded take or a
@@ -135,8 +142,8 @@ export interface Module {
   /** Additional callback buffer in contexts without AudioWorklet. */
   bufferFrames?: number
   /** Connect the processor's final signal to output. Effects supply wet signal only.
-   * `strip` names the strip that an effect is on. */
-  create?: (context: BaseAudioContext, output: AudioNode, strip?: string) => Processor
+   * `strip` names the audio strip. `address` distinguishes recordings of two inserts on it. */
+  create?: (context: BaseAudioContext, output: AudioNode, strip?: string, address?: string) => Processor
   /** Normalized 0..1 values indexed by the destination dial, clock in sixteenths. */
   /** Read a rolling mono window from the selected strip. */
   sense?: boolean

@@ -5,7 +5,7 @@ import type { ProgramBar } from '@waterfallsim/studio/ui/program-bar'
 import '@waterfallsim/studio/ui/program-bar'
 import '@waterfallmusic/sdk/soft-key'
 import { DevicePrograms } from '@waterfallmusic/sdk/programs'
-import { studioModulators } from '@waterfallmusic/sdk/studio-routes'
+import { studioModulators, type StudioModulator } from '@waterfallmusic/sdk/studio-routes'
 import { studioApp } from '@waterfallmusic/sdk/track-devices'
 import { installAppearance, type DesktopPictures } from '@waterfallmusic/sdk/appearance'
 import { musicCommands, musicAutomation } from '@waterfallmusic/sdk/automation'
@@ -16,10 +16,24 @@ import { MusicDocuments, documentsApp } from '@waterfallmusic/sdk/documents'
 import { MusicHistory } from '@waterfallmusic/sdk/history'
 import { historyApp, historyKeys } from '@waterfallmusic/sdk/history-window'
 import { historyInput } from '@waterfallmusic/sdk/history-input'
-import { explorerApp } from '@waterfallmusic/sdk/explorer'
+import { deviceControls } from '@waterfallmusic/sdk/explorer-controls'
+import {
+  ExplorerJumps,
+  inOwner,
+  landOn,
+  octopusControl,
+  stripControl,
+} from '@waterfallmusic/sdk/explorer-jump'
+import { SongComparison } from '@waterfallmusic/sdk/explorer-changes'
+import { ownerBookmarks } from '@waterfallmusic/sdk/explorer-owners'
+import { explorerPanels } from '@waterfallmusic/sdk/explorer-panels'
+import { explorerApp, type MusicExplorer } from '@waterfallmusic/sdk/explorer'
 import { exportApp } from '@waterfallmusic/sdk/export-window'
+import '@waterfallmusic/sdk/four-output'
+import { MusicFour } from '@waterfallmusic/sdk/four'
 import { holdPattern, releasePatterns } from '@waterfallmusic/sdk/pattern-slot'
 import { dspLabApp } from '@waterfallmusic/sdk/dsp-lab'
+import { knobSettingsApp } from '@waterfallmusic/sdk/knob-settings'
 import { audioSettingsApp } from '@waterfallmusic/sdk/audio-settings'
 import { musicOutput } from '@waterfallmusic/sdk/output'
 import { MusicScript, musicScriptApp } from '@waterfallmusic/sdk/script'
@@ -27,14 +41,14 @@ import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { keyed } from 'lit/directives/keyed.js'
 import { createRef, ref } from 'lit/directives/ref.js'
-import { mainName } from '@waterfallmusic/sdk/chain-place'
+import { devicesOn, mainName, placeExists, type ChainPlace } from '@waterfallmusic/sdk/chain-place'
 import '@waterfallsim/studio/ui/instrument-menu'
 import '@waterfallsim/studio/ui/instrument-view'
 import '@waterfallsim/studio/ui/mixer'
 import '@waterfallsim/studio/ui/sensor-studio'
 import '@waterfallsim/studio/ui/spectra-scope'
 import type { InstrumentView } from '@waterfallsim/studio/ui/instrument-view'
-import { revealInstrument } from '@waterfallsim/studio/ui/instrument-jump'
+import { revealInstrument, revealPatch, revealInputTarget } from '@waterfallsim/studio/ui/instrument-jump'
 import type { SensorStudio } from '@waterfallsim/studio/ui/sensor-studio'
 import type { InstrumentJump } from '@waterfallsim/studio/ui/setting-place'
 import type { SpectraSettings } from '@waterfallsim/studio/ui/spectra-scope'
@@ -57,20 +71,26 @@ import type { MappingEdit } from '@waterfallsim/studio/scene/modulation'
 import type { VoiceId } from '@waterfallsim/studio/scene/voice'
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import type { DuetDesktop } from '@waterfallmusic/sdk/desktop'
-import { decodePart, withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
 import { stripTitles } from '@waterfallmusic/sdk/channel-title'
 import { audioTrackLimit, type MusicProject } from '@waterfallmusic/sdk/project'
 import { MusicTransport, exportSong } from '@waterfallmusic/sdk/transport'
-import { createMusicControllers, type MusicMixer, type DeskTransport } from '@waterfallmusic/sdk/controllers'
+import {
+  absentParameters,
+  createMusicControllers,
+  type MusicMixer,
+  type DeskTransport,
+} from '@waterfallmusic/sdk/controllers'
 import '@waterfallmusic/sdk/monitor'
+import '@waterfallmusic/sdk/piano-keys'
+import '@waterfallmusic/sdk/speaker-strip'
 import type { MidiChannelMixer } from '@waterfallmusic/sdk/midi-mixer'
 import '@waterfallmusic/sdk/midi-mixer'
-import type { NoteSource } from '@waterfallmusic/sdk/chain-signal'
+import { canShowSource, type NoteSource } from '@waterfallmusic/sdk/chain-signal'
 import { DeviceLauncher, deviceNames } from '@waterfallmusic/sdk/device-launcher'
 import { DeviceWindows } from '@waterfallmusic/sdk/device-windows'
 import { type MusicTrackChain, stripTools } from '@waterfallmusic/sdk/track-chain'
 import type { DeviceContext } from '@waterfallmusic/sdk/track-device-view'
-import { audioStripRouting, audioStripActions } from '@waterfallmusic/sdk/audio-routing'
+import { audioStripRouting, audioStripActions, masterTapeTo } from '@waterfallmusic/sdk/audio-routing'
 import { withoutAvenue } from '@waterfallmusic/sdk/avenue'
 import {
   resetSends,
@@ -114,7 +134,7 @@ function appControls(banks: DevicePrograms, app: ReturnType<typeof studioApp>) {
   const { program, programs, actions, load, step, act } = banks.view(app)!
   const { title } = app.entry
   const options = programs.map(({ id, name, bank }) => ({ id, label: name, group: bank }))
-  return html`<soft-key .label=${title + ' power'} .pressed=${!app.bypassed}
+  return html`<soft-key data-power .label=${title + ' power'} .pressed=${!app.bypassed}
       @click=${() => app.setBypassed(!app.bypassed)}>${icon('power', 17)}</soft-key>
     <program-bar relative style="flex:1" .label=${'Preset of ' + title}
       .value=${program.id} .placeholder=${program.name} .note=${program.edited ? 'edited' : undefined}
@@ -156,10 +176,15 @@ export function createWorkstation(
   // History starts with this song, so nobody can undo its opening.
   prepare?.(documents)
   const history = new MusicHistory(documents, clips)
+  const scope = new AbortController()
+  const comparison = new SongComparison(documents, scope.signal, history)
+  const bookmarks = ownerBookmarks(shell, project, history, scope.signal)
   const commands: AppCommand[] = []
   const script = new MusicScript(project, transport, commands)
   const encode = () => exportSong(project, transport.duration)
   const exporter = exportApp(project, save)
+  // The window can close between passes. Keep the tape on this desk until the host closes it.
+  let four: MusicFour | undefined
   const mixer = {
     ...clips,
     get selectedTrack() {
@@ -188,18 +213,9 @@ export function createWorkstation(
       save((await encode()).blob)
     },
   } satisfies MusicMixer & DeskTransport
-  const sampleWF33 = () => {
-    if (!receiver.channel) throw Error('Choose WF-33 on a MIDI Mixer channel before printing.')
-    if (!decodePart(receiver.channel, sequence.messages()).notes.length)
-      throw Error('No notes on channel ' + receiver.channel + '. Check steps, mute and solo.')
-    const take = receiver.render(undefined, project.performance)
-    if (![0, 1].some(side => take.getChannelData(side).some(x => x !== 0)))
-      throw Error('WF-33 is silent. Check its mute and level.')
-    return take
-  }
-  const print = () => clips.tracks[0].print('WF-33 · CH ' + receiver.channel, sampleWF33())
   // The host owns these references. The SDK controls their window lifetime.
   // No editor needs to inspect a neighbour's DOM to target a public method.
+  const explorer = createRef<MusicExplorer>()
   const sensor = createRef<SensorStudio>()
   const sound = createRef<SoundMixer>()
   const midi = createRef<MidiChannelMixer>()
@@ -211,8 +227,10 @@ export function createWorkstation(
     'history',
     'explorer',
     'interface',
+    'knobs',
     'midi',
     'mixer',
+    'four',
     'lfo',
     'octopus',
     'bindings',
@@ -233,6 +251,7 @@ export function createWorkstation(
     @open-extension=${(e: CustomEvent<string>) => launcher.open(e.detail)}></instrument-menu>${historyKeys(history)}`
   shell.toolbar = () =>
     html`<music-dock>
+      <four-status .project=${project}></four-status>
       ${keyed(project.scene, html`<music-toolbar .transport=${transport} .picture=${appearance.picture()} .openExport=${() => shell.launch('export', exporter.focus)}></music-toolbar>`)}
     </music-dock>${mapping.render()}${appearance.tips()}`
   let scopeSettings: SpectraSettings | undefined
@@ -252,17 +271,19 @@ export function createWorkstation(
     // the private contents of an instrument window.
     const { scene: owner, settings: s, live, readTime } = picture ?? project
     if (id === 'sensor')
-      return html`<sensor-studio ${ref(picture ? undefined : sensor)} .owner=${owner} .settings=${live} .authored=${s}
+      return html`<sensor-studio processing .pins=${picture ? undefined : bookmarks.pins} ${ref(picture ? undefined : sensor)} .owner=${owner} .settings=${live} .authored=${s}
         .paused=${!transport.playing} .playing=${audio.state === 'running'}></sensor-studio>`
     if (id === 'spectra')
       return html`<div class="patch"><button aria-pressed=${wallpaper.current === 'SPECTRASCOPE'} @click=${appearance.toggleScope}>${wallpaper.current === 'SPECTRASCOPE' ? 'Restore desktop picture' : 'Show on desktop'}</button></div>${scopeView(false)}`
-    return html`<instrument-view ${ref(picture ? undefined : editors.get(id))} standalone strip-elsewhere .haptics=${!!audio.haptics} .owner=${owner} .editVisit=${owner} .app=${id} .base=${s} .settings=${live}
+    return html`<instrument-view external-pins .pins=${picture ? undefined : bookmarks.pins} ${ref(picture ? undefined : editors.get(id))} standalone strip-elsewhere .haptics=${!!audio.haptics} .owner=${owner} .editVisit=${owner} .app=${id} .base=${s} .settings=${live}
     .audio=${audio} .playing=${!picture && transport.playing} .audible=${audio.state === 'running'}
     .readTime=${readTime}></instrument-view>`
   }
   const context: DeviceContext = {
     studio: (id, picture) => panel(id as InstrumentId, picture),
-    capture: sampleWF33,
+    get pins() {
+      return bookmarks.pins
+    },
   }
   // Audio Mixer shows the effects of a strip like every other chain, with the
   // same picker, presets and windows.
@@ -290,33 +311,143 @@ export function createWorkstation(
     returnsShown = on
     shell.requestUpdate()
   }
+  const jumps = new ExplorerJumps()
+  function visitExplorer(
+    place: ChainPlace | undefined,
+    uid?: string,
+    field?: Field,
+    app?: StudioModulator,
+    key?: string,
+    address?: string,
+    preview?: string,
+  ) {
+    const scene = project.scene
+    if (app) {
+      jumps.run(app, async latest => {
+        await launcher.open(app, async active => {
+          const current = () => active() && latest() && project.scene === scene
+          if (!current()) return
+          if (key === 'power') {
+            await landOn(shell.powerKey(app), current)
+            return
+          }
+          if (app === 'sensor') {
+            const view = sensor.value
+            return inOwner(view, current, async () => {
+              const target = routeKeys(project.settings).find(id => id === field)
+              if (field && !address?.includes('/destinations#') && (field.startsWith('chain') || !target))
+                return view?.reveal(field)
+              await view?.openTarget(target)
+              if (target) return revealInputTarget(view, target, current)
+            })
+          }
+          const view = editors.get(app)?.value
+          if (!view) return
+          await inOwner(view, current, async () => {
+            await view.updateComplete
+            if (!current()) return
+            if (app === 'octopus') {
+              if (key && address) return octopusControl(view, address, key, current)
+              const { octopus } = project.settings
+              if (field === 'octopusInput' && (octopus.mix || octopus.source !== field))
+                return octopusControl(view, address ?? '', field, current)
+              if (field && address?.includes('/destinations#')) {
+                const arm = octopus.targets.findIndex(target => target.key === field)
+                if (arm !== -1) return octopusControl(view, '/arm' + (arm + 1) + '#', 'destination', current)
+              }
+            }
+            const route = app === 'lfo' && address?.match(/\/([ABCD])\/destinations#/)
+            if (field && route) {
+              if (await revealPatch(view, route[1]!, field, current)) return true
+              if (!current()) return
+            }
+            if (field) return revealInstrument(view, app, field, () => project.settings, current)
+          })
+        })
+      })
+      return
+    }
+    if (place === undefined || !placeExists(project, place)) return
+    const owner = project.trackId(place)
+    const device = uid && devicesOn(project, place).find(d => d.uid === uid)
+    if (uid && !device) return
+    const id = uid ?? (typeof place === 'number' ? 'midi' : 'mixer')
+    jumps.run(id, async latest => {
+      const valid = () =>
+        latest() && project.scene === scene && placeExists(project, place) && owner === project.trackId(place)
+      if (!valid()) return
+      if (device) {
+        const label = key && deviceControls(project, device).find(c => c.key === key)?.label
+        await windows.open(place, device.uid, (chain, active) => {
+          const current = () => active() && valid() && chain.only === device.uid
+          return inOwner(chain, current, async () => {
+            if (field) return chain.revealDeviceField(field, current)
+            if (key) return chain.revealDeviceControl(key, label || key, current)
+          })
+        })
+        return
+      }
+      if (typeof place === 'number') {
+        await shell.launch('midi', async active => {
+          if (!valid()) return
+          if (key) await midi.value?.revealControl(place, key, () => active() && valid())
+          else midi.value?.select(place)
+        })
+        return
+      }
+      if (project.returns.some(id => project.returnChannel(id) === place)) showReturns(true)
+      await shell.launch('mixer', async active => {
+        const current = () => active() && valid()
+        const mixer = sound.value
+        if (!mixer) return
+        await inOwner(mixer, current, async () => {
+          if (field) {
+            const found = await mixer.reveal(field)
+            if (found || !current()) return found
+          }
+          await mixer.selectSource(place)
+          if (!current()) return
+          if (preview) {
+            if (
+              stripChain.value?.bus === place &&
+              !devicesOn(project, place).some(device => device.entry.key === preview)
+            )
+              await stripChain.value.pick(preview)
+            return
+          }
+          if (key?.startsWith('send-enabled-')) {
+            const name = 'Disable Send ' + key.slice('send-enabled-'.length)
+            return landOn(mixer.sendSwitch(name), current)
+          }
+          const strip = mixer.channelStrip(place)
+          if (strip && key) return stripControl(strip, key, current)
+        })
+      })
+    })
+  }
   desktop.install(
     documentsApp(documents),
     historyApp(history),
-    explorerApp(project, (place, uid, field, app) => {
-      if (app === 'sensor') {
-        const target = routeKeys(project.settings).find(key => key === field)
-        return void openInput(target ? { target } : { matrix: true })
-      }
-      if (app) return void openInstrument(field ? { app, field } : app)
-      if (place === undefined) return
-      if (uid) {
-        void windows.open(
-          place,
-          uid,
-          field ? (chain, current) => chain.revealDeviceField(field, current) : undefined,
-        )
-      } else if (typeof place === 'number') void shell.launch('midi', () => midi.value?.select(place))
-      else {
-        if (project.returns.some(id => project.returnChannel(id) === place)) showReturns(true)
-        void shell.launch('mixer', async current => {
-          if (field && (await sound.value?.reveal(field))) return
-          if (current()) await sound.value?.selectSource(place)
-        })
-      }
-    }),
+    explorerApp(project, visitExplorer, comparison, () => controls.devices, explorer),
+    {
+      id: 'four',
+      title: 'Waterfall Four',
+      description: 'Four-track cassette recorder · Scrub, overdub and export WAV',
+      icon: 'cassette',
+      width: 1270,
+      view: () => {
+        if (!four) {
+          four = new MusicFour()
+          four.project = project
+          four.transport = transport
+          four.openExport = tape => void shell.launch('export', current => exporter.focus(current, tape))
+        }
+        return html`${four}`
+      },
+    },
     exporter.app,
     audioSettingsApp(musicOutput, audio),
+    knobSettingsApp(shell, attachControllers, scope.signal),
     dspLabApp(project),
     musicScriptApp(script),
     {
@@ -324,6 +455,9 @@ export function createWorkstation(
       title: 'MIDI Mixer',
       icon: 'sliders',
       width: 1530,
+      // The case fills the window. Moving meters and playheads would otherwise
+      // force the browser to blur the desktop behind the entire mixer again.
+      opaque: true,
       view: () =>
         html`<midi-channel-mixer ${ref(midi)} .transport=${transport} .input=${controls.devices.midi} .sequence=${sequence} .windows=${windows} .context=${context}></midi-channel-mixer>`,
     },
@@ -378,7 +512,15 @@ export function createWorkstation(
           const id = project.addAudioTrack()
           void sound.value?.selectSource(id)
         }
-        return html`<sound-mixer data-engraved style=${bay + ';--used:' + strips.size} ${ref(sound)} externalTransport .stripRack=${stripRack} .haptics=${!!project.audio.haptics} .audioStrips=${strips}
+        const monitors = [...(controls.keys?.speakers.values() ?? [])].map(
+          channel =>
+            html`${keyed(
+              channel,
+              html`<music-speaker-strip role="group" aria-label=${'DualSense speaker ' + (channel.port + 1)}
+            .channel=${channel}></music-speaker-strip>`,
+            )}`,
+        )
+        return html`<sound-mixer external-pins .pins=${bookmarks.pins} data-engraved .monitorStrips=${monitors} style=${bay + ';--used:' + (strips.size + monitors.length)} ${ref(sound)} externalTransport .stripRack=${stripRack} .haptics=${!!project.audio.haptics} .audioStrips=${strips}
         .mainName=${mainName} .returnStrips=${returnsShown ? returnStrips(project, inputs, titles) : new Map()}
         .stripOwner=${(id: TrackId) => (project.hasStrip(id) ? id + '/' + project.trackId(id) : undefined)}
         .trackActions=${(track: TrackId) => {
@@ -400,7 +542,7 @@ export function createWorkstation(
           })}`
         }} .channelNames=${project.audioNames} @add-track=${addAudioTrack}
         @channel-name-change=${(e: CustomEvent<ChannelRename>) => project.renameAudio(e.detail.channel, e.detail.name)} .base=${s} .scene=${project.scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
-        .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}></sound-mixer>`
+        .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}><div slot="main-routing">${masterTapeTo(project)}</div></sound-mixer>`
       },
     },
   )
@@ -419,10 +561,16 @@ export function createWorkstation(
       view: () => panel(id),
     })
   }
-  const controls = createMusicControllers(mixer, id => launcher.open(id), sequence, project, [
-    ...desktop.apps,
-    ...deviceNames.values(),
-  ])
+  const controls = createMusicControllers(
+    mixer,
+    id => {
+      if (id === 'explorer' && desktop.active === id) launcher.close(id)
+      else void launcher.open(id)
+    },
+    sequence,
+    project,
+    [...desktop.apps, ...deviceNames.values()],
+  )
   async function openAudio(channel: number, uid?: string) {
     const track = project.destination(channel)
     if (!track || !project.hasStrip(track)) return
@@ -456,13 +604,25 @@ export function createWorkstation(
     return close
   })
   desktop.install(
-    controllerApp(controls.devices, useDefault =>
-      // The same choice as Output in Audio Settings, so it has to be saved there.
-      choosePlayback(audio.context, useDefault, musicOutput, () => audio.context),
+    controllerApp(
+      controls.devices,
+      useDefault =>
+        // The same choice as Output in Audio Settings, so it has to be saved there.
+        choosePlayback(audio.context, useDefault, musicOutput, () => audio.context),
+      view => html`<music-piano-keys .controls=${controls} .view=${view}></music-piano-keys>`,
     ),
   )
   commands.push(
-    ...musicCommands(project, transport, controls, mixer, launcher, id => launcher.open(id), history),
+    ...musicCommands(
+      project,
+      transport,
+      controls,
+      mixer,
+      launcher,
+      id => launcher.open(id),
+      history,
+      documents,
+    ),
   )
   const automation = musicAutomation(script)
   let outputState = audio.state
@@ -470,7 +630,20 @@ export function createWorkstation(
     outputState = audio.state
     shell.requestUpdate()
   }
-  const scope = new AbortController()
+  explorerPanels(
+    shell,
+    desktop,
+    project,
+    controls.devices.explorer,
+    scope.signal,
+    id => void explorer.value?.go(id),
+  )
+  const monitors = () => {
+    for (const channel of controls.keys?.speakers.values() ?? []) channel.sync()
+  }
+  controls.keys?.addEventListener('speakers', refresh, { signal: scope.signal })
+  transport.addEventListener('change', monitors, { signal: scope.signal })
+  transport.addEventListener('tick', monitors, { signal: scope.signal })
   historyInput(shell, history, attachControllers, scope.signal)
   windows.addEventListener('change', () => sound.value?.requestUpdate(), { signal: scope.signal })
   history.addEventListener('change', refresh, { signal: scope.signal })
@@ -478,7 +651,7 @@ export function createWorkstation(
   // from another app, but it cannot pull focus out of the current window.
   launcherOnly(shell, scope.signal)
   omitSimulationSources(shell, scope.signal)
-  omitParameters(shell, Object.keys(withoutSceneEffects), scope.signal)
+  omitParameters(shell, absentParameters, scope.signal)
   // Another song has patterns of its own.
   documents.addEventListener('change', () => releasePatterns(sequence), { signal: scope.signal })
   project.addEventListener(
@@ -531,7 +704,7 @@ export function createWorkstation(
   listen<(a: typeof audio) => void>('get-audio', fn => fn(audio))
   listen<(s: typeof chain) => void>('get-chain', fn => fn(chain))
   listen<(read: (key: Parameter) => number) => void>('read-destination', receive =>
-    receive(key => project.live[key]),
+    receive(key => project.readLive(key)),
   )
   listen<Partial<Settings>>('tune', patch => project.tune(patch))
   listen<{ key: Parameter; bit: number }>('map-lfo', ({ key, bit }) => {
@@ -543,9 +716,9 @@ export function createWorkstation(
   listen<MappingEdit>('route-amount', change => project.route(change))
   // A chain in a window asks for what another track plays into it.
   listen<NoteSource>('open-note-source', source => {
-    const { channel, uid, kind } = source
+    if (!canShowSource(source, project)) return
+    const { channel, uid } = source
     if (channel && uid) void windows.open(channel, uid)
-    else if (kind === 'notes') void launcher.open('roll')
     else void shell.launch('midi', () => midi.value?.showSource(source))
   })
   // Instrument triggers may retrigger a live voice, never start the song.
@@ -607,7 +780,9 @@ export function createWorkstation(
     automation.close()
     history.close()
     windows.close()
+    four?.dispose()
     disconnect()
+    controls.devices.ports.sync([])
     controls.devices.midi.disconnect()
     controls.devices.clear()
     scope.abort()
@@ -622,7 +797,7 @@ export function createWorkstation(
       if (!e.persisted) close()
       else {
         transport.pause()
-        project.sampler.stopAudition()
+        four?.stop()
         disconnect()
       }
     },
@@ -645,7 +820,6 @@ export function createWorkstation(
     sequence,
     receiver,
     transport,
-    print,
     controls,
     mixer,
     desktop,

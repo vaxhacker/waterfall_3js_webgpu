@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createMusicControllers, MusicProject, StepSequence } from './midi/workstation.mjs'
+import { addDevice, createMusicControllers, MusicProject, MusicScript, MusicTransport, songHistory, StepSequence } from './midi/workstation.mjs'
 
 const key = 'waterfallmusic.bindings.v1'
 const sceneKey = 'waterfallsim.bindings.v2'
@@ -63,6 +63,30 @@ test('unrecognized links lock saves, and a host can provide a destination of its
   }
 })
 
+test('retiring Open Piano Roll keeps other saved shortcuts, pad slots and presets editable', t => {
+  const { open, seed, raw } = desk(t)
+  const before = seed(({ routes, controllers }, first) => {
+    routes['key:r'] = [link('@open.roll')]
+    routes['key:q'] = [link('@open.roll'), link('@transport.stop')]
+    const program = { ...first.program(), routes: { 'pad:b1': [link('@open.roll'), link('@open.midi')] } }
+    controllers.slots.push([1, program])
+    controllers.saved.push(program)
+  })
+  // Hosts may still supply an old app catalog.
+  const devices = open({ apps: [{ id: 'roll', title: 'Piano Roll' }] })
+  assert.equal(devices.host.commands['@open.roll'], undefined)
+  assert.equal(devices.saveState, 'saved')
+  assert.equal(raw(), before, 'opening the desk leaves the stored layout alone')
+  assert.equal(devices.routes['key:r'], undefined)
+  assert.deepEqual(devices.routes['key:q'], [link('@transport.stop')])
+  assert.deepEqual(devices.program(1).routes['pad:b1'], [link('@open.midi')])
+  assert.deepEqual(devices.book.saved.values().next().value.routes['pad:b1'], [link('@open.midi')])
+  assert.throws(() => devices.editBindings([{ action: 'set', source: 'key:r', target: '@open.roll' }]))
+  devices.editBindings([{ action: 'set', source: 'key:r', target: '@open.steps' }])
+  assert.ok(!raw().includes('@open.roll'))
+  assert.equal(open().routes['key:r'][0].target, '@open.steps')
+})
+
 test('a mapped hold reaches only the MIDI tracks that exist', t => {
   const project = new MusicProject()
   t.after(() => project.close())
@@ -80,6 +104,42 @@ test('a mapped hold reaches only the MIDI tracks that exist', t => {
   assert.equal(volume(1), before[0])
 })
 
+test('a mapped control of a deleted audio track does nothing, and the next track there starts clean', t => {
+  const project = new MusicProject()
+  const transport = new MusicTransport(project)
+  t.after(() => { transport.close(); project.close() })
+  const { devices } = createMusicControllers({}, () => {}, project.sequence, project)
+  const added = () => {
+    const n = project.addMidiTrack()
+    addDevice(project, n, 'wf33')
+    return { n, bus: project.destination(n) }
+  }
+  const { n, bus } = added()
+  const dial = name => 'audioMix' + bus + name
+  const clean = { ...project.settings }
+  const history = songHistory(t, project)
+  project.removeMidiTrack(n)
+  assert.deepEqual(project.tracks.audio, [])
+  history.look()
+  const { size } = history
+  // A fader, a button, a send and a knob of an effect on the strip that went with the track.
+  const moves = { [dial('Dry')]: -39, [dial('Mute')]: 1, [dial('Pan')]: 77, [dial('TapeB')]: -6, ['audioFx' + bus + 'EqMix']: 30 }
+  for (const [key, value] of Object.entries(moves)) {
+    assert.ok(Object.hasOwn(clean, key), key)
+    devices.host.apply(new Map([['@studio.' + key, value]]), new Map())
+  }
+  // A script can reach the same address with a modulator.
+  new MusicScript(project, transport).run(`route("${dial('Pan')}", "A", true)`)
+  history.look()
+  assert.equal(history.size, size, 'Nothing changed, so there is nothing to undo')
+  assert.equal(added().bus, bus, 'The next track takes the same strip')
+  for (const key of Object.keys(moves)) assert.equal(project.settings[key], clean[key], key)
+  assert.deepEqual(project.settings.routes, {})
+  // The control works again now that there is a track behind it.
+  devices.host.apply(new Map([['@studio.' + dial('Dry'), -12]]), new Map())
+  assert.equal(project.settings[dial('Dry')], -12)
+})
+
 test('a restored stop command still requires focus in MIDI Mixer', t => {
   const { open, seed } = desk(t)
   seed(({ routes }) => { routes['key:q'] = [link('@transport.stop')] })
@@ -91,4 +151,420 @@ test('a restored stop command still requires focus in MIDI Mixer', t => {
   active = true
   next.host.invoke(binding.target)
   assert.equal(stops, 1)
+})
+
+function playable(t) {
+  const store = desk(t)
+  const project = new MusicProject()
+  const open = () => createMusicControllers({}, () => {}, project.sequence, project)
+  const controls = open()
+  const { devices, keys } = controls
+  t.after(() => {
+    devices.clear()
+    project.close()
+  })
+  const pad = index => ({
+    index, id: 'Identical pads', connected: true, mapping: 'standard', axes: [0, 0, 0, 0],
+    buttons: Array.from({ length: 17 }, () => ({ value: 0, pressed: false })),
+  })
+  const pads = [pad(0), pad(1)]
+  const poll = (...buttons) => {
+    for (const [port, button, value] of buttons) pads[port].buttons[button] = { value, pressed: value >= .5 }
+    devices.poll(pads)
+    devices.advanceHost(.016)
+  }
+  const held = new Set()
+  const strikes = []
+  devices.host.playNote = (target, velocity, port) => {
+    const voice = { target, velocity, port }
+    strikes.push(voice)
+    held.add(voice)
+    return () => assert.ok(held.delete(voice), 'once per voice')
+  }
+  return { ...store, project, controls, keys, devices, pads, poll, strikes, held, reopen: open }
+}
+
+test('two controllers sharing Play notes own their unisons, octave switches and releases', t => {
+  const { project, keys, devices, pads, poll, held, strikes } = playable(t)
+  assert.equal(devices.program().title, 'Play notes')
+  poll([0, 0, 1])
+  assert.equal(strikes.length, 0, 'initial press only connects')
+  poll([0, 0, 0])
+  poll([0, 0, 1], [1, 0, 1])
+  poll()
+  assert.deepEqual(strikes, [0, 1].map(port => ({ target: 'note:60', velocity: 127, port })))
+  poll([0, 5, 1], [1, 4, 1])
+  poll()
+  assert.deepEqual([keys.octave(0), keys.octave(1)], [1, -1])
+  poll([1, 0, 0])
+  assert.deepEqual([...held], [strikes[0]])
+  poll([1, 6, .25])
+  assert.equal(held.size, 1)
+  poll([1, 6, .8])
+  assert.deepEqual([...held].map(s => s.target), ['note:60', 'note:48', 'note:52', 'note:55'])
+  pads[1] = null
+  poll()
+  assert.deepEqual([...held], [strikes[0]])
+  devices.clear()
+  assert.equal(held.size, 0)
+  assert.deepEqual(project.tracks.midi, [])
+  assert.deepEqual(project.tracks.audio, [])
+})
+
+test('a second player can change layouts while the first holds a note and keep that slot on reload', t => {
+  const { devices, poll, held, strikes, reopen, keys } = playable(t)
+  poll()
+  poll([0, 0, 1], [1, 0, 1])
+  devices.setProgram(1, devices.host.presets.find(p => p.title === 'Bass and chords'))
+  poll()
+  assert.deepEqual([...held], [strikes[0]], 'a held button cannot start the replacement layout')
+  poll([1, 0, 0])
+  poll([1, 0, 1])
+  assert.deepEqual([...held].map(s => s.port), [0, 1, 1, 1])
+  devices.removeProgram(1)
+  assert.deepEqual([...held], [strikes[0]])
+  devices.setProgram(1, devices.host.presets.find(p => p.title === 'Bass and chords'))
+  const restored = reopen().devices
+  assert.equal(restored.saveState, 'saved')
+  assert.equal(restored.program(0).title, 'Play notes')
+  assert.equal(restored.program(1).title, 'Bass and chords')
+  assert.equal(keys.octave(0), 0)
+})
+
+test('low MIDI velocities and quick taps survive, Test and Learn stay silent, map only unused keys', t => {
+  const { controls, devices, held, strikes, poll, reopen } = playable(t)
+  devices.editBindings([
+    { action: 'set', source: 'midi:1:1:note61', target: 'note:64' },
+    { action: 'set', source: 'key:w', target: '@open.sensor' },
+  ])
+  controls.mapKeys()
+  assert.equal(devices.routes['key:w'][0].target, '@open.sensor')
+  assert.equal(devices.routes['key:e'][0].target, 'note:62')
+  assert.equal(devices.routes['key:s'][0].target, '@transport.stop')
+  assert.equal(reopen().devices.routes['key:e'][0].target, 'note:62')
+  devices.midi.enqueue(1, [0x90, 61, 1])
+  devices.midi.enqueue(1, [0x90, 61, 0])
+  devices.pollMidi()
+  assert.deepEqual(strikes.map(v => v.velocity), [1])
+  assert.equal(held.size, 0)
+  devices.midi.enqueue(1, [0x90, 61, 45])
+  devices.midi.enqueue(1, [0xb0, 123, 0])
+  devices.pollMidi()
+  assert.equal(held.size, 0)
+  const key = { key: 'e', code: 'KeyE' }
+  devices.press(key)
+  devices.press({ ...key, repeat: true })
+  assert.equal(held.size, 1)
+  devices.release({ ...key, key: 'E', shiftKey: true })
+  assert.equal(held.size, 0)
+  devices.test(true)
+  poll()
+  poll([1, 0, 1])
+  devices.tryInput('key:e', 1)
+  devices.test(false)
+  let learned
+  devices.learn = id => { learned = id }
+  poll([1, 0, 0])
+  poll([1, 0, 1])
+  assert.equal(learned, 'pad:b0')
+  assert.equal(strikes.length, 3)
+  assert.throws(() => devices.editBindings([{ action: 'set', source: 'key:q', target: 'note:128' }]))
+  const offsets = new Map()
+  devices.host.motion({ bank: 60, touch: { x: 0, y: 1 } }, { motion: true, sensitivity: 50, touch: 'Effects' }, offsets)
+  assert.equal(offsets.size, 0)
+})
+
+test('the live preview renders a tap during startup and cancels a pending output on Stop', async t => {
+  const saved = { window: globalThis.window, AudioContext: globalThis.AudioContext }
+  const outputs = []
+  const started = []
+  globalThis.window = globalThis
+  globalThis.AudioContext = class extends EventTarget {
+    currentTime = 0
+    sampleRate = 48000
+    state = 'suspended'
+    ready = Promise.withResolvers()
+    constructor() { super(); outputs.push(this) }
+    async resume() { await this.ready.promise }
+    async close() { this.state = 'closed'; this.dispatchEvent(new Event('statechange')) }
+    createBuffer(count, length, rate) {
+      const channels = Array.from({ length: count }, () => new Float32Array(length))
+      return { duration: length / rate, getChannelData: n => channels[n] }
+    }
+    createBufferSource() { return { connect() {}, disconnect() {}, start(at) { this.at = at; started.push(this) } } }
+  }
+  const { project, devices, keys, poll } = playable(t)
+  t.after(() => {
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete globalThis[k]
+      else globalThis[k] = v
+    }
+  })
+  devices.host.playNote = keys.press
+  poll()
+  poll([0, 0, 1])
+  poll([0, 0, 0])
+  assert.equal(keys.held.size, 0)
+  assert.equal(started.length, 0)
+  outputs[0].ready.resolve()
+  await new Promise(resolve => setImmediate(resolve))
+  // A delayed notification should leave enough audio to bridge one busy display frame.
+  const last = started.at(-1)
+  const end = last.at + last.buffer.duration
+  assert.ok(end <= 0.0321)
+  for (const channel of [0, 1]) assert.ok(started[0].buffer.getChannelData(channel).some(x => x !== 0))
+  const initial = started.splice(0)
+  const first = initial.shift()
+  outputs[0].currentTime = first.at + first.buffer.duration + 0.020
+  first.onended()
+  assert.equal(started[0].at, end)
+  assert.equal(started.length, 3, 'three blocks have played even if only one end arrived')
+  for (const block of initial) block.onended()
+  for (let i = 0; i < 300 && started.length; i++) started.shift().onended()
+  assert.equal(outputs[0].state, 'closed')
+  poll([0, 0, 1], [1, 0, 1])
+  assert.equal(keys.held.size, 2)
+  poll([0, 8, 1])
+  assert.deepEqual([...keys.held.values()], [{ pitch: 60, port: 1 }])
+  project.clips.events.dispatchEvent(new Event('stop-preview'))
+  assert.equal(keys.held.size, 0)
+  outputs[1].ready.resolve()
+  outputs[2].ready.resolve()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(started.length, 0)
+  assert.equal(outputs[1].state, 'closed')
+  assert.equal(outputs[2].state, 'closed')
+  const release = keys.press('note:60', 100)
+  const ctx = outputs[3]
+  ctx.baseLatency = 1024 / ctx.sampleRate
+  ctx.ready.resolve()
+  await new Promise(resolve => setImmediate(resolve))
+  const queued = started.at(-1)
+  ctx.currentTime = 2 * ctx.baseLatency
+  assert.ok(queued.at + queued.buffer.duration >= ctx.currentTime)
+  const batch = started.splice(0)
+  batch.shift().onended()
+  assert.equal(started[0].at, queued.at + queued.buffer.duration)
+  assert.equal(started.length, 5)
+  const expired = [...batch.filter(s => s.at + s.buffer.duration > ctx.currentTime), ...started.splice(0)]
+  ctx.currentTime = expired.at(-1).at + 0.05
+  expired.shift().onended()
+  assert.equal(started[0].at, ctx.currentTime)
+  assert.equal(started.length, expired.length + 1)
+  for (const old of expired) old.onended()
+  assert.equal(started.length, expired.length + 1)
+  release()
+  project.clips.events.dispatchEvent(new Event('stop-preview'))
+})
+
+test('retiring old commands keeps notes on the same key, slot and saved preset', t => {
+  const { seed, raw } = desk(t)
+  const before = seed(({ routes, controllers }, first) => {
+    const note = { ...link('note:64'), attack: 0, release: 0 }
+    const mixed = [link('@open.sampler'), note, link('@open.constellation-rainradarbox'), link('@open.constellation-darwin')]
+    routes['key:j'] = mixed
+    const program = { ...first.host.presets[0], routes: { 'pad:b0': mixed } }
+    controllers.slots = [[1, program]]
+    controllers.saved = [program]
+  })
+  const project = new MusicProject()
+  t.after(() => project.close())
+  const { devices } = createMusicControllers({}, () => {}, project.sequence, project)
+  assert.equal(devices.saveState, 'saved')
+  assert.equal(raw(), before)
+  for (const links of [devices.routes['key:j'], devices.program(1).routes['pad:b0'],
+    [...devices.book.saved.values()][0].routes['pad:b0']]) {
+    assert.deepEqual(links.map(l => l.target), ['note:64'])
+  }
+  devices.save()
+  assert.doesNotMatch(raw(), /@open\.sampler|rainradarbox|darwin/)
+  assert.match(raw(), /note:64/)
+})
+
+test('saved mixer layouts and unbound inputs survive opening the playable desk', t => {
+  const { seed, raw } = desk(t)
+  const before = seed(({ routes }) => {
+    delete routes['pad:b3']
+    routes['pad:b1'] = [link('@open.sensor')]
+  })
+  const project = new MusicProject()
+  t.after(() => project.close())
+  const { devices } = createMusicControllers({}, () => {}, project.sequence, project)
+  assert.equal(devices.saveState, 'saved')
+  assert.equal(devices.program().title, 'Two hands')
+  assert.equal(devices.routes['pad:b0'][0].target, '@transport.playPause')
+  assert.equal(devices.routes['pad:b1'][0].target, '@open.sensor')
+  assert.equal(devices.routes['pad:b3'], undefined)
+  assert.equal(devices.routes['key:w'], undefined)
+  assert.equal(raw(), before)
+})
+
+test('gyro bends only its paired port and springs back when reports expire or Test starts', t => {
+  const { keys, pads, poll, devices, project } = playable(t)
+  pads[1].id = 'DualSense Wireless Controller'
+  let input = { bank: 32, yaw: 0 }
+  Object.defineProperty(devices.triggers, 'input', { get: () => input })
+  poll()
+  assert.equal(keys.gesture(0), '')
+  assert.equal(keys.gesture(1), 'Bend +200¢')
+  input = { bank: -2, yaw: -150 }
+  poll()
+  assert.equal(keys.gesture(1), 'Bend -30¢')
+  input = undefined
+  poll()
+  assert.equal(keys.gesture(1), '')
+  input = { bank: 45, yaw: 0 }
+  pads[0].id = 'DualSense Edge'
+  poll()
+  assert.equal(keys.gesture(1), '', 'ambiguous hardware must be paired')
+  devices.ports.hidPort = 0
+  devices.editProgram(0, p => { p.sense.noteMotion = 'Tone' })
+  poll()
+  assert.equal(keys.gesture(0), 'Tone +100%')
+  assert.equal(keys.gesture(1), '')
+  devices.test(true)
+  poll()
+  assert.equal(keys.gesture(0), '')
+  assert.deepEqual(project.tracks.midi, [])
+  devices.test(false)
+  pads[0] = null
+  input = undefined
+  poll()
+  assert.equal(keys.gesture(0), '')
+})
+
+function speakerDesk(t) {
+  const desk = playable(t)
+  const { devices, pads, poll, keys } = desk
+  pads[1].id = 'DualSense Wireless Controller'
+  poll()
+  assert.deepEqual([...keys.speakers.keys()], [1])
+  const outputs = [], buffers = []
+  const usb = { kind: 'audiooutput', label: 'DualSense Wireless Controller', deviceId: 'usb' }
+  const picker = { selectAudioOutput: async () => usb }
+  const saved = { window: globalThis.window, AudioContext: globalThis.AudioContext, MediaStream: globalThis.MediaStream }
+  const media = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices')
+  Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: picker })
+  globalThis.window = globalThis
+  globalThis.MediaStream = class { constructor(tracks) { this.tracks = tracks } }
+  class Node {
+    connect(other) { this.to = other; return other }
+    disconnect() { this.to = null }
+  }
+  globalThis.AudioContext = class extends EventTarget {
+    sampleRate = 48000
+    currentTime = 0
+    destination = { maxChannelCount: 4 }
+    state = 'suspended'
+    constructor({ sinkId }) { super(); this.sinkId = sinkId; outputs.push(this) }
+    async resume() { this.state = 'running' }
+    async close() { this.state = 'closed'; this.dispatchEvent(new Event('statechange')) }
+    createAnalyser() { return Object.assign(new Node(), { getFloatTimeDomainData(data) { data[0] = -.4 } }) }
+    createGain() { return Object.assign(new Node(), { gain: { setTargetAtTime(x) { this.value = x } } }) }
+    createBuffer(n, frames, rate) {
+      const channels = Array.from({ length: n }, () => new Float32Array(frames))
+      return { duration: frames / rate, getChannelData: i => channels[i] }
+    }
+    createBufferSource() { return Object.assign(new Node(), { ctx: this, start() { buffers.push(this) } }) }
+    createMediaStreamSource(stream) { return Object.assign(new Node(), { stream }) }
+  }
+  t.after(() => {
+    devices.ports.sync([])
+    if (media) Object.defineProperty(navigator, 'mediaDevices', media)
+    else delete navigator.mediaDevices
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete globalThis[name]
+      else globalThis[name] = value
+    }
+  })
+  devices.host.playNote = keys.press
+  return { ...desk, usb, picker, outputs, buffers, channel: keys.speakers.get(1) }
+}
+
+test('a DualSense owns a stereo speaker strip, independent notes, level, mute and unplug', async t => {
+  const { channel, keys, pads, poll, outputs, buffers } = speakerDesk(t)
+  assert.equal(outputs.length, 0, 'plugging in must not select an audio output')
+  await channel.connect()
+  assert.equal(channel.active, true)
+  assert.equal(outputs[0].sinkId, 'usb')
+  assert.deepEqual(outputs[0].destination, { maxChannelCount: 4, channelCount: 2, channelInterpretation: 'discrete' })
+  poll([0,0,1], [1,0,1])
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(outputs.length, 2)
+  assert.equal(outputs[1].sinkId, undefined)
+  const usb = buffers.find(b => b.ctx === outputs[0])
+  const main = buffers.find(b => b.ctx === outputs[1])
+  assert.equal(main.to, outputs[1].destination)
+  assert.equal(usb.to.to.to, outputs[0].destination)
+  assert.deepEqual(usb.buffer.getChannelData(0), main.buffer.getChannelData(0))
+  keys.expression({ bank: 32, yaw: 0 }, { motion: true, noteMotion: 'Bend', sensitivity: 100 }, 1)
+  const next = source => {
+    source.onended()
+    return buffers.at(-1).buffer.getChannelData(0)
+  }
+  assert.notDeepEqual(next(usb), next(main), 'only the linked player bends the live PCM')
+  assert.ok(usb.buffer.getChannelData(0).some(x => x !== 0))
+  assert.ok(channel.peak() > .39)
+  channel.setLevel(-6, true)
+  assert.equal(channel.notes.input.gain.value, 0)
+  assert.equal(channel.peak(), 0)
+  channel.setLevel(-6, false)
+  assert.ok(Math.abs(channel.notes.input.gain.value - .501) < .001)
+  pads[1] = null
+  poll()
+  assert.equal(outputs[0].state, 'closed')
+  assert.equal(outputs[1].state, 'running')
+  assert.equal(keys.speakers.size, 0)
+  assert.deepEqual([...keys.held.values()], [{ pitch: 60, port: 0 }])
+})
+
+test('speaker refuses Main, duplicate outputs, stale selection and a changed sink', async t => {
+  const { channel, keys, pads, poll, picker, usb, outputs } = speakerDesk(t)
+  picker.selectAudioOutput = async () => ({...usb, deviceId:'default'})
+  await channel.connect()
+  assert.equal(outputs.length, 0)
+  picker.selectAudioOutput = async () => usb
+  await channel.connect()
+  pads[0].id = 'DualSense Edge'
+  poll()
+  const second = keys.speakers.get(0)
+  await second.connect()
+  assert.equal(second.active, false)
+  assert.equal(outputs.length, 1)
+  outputs[0].sinkId = 'default'
+  outputs[0].dispatchEvent(new Event('sinkchange'))
+  assert.equal(channel.active, false)
+  assert.equal(outputs[0].state, 'closed')
+  const pick = Promise.withResolvers()
+  picker.selectAudioOutput = () => pick.promise
+  const attempt = second.connect()
+  pads[0] = null
+  poll()
+  pick.resolve(usb)
+  await attempt
+  assert.equal(outputs.length, 1)
+})
+
+test('Main monitor reattaches only when output changes and releases its own taps', async t => {
+  const { project, channel } = speakerDesk(t)
+  const audio = project.audio
+  let taps = 0, stopped = 0, detached = 0, context = {}
+  Object.defineProperty(audio, 'context', { get: () => context })
+  audio.enabled = true
+  audio.capture = () => {
+    taps++
+    return { track: { stop: () => { stopped++ } }, detach: () => { detached++ } }
+  }
+  channel.select('Main mix')
+  await channel.connect()
+  channel.sync()
+  assert.equal(channel.notes, undefined)
+  assert.equal(taps, 1)
+  context = {}
+  channel.sync()
+  assert.deepEqual([taps, stopped, detached], [2,1,1])
+  channel.select('Pad notes')
+  assert.ok(channel.notes)
+  assert.deepEqual([taps, stopped, detached], [2,2,2])
+  context = undefined
 })

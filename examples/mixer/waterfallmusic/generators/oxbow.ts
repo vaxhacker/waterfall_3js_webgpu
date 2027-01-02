@@ -1,5 +1,7 @@
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
+import { holdPointer } from '@waterfallsim/sdk/input/pointer'
+import { slideKey } from '@waterfallsim/sdk/input/slider'
 
 const slots = [0, 1, 2, 3, 4, 5, 6, 7]
 const heads = ['A', 'B', 'C']
@@ -325,30 +327,13 @@ function sourceEditor({ html, patch: p, change }: Face, now: OxbowFrame) {
           }
           const pointer = (e: PointerEvent) => {
             const slider = e.currentTarget as HTMLElement
-            if (e.type === 'pointerdown') {
-              if (e.button !== 0 || !e.isPrimary) return
-              slider.setPointerCapture(e.pointerId)
-              slider.focus({ preventScroll: true })
-            }
-            if (!slider.hasPointerCapture(e.pointerId)) return
+            if (!holdPointer(e, { focus: true })) return
             const box = slider.getBoundingClientRect()
             write(Math.floor((12 * (box.bottom - e.clientY)) / box.height))
           }
           const keyboard = (e: KeyboardEvent) => {
-            const steps: Record<string, number> = {
-              ArrowUp: value + 1,
-              ArrowRight: value + 1,
-              ArrowDown: value - 1,
-              ArrowLeft: value - 1,
-              Home: 0,
-              End: 11,
-              PageUp: value + 4,
-              PageDown: value - 4,
-            }
-            if (!Object.hasOwn(steps, e.key)) return
-            e.preventDefault()
-            e.stopPropagation()
-            write(steps[e.key]!)
+            const to = slideKey(e, value, 0, 11, { shift: 1, page: 4 })
+            if (to !== undefined) write(to)
           }
           return html`
             <div style="text-align:center;min-width:0">

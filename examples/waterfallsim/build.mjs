@@ -141,7 +141,9 @@ for (const name of [
     // Auto fit reads the public adapter and mobile helpers. The scene renderer stays out.
     const fit =
       name === '4x' &&
-      /^node_modules\/@waterfallsim\/studio\/src\/gpu\/(?:first-device|mobile-start)\.ts$/.test(path)
+      /^node_modules\/@waterfallsim\/studio\/src\/gpu\/(?:first-adapter|first-device|mobile-start)\.ts$/.test(
+        path,
+      )
     if (standalone && !fit) assert.doesNotMatch(path, /\/src\/(?:lab\.ts|gpu\/)/)
     for (const scope of ['@mapsimulator', '@4xsimulator', '@calastudio']) {
       if (!scopes?.includes(scope)) assert.ok(!path.startsWith('node_modules/' + scope + '/'), path)
@@ -250,6 +252,13 @@ for (const name of [
         // Resolve against the site root, including on project Pages sites.
         // The offline edition below still works without a server.
         const js = outputFiles[0].text.replace(/<\/script/gi, '<\\/script')
+        // The installed SDK supplies this script to both the hosted and offline
+        // apps. An older package can still compile with a second deck beside Main.
+        assert.ok(!js.includes('<four-output'), 'Remove the Four return from Audio Mixer')
+        assert.ok(
+          js.includes('data-listen=') && js.includes('id="syncKey"'),
+          'Four needs Listen and Mixer Sync',
+        )
         const hosted = (await mixerPage(name))
           .replace('<head>', '<head><base href="../../">')
           .replace('<script type="module" src="./main.js"></script>', () => `<script>${js}</script>`)

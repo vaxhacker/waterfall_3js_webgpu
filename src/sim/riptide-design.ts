@@ -92,6 +92,16 @@ export const riptidePresets = {
   'Jetty lights': { ...start, audioRipRoute: 1, audioRipAMode: 3, audioRipAHz: 125, audioRipBWidth: 32,
     audioRipBLevel: 5, audioRipCHz: 3800, audioRipCircuit: 2, audioRipCurve: 5, audioRipShape: 74,
     audioRipFlatten: 60, audioRipMakeup: 1, audioRipThreshold: -14, audioRipTrim: -5 },
+  'Narrow spark': { ...start, audioRipRoute: 2, audioRipAMode: 2, audioRipAHz: 395, audioRipAWidth: 36,
+    audioRipBMode: 3, audioRipBHz: 1850, audioRipBWidth: 32, audioRipBLevel: -4, audioRipCMode: 0,
+    audioRipPreamp: 8, audioRipFlatten: 0, audioRipCurve: 3, audioRipShape: 22, audioRipCircuit: 0,
+    audioRipThreshold: -11, audioRipMix: 53, audioRipCeiling: -2 },
+  // Three bands meet in one clipper, and a fifth of the dry hit stays on top.
+  'Parallel bite': { ...start, audioRipRoute: 0, audioRipAMode: 2, audioRipAHz: 330, audioRipAWidth: 46,
+    audioRipBMode: 2, audioRipBHz: 1700, audioRipBWidth: 38, audioRipBLevel: -3, audioRipCMode: 3,
+    audioRipCHz: 4800, audioRipCWidth: 10, audioRipCLevel: -5, audioRipFlatten: 0, audioRipPreamp: 20,
+    audioRipThreshold: -14, audioRipCurve: 5, audioRipShape: 60, audioRipCircuit: 0, audioRipMix: 78,
+    audioRipTrim: -1, audioRipCeiling: -1.5 },
 } satisfies Record<string, typeof start>
 
 /** Transfer at the clipper alone. x is in threshold units, Shape in 0..1.

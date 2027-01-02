@@ -1,8 +1,8 @@
 import { isLinearPhase, masterCoefficients, masterDelay, matchedEngine, sectionCoefficients } from '@waterfallsim/sdk/audio/mastering'
 import { designMoving, isMovingPlan, isSpectralPlan, movingPath, prepareMoving, readyPlan } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { masteringLane, prepareMinimum } from '@waterfallsim/sdk/audio/eq/mastering-path'
-import { atAudioTime, atRenderStop, audioNodes, stereoAnalysers, stereoSpectrum } from '@waterfallsim/sdk/audio/nodes'
-import { eqDelay, eqPlan, inputEQDefaults, movingSections, outputEQDefaults, type EQBus, type EQSolo, type Tuning } from '@waterfallsim/sdk/audio/eq/bands'
+import { atAudioTime, atRenderStop, audioNodes, hold, stereoAnalysers, stereoSpectrum } from '@waterfallsim/sdk/audio/nodes'
+import { eqDelay, eqKey, eqPlan, inputEQDefaults, movingSections, outputEQDefaults, type EQBus, type EQSolo, type Tuning } from '@waterfallsim/sdk/audio/eq/bands'
 
 type Plan = ReturnType<typeof eqPlan>
 type Bank = Plan['common']
@@ -31,7 +31,7 @@ const silence = 1e-4
 
 /** The power that filters let through one after the other. A place is sin² of
  * half its angle: 0 at 0 Hz, 1 at half the rate. */
-function through(filters: ReturnType<typeof masterCoefficients>[], places: ArrayLike<number>) {
+function through(filters: readonly ReturnType<typeof masterCoefficients>[], places: ArrayLike<number>) {
   const power = new Float64Array(places.length).fill(1)
   for (const [b0, b1, b2, a0, a1, a2] of filters) {
     // |H|² is one square polynomial over another.
@@ -83,7 +83,7 @@ const onTheWay = [.9, .75, .6, .5, .4, .25, .1]
 /** Between two settings of the same filters, with this part of the way left. */
 function between(from: Still, to: Still, left: number): Still {
   // The last ten thousandth, 80 dB below the change, counts as arrived.
-  if (left < 1e-4) return to
+  if (from === to || left < 1e-4) return to
   const level = to.level + (from.level - to.level) * left ** (glide / levelGlide)
   if (sameBank(from.bank, to.bank, () => false)) return { level, bank: to.bank }
   return { level, bank: to.bank.map((end, i) => {
@@ -116,13 +116,19 @@ function course(first: Still, rate: number, engine: number) {
       // While the clock stands still, only the last of many edits is ever played.
       if (ahead.at(-1)?.start === start) ahead.pop()
       // Filters that stay as they are need no second look.
-      const { bank } = ahead.at(-1)?.to ?? goal
-      ahead.push({ to: sameBank(bank, to.bank, () => false) ? { ...to, bank } : to, start })
+      const previous = ahead.at(-1)?.to ?? goal
+      if (sameBank(previous.bank, to.bank, () => false)) {
+        to = previous.level === to.level ? previous : { ...to, bank: previous.bank }
+      }
+      ahead.push({ to, start })
     },
     /** Whether they play these settings, or nearly, from now on. All that they
      * pass counts, up to a new glide that starts after so many seconds. */
     near(next: Still, now: number, lead: number) {
       run(now)
+      // Changing a detector alone leaves the filters and their level in
+      // place. A queued edit or a glide in progress still needs every check.
+      if (at === goal && !ahead.length && at.level === next.level && sameBank(at.bank, next.bank, () => false)) return true
       const known = new Map<Bank, ReturnType<typeof compared>>()
       const fits = ({ bank, level }: Still) => {
         if (!known.has(bank)) known.set(bank, compared(bank, next.bank, rate, engine))
@@ -235,6 +241,7 @@ function rising(plan: Plan, lane: Plan['lanes'][0], rate: number) {
  * end. Below a boost of more than 6 dB, which people hear at once, they have to be
  * softer still: 12 dB for each further 6 dB. At most a quarter of a second. */
 function closing(plan: Plan, lane: Plan['lanes'][0], rate: number) {
+  if (!plan.common.some(passes) && !lane.filters.some(passes)) return 0
   const still = [...plan.common, ...lane.filters]
   const open = [...lane.moving, ...lane.spectral].flatMap(band => {
     // Scale can turn a band around, so that its cut is a boost.
@@ -276,7 +283,9 @@ const around = [.45, .6, .7, .78, .85, .92, 1, 1.1, 1.25]
  * within 1 dB of `most`, or of what it has in the end. `turn` is its angle per
  * sample, and `level` how loud it arrives. */
 function late(filters: readonly ReturnType<typeof masterCoefficients>[], turn: number, level: number, most: number, length: number) {
-  const size = filters.length, state = new Float64Array(4 * size), power = new Float64Array(length)
+  const size = filters.length, state = new Float64Array(4 * size)
+  const limit = 1.26 * Math.max(most, level * level * through(filters, [Math.sin(turn / 2) ** 2])[0]!)
+  let last = 0
   for (let n = 0; n < length; n++) {
     let x = level * Math.cos(turn * n), y = level * Math.sin(turn * n)
     for (let k = 0; k < size; k++) {
@@ -289,12 +298,10 @@ function late(filters: readonly ReturnType<typeof masterCoefficients>[], turn: n
       x = u
       y = v
     }
-    power[n] = x * x + y * y
+    // Only the last crossing matters. Avoid a quarter-second buffer per tone.
+    if (!(x * x + y * y <= limit)) last = n + 1
   }
-  const limit = 1.26 * Math.max(most, level * level * through([...filters], [Math.sin(turn / 2) ** 2])[0]!)
-  let last = length - 1
-  while (last >= 0 && power[last]! <= limit) last--
-  return last + 1
+  return last
 }
 
 function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: ReturnType<typeof movingPath>) {
@@ -368,15 +375,14 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
   }
   const start = source()
   const common = cascade(start, plan.engine ? [] : plan.common)
-  function split() {
-    if (!plan.mode) return [common.end]
+  function split(signal: AudioNode, encoded: boolean) {
     const split = ctx.createChannelSplitter(2)
-    // The moving bands have already split Mid from Side.
-    const ms = plan.mode === 1 && !moving
+    // The moving bands have already split Mid from Side. The dry tap has not.
+    const ms = plan.mode === 1 && !encoded
     const primary = gain(ms ? 0.5 : 1)
     const secondary = gain(ms ? 0.5 : 1)
     nodes.push(split, primary, secondary)
-    common.end.connect(split)
+    signal.connect(split)
     split.connect(primary, 0)
     if (ms) {
       // M = (L + R) / 2 and S = (L - R) / 2. Duplicate mono before
@@ -389,7 +395,8 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
     } else split.connect(secondary, 1)
     return [primary, secondary]
   }
-  const paths = split().map((source, i) => {
+  const lanes = plan.mode ? split(common.end, !!moving) : undefined
+  const paths = (lanes ?? [common.end]).map((source, i) => {
     const filters = plan.lanes[i]!.filters
     const channels = plan.mode ? 1 : 2
     const bank = plan.engine
@@ -397,16 +404,27 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
       : cascade(source, filters, channels)
     const fader = gain(plan.lanes[i]!.level)
     nodes.push(fader)
-    bank.end.connect(fader)
-    return { bank, fader }
+    // A stopped processor must fade out before Width and lane solo. Reuse
+    // the split gain when nothing follows it. Stereo has a unity fader.
+    let gate = fader
+    if (moving && lanes) {
+      gate = lanes[i]!
+      if (bank.end !== source) {
+        gate = track(gain(1))
+        bank.end.connect(gate)
+      }
+      gate.connect(fader)
+    } else bank.end.connect(fader)
+    return { bank, fader, gate }
   })
   // Keep the delayed dry signal inside its owning path so an engine
   // transition never mixes the new response with the previous dry tap.
   const frames = eqDelay(plan, ctx.sampleRate)
   const wet = frames ? gain(plan.wet) : level
   const dry = frames ? gain(plan.dry) : undefined
+  const aligned = frames ? entry.connect(track(holding(frames))) : entry
   if (dry) {
-    entry.connect(track(holding(frames))).connect(dry).connect(level)
+    aligned.connect(dry).connect(level)
     wet.connect(level)
     nodes.push(dry, wet)
   }
@@ -426,6 +444,23 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
     } else b.connect(merge, 0, 1)
     merge.connect(wet)
   } else paths[0]!.fader.connect(wet)
+  const unwatch = moving?.onFailure(() => {
+    // Replace just the filtered signal. Mix, Trim and the lane levels can
+    // already have edits booked for sound still in the delay. Keep those
+    // glides and the outer fades intact, even on a path still warming up.
+    const bypass = track(gain(0))
+    aligned.connect(bypass)
+    if (lanes) {
+      for (const [i, node] of split(bypass, false).entries()) node.connect(paths[i]!.fader)
+    } else bypass.connect(wet)
+    // A caught fault may still emit sound, as can the other ear.
+    const now = ctx.currentTime
+    for (const { gate } of paths) {
+      hold(gate.gain, now)
+      gate.gain.setTargetAtTime(0, now, .002)
+    }
+    bypass.gain.setTargetAtTime(1, now, .002)
+  })
 
   // All that one lane goes through. A shelf of Web Audio has one width, whatever its Q says.
   // It also stops all of them just below half the rate.
@@ -451,7 +486,7 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
     ahead(next: Plan): Plan | undefined {
       // A band whose Range goes to 0 is a still one from then on, with the same filter.
       const has = ({ filters }: Plan['lanes'][0], bank: Bank) => bank.every(section => filters.some(other => sameSection(section, other)))
-      if (!moving || !near(next, true) || !paths.every((_, i) =>
+      if (!moving || moving.failed || !near(next, true) || !paths.every((_, i) =>
         has(next.lanes[i]!, restingBank(plan.lanes[i]!)) && has(plan.lanes[i]!, restingBank(next.lanes[i]!)))) return
       const [first, second] = next.lanes, [one, two] = plan.lanes
       return { ...next, common: plan.common, lanes: [{ ...first, filters: one.filters }, { ...second, filters: two.filters }] }
@@ -460,6 +495,7 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
      * may also bring its last moving band to rest, and hand over later. Its Mix
      * and Trim are still to come. */
     matches(next: Plan, waits = false) {
+      if (moving?.failed) return false
       if (plan.engine !== next.engine || plan.oversample !== next.oversample || plan.spectral !== next.spectral ||
         (isMovingPlan(next) ? !moving : !!moving && !waits) || !!moving?.frames !== isSpectralPlan(next) || plan.mode !== next.mode) return false
       // The filters of Classic glide to a new setting. Beside moving bands the
@@ -482,6 +518,7 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
         (same || near(next, !waits))
     },
     update(next: Plan, initial: boolean) {
+      if (moving?.failed) return
       if (dry && initial) {
         initialize(dry.gain, next.dry)
         initialize(wet.gain, next.wet)
@@ -506,6 +543,7 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
     },
     level: level.gain, moving,
     disconnect() {
+      unwatch?.()
       input.disconnect(entry)
       moving?.output.disconnect(start)
       for (const { bank } of paths) bank.close?.()
@@ -613,6 +651,18 @@ export function plainScope(input: AudioNode, output: AudioNode): EQScope & { clo
   return { sampleRate: input.context.sampleRate, moves: still, tap, open, close, monitor() {} }
 }
 
+// Keep the saved key order intact. Only the private graph snapshot groups
+// the second curve at the end so linked Stereo can skip it on every tick.
+function snapshotKeys(bus: EQBus) {
+  const first: string[] = [], side: string[] = []
+  for (const key of Object.keys(bus === 'audio' ? outputEQDefaults : inputEQDefaults)) {
+    if (key.startsWith(`${bus}EqSide`)) side.push(key)
+    else first.push(key)
+  }
+  return { all: first.concat(side), linked: first.length }
+}
+const snapshots: Partial<Record<EQBus, ReturnType<typeof snapshotKeys>>> = {}
+
 // Own the entire wet branch. The permanent, unity dry wire is the only
 // signal path when flat or bypassed. An input instance feeds detection only.
 export function createEqualizer<B extends EQBus>(
@@ -644,7 +694,7 @@ export function createEqualizer<B extends EQBus>(
     if (!isMovingPlan(plan)) return wetPath(input, output, plan)
     // After a large step the old path keeps its own bands. One that opens before
     // the new path is ready would be heard with the filters of the old one.
-    const before = active?.moving, moving = before?.plays(plan) && active!.near(plan, true) ? before : movingPath(input, plan, before)
+    const before = active?.moving, moving = before?.plays(plan) && active!.near(plan, true) ? before : movingPath(input, plan, before?.failed ? undefined : before)
     movers.set(moving, (movers.get(moving) ?? 0) + 1)
     moving.watch(view.size > 0)
     return wetPath(input, output, plan, moving)
@@ -652,7 +702,9 @@ export function createEqualizer<B extends EQBus>(
   const view = views(input, output, () => {
     for (const moving of movers.keys()) moving.watch(view.size > 0)
   })
-  const keys = Object.keys(bus === 'audio' ? outputEQDefaults : inputEQDefaults) as (keyof Tuning<B>)[]
+  snapshots[bus] ??= snapshotKeys(bus)
+  const { all, linked } = snapshots[bus]
+  const keys = all as (keyof Tuning<B>)[], mode = eqKey(bus, 'Mode')
   const snapshot = new Float64Array(keys.length)
   const retiring: { at: number; path: ReturnType<typeof wetPath> }[] = []
   let release: (() => void) | undefined
@@ -822,7 +874,10 @@ export function createEqualizer<B extends EQBus>(
     // Modulation reuses a frame object. Compare values without allocating
     // section arrays for an unrelated water, camera or mixer update.
     let changed = first || force || postponed
-    for (let i = 0; i < keys.length; i++) {
+    // Mode itself is always compared. Switching lanes reads every dormant
+    // edit from the current frame before preparing the new filters.
+    const count = s[mode] >= .5 ? keys.length : linked
+    for (let i = 0; i < count; i++) {
       const value = s[keys[i]!]
       if (snapshot[i] !== value) {
         snapshot[i] = value

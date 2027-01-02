@@ -11,7 +11,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: ['settings', 'hardware', 'converter-design', 'converter-kernel', 'glue-design', 'glue-processor',
       'audiowarmer-catalog', 'audiowarmer-processor', 'tape-processor', 'tape-design', 'tape-kernel', 'config', 'share',
-      'camera', 'dynamics', 'crossfader', 'insert-design', 'modulation'].map(k => `export * from './src/sim/${k}'`).join('\n'),
+      'camera', 'dynamics', 'crossfader', 'insert-design', 'modulation', 'route-value'].map(k => `export * from './src/sim/${k}'`).join('\n'),
     resolveDir: process.cwd(),
   },
   bundle: true, minify: true, target: 'es2022', format: 'esm', platform: 'node', write: false,
@@ -92,7 +92,7 @@ test('minified tape worklet swaps between DAT formats without passing a noisy an
 
 for (const lockControls of [false, true]) {
   const profile = lockControls ? 'identical controls' : 'individual presets'
-  test(`TheSquirts measures six responses in each bank with ${profile}`, async () => {
+  test(`TheSquirts measures distinct responses in every bank with ${profile}`, async () => {
     const bench = await prepare({ lockControls }), signatures = new Map()
     for (const trial of plan(bench.banks, 'quick', 1973)) {
       if (trial.chain.length !== 1) continue
@@ -105,7 +105,11 @@ for (const lockControls of [false, true]) {
       signatures.get(family).add(row.slice(0, 4).join())
     }
     assert.equal(signatures.size, 7)
-    for (const [family, set] of signatures) assert.equal(set.size, 6, family)
+    for (const [family, set] of signatures) {
+      const expected = family === 'tape' ? 12 : 6
+      assert.equal(bench.banks[family].length, expected)
+      assert.equal(set.size, expected, family)
+    }
   })
 }
 
@@ -123,7 +127,7 @@ test('TheSquirts compares both device orders with matching signals', async () =>
     if (chain.some(([name]) => name === 'echo')) assert.ok(signal.seconds > .5)
   }
   for (const pair of pairs.values()) assert.equal(pair.size, 7)
-  assert.equal(pairs.size, 42 ** 2)
+  assert.equal(pairs.size, 48 ** 2)
 })
 
 // Steady-state sweeps won't visit the sample at which processor memory is
@@ -236,5 +240,21 @@ test('analog to DAT primes the new clock before fading up on inserts and wet ret
     const previous = y.at(-1)
     unit.process({ ...s, Machine: 6 }, x, x, y, z)
     assert.ok(Math.max(step(y), Math.abs(y[0] - previous)) < .004, `DAT ${Digital} step ${step(y)}`)
+  }
+})
+
+test('saved relative sweeps keep every delay circuit and explicit ranges reach the phaser', () => {
+  for (const id of [...m.channelIds, 'Master']) {
+    const key = m.deviceKeys(id).audioEchoMachine
+    assert.deepEqual(m.assignedRange(key), [0, 6])
+    assert.equal(m.controls[key][2], 7)
+    for (let start = 0; start <= 6; start++) {
+      for (const delta of [-1, -.75, -.25, 0, .25, .75, 1]) {
+        const old = Math.max(0, Math.min(6, Math.round(start + 6 * delta)))
+        assert.equal(m.combineRoutes(key, start, 0, 0, delta, false), old)
+      }
+    }
+    assert.equal(m.combineRoutes(key, 2, 7, 1, 0, true), 7)
+    assert.equal(m.combineRoutes(key, 7, 0, 0, -.5, false), 4)
   }
 })
