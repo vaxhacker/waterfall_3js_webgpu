@@ -627,11 +627,11 @@ export function createMixer(
   let through = false
   let relink = false
   /** One send. Its taps belong to the channel it leaves. `pre` sits before pan. */
-  type Tap = { id: ChannelId; pre: AudioNode | undefined; balance: AudioNode; fader: (s: MixerSettings) => number }
+  type Tap = { id: ChannelId; pre: AudioNode | undefined; balance: AudioNode; fader: (s: MixerSettings) => number; output?: GainNode | undefined }
   type Send = ReturnType<typeof sendFrom>
   // A silent send consumes no nodes until it first opens.
   function sendFrom(
-    { id, pre, balance, fader }: Tap, to: ChannelId, mode: () => SendMode | undefined,
+    { id, pre, balance, fader, output }: Tap, to: ChannelId, mode: () => SendMode | undefined,
     read: (s: MixerSettings) => number, input?: AudioNode,
   ) {
     let level: GainNode | undefined
@@ -663,6 +663,16 @@ export function createMixer(
       const which = mode()
       const dry = which === 'post' && db > -60 ? fader(s) : 0
       const active = sendPasses(which, db, selected, open, dry)
+      // Three AudioParams with the same timestamp can still reach the
+      // renderer in different quanta. A direct post send can take its
+      // samples from the actual Dry gain. Routed and solo return racks
+      // can have a second input and still need the independent multiplier.
+      const shared = !!output && which === 'post' && !routed && !readers.size && returns === noReturns
+      const source = which === 'pre' ? pre! : shared ? output : balance
+      // Never apply yesterday's multiplier to a newly wired source.
+      // This changes only with the routing, never during a fader move.
+      const changedScale = !!wire && shared !== (wire === output)
+      if (changedScale) close()
       // Even a wire at zero gain closes a Web Audio cycle. Automation can
       // turn a loop back into an ordinary series of effects between edits.
       if (level && through && lanes.size && db <= -60) close()
@@ -683,7 +693,6 @@ export function createMixer(
           }
           padding?.move(wait)
         }
-        const source = which === 'pre' ? pre! : balance
         if (wire !== source) {
           wire?.disconnect(level)
           source.connect(level)
@@ -691,15 +700,15 @@ export function createMixer(
         }
         // A return solo closes the direct output. Its post-fader send
         // must keep following the fader while that output is closed.
-        const scale = which === 'post' ? busGain(dry) : 1
-        const next = active ? busGain(db) * scale : 0
+        const scale = which === 'post' && !shared ? busGain(dry) : 1
+        const next = active || (shared && db > -60) ? busGain(db) * scale : 0
         // An export starts with every effect loaded. Its first echo is not faded in.
-        if (!ctx.currentTime && (isReturn(id) || returns[id])) nodes.initialize(level.gain, next)
+        if (changedScale || (!ctx.currentTime && (isReturn(id) || returns[id]))) nodes.initialize(level.gain, next)
         else adjust(level.gain, next)
       }
       return active
     }
-    return Object.assign(update, { input, read, also, wired: () => !!level, control: () => level?.gain, close })
+    return Object.assign(update, { input, read, also, wired: () => !!level, followsDry: () => !!output && wire === output, close })
   }
   const strips = mixerBuses.map(({ id }) => {
     const entry = gain(1)
@@ -729,8 +738,9 @@ export function createMixer(
     balance.connect(dry).connect(drySum)
     taps[id] = dry
     const fader = mixKey(id, 'Dry')
+    const output = stripOutputs && !nodes.lead && !('startRendering' in ctx) ? dry : undefined
     const auxiliary = (to: ChannelId, mode: () => SendMode | undefined, read: (s: MixerSettings) => number, input?: AudioNode) =>
-      sendFrom({ id, pre: post, balance, fader: s => s[fader] }, to, mode, read, input)
+      sendFrom({ id, pre: post, balance, output, fader: s => s[fader] }, to, mode, read, input)
     const toA = mixKey(id, 'TapeA'), toB = mixKey(id, 'TapeB')
     return {
       a: auxiliary('TapeA', () => modes.TapeA, s => returns.TapeA?.removed ? -60 : s[toA], tape?.a.input),
@@ -802,12 +812,8 @@ export function createMixer(
     const b = dry && modes.TapeB === 'post' ? strip.b.read(latest) : -60
     if (a > -60 || b > -60) {
       if (nodes.lead || !strip.sendOpen || value <= -60 || latest[strip.dryKey] <= -60) return false
-      const sendA = strip.a.control(), sendB = strip.b.control()
-      if ((a > -60 && !sendA) || (b > -60 && !sendB)) return false
-      const level = busGain(value), at = ctx.currentTime
-      nodes.linked(strip.dry, level, at)
-      if (a > -60 && sendA) nodes.linked(sendA, busGain(a) * level, at)
-      if (b > -60 && sendB) nodes.linked(sendB, busGain(b) * level, at)
+      if ((a > -60 && !strip.a.followsDry()) || (b > -60 && !strip.b.followsDry())) return false
+      nodes.manual(strip.dry, busGain(value))
     } else {
       const param = dry ? strip.dry : strip.pan
       const next = dry ? busGain(value) : value / 100

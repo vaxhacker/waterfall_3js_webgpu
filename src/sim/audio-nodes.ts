@@ -246,14 +246,6 @@ export function audioNodes(ctx: BaseAudioContext) {
     }
     deferred.delete(param)
   }
-  /** Already connected post sends and Dry must use a single audio-clock
-   * reading. A host with pending automation uses its ordinary frame. */
-  function linked(param: AudioParam, value: number, at: number) {
-    if (scheduled) throw Error('A queued glide needs a full mixer update')
-    if (targets.get(param) === value) return
-    param.setTargetAtTime(value, at, 0.004)
-    targets.set(param, value)
-  }
   /** later follows a delayed signal. A mixer passing an absolute earliest
    * time (including zero) can supersede its own deferred opening. */
   function set(param: AudioParam, value: number, transition = 0.035, later = 0, earliest?: number) {
@@ -369,7 +361,7 @@ export function audioNodes(ctx: BaseAudioContext) {
       joined = heard
     }
   }
-  return { ctx, lead, begin, start, initialize, set, manual, linked, pending, gain, filter, oscillator, pan, track, stop, slowly, layer, shaper }
+  return { ctx, lead, begin, start, initialize, set, manual, pending, gain, filter, oscillator, pan, track, stop, slowly, layer, shaper }
 }
 
 export function noiseBuffer(ctx: BaseAudioContext, impulse = false) {

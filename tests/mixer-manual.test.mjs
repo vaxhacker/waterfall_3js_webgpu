@@ -243,7 +243,7 @@ test('an active pair of post sends follows Dry in the same input and at the same
   mixer.update(sending)
   const strip = mixer.strip('Falls')
   const calls = []
-  const sendingTo = bus => [...strip.balance.targets].find(node => node.targets.has(bus)).gain
+  const sendingTo = bus => [...strip.output.targets].find(node => node.targets.has(bus)).gain
   for (const p of [strip.dry, sendingTo(a), sendingTo(b)]) {
     p.setTargetAtTime = (value, at, tau) => { calls.push([value, at, tau]); p.value = value }
   }
@@ -253,12 +253,24 @@ test('an active pair of post sends follows Dry in the same input and at the same
     assert.ok(mixer.manual(dry, db))
     const gain = 10 ** (db / 20), at = calls[0][1]
     const levels = [gain, 10 ** (-6 / 20) * gain, 10 ** (-12 / 20) * gain]
-    assert.deepEqual(calls.splice(0), levels.map(value => [value, at, .004]))
+    assert.deepEqual(calls.splice(0), [[gain, at, .004]], 'both sends share the one moving gain')
     assert.deepEqual(signalPaths(strip.post, a), [[0, levels[1]]])
     assert.deepEqual(signalPaths(strip.post, b), [[0, levels[2]]])
   }
   mixer.update(sending)
   assert.deepEqual(calls, [], 'the next frame reuses the gesture targets')
+  const quieter = { ...sending, [dry]: -18 }
+  mixer.update(quieter)
+  const expected = 10 ** (-18 / 20) * 10 ** (-6 / 20)
+  for (const route of [{ Falls: 'sends' }, {}, { Falls: 'Field' }, {}]) {
+    mixer.submix(route, post)
+    assert.deepEqual(signalPaths(strip.post, a), [[0, expected]], 'routing never applies Dry twice')
+    assert.equal(strip.a.followsDry(), !route.Falls)
+  }
+  mixer.submix({}, { ...post, TapeA: 'pre' })
+  assert.deepEqual(signalPaths(strip.post, a), [[0, 10 ** (-6 / 20)]])
+  mixer.submix({}, post)
+  assert.deepEqual(signalPaths(strip.post, a), [[0, expected]])
 })
 
 test('a post send and its dry level move together on the full frame, even from silence', t => {
