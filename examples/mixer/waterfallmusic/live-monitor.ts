@@ -225,6 +225,11 @@ class ParkedMixer {
   get active() {
     return this.opened && this.current() && this.project.audio.state === 'running'
   }
+  /** The system has stopped the output of an open mixer, as a phone does for a call. Notes
+   * on a clock that stands still would all sound at once when it goes on. A take stays. */
+  get stopped() {
+    return this.opened && !this.takes.size && this.ctx?.state !== 'running'
+  }
   private sounding?: () => boolean
   tail(ctx: AudioContext) {
     const began = ctx.currentTime
@@ -297,6 +302,11 @@ export async function openLiveMonitor(
   signal?.throwIfAborted()
   const { audio } = project
   let mixer = parked.get(project)
+  if (mixer?.stopped) {
+    // Another player can still hold it. That one ends with the device.
+    mixer.close()
+    mixer = undefined
+  }
   if (!mixer) {
     if (audio.state === 'running' && audio.context) {
       // The device can be open while Play is still preparing the first deck.

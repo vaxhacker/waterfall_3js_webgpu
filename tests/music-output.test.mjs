@@ -1359,9 +1359,8 @@ test('All Notes Off retires a stalled keyboard open before an immediate retry', 
   retry.close()
 })
 
-/** A track with the receiver, on a page whose outputs can also play live keys. */
-function keyDesk(t) {
-  const w = world(t)
+/** Give the outputs of a page the nodes that a live key needs. */
+function playKeys(w) {
   const { prototype } = w.context.AudioContext
   const { createBufferSource } = prototype
   Object.assign(prototype, {
@@ -1370,6 +1369,12 @@ function keyDesk(t) {
       return Object.assign(createBufferSource.call(this), { detune: this.createGain().gain })
     },
   })
+}
+
+/** A track with the receiver, on a page whose outputs can also play live keys. */
+function keyDesk(t) {
+  const w = world(t)
+  playKeys(w)
   const channel = w.project.addMidiTrack()
   w.project.receive('Wf33', channel)
   w.project.routeAudio(channel, w.project.addAudioTrack())
@@ -1543,6 +1548,45 @@ test('a key on an output that the system has stopped opens a new one', async t =
   assert.equal(first.sources.length, length, 'nothing waits on the clock that stands still')
   assert.equal(w.ctx.state, 'running')
   assert.equal(w.ctx.sources.length, 2)
+})
+
+test('a key opens a new output when a held pad keeps the one that the system has stopped', async t => {
+  const w = padWorklet(t)
+  playKeys(w)
+  const channel = w.project.addMidiTrack()
+  w.project.receive('Wf33', channel)
+  w.project.routeAudio(channel, w.project.addAudioTrack())
+  w.face.audition.output = stop => w.padOutput(w.project, channel, stop)
+  const live = w.liveInput(w.project)
+  t.after(() => { w.input.stop(); live.stop() })
+  w.down()
+  await settle()
+  const [{ ctx: first }] = w.nodes
+  await first.suspend()
+  live.press(channel, 60, 100, 0)
+  await settle()
+  assert.equal(live.error, '')
+  assert.equal(first.state, 'closed')
+  assert.ok(w.nodes[0].closed, 'the pad ends with its output')
+  assert.deepEqual(w.faults, [])
+  const { context } = w.project.audio
+  assert.notEqual(context, first)
+  assert.equal(context.state, 'running')
+  assert.equal(context.sources.length, 1)
+})
+
+test('a key does not end a take on an output that the system has stopped', async t => {
+  const w = keyDesk(t), { live, channel } = w
+  const take = new AbortController()
+  const recorder = await w.openLiveMonitor(w.project, take)
+  await recorder.ctx.suspend()
+  live.press(channel, 60, 100, 0)
+  await settle()
+  assert.notEqual(live.error, '')
+  assert.equal(take.signal.aborted, false)
+  assert.equal(recorder.ctx.state, 'suspended')
+  assert.equal(w.project.audio.context, recorder.ctx)
+  recorder.close()
 })
 
 test('a pad on a desk that the system has stopped opens a new output', async t => {
