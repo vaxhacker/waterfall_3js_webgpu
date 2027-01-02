@@ -67,8 +67,34 @@ async function measure({ vintage, peak, sends, source, checkOnly }) {
       edits[486] = { cfg, scrub: { lane: 2, from: 0 } }
       edits[487] = { cfg: { ...cfg, delay: [0, 0, 0, 0, 0] } }
       edits[500] = { run: true }
+      const held = { ...cfg, delay: [0, 0, 0, 0, 0], rep: true, repeat: 40 }
+      const master = (level, pan) => ({ strip: { index: 6, settings: { level, pan, a: 0, b: 0, mute: false } } })
+      edits[510] = { cfg: held }
+      edits[528] = master(.06, -.8)
+      edits[544] = master(0, 0)
+      edits[560] = master(.001, 1)
+      edits[576] = master(.87, 0)
+      edits[592] = { cfg: { ...held, rep: false } }
     }
     return edits
+  }
+  function meterValues(meters, check, blocks) {
+    // Tape replacement resets the report clock. At 48 kHz it fires every 11 quanta.
+    const sections = check ? [220, 348 - 220, blocks - 348] : [blocks]
+    const count = sections.reduce((sum, n) => sum + Math.floor(n / 11), 0)
+    if (meters.length !== count) throw Error('Expected ' + count + ' meter reports, got ' + meters.length)
+    const values = []
+    for (const row of meters) {
+      if (!row || 'end' in row || 'failure' in row) throw Error('Unexpected tape message')
+      values.push(row.turn, row.t, row.v, row.picked, row.tp, row.limit, row.parallel)
+      for (const [key, size] of [['lag', 5], ['rms', 2], ['peak', 2], ['bar', 7], ['gr', 7]]) {
+        const vector = row[key]
+        if (!Array.isArray(vector) || vector.length !== size) throw Error('Invalid meter ' + key)
+        values.push(...vector)
+      }
+    }
+    if (!values.every(Number.isFinite)) throw Error('Nonfinite meter value')
+    return values
   }
   async function run(simd, check, live, blocks) {
     const ctx = live
@@ -102,7 +128,10 @@ async function measure({ vintage, peak, sends, source, checkOnly }) {
       node.connect(ctx.destination)
       function counters() {
         const stats = ctx.playbackStats
-        return stats && [stats.underrunEvents, stats.underrunDuration, stats.totalDuration]
+        if (!stats) return null
+        const { underrunEvents: n, underrunDuration: lost, totalDuration: span } = stats
+        return Number.isSafeInteger(n) && n >= 0 && Number.isFinite(lost) && lost >= 0 &&
+          Number.isFinite(span) && span >= lost ? [n, lost, span] : null
       }
       const timeout = new Promise((_, reject) => {
         timer = setTimeout(() => reject(Error('Render timed out')), 30000)
@@ -111,22 +140,28 @@ async function measure({ vintage, peak, sends, source, checkOnly }) {
       const render = live ? ctx.resume() : ctx.startRendering()
       const [pcm, final] = await Promise.race([Promise.all([render, done]), timeout])
       const ms = performance.now() - start, after = counters()
-      if (!ready || final.frames !== blocks * 128 || final.calls !== (simd ? blocks : 0) || !meters.length)
+      if (!ready || final.frames !== blocks * 128 || final.calls !== (simd ? blocks : 0) || !Number.isFinite(ms) || ms <= 0)
         throw Error('Incomplete processor run')
-      const row = { simd, check, live, blocks, ms, calls: final.calls, meterReports: meters.length }
-      if (live) {
-        const coverage = (after?.[2] - before?.[2]) * 1000
-        const lossMs = (after?.[1] - before?.[1]) * 1000
-        const events = after?.[0] - before?.[0]
+      const values = meterValues(meters, check, blocks)
+      const signal = final.signal
+      if (!Array.isArray(signal) || signal.length !== 2 || ![signal[0], signal[1]].every(x => Number.isFinite(x) && x > 0))
+        throw Error('Missing stereo signal')
+      const row = { simd, check, live, blocks, ms, calls: final.calls, meterReports: meters.length, signal, blockMs: null }
+      if (live) row.playback = null
+      if (live && before && after) {
+        const coverage = (after[2] - before[2]) * 1000
+        const lossMs = (after[1] - before[1]) * 1000
+        const events = after[0] - before[0]
         row.playback = coverage >= ms * .8 && coverage <= ms * 1.2 && Number.isSafeInteger(events) &&
           events >= 0 && lossMs >= 0 && lossMs <= Math.min(ms, coverage) ? { events, lossMs, coverage } : null
       }
-      if (final.times) {
+      if (final.times instanceof Float64Array && final.times.length === blocks &&
+          final.times.every(x => Number.isFinite(x) && x >= 0) && final.times.subarray(64).some(x => x > 0)) {
         const xs = final.times.slice(64).sort()
         row.blockMs = [.5, .95, .99, 1].map(p => xs[Math.ceil(xs.length * p) - 1])
       }
       reports.push(row)
-      return { pcm, meters, sums: final.sums, glides: final.glides }
+      return { pcm, meters: values, sums: final.sums, glides: final.glides }
     } finally {
       clearTimeout(timer)
       node?.disconnect()
@@ -152,12 +187,12 @@ async function measure({ vintage, peak, sends, source, checkOnly }) {
       if (!x.some(v => v !== 0)) throw Error('Silent output')
       samples += same(x, test.pcm.getChannelData(ear), 'PCM ear ' + ear)
     }
-    if (JSON.stringify(ref.meters) !== JSON.stringify(test.meters)) throw Error('Meter mismatch')
+    const meterFields = same(ref.meters, test.meters, 'Meter')
     if (!checkOnly) {
       for (const simd of [false, true, true, false, false, true, true, false]) await run(simd, false, false, 1536)
       for (const simd of (vintage ? [true, false] : [false, true])) await run(simd, false, true, 1536)
     }
-    return { vintage, sums, glides, samples, reports }
+    return { vintage, sums, glides, samples, meterFields, reports }
   } finally {
     URL.revokeObjectURL(url)
   }

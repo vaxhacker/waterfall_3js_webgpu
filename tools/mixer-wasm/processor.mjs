@@ -76,6 +76,8 @@ export function registerBenchmark(TapeProcessor) {
       const { vintage, blocks, check, program, sound, changes } = options.processorOptions
       this.blocks = blocks
       this.index = 0
+      this.signal = [0, 0]
+      this.previousEnd = 0
       this.changes = changes
       const deck = this.tape
       if (!deck) throw Error('Missing real Four engine')
@@ -111,12 +113,30 @@ export function registerBenchmark(TapeProcessor) {
       }
       const alive = super.process(inputs, outputs)
       if (!alive) return false
-      if (this.times) this.times[i] = performance.now() - start
+      if (this.times) {
+        const end = performance.now()
+        if (!Number.isFinite(start) || !Number.isFinite(end) || start < this.previousEnd || end < start)
+          this.times = null
+        else {
+          this.times[i] = end - start
+          this.previousEnd = end
+        }
+      }
+      // A running virtual sink can consume silence without any underruns.
+      // Sample a stereo block every 32 calls, outside the optional DSP timer.
+      if ((i & 31) === 0) {
+        for (let ear = 0; ear < 2; ear++) {
+          const samples = outputs[0][ear]
+          let peak = this.signal[ear]
+          for (let n = 0; n < samples.length; n++) peak = Math.max(peak, Math.abs(samples[n]))
+          this.signal[ear] = peak
+        }
+      }
       if (i + 1 === this.blocks) {
         if (this.trace && !this.trace.full()) throw Error('Missing dry or send samples')
         this.port.postMessage({
           done: true, frames: currentFrame + 128 - this.startFrame, calls: this.kernel?.count() ?? 0,
-          sums: this.trace?.sums, glides: this.trace?.glides, times: this.times,
+          sums: this.trace?.sums, glides: this.trace?.glides, times: this.times, signal: this.signal,
         })
       }
       return true
