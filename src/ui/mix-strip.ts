@@ -213,7 +213,7 @@ export class MixStrip extends SettingsPanel {
     const fader = ({ param, blocked }: StripSend) => track === 'Master' || isReturn(track) || blocked ? undefined
       : tapeReturns.find(id => param === mixKey(track, id))
     const dials = sends.filter(send => !fader(send))
-    return html`${sends.map(send => {
+    return html`${repeat(sends, send => send.id, send => {
       const mode = fader(send)
       return mode ? this.fader(mode, send.caption) : nothing
     })}${dials.length ? html`<div class="more-sends">${this.sendDials(dials, true)}</div>` : nothing}`

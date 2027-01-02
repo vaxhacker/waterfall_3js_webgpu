@@ -595,6 +595,7 @@ export class SoundMixer extends AudioPanel {
     const strip = this.stripInfo(id)
     return html`${strip?.routing?.()}${(strip && !isReturn(id)) || id==='Master' ? nothing : this.fixed(first,1)}
       ${this.effects.channel(id, {
+        mainLevel: id === 'Master' && this.externalTransport ? this.base?.audioLevel : undefined,
         haptics: this.haptics, scene: this.scene, sampleRate: this.sampleRate, reader: this.channelReader,
         enabled: this.audioState === 'running', paused: !!this.paused, fed: isReturn(id) ? this.fed : undefined,
         bare: !!this.stripRack,
