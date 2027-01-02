@@ -997,3 +997,45 @@ test('a broken retiring Prismist port settles a waiting export immediately', asy
   assert.equal(faults.length, 2)
   assert.match(faults[0].cause.message, /closed port/)
 })
+
+test('a delayed Highmist Freeze respects both thaw and Undo', async () => {
+  for (const action of ['undo', 'thaw', 'refreeze']) {
+    const undo = action === 'undo'
+    const song = {}, ctx = openOutput(song, 48000)
+    const unit = await devices.highmist(ctx, false, 'Wf33')
+    unit.play(4.5, 440)
+    unit.hold(true)
+    unit.play(1.5)
+    const original = m.shelf.heldSounds(song)
+    assert.ok(original?.has('highmist'))
+    unit.hold(false)
+    unit.play(4.5, 470)
+    const deliver = delayPrism(ctx)
+    unit.hold(true)
+    unit.play(1.5)
+    if (undo) m.shelf.restoreHeldSounds(song, original)
+    unit.hold(undo)
+    if (action === 'refreeze') unit.hold(true)
+    deliver()
+    if (undo) assert.ok(m.shelf.heldSounds(song) === original)
+    else assert.ok(!m.shelf.heldSounds(song)?.has('highmist'))
+    unit.close()
+  }
+})
+
+test('a broken BLKH0LE close request releases the pending Freeze immediately', async t => {
+  const song = {}, ctx = openOutput(song, 48000), faults = []
+  t.after(m.kernel.onAudioKernelFailure(error => faults.push(error)))
+  const unit = await hole(ctx, false, 'Wf33')
+  unit.play(.5, 440)
+  delayPrism(ctx)
+  unit.hold(true)
+  const pending = assert.rejects(copyFreeze(song).ready, /Freeze changed/)
+  const port = ctx.worklet.port
+  port.postMessage = () => { throw Error('closed port') }
+  unit.close()
+  assert.equal(port.onmessage, null)
+  await pending
+  assert.equal(faults.length, 1)
+  assert.match(faults[0].cause.message, /closed port/)
+})
