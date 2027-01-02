@@ -5,6 +5,15 @@ import { musicDesk } from './midi/desk-page.mjs'
 
 const storage = 'waterfallmusic.explorer.folders.v1'
 const flat = 'waterfallmusic.explorer.v1'
+/** A folder as Explorer saves it. Each link is the address of a control, "1#pan" for the Pan of MIDI 1,
+ * with its punctuation escaped. */
+const savedFolder = (id, name, ...links) => ({
+  id,
+  parent: '',
+  name,
+  note: '',
+  links: links.map(link => ({ key: 'music_' + link.replace('#', '_2') })),
+})
 const controls = { ctrlKey: true }
 const create = { ctrlKey: true, shiftKey: true }
 
@@ -69,9 +78,9 @@ async function page(t, init = () => {}) {
   return { desk, view, window, tree, item, group, key, choose, act, edit, expand, settle }
 }
 
-test('Explorer upgrades flat folders, preserves unavailable links and edits nested names without touching the song', async t => {
+test('Explorer opens saved folders, preserves unavailable links and edits nested names without touching the song', async t => {
   const { desk, tree, window, group, key, edit, choose, expand, view, act, settle } = await page(t, win => {
-    win.localStorage.setItem(flat, JSON.stringify([['folder/Live / #1', ['1#pan', '1#pan', '2#pan']]]))
+    win.localStorage.setItem(storage, JSON.stringify([savedFolder('live', 'Live / #1', '1#pan', '2#pan')]))
   })
   const before = desk.documents.save()
   const history = desk.history.size
@@ -250,10 +259,7 @@ test('Imported folders merge by copy, with independent IDs and rejection of cycl
 
 test('Explorer respects rebound creation and moves links within one library without replacing duplicate aliases', async t => {
   const { desk, group, window, key, edit, expand, view } = await page(t, win => {
-    win.localStorage.setItem(flat, JSON.stringify([
-      ['folder/First', ['1#pan', '1#solo']],
-      ['folder/Second', ['1#pan']],
-    ]))
+    win.localStorage.setItem(storage, JSON.stringify([savedFolder('first', 'First', '1#pan', '1#solo'), savedFolder('second', 'Second', '1#pan')]))
   })
   const before = desk.documents.save()
   assert.equal(desk.controls.devices.explorer.assign('create', 'F4'), '')
@@ -490,7 +496,7 @@ test('blur cannot retry a rename rejected because the other tab saved first', as
 
 test('Undo on the dial in a folder list undoes the song edit, not the folder', async t => {
   const { desk, view, window, group, key, settle } = await page(t, win => {
-    win.localStorage.setItem(flat, JSON.stringify([['folder/Live', ['1#pan']]]))
+    win.localStorage.setItem(storage, JSON.stringify([savedFolder('live', 'Live', '1#pan')]))
   })
   const link = group().children[0].children[0].id
   view.host.width = 1000
@@ -530,7 +536,7 @@ test('Back to Explorer returns to its own folder in a song that opens another on
 
 test('Undo on the folder buttons above a dial in a narrow window still undoes the folder', async t => {
   const { desk, view, group, key, edit, expand, settle } = await page(t, win => {
-    win.localStorage.setItem(flat, JSON.stringify([['folder/Live', ['1#pan']]]))
+    win.localStorage.setItem(storage, JSON.stringify([savedFolder('live', 'Live', '1#pan')]))
   })
   await expand('~mine')
   await key(group().children[0].id, 'F2')

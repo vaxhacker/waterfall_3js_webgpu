@@ -359,7 +359,7 @@ test('CC74 takeover leaves one owner after post-device routing and preserves the
   assert.deepEqual(s.messages().filter(e => e.bytes[0] === 177 && e.bytes[1] === 74).map(e => e.bytes[2]), [64])
 })
 
-test('a legacy song keeps its instrument and uses built-in audio without a pad link', t => {
+test('a reopened song plays the built-in sound of its instrument again', t => {
   const p = desk(t)
   const s = p.sequence
   const saved = globalThis.AudioBuffer
@@ -380,16 +380,12 @@ test('a legacy song keeps its instrument and uses built-in audio without a pad l
   assert(stock.some(x=>Math.abs(x)>.0001))
   const doc = documents(t, p)
   const clean = doc.save()
-  const old = JSON.parse(clean)
-  old.samplerChannel = 2
-  old.chains[0].samplerPads = ['overtonemill']
   s.editChain(1, { remove: 'overtonemill' })
-  doc.load(JSON.stringify(old))
+  doc.load(clean)
   assert.equal(doc.save(), clean)
   assert.deepEqual(play(), stock)
   assert.equal(p.audioInputs().size, 1)
   assert.throws(() => s.editChain(1, { sampler: 'overtonemill', linked: true }))
-  assert.throws(() => s.setChain(1, old.chains[0]))
   assert.equal(doc.save(), clean)
 })
 
@@ -405,57 +401,27 @@ test('PX Lift distinguishes missing, zero and full key-up velocity on the wire a
   assert.throws(()=>s.setStep(1,2,{releaseVelocity:-2}))
 })
 
-
-test('retired instruments leave their MIDI and other instruments intact, including unused sockets', t => {
-  const p = desk(t, 2)
-  const doc = documents(t, p)
-  p.sequence.setStep(1, 1, { note: 36, velocity: 100 })
-  const empty = doc.save()
-  const retired = (channel, patch) => ({ on: true, channel, level: 55, source: 'Wf33', destinations: ['', '', '', ''], patch })
-  const old = JSON.parse(empty)
-  old.constellation = {
-    rainradarbox: retired(2, { voiceKit: 1, density: 50 }),
-    junglegymbox: retired(1, { voiceKit: 1, anchors: 78 }),
-    darwin: retired(1, { transpose: 12 }),
-    eightings: retired(2, { gate: 70 }),
-    foldwater: retired(2, { gate: 126 }),
-  }
-  assert.deepEqual(doc.load(JSON.stringify(old)), [1, 2])
-  assert.equal(doc.save(), empty)
-  const rack = { trailglass: { ...fresh('trailglass'), on: true, channel: 1 }, cascade8: fresh('cascade8') }
-  rack.cascade8.destinations[1] = 'trailglass/transpose'
-  p.setConstellation(rack)
-  const clean = doc.save()
-  const legacy = JSON.parse(clean)
-  Object.assign(legacy.constellation, old.constellation)
-  legacy.constellation.cascade8.destinations[0] = 'rainradarbox/density'
-  legacy.constellation.cascade8.destinations[2] = 'foldwater/gate'
-  legacy.constellation.cascade8.destinations[3] = 'darwin/transpose'
-  p.setConstellation({})
-  assert.deepEqual(doc.load(JSON.stringify(legacy)), [1, 2])
-  assert.equal(doc.save(), clean)
-  legacy.constellation.cascade8.destinations[0] = 'rainradarbox2/density'
-  assert.throws(() => doc.load(JSON.stringify(legacy)), /Invalid destination/)
-  old.constellation.rainradarbox.channel = 3
-  assert.throws(() => doc.load(JSON.stringify(old)), /Invalid legacy instrument/)
-  assert.equal(doc.save(), clean)
-})
-
-test('retired pad fields are accepted only on valid legacy tracks and chains', t => {
+test('a song with an unknown field or instrument is refused and leaves the desk as it was', t => {
   const p = desk(t, 2)
   const doc = documents(t, p)
   p.sequence.editChain(1, { add: 'talus' })
+  p.setConstellation({ trailglass: { ...fresh('trailglass'), on: true, channel: 1 } })
   const clean = doc.save()
-  const old = JSON.parse(clean)
-  old.samplerChannel = 0
-  doc.load(JSON.stringify(old))
-  assert.equal(doc.save(), clean)
-  for (const channel of [3, -1, 1.5, '1', null]) {
-    assert.throws(() => doc.load(JSON.stringify({ ...old, samplerChannel: channel })))
+  const spoiled = {
+    'a field of the song': song => {
+      song.samplerChannel = 2
+    },
+    'a field of a chain': song => {
+      song.chains[0].samplerPads = ['talus']
+    },
+    'an instrument': song => {
+      song.constellation.darwin = { ...song.constellation.trailglass }
+    },
   }
-  for (const ids of [null, [], ['talus', 'talus'], ['missing'], 'talus']) {
-    old.chains[0].samplerPads = ids
-    assert.throws(() => doc.load(JSON.stringify(old)))
+  for (const [name, spoil] of Object.entries(spoiled)) {
+    const song = JSON.parse(clean)
+    spoil(song)
+    assert.throws(() => doc.load(JSON.stringify(song)), name)
+    assert.equal(doc.save(), clean, name)
   }
-  assert.equal(doc.save(), clean)
 })
