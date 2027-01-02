@@ -564,7 +564,7 @@ export async function musicInstruments(page, mobile) {
   assert.equal(await page.evaluate(()=>window.waterfallMusic.transport.position),0)
   await button('Close MIDI Mixer').click()
   assert.ok(await page.evaluate(()=>window.waterfallMusic.mixer.tracks.every(track=>!track.loaded)))
-  await button('Close PX-24XXL · CH 16 · WF-33').click()
+  await button('Close PX19Lite · CH 16 · WF-33').click()
   await page.evaluate(()=>window.waterfallMusic.controls.invoke('@open.wf33'))
   await page.locator('wf33-studio article').waitFor()
   const instrument = deviceWindow(page)
@@ -738,7 +738,7 @@ export async function checkXXL(page, mobile) {
     const s = window.waterfallMusic.sequence
     return [s.performanceVersion, s.messages(), s.playingSlot(1), s.playingSlot(16)]
   })
-  await face.getByRole('heading', { name:'PX-24XXL' }).waitFor()
+  await face.getByRole('heading', { name:'PX19Lite' }).waitFor()
   // Measure the performance grid inside the real rack. A touch display
   // may put the last eight below the first eight, with no sideways scroll.
   const fits = await face.evaluate(editor => {
@@ -847,7 +847,7 @@ export async function checkXXL(page, mobile) {
   // Loading the song closed the windows of its devices.
   await openDevice(page,'steps')
   assert.ok(await face.evaluate(e=>e.scrollWidth<=e.clientWidth+1))
-  console.log('Passed PX-24XXL launch, edit, rotate, reload and conditional audio',mobile?'touch':'desktop')
+  console.log('Passed PX19Lite launch, edit, rotate, reload and conditional audio',mobile?'touch':'desktop')
 }
 
 async function checkMusicMapping(page) {
@@ -917,13 +917,13 @@ async function checkMusicMapping(page) {
   await reveal()
   assert.equal(await face.locator('.run').getAttribute('aria-pressed'), 'false')
   await map.click()
-  await prompt.getByText('Mapping PX-24XXL lane A').waitFor()
+  await prompt.getByText('Mapping PX19Lite lane A').waitFor()
   // The window belongs to track 1, so another track may hold the control.
   await select(16)
   await prompt.getByRole('button', { name: 'Cancel', exact: true }).click()
   await prompt.waitFor({ state: 'hidden' })
   const turn = async n => {
-    await deviceWindow(page).getByRole('button', { name: /^Close PX-24XXL/ }).click()
+    await deviceWindow(page).getByRole('button', { name: /^Close PX19Lite/ }).click()
     await select(n)
     await openDevice(page, 'steps')
     await reveal()
@@ -954,7 +954,7 @@ async function checkMusicMapping(page) {
   await page.getByRole('button', { name: 'Close Audio Mixer', exact: true }).click()
   // Unconnected keys come and go with the Modulation key, which is still down from the lanes.
   const unused = face.locator('.patch-row').first().getByRole('button', { name: /^LFO A ·/ })
-  const modulation = page.getByRole('button', { name: /^Modulation · PX-24XXL/ })
+  const modulation = page.getByRole('button', { name: /^Modulation · PX19Lite/ })
   await unused.waitFor()
   await modulation.click()
   await unused.waitFor({ state: 'detached' })
@@ -990,7 +990,7 @@ async function checkMusicMapping(page) {
   assert.ok(proof.routed & 1)
   assert.notEqual(proof.live, proof.plain)
   assert.equal(proof.live, proof.exported)
-  console.log('PX-24XXL mapping, per-channel Layer, cancellation and mixer preservation passed')
+  console.log('PX19Lite mapping, per-channel Layer, cancellation and mixer preservation passed')
 }
 
 async function studioMusic(page) {
@@ -1057,7 +1057,7 @@ async function studioMusic(page) {
   assert.ok(proof.independent&&proof.wf>0&&proof.agate>0)
   assert.equal(proof.muted,0)
   assert.equal(proof.gated,0)
-  console.log('Passed PX-24XXL, original instruments, mixer and modulators, live routing and WAV checks',proof)
+  console.log('Passed PX19Lite, original instruments, mixer and modulators, live routing and WAV checks',proof)
 }
 async function midiBindings(page) {
   await fillTracks(page)
@@ -1341,6 +1341,21 @@ async function checkKeptSong(page) {
   })
   await reloadDesk(page)
   assert.equal(await page.evaluate(() => window.waterfallMusic.documents.save()), song)
+  const audio = await page.evaluate(() => {
+    const { documents, project } = window.waterfallMusic
+    documents.clear()
+    project.addAudioTrack()
+    project.renameAudio(1, 'River recording')
+    return documents.save()
+  })
+  for (let pass = 0; pass < 2; pass++) {
+    await reloadDesk(page)
+    const state = await page.evaluate(() => {
+      const { desktop, documents, history, transport } = window.waterfallMusic
+      return [documents.save(), desktop.isOpen('mixer'), desktop.isOpen('midi'), transport.playing, history.canUndo]
+    })
+    assert.deepEqual(state, [audio, true, false, false, false], 'An audio-only song should show its audio strips')
+  }
 }
 
 // The installed project must boot without checkout files or a graphics device.

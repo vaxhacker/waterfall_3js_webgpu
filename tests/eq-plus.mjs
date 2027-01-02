@@ -59,7 +59,7 @@ export async function eqPlusOrder() {
 // Test the actual inline element at the available device width. A narrow
 // instrument window can sit on a desktop, regardless of pointer type.
 export async function eqPlusGeometry() {
-  const { vintageUnits, starting } = window.eq
+  const { vintageUnits, starting, boards } = window.eq
   const panel = document.createElement('vintage-panel')
   panel.setAttribute('inline', '')
   panel.track = 'Master'
@@ -76,7 +76,13 @@ export async function eqPlusGeometry() {
         await panel.updateComplete
         const root = panel.shadowRoot
         const rect = el => el.getBoundingClientRect()
-        const menus = [...root.querySelectorAll('dial-picker')]
+        if (root.querySelector('svg, .scope, .options[open]'))
+          throw Error(u.id + ' should open as a knob strip')
+        const picker = rect(root.querySelector('select.model'))
+        if (root.querySelectorAll('select.model option').length !== vintageUnits.length)
+          throw Error(u.id + ' missing circuit choices')
+        const options = root.querySelector('.options')
+        options.open = true
         const switches = u.dials.filter(d => d.key === 'color' || d.key === 'pre')
         for (const d of switches) {
           const buttons = root.querySelectorAll(`.control.stops[data-key="${d.key}"] button`)
@@ -85,17 +91,19 @@ export async function eqPlusGeometry() {
             || !rect(button).width || button.scrollWidth > button.clientWidth + 1))
             throw Error([u.id, width, d.label, 'missing, mislabelled or clipped stop'].join(' '))
         }
-        if (menus.length + switches.length !== u.dials.filter(d => d.stops).length || root.querySelector('.control select, details'))
-          throw Error(`${u.id} missing a pictured control`)
-        await Promise.all(menus.map(menu => menu.updateComplete))
-        for (const menu of menus) {
-          const button = menu.shadowRoot.querySelector('[role=combobox]')
-          const picture = button.querySelector('svg:first-child')
-          if (!picture || rect(picture).width < 10 || button.scrollWidth > button.clientWidth + 1)
-            throw Error([u.id, menu.label, menu.value, width, picture && rect(picture).width, button.scrollWidth, button.clientWidth].join(' '))
+        for (const d of u.dials) {
+          if (d.key === 'core' && !boards[u.id].iron) continue
+          const control = root.querySelector('[data-key="' + d.key + '"]')
+          if (!control || !rect(control).width || root.querySelectorAll('[data-key="' + d.key + '"]').length !== 1)
+            throw Error([u.id, width, d.key, 'missing or duplicate control'].join(' '))
+          if (d.stops && !switches.includes(d)) {
+            const select = control.querySelector('select')
+            if (select.options.length !== d.stops.length || Number(select.value) !== d.start)
+              throw Error([u.id, width, d.key, 'wrong stops'].join(' '))
+          }
         }
         const boxes = [...root.querySelectorAll('.control i')].map(rect)
-        const reads = [...root.querySelectorAll('.control dial-picker, .control .read')].map(rect)
+        const reads = [...root.querySelectorAll('.control .read')].map(rect)
         const controls = root.querySelectorAll('.control:not(.stops)')
         if (controls.length !== boxes.length || boxes.length !== reads.length)
           throw Error(`${u.id} missing a knob or readout`)
@@ -105,9 +113,9 @@ export async function eqPlusGeometry() {
           if (rect(marks).top < boxes[i].bottom - 1 || readout.top - rect(marks).bottom < 4)
             throw Error([u.id, width, 'crowded scale', i, rect(marks).top - boxes[i].bottom, readout.top - rect(marks).bottom].join(' '))
         }
-        const picker = rect(root.querySelector('face-picker'))
         const power = rect(root.querySelector('.power'))
-        minSwitch = Math.min(minSwitch, Math.max(power.left - picker.right, picker.top - power.bottom))
+        // The power switch can wrap to the line below the circuit on phones.
+        minSwitch = Math.min(minSwitch, Math.max(power.left - picker.right, power.top - picker.bottom))
         knobs += boxes.length
         for (const [i, a] of boxes.entries()) {
           for (let j = i + 1; j < boxes.length; j++) {
@@ -123,6 +131,7 @@ export async function eqPlusGeometry() {
         maxOverflow = Math.max(maxOverflow, overflow)
         if (boxes.length + switches.length < 9 || overflow > 1 || minGap < 6 || minReadout < 4 || minSwitch < 7)
           throw Error(JSON.stringify({ model: u.id, width, overflow, minGap, minReadout, minSwitch, knobs }))
+        options.open = false
       }
       measures.push({ width, knobs, minGap, minCenter, minReadout, minSwitch, maxOverflow })
     }

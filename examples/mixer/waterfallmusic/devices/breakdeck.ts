@@ -1,5 +1,4 @@
-import { endLoop } from '@waterfallmusic/sdk/devices/types'
-import { padSource, noteLimit } from '@waterfallmusic/sdk/devices/types'
+import { endLoop, inputNotes, padSource } from '@waterfallmusic/sdk/devices/types'
 import { breakLoop, breakNames } from '@waterfallmusic/sdk/devices/breaks'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Patch } from '@waterfallmusic/sdk/devices/types'
@@ -309,17 +308,18 @@ function index(p: Patch, key: string, time: number) {
 function cell(p: Patch, key: string, time: number) {
   return p[key + index(p, key, time)]!
 }
-function read(data: Float32Array, position: number) {
+function read(data: Float32Array, position: number, pad: boolean) {
   const i = Math.floor(position)
   const a = data[i] ?? 0
-  return a + ((data[i + 1] ?? data[0] ?? 0) - a) * (position - i)
+  // A pad can end far from its first sample. Leave that join to the splice.
+  return a + ((data[i + 1] ?? (pad ? a : data[0]) ?? 0) - a) * (position - i)
 }
 
 // Transport and performance have independent tape heads. Leaving the roll
 // exposes the exact source phase the transport reached behind it.
 class Head {
   reel: Reel | undefined
-  start = -1
+  readonly pad: boolean
   speed = 1
   phase = 0
   step = 0
@@ -328,23 +328,40 @@ class Head {
   l = 0
   r = 0
   splice = 0
-  cue(reel: Reel | undefined, start: number, stepFrames: number, reverse: number) {
-    this.reel = reel
-    this.start = start
-    const length = reel?.left.length ?? 0
-    this.step = ((reverse ? -1 : 1) * length) / (16 * stepFrames)
-    this.phase = wrap(((start + reverse) * length) / 16 - reverse, length || 1)
+  constructor(pad: boolean) {
+    this.pad = pad
+  }
+  private join() {
     this.oldL = this.l
     this.oldR = this.r
     this.splice = 1
   }
-  advance(target: number, glide: number, fade: number) {
+  cue(reel: Reel | undefined, start: number, stepFrames: number, reverse: number, through = false) {
+    const length = reel?.left.length ?? 0
+    const phase = wrap(((start + reverse) * length) / 16 - reverse, length || 1)
+    // Consecutive slices can already be playing through the requested cut.
+    // Keep their transients and fractional phase. Two rounded grid positions
+    // can be up to one output frame apart from their ideal separation.
+    // A jump across the ends of a pad or an explicit note attack still
+    // needs the splice even when the circular distance would be small.
+    if (through && reel === this.reel && Math.abs(this.phase - phase) <= Math.abs(this.step) + 1e-6) return
+    this.reel = reel
+    this.step = ((reverse ? -1 : 1) * length) / (16 * stepFrames)
+    this.phase = phase
+    this.join()
+  }
+  advance(target: number, glide: number, fade: number, velocity = 1) {
     this.speed += (target - this.speed) * glide
     const data = this.reel
+    let wrapped = false
     if (data?.left.length) {
-      this.l = read(data.left, this.phase)
-      this.r = read(data.right, this.phase)
-      this.phase = wrap(this.phase + this.step * this.speed, data.left.length)
+      // Scale only the incoming audio. The old side of a retrigger already
+      // carries the previous note's velocity.
+      this.l = read(data.left, this.phase, this.pad) * velocity
+      this.r = read(data.right, this.phase, this.pad) * velocity
+      const next = this.phase + this.step * this.speed
+      wrapped = next < 0 || next >= data.left.length
+      this.phase = wrapped ? wrap(next, data.left.length) : next
     } else {
       this.l = this.r = 0
     }
@@ -353,12 +370,13 @@ class Head {
       this.r += (this.oldR - this.r) * this.splice
       this.splice -= fade
     }
+    if (this.pad && wrapped) this.join()
   }
 }
 
 const smooth = (ms: number, rate: number) => 1 - Math.exp(-1000 / (Math.max(ms, 0.001) * rate))
 function play(p: Patch, frame: AudioFrame) {
-  const { left, right, rate, tempo, root, notes, sources } = frame
+  const { left, right, rate, tempo, root, sources } = frame
   const stepFrames = (rate * 15) / tempo
   const reels = new Map<number, Reel>()
   const source = (slot: number) => {
@@ -367,14 +385,17 @@ function play(p: Patch, frame: AudioFrame) {
     if (!reels.has(slot)) reels.set(slot, drums(slot, tempo, root))
     return reels.get(slot)
   }
-  const auto = new Head(),
-    roll = new Head()
+  const auto = new Head(p.bank === 1),
+    roll = new Head(p.bank === 1)
   const glide = smooth(p.glide!, rate)
   const fade = 1 / (0.0012 * rate)
   const contour = Math.exp(-1000 / (rate * p.release!))
   const accentGains = [0, 0.43, p.mid! / 100, p.high! / 100]
   const shift = p.offset! + p.fine! / 100
-  const queue = notes.slice(0, noteLimit(frame)).sort((a, b) => a.at - b.at)
+  const queue = inputNotes(frame)
+    .slice()
+    .sort((a, b) => a.at - b.at)
+  const cuePeriod = clock[p.cueRate!]!
   let event = 0,
     tick = -1,
     next = 0,
@@ -390,7 +411,7 @@ function play(p: Patch, frame: AudioFrame) {
     origin = 0
   const held = p.strike!
   const interval = sizes[p.size!]!
-  let hitFrame = 0,
+  let hitAt = 0,
     repeats = 0,
     again = 0
   for (let i = 0; i < left.length; i++) {
@@ -398,11 +419,13 @@ function play(p: Patch, frame: AudioFrame) {
     if (i === next) {
       tick++
       next = Math.round(((tick + 1) * stepFrames) / 12)
-      const start = cell(p, 'cue', tick) + shift
       slot = p.selected ? p.selected - 1 : cell(p, 'reel', tick)
       const reel = source(slot)
-      if (auto.start !== start || auto.reel !== reel || tick - origin >= sizes[cell(p, 'span', tick)]!) {
-        auto.cue(reel, start, stepFrames, p.direction!)
+      // A one-cell lane sets a fixed start. Each step in a longer lane
+      // requests a cut, including a deliberate repeat of the same slice.
+      const cut = p.cueCount! > 1 && tick % cuePeriod === 0
+      if (!tick || cut || auto.reel !== reel || tick - origin >= sizes[cell(p, 'span', tick)]!) {
+        auto.cue(reel, cell(p, 'cue', tick) + shift, stepFrames, p.direction!, cut)
         origin = tick
       }
       if (tick % clock[p.accentRate!]! === 0) env = accentGains[cell(p, 'accent', tick)]!
@@ -417,6 +440,7 @@ function play(p: Patch, frame: AudioFrame) {
       while (event < queue.length && i >= Math.round(queue[event]!.at * stepFrames)) {
         const note = queue[event++]!
         key = note.note
+        hitAt = note.at
         // Quantize the landing, not the attack. A simultaneous chord uses
         // the last strike, with a single reset at its sample position.
         end = Math.round(Math.ceil(note.at + note.length - 1e-8) * stepFrames)
@@ -426,24 +450,24 @@ function play(p: Patch, frame: AudioFrame) {
     }
     const live = held > 0 || i < end
     if (live && (restart || (!held && i === again))) {
-      if (restart) {
-        hitFrame = i
-        repeats = 0
-      }
-      again = hitFrame + Math.round((++repeats * interval * stepFrames) / 12)
+      if (restart) repeats = 0
+      // Round once on the same grid that changes the source reel.
+      again = Math.round(((hitAt * 12 + ++repeats * interval) * stepFrames) / 12)
       pitch = 2 ** (limit(key - 60, -36, 36) / 12)
-      if (!blend) roll.speed = pitch
+      if (!blend) {
+        roll.speed = pitch
+        roll.l = roll.r = 0
+      }
       roll.cue(source(slot), p.zone! + shift, stepFrames, p.direction!)
     }
     auto.advance(target, glide, fade)
-    if (live || blend > 0) roll.advance(pitch, glide, fade)
+    if (live || blend > 0) roll.advance(pitch, glide, fade, velocity)
     gain += limit(env - gain, -fade, fade)
     env *= contour
     blend = limit(blend + (live ? fade : -fade), 0, 1)
-    const a = (1 - blend) * gain,
-      b = blend * velocity
-    left[i] = auto.l * a + roll.l * b
-    right[i] = auto.r * a + roll.r * b
+    const a = (1 - blend) * gain
+    left[i] = auto.l * a + roll.l * blend
+    right[i] = auto.r * a + roll.r * blend
   }
 }
 
@@ -451,6 +475,12 @@ function effects(p: Patch, frame: AudioFrame) {
   const { left, right, rate, tempo } = frame
   const stepFrames = (rate * 15) / tempo
   const hz = (n: number) => 1 - Math.exp((-tau * n) / rate)
+  // The patch is fixed for the pass. A stationary cutoff needs just one
+  // coefficient, even on a long song with no incoming notes.
+  const follow = p.follow!,
+    cutoff = p.lp!,
+    width = p.width!
+  let lp = hz(limit(cutoff, 35, 0.45 * rate))
   const hp = hz(p.hp!),
     attack = smooth(p.attack!, rate),
     decay = smooth(p.fall!, rate)
@@ -465,10 +495,10 @@ function effects(p: Patch, frame: AudioFrame) {
         Math.round(p.sync ? (clock[p['tap' + side]!]! * stepFrames) / 12 : (rate * p['time' + side]!) / 1000),
       ),
     )
-  const dl = delay('L'),
-    dr = delay('R')
   const echo = p.echo! / 100,
     feedback = p.feedback! / 100
+  const dl = echo ? delay('L') : new Float32Array(0),
+    dr = echo ? delay('R') : new Float32Array(0)
   // Four diffusing lines share a damped, orthogonal feedback matrix.
   const line = (ms: number) => new Float32Array(Math.max(1, Math.round((ms * rate) / 1000)))
   const a = line(17.3),
@@ -492,6 +522,7 @@ function effects(p: Patch, frame: AudioFrame) {
     v = 0,
     w = 0,
     x = 0
+  const { filter, shape, pan: autoPan, comp } = p
   const mix = p.mix! / 100,
     level = p.level! / 100
   for (let i = 0; i < left.length; i++) {
@@ -499,10 +530,12 @@ function effects(p: Patch, frame: AudioFrame) {
       dryR = right[i]!
     let l = dryL,
       r = dryR
-    if (mix && p.filter) {
-      const peak = Math.max(Math.abs(l), Math.abs(r))
-      follower += (peak - follower) * (peak > follower ? attack : decay)
-      const lp = hz(limit(p.lp! * 2 ** ((p.follow! * Math.min(1, follower * 2)) / 25), 35, 0.45 * rate))
+    if (mix && filter) {
+      if (follow) {
+        const peak = Math.max(Math.abs(l), Math.abs(r))
+        follower += (peak - follower) * (peak > follower ? attack : decay)
+        lp = hz(limit(cutoff * 2 ** ((follow * Math.min(1, follower * 2)) / 25), 35, 0.45 * rate))
+      }
       dcL += hp * (l - dcL)
       dcR += hp * (r - dcR)
       lowL += lp * (l - dcL - lowL)
@@ -510,12 +543,12 @@ function effects(p: Patch, frame: AudioFrame) {
       l = lowL
       r = lowR
     }
-    if (mix && p.shape) {
+    if (mix && shape) {
       l += (post * Math.tanh(l * pre) - l) * color
       r += (post * Math.tanh(r * pre) - r) * color
     }
-    if (mix && p.pan) {
-      const pan = (Math.sin(i * angle) * p.width!) / 100
+    if (mix && autoPan) {
+      const pan = (Math.sin(i * angle) * width) / 100
       l *= Math.sqrt(1 - pan)
       r *= Math.sqrt(1 + pan)
     }
@@ -540,7 +573,7 @@ function effects(p: Patch, frame: AudioFrame) {
       l += room * (u + w) * 0.58
       r += room * (v - x) * 0.58
     }
-    if (mix && p.comp) {
+    if (mix && comp) {
       const peak = Math.max(Math.abs(l), Math.abs(r))
       detector += (peak - detector) * (peak > detector ? onset : recovery)
       if (detector > threshold) {
@@ -1052,9 +1085,11 @@ function face({ html, svg, patch: p, tick, change, now, tempo, notes }: Face) {
 
 export const device: Device = {
   id: 'breakdeck',
+  workerBank: patch => (patch.bank === 2 ? 'breakTakes' : undefined),
   title: 'Break Deck',
   kind: 'instrument',
   continuous: () => true,
+  whole: () => true,
   accent: '#ff9c54',
   surface: '#292c2e',
   help: 'Draw five patterns over a bar of drums, a built-in pad or a recorded break. Hold Q on the waveform or play a note for a pitched roll. Release to drop back into the running beat.',

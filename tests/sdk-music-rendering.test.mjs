@@ -3203,29 +3203,146 @@ test('Loop Tavern keeps the audible CC speed while Drive moves before and after 
   }
 })
 
-test('a Mangrove export hears its first pulse and edits before the next render block', async t => {
-  for (const loaded of [false, true]) {
-    const { ctx } = graph(true)
-    ctx.startRendering = ctx.suspend = () => {}
-    const run = runWorklets(t, ctx, true)
-    const slot = { ...fresh('mangrove'), on: true, level: 100 }
-    slot.patch.memory = 100
-    const inserts = new StripProcessors(() => ({ mangrove: slot }))
-    const stage = inserts.order.Master[0].create(ctx.createGain())
-    const clock = inserts.clock(ctx)
-    clock.update({}, 110, 120)
+test('turning up a delayed effect keeps the dry path until the effect catches up', t => {
+  const id = 'icesieve'
+  t.mock.method(devices[id], 'create', ctx => ({
+    input: ctx.createGain(), update() {}, pulse() {}, close() {},
+  }))
+  for (const sampleRate of [32000, 44100, 48000, 88200, 96000]) {
+    const { ctx, nodes, advance } = graph()
+    ctx.audioWorklet = {}
+    ctx.sampleRate = sampleRate
+    const slot = { ...fresh(id), on: false, level: 37, strip: 'Master' }
+    slot.patch.size = 4
+    const exit = ctx.createGain()
+    const stage = new StripProcessors(() => ({ [id]: slot })).order.Master[0].create(exit)
+    const [dry, wet] = nodes.filter(n => n.outputs.has(exit)).map(n => n.gain)
     stage.update(true)
-    if (loaded) await stage.ready
-    const pulse = (step, time) => clock.pulse({ step, time, seconds: .125, root: 110, barSteps: 16 }, {}, ctx.currentTime)
-    pulse(0, 0)
-    await stage.ready
-    assert.ok(run.arrived.some(({ data }) => data?.time === 0), 'the first pulse has arrived')
-    const input = Float32Array.from({ length: 8192 }, (_, i) => .2 * Math.sin(2 * Math.PI * 440 * i / rate))
-    assert.ok(run(0, input).some(x => Math.abs(x) > .001))
-    pulse(2, .25)
-    clock.refill(ctx.currentTime, [])
-    await stage.ready
-    assert.ok(run.arrived.some(({ data }) => data?.cancel === .25), 'the edit has arrived')
+    advance(1)
+    slot.on = true
+    stage.update(true)
+    const opens = 1 + 4096 / sampleRate
+    for (const [at, level] of [[1.01, 75], [1.02, 100], [opens + .01, 50]]) {
+      advance(at)
+      slot.level = level
+      stage.update(true)
+      const expected = Math.max(at, opens)
+      assert.equal(dry.events.at(-1).time, expected)
+      assert.equal(wet.events.at(-1).time, expected)
+      assert.equal(dry.at(expected) + wet.at(expected), 1)
+    }
+    advance(2)
+    stage.update(false)
+    advance(3)
+    stage.update(true)
+    advance(3.01)
+    stage.route(false)
+    assert.equal(dry.at(3.01), 0)
+    advance(3.02)
+    stage.route(true)
+    assert.equal(dry.at(3.02), 1)
+    assert.equal(dry.at(3 + 4096 / sampleRate), .5)
+    // The route and level can change before the device clock advances.
+    slot.level = 100
+    stage.update(true)
+    assert.equal(dry.at(3.02), 1)
+    assert.equal(wet.at(3.02), 0)
+    assert.equal(dry.at(3 + 4096 / sampleRate), 0)
+    assert.equal(wet.at(3 + 4096 / sampleRate), 1)
+    advance(3.03)
+    stage.update(false)
+    assert.equal(dry.events.at(-1).time, 3.03)
+    assert.equal(wet.events.at(-1).time, 3.03)
+    assert.equal(dry.at(4), 1)
+    assert.equal(wet.at(4), 0)
     stage.close()
+  }
+})
+
+test('Glacier Mill keeps a held key up to its scheduled steal on a tempo restart', () => {
+  const own = solo('glaciermill', even)
+  for (let n = 48; n < 56; n++) own.press(.02, n, 100, 1)
+  own.advance(.1)
+  const before = new Set([48,49,50,51,52,53,54,55])
+  assert.deepEqual(own.unit.heldKeys(), before)
+  own.press(.16, 90, 100, 1)
+  assert.deepEqual(own.unit.heldKeys(), before)
+  own.unit.recall(.11)
+  assert.deepEqual(own.unit.heldKeys(), before)
+  own.press(.16, 90, 100, 1)
+  own.advance(.16)
+  assert.deepEqual(own.unit.heldKeys(), new Set([49,50,51,52,53,54,55,90]))
+  own.unit.close()
+})
+
+for (const [id, settings] of Object.entries({
+  mangrove: { memory: 100 },
+  cavern: stepped.cavern,
+  spillway: {
+    SendCount: 1, EchoCount: 1, Send0: 100, Echo0: 100, SendIn0: 0, SendOut0: 0,
+    EchoIn0: 0, EchoOut0: 0, delayMode: 1, delayMs: 5, direction: 0, feedback: 0, repeat: 0, duck: 0,
+  },
+  sprayglass: { delay: 10, size: 18, reverse: 0, pitch: 0, delayDepth: 0, sizeDepth: 0, pitchDepth: 0, recycle: 0, send: 0 },
+})) {
+  test(id + ' hears its first pulse and edits before the next render block', async t => {
+    for (const loaded of [false, true]) {
+      const { ctx } = graph(true)
+      ctx.startRendering = ctx.suspend = () => {}
+      const run = runWorklets(t, ctx, true)
+      const slot = { ...fresh(id), on: true, level: 100 }
+      Object.assign(slot.patch, settings)
+      const inserts = new StripProcessors(() => ({ [id]: slot }))
+      const stage = inserts.order.Master[0].create(ctx.createGain())
+      const clock = inserts.clock(ctx)
+      clock.update({}, 110, 120)
+      stage.update(true)
+      if (loaded) await stage.ready
+      const pulse = (step, time) => clock.pulse({ step, time, seconds: .125, root: 110, barSteps: 16 }, {}, ctx.currentTime)
+      pulse(0, 0)
+      await stage.ready
+      assert.ok(run.arrived.some(({ data }) => data?.time === 0), 'the first pulse has arrived')
+      const input = Float32Array.from({ length: 8192 }, (_, i) => .2 * Math.sin(2 * Math.PI * 440 * i / rate))
+      assert.ok(run(0, input).some(x => Math.abs(x) > .001))
+      pulse(4, .5)
+      clock.refill(ctx.currentTime, [])
+      await stage.ready
+      assert.ok(run.arrived.some(({ data }) => data?.cancel === .5), 'the edit has arrived')
+      stage.close()
+    }
+  })
+}
+
+test('Bent Reed receives its first curve and live edits before the next render block', async t => {
+  const { ctx } = graph(true)
+  ctx.startRendering = ctx.suspend = () => {}
+  const run = runWorklets(t, ctx, true)
+  const slot = { ...fresh('bentreed'), on: true, level: 100 }
+  const unit = devices.bentreed.create(ctx, ctx.createGain())
+  unit.update(slot.patch)
+  await unit.ready
+  const curves = () => run.arrived.filter(({ data }) => ArrayBuffer.isView(data))
+  assert.equal(curves().length, 1)
+  slot.patch.y2 = -.3
+  unit.update(slot.patch)
+  await unit.ready
+  assert.equal(curves().length, 2)
+  unit.close()
+})
+
+test('Otter Space receives a tone edit after loading before the next export block', async t => {
+  const { ctx } = graph(true)
+  ctx.startRendering = ctx.suspend = () => {}
+  const run = runWorklets(t, ctx, true)
+  const unit = devices.fourotters.create(ctx, ctx.createGain())
+  try {
+    await unit.ready
+    unit.update({ ...fresh('fourotters').patch, tone: 1, grain: 16, dropout: 0, repeat: 0 })
+    await unit.ready
+    assert.ok(run(0, new Float32Array(2048)).some(x => Math.abs(x) > .001))
+    unit.passOnly()
+    await unit.ready
+    assert.equal(run.arrived.filter(({ data }) => data?.tone && !data.hz).length, 1)
+  } finally {
+    unit.close()
   }
 })

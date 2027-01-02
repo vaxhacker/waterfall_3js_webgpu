@@ -368,6 +368,7 @@ export function strikeKey(p: Patch, key: number) {
 interface Voice {
   at: number
   lane: number
+  limit: number
   launch?: number | undefined
   manual: boolean
   stolen?: number | undefined
@@ -401,9 +402,7 @@ export function createTrailGlass(ctx: BaseAudioContext, output: AudioNode) {
     const time = f.time + (keyed ? 0 : motion.delay * f.seconds)
     const duration = (p['duration' + n]! * 15) / tempo
     const end = time + duration
-    const current = [...voices].filter(v => v.lane === n && v.stolen === undefined && v.end > time)
     const limit = p['limit' + n]!
-    for (let i = 0; i <= current.length - limit; i++) current[i]!.retire(time)
     const src = ctx.createBufferSource()
     src.buffer = reader.read(p, n, points, motion, duration, f.root, by)
     const low = ctx.createBiquadFilter(),
@@ -450,6 +449,7 @@ export function createTrailGlass(ctx: BaseAudioContext, output: AudioNode) {
     const voice: Voice = {
       at: time,
       lane: n,
+      limit,
       end,
       launch: keyed ? ordinal : undefined,
       manual,
@@ -472,10 +472,27 @@ export function createTrailGlass(ctx: BaseAudioContext, output: AudioNode) {
         dispose()
       },
     }
-    voices.add(voice)
     src.onended = dispose
     src.start(time)
     src.stop(end)
+
+    // A panel strike can land between a sounding voice and an attack
+    // already booked by the score. Reassign those later cuts in time
+    // order. Only the cuts made by the score can be undone on recall.
+    const lane = [...voices].filter(v => v.lane === n && v.end > time && (v.stolen ?? Infinity) > time)
+    for (const v of lane) if (v.stolen !== undefined) v.resume()
+    lane.push(voice)
+    lane.sort((a, b) => a.at - b.at)
+    for (let i = lane.indexOf(voice); i < lane.length; i++) {
+      const next = lane[i]!
+      let slots = next.limit - 1
+      for (let j = i - 1; j >= 0; j--) {
+        const earlier = lane[j]!
+        if (earlier.end <= next.at || earlier.stolen !== undefined) continue
+        if (slots-- <= 0) earlier.retire(next.at, next.manual)
+      }
+    }
+    voices.add(voice)
   }
 
   /** MIDI-capable hosts can call this with their own scheduled note timestamp.

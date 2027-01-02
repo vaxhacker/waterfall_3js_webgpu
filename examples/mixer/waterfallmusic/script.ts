@@ -60,7 +60,7 @@ export const musicFunctions = {
   clock: 'clock() reads the song clock. clock(120, 16, 25) sets BPM, sixteenths and optional swing percent.',
   channel: 'channel(1) reads a MIDI part. channel(1, {pan: 64}) edits it.',
   effects: 'effects(1) reads a MIDI rack. effects(1, {gateScale: 75}) sets gate length as a percentage.',
-  track: 'track(1) reads a PX-24XXL track. track(1, {channel: 3}) changes its output.',
+  track: 'track(1) reads a PX19Lite track. track(1, {channel: 3}) changes its output.',
   step: 'step(1, 1) reads one step. Add a third argument with note, velocity, releaseVelocity, gate, bar, shift, time or delayMs to edit.',
   route: 'route("audioWf33X", "A", true) connects A, B, C, D or SC. Omit the switch to inspect.',
   tuning: 'tuning() reads reference A in Hz. tuning(440) sets it.',

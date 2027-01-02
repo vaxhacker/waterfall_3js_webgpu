@@ -1,4 +1,5 @@
 import { css, html, LitElement, type PropertyValues } from 'lit'
+import { live } from 'lit/directives/live.js'
 import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
 import { latheKnob } from '@waterfallsim/studio/ui/lathe-knob'
 import { emit } from '@waterfallsim/studio/ui/events'
@@ -95,8 +96,9 @@ export class PadDial extends LitElement {
   }
   /** The button that switched the dial on gives way to the dial, and hands it the focus. */
   private entered = false
-  protected override updated() {
+  protected override updated(changed: PropertyValues<this>) {
     if (this.entered) this.renderRoot.querySelector('input')?.focus()
+    if (!changed.size && this.hasUpdated) return
     const canvas = this.renderRoot.querySelector('canvas')
     if (canvas) this.draw(canvas)
   }
@@ -110,14 +112,19 @@ export class PadDial extends LitElement {
         : html`<canvas width="144" height="144" aria-hidden="true"></canvas>`}
         ${this.off ? html`<button type="button" ?disabled=${this.disabled} aria-label=${'Enable ' + this.label} @click=${() => emit(this, 'dial-enable', null)}></button>`
         : html`<input aria-label=${this.label} type="range" ?disabled=${this.disabled} min=${this.min} max=${this.max} step=${this.step ?? 1}
-          aria-valuetext=${display} .value=${String(this.value)}
+          aria-valuetext=${display} .value=${live(String(this.value))}
           @wheel=${(e: WheelEvent) => !this.disabled && this.drag.wheel(e)}
           @pointerdown=${(e: PointerEvent) => !this.disabled && this.drag.start(e, this.value)}
           @pointermove=${(e: PointerEvent) => this.drag.move(e)}
           @pointerup=${(e: PointerEvent) => { this.drag.move(e); this.drag.end(e) }}
           @pointercancel=${(e: PointerEvent) => this.drag.end(e)} @lostpointercapture=${(e: PointerEvent) => this.drag.end(e)}
           @dblclick=${() => !this.disabled && emit(this, 'dial-value', this.initial)}
-          @input=${(e: Event) => !this.disabled && emit(this, 'dial-value', (e.currentTarget as HTMLInputElement).valueAsNumber)}>`}</div>
+          @input=${(e: Event) => {
+            if (this.disabled) return
+            emit(this, 'dial-value', (e.currentTarget as HTMLInputElement).valueAsNumber)
+            // The rack can reverse this edit before the parent repaints.
+            this.requestUpdate()
+          }}>`}</div>
       <output part="number" class=${this.warm ? 'warm' : ''}>${reading}</output></label>`
   }
 }

@@ -169,6 +169,7 @@ interface Strike {
   at: number
   end: number
   stop: number
+  releaseEnd?: number
   hit: Hit
   from: number
 }
@@ -236,7 +237,11 @@ function schedule(frame: AudioFrame, p: Patch) {
       if (voices.length === 6) {
         voices.sort((a, b) => a.stop - b.stop || a.at - b.at)
         const stolen = voices.shift()!
-        stolen.stop = Math.min(stolen.stop, n.at + Math.round(0.002 * frame.rate))
+        // A note in release has already sounded part of its original
+        // envelope. Fade it from that level only when the new key arrives.
+        const cut = n.at + Math.round(0.002 * frame.rate)
+        if (stolen.end < n.at && cut < stolen.stop) stolen.releaseEnd = stolen.stop
+        stolen.stop = Math.min(stolen.stop, cut)
         stolen.end = Math.min(stolen.end, n.at)
       }
       voices.push(next)
@@ -307,7 +312,9 @@ function play(p: Patch, f: AudioFrame, events: Strike[]) {
     const fm =
       0.00092 * p.couple! * limit(((0.44 * rate) / Math.max(maxHz, from) / Math.max(1, ratio) - 1) / 5)
     const follow = 1 - Math.exp(-1 / (0.009 * rate))
-    const fade = 1 / Math.max(1, e.stop - e.end)
+    const releaseEnd = e.releaseEnd ?? e.stop
+    const fade = 1 / Math.max(1, releaseEnd - e.end)
+    const stealFade = e.releaseEnd === undefined ? 0 : Math.round(0.002 * rate)
     const pick = 0.01 * p.strike!,
       swell = 0.01 * p.bloom!
     let power = 0.3,
@@ -328,7 +335,8 @@ function play(p: Patch, f: AudioFrame, events: Strike[]) {
       const body = swell * (0.18 + 0.82 * transfer)
       const v1 = lowA(a.string * pick + body * a.body)
       const v2 = lowB(b.string * pick + body * b.body)
-      const release = limit((e.stop - i) * fade)
+      let release = limit((releaseEnd - i) * fade)
+      if (i > e.stop - stealFade) release *= (e.stop - i) / stealFade
       const level = gain * limit(age / (0.002 * rate)) * release * release
       const mid = 0.5 * (v1 + v2) * level
       const side = width * (v1 - v2) * level

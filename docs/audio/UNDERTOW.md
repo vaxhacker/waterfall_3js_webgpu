@@ -32,12 +32,14 @@ The display runs from bass on the left to treble on the right. The peach trace s
 
 Hold Shift for fine adjustments or double-click to reset. Focus a handle and use the arrow keys for single steps, Page Up and Page Down for larger changes, or Home and End for the limits. The original dials are still available for numeric entry.
 
-A segment spans the band's frequency range. Height follows Level, thickness follows its measured peak and brightness responds to the gate. The analyzer only reads a running insert while the display is visible.
+A segment spans the band's frequency range. Height follows Level, thickness follows its measured peak and brightness responds to the gate. A faint amber waterfall shows the last four seconds of output behind the traces, newest at the top. Reduced motion and forced colors turn off the scrolling history. The analyzer only reads a running insert while the display is visible. Moving a handle updates its position independently of the analyzer.
 
 ## Processing
 
 UNDERTOW is an original WaterfallSim interpretation of the classic Ohmicide:Melohman interface. It uses its own curves, presets and artwork. The twelve selections include Clean. The remaining eleven have three variations each. The device does not import Ohm Force presets or implement the original MIDI key modes.
 
-The worklet runs at twice the context rate. A fourth-order Linkwitz–Riley network splits the stereo signal. All-pass sections match the phase of the parallel branches, including the dry blend. The feedback lines use fractional delays and a bounded return ahead of the gates. The detector excludes the return. After the summed low-pass stage and dry blend, a linked peak guard limits the processed output at the host rate. The normal WaterfallSim Master limiter remains in place.
+The worklet runs at twice the context rate. WaterfallMusic uses 4× oversampling below 80 kHz. A fourth-order Linkwitz–Riley network splits the stereo signal. All-pass sections match the phase of the parallel branches, including the dry blend. Crossovers and band levels glide at the internal sample rate. When a band closes, the clean signal moves to its neighbour while the processed contribution fades out.
+
+The feedback lines use fractional delays and a bounded return ahead of the gates. The detector excludes the return. After the summed low-pass stage and dry blend, a linked peak guard limits the processed output at the host rate. The normal WaterfallSim Master limiter remains in place.
 
 Run the focused DSP and save tests with `node --test --test-concurrency=1 tests/undertow.test.mjs tests/studio-inserts.test.mjs`. The UI and offline worklet checks are in `tests/studio-inserts-browser.mjs`.

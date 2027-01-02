@@ -151,6 +151,21 @@ test('the transport meter follows both sides of a reused reading through fader e
   await meter.updateComplete
   const bars = () => [...meter.shadowRoot.querySelectorAll('.stream')].map(el => el.style.transform)
   assert.deepEqual(bars(), ['scaleX(0.250)', 'scaleX(0.750)'])
+  const render = t.mock.method(meter, 'render')
+  const written = []
+  const observer = new document.defaultView.MutationObserver(rows => written.push(...rows))
+  for (const bar of meter.shadowRoot.querySelectorAll('.stream'))
+    observer.observe(bar, { attributes: true, attributeFilter: ['style'] })
+  for (const level of [.6, .4]) {
+    if (level === .6) meter.limit = level
+    else meter.setAttribute('limit', String(level))
+    await 0
+    const open = [...meter.shadowRoot.querySelectorAll('.open')].map(el => el.style.transform)
+    assert.deepEqual(open, [`scaleX(${level})`, `scaleX(${level})`])
+  }
+  assert.equal(render.mock.callCount(), 0)
+  assert.equal(written.length + observer.takeRecords().length, 0)
+  observer.disconnect()
   meter.limit = .8
   signal[1] = 2
   meter.levels = signal

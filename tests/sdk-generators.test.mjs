@@ -35,7 +35,7 @@ const { StepSequence, generators, generatorDefaults, generate } = await api(
 let playback
 const loadPlayback = () => (playback ??= api(
   'examples/mixer',
-  "export { MusicTransport } from '@waterfallmusic/sdk/transport'; export { MidiGates, gateEnvelope } from '@waterfallmusic/sdk/gates'",
+  "export { MusicTransport } from '@waterfallmusic/sdk/transport'; export { Players } from '@waterfallmusic/sdk/strip-players'; export { MidiGates, gateEnvelope } from '@waterfallmusic/sdk/gates'",
   { '.css': 'text', '.svg': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
 ))
 const { deviceBank, defaultsFor } = await api('examples/mixer', "export * from '@waterfallmusic/sdk/devices/bank'")
@@ -366,12 +366,12 @@ test('a queued recall schedules the built-in receiver at the same boundary and c
     if (saved === undefined) delete globalThis.window
     else globalThis.window = saved
   })
-  const { MusicTransport } = await loadPlayback()
+  const { MusicTransport, Players } = await loadPlayback()
   const sequence = new StepSequence()
   const original = generatorDefaults(generators.onedrop)
   const choose = patch => sequence.setGenerator(1, { active: 'onedrop', patches: { onedrop: patch } })
   choose(original)
-  const starts = [], mutes = []
+  const starts = [], exits = []
   let stops = 0
   const context = {
     currentTime: sequence.seconds - .06,
@@ -393,12 +393,20 @@ test('a queued recall schedules the built-in receiver at the same boundary and c
   const transport = new MusicTransport(project)
   transport.clock = { start: 0, origin: 0, end: Infinity }
   transport.state = 'playing'
-  transport.stopVoice = Object.assign(() => {}, { muteAt: at => mutes.push(at) })
+  // The sound that plays. It only notes when it has to leave, and that it may stay after all.
+  const playing = new Players(project, new Set(), 0, { at: 0, seconds: 0, alike: 1 })
+  playing.routes.add({
+    strip: 'Wf33/1',
+    part: { source: 'Wf33', channel: 1 },
+    yield: ({ at }) => exits.push(at),
+    stay: () => exits.push('stays'),
+  })
+  transport.stopVoice = playing
   choose({ ...original, cue: 2, armed: 15, boundary: 16 })
   assert.deepEqual(starts, [[sequence.seconds, 0, 47]])
   assert.equal(sequence.generator(1).patches.onedrop.cue, 2)
   choose(original)
-  assert.deepEqual(mutes, [sequence.seconds, undefined])
+  assert.deepEqual(exits, [sequence.seconds, 'stays'])
   assert.equal(stops, 1)
 })
 

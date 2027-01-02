@@ -1,4 +1,3 @@
-import { routedOutput } from '@waterfallmusic/sdk/routed-output'
 import { playbackBatch } from '@waterfallsim/studio/scene/audio-playback'
 import { copyGrab } from '@waterfallmusic/sdk/constellation/glaciermill'
 import { copyReels } from '@waterfallmusic/sdk/constellation/threeweirs'
@@ -6,10 +5,12 @@ import { prepareRack, prepareRackTake, startRack } from '@waterfallmusic/sdk/con
 import { tapeWait } from '@waterfallmusic/sdk/constellation/inserts'
 import {
   channelJobs,
-  planChannelEdits,
+  channelEditPlanner,
+  needsWorker,
+  nextJobs,
   renderDevices,
   renderLaps,
-  sameAudio,
+  type Background,
   settleReceiver,
   type Lap,
   type RenderedPart,
@@ -81,7 +82,19 @@ import {
   withSends,
   type ReturnId,
 } from '@waterfallmusic/sdk/returns'
-import { loopTakes, playTake, RoundTrips } from '@waterfallmusic/sdk/loop-audio'
+import {
+  crossing,
+  declick,
+  isMissing,
+  lapFrame,
+  lapOrigin,
+  prepareTrips,
+  sixteenth,
+  startParts,
+  type PlaybackClock,
+  type Player,
+  type Players,
+} from '@waterfallmusic/sdk/strip-players'
 import {
   checkedRange,
   fittedRange,
@@ -91,31 +104,8 @@ import {
   type StepRange,
 } from '@waterfallmusic/sdk/loop-clock'
 
-/** Absolute AudioContext times, including after a seek. */
-interface PlaybackClock {
-  origin: number
-  start: number
-  end: number
-  loop?: LoopClock | undefined
-}
-
 type OutgoingLoop = PlaybackClock & { pass: number | undefined }
 
-type PatchBay = { input(bus: Bus): GainNode | undefined }
-function input(mix: PatchBay, bus: Bus) {
-  const node = mix.input(bus)
-  if (!node) throw Error('No input on ' + bus)
-  return node
-}
-// Long enough to avoid a click, too short to hear as a fade.
-const declick = 0.002
-/** How long a live edit takes to swap one rendered sound for the next, in seconds.
- * Very dense notes can leave less time than this between two of them. */
-const crossing = 0.006
-function fadeOut(gain: AudioParam, at: number, length = declick) {
-  gain.setValueAtTime(1, at)
-  gain.linearRampToValueAtTime(0, at + length)
-}
 /** A stopped generator can still be armed. Resolve its first tick before
  * planning any later pages on the export copy. */
 function startGenerators(sequence: MusicProject['sequence'], offset: number, bounce?: number) {
@@ -228,21 +218,21 @@ function renderLap(
   ring = false,
   lap?: Lap,
   previous?: readonly RenderedPart[],
+  background?: Background,
 ) {
   const rendered: RenderedPart[] = []
   const { channel } = song.receiver
   if (channel) {
     const input = previous && !lap && !ring ? receiverInput(song, loop, schedule) : undefined
     const old = input && previous && cachedReceiver(previous, channel, input)
-    if (old) return renderDevices(song, song, [old], loop, lap, previous)
+    if (old) return renderDevices(song, song, [old], loop, lap, previous, background)
     const part = receiverPart(channel, renderSynth(song, ring), song.sequence.seconds, loop && !ring && !lap)
     if (input) receiverInputs.set(part, input)
     rendered.push(part)
   }
-  return renderDevices(song, song, rendered, loop, lap, previous)
+  return renderDevices(song, song, rendered, loop, lap, previous, background)
 }
 const rate = 48000
-const lapFrame = (lap: number, seconds: number) => Math.round(lap * seconds * rate)
 /** A delayed PX attack may first sound after one or more downbeats. Prefix
  * those passes to the repeating one. Ringing devices also provide a clean
  * opening, so the attack cannot leave a tail before it has played. */
@@ -308,6 +298,7 @@ function readLaps(
   to: number,
   ring = false,
   previous?: readonly RenderedPart[],
+  background?: Background,
 ) {
   const { sequence } = song
   // First see how many passes there are, and which of them are alike.
@@ -325,7 +316,7 @@ function readLaps(
     plan.forEach((takes, i) => {
       if (takes === lap.takes) attacks[i] = schedule.attacks
     })
-    const parts = renderLap(song, schedule, loop, ring, plan.length > 1 ? lap : undefined, prior)
+    const parts = renderLap(song, schedule, loop, ring, plan.length > 1 ? lap : undefined, prior, background)
     // A delayed attack can make the opening different from the repeating
     // pass. Keep the saved repeat eligible even after reading the opening.
     if (previous && plan.length > 1 && !lap.last) prior = [...parts, ...previous]
@@ -348,11 +339,12 @@ function gatherParts(
   from: number,
   ring = false,
   previous?: readonly RenderedPart[],
+  background?: Background,
 ) {
   const { sequence } = song
   const { seconds } = sequence
   const last = laps.length - 1
-  const carried = last ? renderLaps(song, plan, previous) : []
+  const carried = last ? renderLaps(song, plan, previous, background) : []
   // A joined buffer includes other laps and cannot serve as a single pass.
   // Retain at most 16 MiB of the last unjoined stereo pass for the next edit.
   // Carrying devices already key their whole performance in renderLaps.
@@ -374,11 +366,16 @@ function gatherParts(
     from,
     last,
     returning: new Map<number, number[]>(),
+    /** The channels with a drone that is up where these parts take over. */
+    risen: new Set<number>() as ReadonlySet<number>,
     ...(singles.length ? { singles } : {}),
     voices: [...joinLaps(laps, seconds), ...carried],
     tails: ring ? laps[last]!.flatMap(part => lapTail(part, seconds)) : [],
   }
 }
+/** The samples of a worker move into their buffer on first use, which takes a long loop
+ * several milliseconds. Do that before anything is booked. */
+const unpack = (voices: readonly RenderedPart[]) => voices.map(part => part.buffer)
 /** Render from one lap on. `to` is the last lap that can sound. */
 export function renderParts(song: MusicProject, loop: boolean, from = 0, to = Infinity) {
   return prepareParts(song, loop, from, to)
@@ -389,8 +386,9 @@ function prepareParts(
   from: number,
   to: number,
   previous?: readonly RenderedPart[],
+  background?: Background,
 ) {
-  const { plan, attacks, laps } = readLaps(song, loop, from, to, false, previous)
+  const { plan, attacks, laps } = readLaps(song, loop, from, to, false, previous, background)
   const parts = gatherParts(
     song,
     Array.from(laps, ({ lap }) => lap),
@@ -398,34 +396,28 @@ function prepareParts(
     from,
     false,
     previous,
+    background,
   )
   const { tempo, length, bars, seconds } = song.sequence
   const score = { tempo, length, bars, seconds }
+  // One lap may be there while another is still with a worker. Play all or none.
+  const missing = new Set(background?.jobs.map(job => job.channel))
+  const voices = parts.voices.filter(part => !isMissing(part, missing))
   return {
     ...parts,
+    voices,
+    missing,
+    background,
     loop,
     noteVersion: song.sequence.noteVersion,
     tuning: song.receiver.tuning,
-    attacks: { silent: !parts.voices.length, laps: attacks, from, score },
+    attacks: { silent: !voices.length && !missing.size, laps: attacks, from, score },
   }
 }
-type PartRoute = {
-  gate: GainNode
-  part: RenderedPart
-  returning: readonly number[] | undefined
-  update(): void
-  /** After an edit it fades this many seconds, to the sound that takes its place. */
-  close(fade?: number, at?: number, retiring?: Set<() => void>): void
-}
-type PlayingParts = {
-  routes: Set<PartRoute>
-  from: number
-  last: number
-  version: number
-  /** When these players take over. An edit books that ahead. */
-  change: number
-}
-
+/** What workers still have to play for a render: first what is missing, then the newest of
+ * those that sound as a dial stood when they were asked. */
+const wanted = (background: Background | undefined) =>
+  background ? [...background.jobs, ...background.newer] : []
 /** One transport tick in seconds. Prepare an edit on one tick, then book
  * all outputs a tick ahead, after the slow instrument renders have finished. */
 const swapLead = 0.016
@@ -437,243 +429,9 @@ function editLead(ctx: AudioContext) {
     ? swapLead + 256 / ctx.sampleRate
     : swapLead
 }
-/** A sixteenth of the straight grid, in seconds. */
-const sixteenth = ({ tempo }: { tempo: number }) => 15 / tempo
 /** Mixer modulation follows the song cursor. Notes and echoes keep counting
  * past the last bar. */
 const songPosition = (elapsed: number, duration: number) => elapsed % duration
-/** The start of lap 0 on the audio clock. A loop range that was dropped while
- * the song played has moved it. */
-const lapOrigin = ({ origin, loop }: PlaybackClock, score: { tempo: number }) =>
-  loop ? origin + loop.lapsFrom * sixteenth(score) : origin
-
-// Only the transport can share a render across edits. Weak keys let a
-// discarded sound take its cut with it, even when a loop keeps playing.
-const trips = new RoundTrips()
-function timelineFor(
-  { buffer, prefix = 0, opening = 0 }: RenderedPart,
-  seconds: number,
-  returning?: readonly number[],
-) {
-  const from = lapFrame(prefix, seconds) / rate + opening
-  return { buffer, returning, repeat: { from, to: from + seconds } }
-}
-function prepareTrips(parts: ReturnType<typeof gatherParts>, range: StepRange, bounce: boolean) {
-  const { returning, voices, score, from } = parts
-  returning.clear()
-  if (!voices.length) return
-  const tick = sixteenth(score)
-  const turn = range.start + range.length
-  if (!bounce || range.length <= 2) {
-    if (!range.start && turn === score.length * score.bars) return
-    for (const part of voices)
-      trips.forward(timelineFor(part, score.seconds), range.start * tick, turn * tick)
-    return
-  }
-  // A selected range replays the same cut. Across the whole song, read
-  // the opening laps too, until all delayed attacks have arrived.
-  const last = !range.start && turn === score.length * score.bars ? parts.last : 0
-  const schedules = score.laps(() => score.midiSchedule(), from, from + last)
-  for (const channel of new Set(voices.map(part => part.channel))) {
-    const opens = Array<number>(turn * schedules.length).fill(Infinity)
-    let keyed = false
-    for (const [lap, schedule] of schedules.entries()) {
-      const { notes } = decodePart(channel, schedule.channel(channel))
-      if (!notes.length) continue
-      keyed = true
-      const base = lap * turn
-      let pad = turn
-      for (const { start, duration } of notes) {
-        const step = Math.floor((start + 1e-9) / tick)
-        if (step >= turn) continue
-        opens[base + step] = Math.min(opens[base + step]!, lap * score.seconds + start)
-        // As in gateEnvelope, only keys held through the turn open later steps.
-        if (start + duration >= turn * tick - 1e-9) pad = Math.min(pad, step + 1)
-      }
-      opens.fill(0, base + pad, base + turn)
-    }
-    if (keyed) returning.set(channel, opens)
-  }
-  for (const part of voices)
-    trips.get(timelineFor(part, score.seconds, returning.get(part.channel)), range, tick)
-}
-
-function startParts(
-  mix: PatchBay,
-  ctx: BaseAudioContext,
-  parts: ReturnType<typeof gatherParts>,
-  start: number,
-  clock: PlaybackClock,
-  options: {
-    running?: PlayingParts | undefined
-    change?: number
-    /** Seconds to cross from the running players to these. */
-    cross?: number
-    fade?: boolean
-    /** Let the desk ring past the stop, for a file that repeats. */
-    ring?: boolean
-    /** Start each voice on the pass that repeats, past its opening. */
-    settled?: boolean
-  } = {},
-) {
-  const { running, ring, settled, change = ctx.currentTime, cross = crossing } = options
-  const { song, score, from, last } = parts
-  const { loop, end: stop } = clock
-  const version = loop?.version ?? 0
-  const origin = lapOrigin(clock, score)
-  const routes = new Set<PartRoute>()
-  const route = () => {
-    for (const path of routes) path.update()
-  }
-  const release = (fade = 0, at = ctx.currentTime, retiring?: Set<() => void>) => {
-    song.removeEventListener('audio-route', route)
-    for (const path of routes) path.close(fade, at, retiring)
-    routes.clear()
-  }
-  try {
-    // Notes cut in the middle of a pass have no release of their own.
-    const cut = ring && score.patternTime(stop - origin) > 1e-6
-    const tails = ring && !cut ? parts.tails : []
-    const keep: PartRoute[] = []
-    // An edit changes a few receivers, or only a panel. The others play on.
-    const previous =
-      running?.last === last && running.version === version && (!last || running.from === from)
-        ? [...running.routes]
-        : []
-    for (const part of parts.voices) {
-      const { source: id, channel, buffer, prefix = 0, opening = 0 } = part
-      const returning = loop?.bounce ? parts.returning.get(channel) : undefined
-      const match = previous.find(
-        ({ part: old, returning: prior }) =>
-          old.channel === channel &&
-          prior?.join() === returning?.join() &&
-          old.source === id &&
-          old.prefix === part.prefix &&
-          old.opening === part.opening &&
-          sameAudio(old.buffer, buffer),
-      )
-      if (match) {
-        keep.push(match)
-        continue
-      }
-      const when = Math.max(start, change)
-      const gate = ctx.createGain()
-      // A queued recall can be revoked while an edit is still fading in.
-      // Its mute must never cancel the ramp or jump the new player to unity.
-      const entry = options.fade || (running && when > start) ? ctx.createGain() : gate
-      if (entry !== gate) {
-        // A fractional start can render one frame before its timed gain.
-        entry.gain.value = 0
-        entry.gain.setValueAtTime(0, when)
-        entry.gain.linearRampToValueAtTime(1, when + cross)
-        entry.connect(gate)
-      }
-      const sources: { voice: AudioBufferSourceNode; until?: number | undefined }[] = []
-      if (loop?.jumps) {
-        const timeline = timelineFor(part, score.seconds, returning)
-        for (const take of loopTakes(timeline, clock, sixteenth(score), when, trips)) {
-          const voice = ctx.createBufferSource()
-          sources.push({ voice, until: take.until })
-          voice.connect(entry)
-          playTake(voice, take, ctx)
-        }
-      } else {
-        const voice = ctx.createBufferSource()
-        sources.push({ voice })
-        voice.buffer = buffer
-        voice.loop = true
-        const loopStart = lapFrame(prefix, score.seconds) / rate + opening
-        voice.loopStart = loopStart
-        voice.loopEnd = loopStart + score.seconds
-        if (cut) {
-          const fade = ctx.createGain()
-          fadeOut(fade.gain, stop)
-          voice.connect(fade).connect(entry)
-        } else if (opening && !ring && Number.isFinite(stop)) {
-          // A ringing pass has no quiet end of its own.
-          const fade = ctx.createGain()
-          fade.gain.setValueAtTime(1, Math.max(when, stop - declick))
-          fade.gain.linearRampToValueAtTime(0, stop)
-          voice.connect(fade).connect(entry)
-        } else voice.connect(entry)
-        // A device batch can land during node setup. Web Audio clamps a
-        // past start time but leaves its offset behind the MIDI clock.
-        const at = Math.max(when, ctx.currentTime)
-        const lap = Math.max(0, score.lapNumber(at - origin) - from)
-        const offset = settled || lap > prefix ? loopStart : lapFrame(lap, score.seconds) / rate
-        voice.start(at, offset + score.patternTime(at - origin))
-        if (Number.isFinite(stop)) voice.stop(cut ? stop + declick : stop)
-      }
-      const target = () => {
-        const bus = song.destination(channel)
-        return bus && input(mix, bus)
-      }
-      const output = routedOutput(gate, target())
-      // The last one sounds the longest. Tails only join it in a file.
-      const main = sources.at(-1)!.voice
-      for (const tail of tails) {
-        if (tail.source !== id || tail.channel !== channel) continue
-        const rest = ctx.createBufferSource()
-        rest.buffer = tail.buffer
-        rest.connect(entry)
-        rest.start(stop)
-        sources.push({ voice: rest })
-      }
-      routes.add({
-        gate,
-        part,
-        returning,
-        update: () => output.move(target()),
-        close(fade = 0, at = ctx.currentTime, retiring) {
-          // A clock replacement may arrive before the booked fade. Its
-          // fade belongs on the output, in series with the original ramp.
-          const leave = () => output.move()
-          const drop = () => {
-            retiring?.delete(leave)
-            output.close()
-            if (entry !== gate) entry.disconnect()
-            for (const { voice } of sources) voice.disconnect()
-          }
-          const now = ctx.currentTime
-          // An unplayed downbeat must not start under the fade.
-          const end = at > start ? Math.min(stop, at + fade) : at
-          // A later stop replaces the earlier one. An edit may shorten
-          // the lead or seam but must never extend it under the next take.
-          for (const { voice, until } of sources) if (until === undefined || end < until) voice.stop(end)
-          if (end <= now) return drop()
-          if (end > at) fadeOut(gate.gain, at, end - at)
-          retiring?.add(leave)
-          main.onended = drop
-        },
-      })
-    }
-    for (const path of keep) {
-      running?.routes.delete(path)
-      routes.add(path)
-    }
-    song.addEventListener('audio-route', route)
-    // A scheduled mute can be cancelled when a recall is changed before
-    // the downbeat. Stopping the source here would make that irreversible.
-    return Object.assign(release, {
-      routes,
-      from,
-      last,
-      version,
-      change,
-      muteAt(time?: number) {
-        for (const { gate } of routes) {
-          gate.gain.cancelScheduledValues(ctx.currentTime)
-          gate.gain.setValueAtTime(1, ctx.currentTime)
-          if (time !== undefined) gate.gain.setValueAtTime(0, time)
-        }
-      },
-    })
-  } catch (error) {
-    release()
-    throw error
-  }
-}
-
 type EQPlans = Parameters<typeof readyToMove>[1]
 /** How many processors the moving bands of these EQs need. Spectral bands have one of
  * their own, beside the one for whole bands. */
@@ -739,24 +497,38 @@ export class MusicTransport extends EventTarget {
   private pending: number | undefined
   private readonly edits = new EditRenderer()
   private readonly channels = channelPool(channelWidth(globalThis.navigator?.hardwareConcurrency))
+  /** Finished sounds of the instruments that only workers render. They stay after Stop, so
+   * the next Play need not wait for them. Each one is checked against the song on use. */
+  private away: RenderedPart[] = []
+  /** Set while the workers still have to play something for the players, see `wanted`. Those of
+   * before sound on in its place. */
+  private missing: Background | undefined
+  /** A worker is busy for `missing` or for the page that is booked, not for an edit. */
+  private fetching = false
+  /** Workers are busy for another tempo of the score. Until they are done, all strips, the gates
+   * and the rack go on in the one that sounds, which is `tempo`. */
+  private waiting = false
+  /** Sounds came back and are not placed yet. */
+  private arrived = false
   // Both renderers share the same edit slot and the same audio-clock handover.
   private get renderingEdit() {
     return this.edits.busy || this.channels.busy
   }
   private closeWorkers() {
+    this.fetching = this.arrived = this.waiting = false
     this.edits.close()
     this.channels.close()
   }
   /** A finished edit that waits one turn for the device clock. Until it is placed the
    * song plays the one before. `again` is set by an edit that comes in the meantime. */
   private unplaced: { again: boolean } | undefined
-  private cancelEdit() {
+  private cancelEdit(close = true) {
     clearTimeout(this.pending)
     this.pending = undefined
     // Its patch is not the one that plays, so nobody may reuse the old audio for it.
     if (this.unplaced) this.activePatch = undefined
     this.unplaced = undefined
-    this.closeWorkers()
+    if (close) this.closeWorkers()
   }
   // Strip envelopes are scheduled in finite windows. Keep their edits
   // synchronous until a replacement has committed the new routing.
@@ -765,8 +537,20 @@ export class MusicTransport extends EventTarget {
     this.gated ||= !!this.project.gateRouting().size
     if (this.gated) this.restartEdit()
   }
+  /** Fade out what was muted, soloed away or taken out. The old sounds go on until a worker
+   * is done with the next ones, but silence needs no render and must not wait for one,
+   * whichever strip it is for. True if something was still heard. */
+  private silence() {
+    const { audio, sequence } = this.project
+    const now = audio.context!.currentTime
+    const silent = ({ source, channel }: RenderedPart) =>
+      !(source === 'Synth' ? sequence.playsInstrument(channel) : sequence.channelAudible(channel))
+    const booked = this.upcoming?.players.silence(silent, now, this.retiring)
+    return !!this.stopVoice?.silence(silent, now, this.retiring) || !!booked
+  }
   private restartEdit() {
-    if (!this.renderingEdit) return
+    // Sounds on their way for the score that plays are no edit.
+    if (!this.renderingEdit || this.fetching) return
     this.closeWorkers()
     this.edited(new Event('change'))
   }
@@ -788,9 +572,14 @@ export class MusicTransport extends EventTarget {
       this.playingVersion !== this.project.sequence.performanceVersion
     )
   }
+  /** Read the score in the tempo that sounds, which an edit can be ahead of, see `waiting`. */
+  private asHeard<T>(read: () => T) {
+    return this.project.atTempo(this.tempo, read)
+  }
   private refreshRack(ctx: AudioContext) {
     // Block feedback now, even if the new score is still being rendered.
-    this.rack?.pump(ctx.currentTime, true, this.editingNotes ? { recallAt: Infinity } : undefined)
+    const mode = this.editingNotes ? { recallAt: Infinity } : undefined
+    this.asHeard(() => this.rack?.pump(ctx.currentTime, true, mode))
   }
   private readonly recallEdited = () => {
     const ctx = this.project.audio.context
@@ -804,19 +593,24 @@ export class MusicTransport extends EventTarget {
     this.gates?.schedule(now, true)
     this.prepareRecall()
   }
-  private stopVoice: ReturnType<typeof startParts> | undefined
-  private readonly retiring = new Set<() => void>()
+  private stopVoice: Players | undefined
+  /** Players that still fade after others took their place. */
+  private readonly retiring = new Set<Player>()
   // The render that is playing, so that moving the loop needs no new one.
   private rendered: ReturnType<typeof renderParts> | undefined
   // The attacks of the same render. They stay when a recall drops the render itself.
   private attacks: Attacks | undefined
+  // For each channel, the key of the sound that its panels show, and what they get to show
+  // next: from when on, and how to tell them. See `Background.shows`.
+  private readonly shown = new Map<number, string | undefined>()
+  private readonly showing = new Map<number, { at: number; key: string | undefined; tell: () => void }>()
   // Parts that take over at a booked moment: a recall on the next bar, or the
   // same song with another loop range in a few milliseconds.
   private upcoming:
     | {
         at: number
         parts: ReturnType<typeof renderParts>
-        release: ReturnType<typeof startParts>
+        players: Players
         outgoing?: OutgoingLoop | undefined
       }
     | undefined
@@ -826,8 +620,8 @@ export class MusicTransport extends EventTarget {
     const booked = this.upcoming
     if (!booked || booked.at > now) return false
     this.upcoming = undefined
-    this.stopVoice?.()
-    this.stopVoice = booked.release
+    this.stopVoice?.turn(booked.players, now, this.retiring)
+    this.stopVoice = booked.players
     this.keepRender(booked.parts)
     return true
   }
@@ -837,9 +631,9 @@ export class MusicTransport extends EventTarget {
     if (ctx && this.clock) this.takeBooked(ctx.currentTime)
     const booked = this.upcoming
     if (!booked || (booked.outgoing && !loop)) return
-    booked.release()
+    booked.players.close()
     this.upcoming = undefined
-    this.stopVoice?.muteAt()
+    this.stopVoice?.unbook(this.retiring)
     return booked
   }
   /** An unpatched WF-33 cannot hear mixer automation. Other instruments
@@ -847,6 +641,14 @@ export class MusicTransport extends EventTarget {
   private receiverPatch() {
     const { receiver } = this.project
     return receiver.channel ? this.project.receiverPatch : `off/${receiver.tuning}`
+  }
+  /** The channels whose drone is up by now. What replaces it goes on from there. */
+  private risen(): ReadonlySet<number> {
+    const now = this.project.audio.context?.currentTime ?? 0
+    const channels = new Set<number>()
+    for (const path of this.stopVoice?.routes ?? [])
+      if (path.part.source === 'Synth' && path.reads(now)?.risen) channels.add(path.part.channel)
+    return channels
   }
   /** Keep the strips and the rack playing what they have through a render that
    * blocks the page. Both own a snapshot of the outgoing notes and clock. */
@@ -874,16 +676,37 @@ export class MusicTransport extends EventTarget {
     if (!cached) this.bookAhead()
     const previous = this.rendered?.voices ?? []
     const passes = this.rendered?.singles
+    // A host without workers, such as a script, has only this thread.
+    const background: Background | undefined = this.channels.available
+      ? { replies: ready, kept: [], jobs: [], newer: [], shows: new Map() }
+      : undefined
 
     const parts = prepareParts(
       this.project,
       this.repeat || end > this.span,
       lap,
       to,
-      ready.length || passes ? [...ready, ...(passes ?? []), ...previous] : previous,
+      [...ready, ...this.away, ...(passes ?? []), ...previous],
+      background,
     )
+    // They have served. A long sound that no one plays any more should not stay with the parts.
+    if (background) background.replies = []
+    unpack(parts.voices)
+    parts.risen = this.risen()
     if (this.repeat) prepareTrips(parts, this.loopRange, this.bounce)
     return parts
+  }
+  /** The parts that play now with other levels. Their panels show the right pass already. */
+  private remixed(current: ReturnType<typeof renderParts>, voices: RenderedPart[]) {
+    const { sequence } = this.project
+    const kept = voices.filter(part => needsWorker(sequence.chainLayout(part.channel)))
+    return {
+      ...current,
+      voices,
+      revision: sequence.performanceVersion,
+      returning: new Map<number, number[]>(),
+      background: current.background && { replies: [], kept, jobs: [], newer: [], shows: new Map() },
+    }
   }
   // A live render can also happen outside the edit worker, in the clock
   // or an input event. Retire a failed voice once before another tick can
@@ -926,20 +749,59 @@ export class MusicTransport extends EventTarget {
     this.turnPages(ctx.currentTime)
     this.installEdit(ctx, page)
   }
-  private prepareRecall() {
+  /** Ask the workers for what `parts` is missing. The pool has one batch at a time, so a
+   * busy one is asked again on a later tick. */
+  private fetch({ background }: ReturnType<typeof renderParts>) {
+    const jobs = nextJobs(wanted(background))
+    if (!background || !jobs.length || this.channels.busy) return
+    this.fetching = true
+    this.channels.render(jobs, voices => {
+      this.away = [...voices, ...background.kept]
+      this.fetching = false
+      this.arrived = true
+      this.placeFetched()
+    })
+  }
+  /** Put what the workers sent where it is missing, on the page that plays and on the one
+   * that is booked. An edit in the meantime can need another sound, and asks for it. */
+  private placeFetched() {
+    if (!this.playing || this.pending !== undefined || this.renderingEdit) return
+    const { upcoming } = this
+    // A moved loop takes over within milliseconds.
+    if (upcoming?.outgoing) return
+    const page = upcoming && wanted(upcoming.parts.background).length ? upcoming.parts : undefined
+    if (!this.arrived) {
+      if (page) this.fetch(page)
+      else if (this.missing && this.rendered) this.fetch(this.rendered)
+      else if (this.missing) this.renderEdit()
+      return
+    }
+    this.arrived = false
+    if (page) {
+      this.cancelRecall()
+      this.prepareRecall(this.away)
+    }
+    this.renderEdit(undefined, this.away)
+  }
+  private prepareRecall(ready?: RenderedPart[]) {
     const ctx = this.project.audio.context
     if (!ctx || !this.clock || !this.stopVoice || this.upcoming) return
-    if (this.pending !== undefined || this.renderingEdit) return
+    if (this.pending !== undefined || (this.renderingEdit && !this.fetching)) return
     const turn = this.nextTurn()
     if (!turn) return
-    const page = this.liveRender(() => this.renderPage(turn))
+    const page = this.liveRender(() => this.renderPage(turn, ready))
     if (page) this.bookPage(ctx, turn.at, page)
   }
+  /** Book these for that time. They begin at once if it took until after that to get ready. */
   private takeOver(parts: ReturnType<typeof renderParts>, at: number, outgoing?: OutgoingLoop) {
     const { audio } = this.project
-    const release = startParts(audio, audio.context!, parts, at, this.clock!)
-    this.stopVoice?.muteAt(at)
-    this.upcoming = { at, parts, release, outgoing }
+    const before = this.stopVoice
+    const players = startParts(audio, audio.context!, parts, at, this.clock!, { before, booked: true })!
+    before?.book(players, this.retiring)
+    // The clock of a moved loop turns when its players begin. A page turns on its bar, and
+    // its players can't be taken back any more once that has passed.
+    this.upcoming = { at: outgoing ? Math.max(at, players.change) : at, parts, players, outgoing }
+    this.fetch(parts)
   }
   /** The next start of a bar on the audio clock. Where the song jumps a bar
    * starts too, so a queued recall never waits for a bar that is not reached. */
@@ -997,9 +859,9 @@ export class MusicTransport extends EventTarget {
     const run = playing ? this.runAt(now) : undefined
     const { place, rounds } = this.cursorAt(run)
     const returning = this.onReturn(run)
-    if (playing && !this.repeat && place >= this.activeDuration) return this.stop()
+    if (playing && !this.repeat && place >= this.inScore(this.activeDuration)) return this.stop()
     // The song can have jumped, or reached a queued page, since the last tick.
-    if (playing) this.turnPages(now)
+    if (playing && !this.waiting) this.turnPages(now)
     // A start that is interrupted has played nothing yet, so it starts anew.
     const signal = this.startSignal
     this.halt(place, true, rounds, playing || this.reopening, returning)
@@ -1055,6 +917,8 @@ export class MusicTransport extends EventTarget {
   }
   set loop(value: boolean) {
     if (this.repeat === value) return
+    // Another loop needs the clock of the score. What is not there yet follows later.
+    if (this.waiting) this.reclock()
     const t = this.position
     const { played } = this
     this.repeat = value
@@ -1100,6 +964,7 @@ export class MusicTransport extends EventTarget {
   private chooseRange(next?: StepRange, pingPong = this.bounce) {
     const changed = pingPong !== this.bounce
     if (!changed && next?.start === this.wish?.start && next?.length === this.wish?.length) return
+    if (this.waiting) this.reclock()
     if (changed) this.returning = false
     this.bounce = pingPong
     const before = this.loopRange
@@ -1189,6 +1054,7 @@ export class MusicTransport extends EventTarget {
       // A straight full-song loop has no PCM to cut. Extending the old rack
       // queue here would replay its last attack across the new loop boundary.
       if (this.bounce || this.fitted) this.bookAhead()
+      this.rendered!.risen = this.risen()
       prepareTrips(this.rendered!, this.loopRange, this.bounce)
     }
     this.activePatch = patch
@@ -1204,8 +1070,9 @@ export class MusicTransport extends EventTarget {
     const outgoing = { ...this.clock, loop: loop?.copy(), pass: this.pass }
     this.updateClock(at)
     this.takeOver(this.rendered!, at, outgoing)
-    this.refill(ctx, at)
-    this.pass = this.passAt(at)
+    const change = this.upcoming!.at
+    this.refill(ctx, change)
+    this.pass = this.passAt(change)
   }
   /** The old notes are already on their way. Leave them alone up to
    * the instant at which the replacement audio starts. */
@@ -1221,9 +1088,21 @@ export class MusicTransport extends EventTarget {
     if (!clock?.loop?.jumps) return
     return clock.loop.forwardPassAt((now - clock.origin) / sixteenth(this.project.sequence))
   }
+  /** Go on in the tempo and meter of the score, from the same beat. */
+  private reclock(wait = false) {
+    const { tempo, length, seconds } = this.project.sequence
+    this.span = seconds
+    const oldTempo = this.tempo
+    const cue = this.position
+    // Count the rounds while the clock still has the tempo they were played in.
+    const { played } = this
+    this.tempo = tempo
+    this.rebar(length)
+    this.recue(cue, played, oldTempo, wait)
+  }
   /** Edits can remove the current lap. Keep the beat when cycling, and
    * finish a single take that now ends before its running cursor. */
-  private recue(position: number, rounds = this.played, oldTempo = this.tempo) {
+  private recue(position: number, rounds = this.played, oldTempo = this.tempo, wait = false) {
     if (this.state === 'stopped') return this.notify()
     const duration = this.duration
     if (!this.repeat && position >= duration && (this.playing || this.starting)) return this.stop()
@@ -1242,24 +1121,37 @@ export class MusicTransport extends EventTarget {
     const ctx = this.project.audio.context
     if (!this.playing || !ctx)
       return this.moveTo(offset, rounds, this.openingLap, this.reopening, this.returning)
-    this.retime(ctx, offset, rounds, oldTempo)
+    this.retime(ctx, offset, rounds, oldTempo, wait)
     this.notify()
   }
   /** A clock edit replaces the score players on the running desk. Keep
-   * the mixer, its effects and the timer alive while preparing the change. */
-  private retime(ctx: AudioContext, offset: number, rounds: number, oldTempo: number) {
+   * the mixer, its effects and the timer alive while preparing the change.
+   * With `wait` nothing changes before the workers are done, see `waiting`. */
+  private retime(ctx: AudioContext, offset: number, rounds: number, oldTempo: number, wait: boolean) {
     const { project } = this
     const { sequence } = project
     const clock = this.clock!
     const before = Math.max(this.start, ctx.currentTime)
-    this.cancelEdit()
+    // A page that is to turn has its bar on the old clock. Bars that played before a recall keep
+    // their page for one more round, and then a loop with jumps turns as well.
+    const turns = clock.loop?.jumps && sequence.hasPlayedBars()
+    wait &&= !this.upcoming && !sequence.recallQueued && !turns
+    // The next tempo of a drag finds idle workers warm.
+    this.cancelEdit(!wait || this.renderingEdit)
     this.revokeLoop()
+    const last = [this.rounds, this.earlier, this.openingLap] as const
     const jumping = this.repeat && (this.fitted || this.bounce)
     this.rounds = jumping ? 0 : rounds
     this.earlier = this.rounds * sequence.seconds
     this.openingLap = jumping ? 0 : Math.min(this.openingLap, sequence.lapNumber(this.earlier + offset))
     this.activePatch = this.receiverPatch()
-    const parts = this.liveRender(() => this.renderFrom(this.openingLap))
+    const parts = this.liveRender(() => this.renderFrom(this.openingLap, this.away))
+    if (wait && parts?.missing.size) {
+      ;[this.rounds, this.earlier, this.openingLap] = last
+      this.tempo = oldTempo
+      this.span = this.activeDuration
+      return this.awaitTempo(parts)
+    }
     if (!parts) {
       // The rounds above already belong to the new clock, so the pause read its place from
       // a mix of both. Stay on the beat that was playing, for Play and for Shift+Space.
@@ -1286,10 +1178,28 @@ export class MusicTransport extends EventTarget {
     this.rack?.close()
     const playing = this.stopVoice
     const fade = this.start > clock.start
-    for (const leave of this.retiring) leave()
-    this.retiring.clear()
     this.scheduleParts(ctx, parts, this.loopFrom(this.earlier + this.offset), fade)
-    playing?.(fade ? crossing : 0, this.start)
+    this.stopVoice!.replace(playing, this.retiring)
+    this.fetch(parts)
+  }
+  /** Let workers play what the new tempo lacks, and then change all of the song to it. A hand that
+   * has moved on meanwhile hears this one on the way, and the newest is asked for next. */
+  private awaitTempo({ background, voices, singles = [] }: ReturnType<typeof renderParts>) {
+    const { project } = this
+    const { sequence } = project
+    const { tempo } = sequence
+    const follow = () => {
+      if (this.playing && this.tempo !== sequence.tempo) this.edited(new Event('change'))
+    }
+    this.activePatch = undefined
+    this.waiting = true
+    this.channels.render(nextJobs(background!.jobs), fetched => {
+      this.waiting = false
+      // The page need not render its part of them again.
+      this.away = [...fetched, ...background!.kept, ...singles, ...voices]
+      project.atTempo(tempo, follow)
+      follow()
+    })
   }
   get duration() {
     return this.project.sequence.seconds
@@ -1321,21 +1231,29 @@ export class MusicTransport extends EventTarget {
   private get cursor() {
     return this.cursorAt(this.run)
   }
+  /** Seconds of the song as the score has them by now. Its tempo can be ahead of the one that
+   * sounds, and the same beat then has another time. */
+  private inScore(seconds: number) {
+    const { tempo } = this.project.sequence
+    return tempo === this.tempo ? seconds : (seconds * this.tempo) / tempo
+  }
   private cursorAt(run: number | undefined) {
     const now = this.songAt(run)
-    if (now === undefined) return { place: this.offset, rounds: this.rounds }
-    if (this.audibleClock(run)?.loop?.jumps) return { place: now, rounds: 0 }
+    if (now === undefined) return { place: this.inScore(this.offset), rounds: this.rounds }
+    if (this.audibleClock(run)?.loop?.jumps) return { place: this.inScore(now), rounds: 0 }
     // An edit changes the duration before its event is delivered.
     // Capture the cursor against the cycle that is still sounding.
-    const { activeDuration } = this
-    if (!this.repeat) return { place: Math.min(now - this.earlier, activeDuration), rounds: this.rounds }
-    return { place: songPosition(now, activeDuration), rounds: Math.floor(now / activeDuration) }
+    const { activeDuration, repeat } = this
+    const place = repeat ? songPosition(now, activeDuration) : Math.min(now - this.earlier, activeDuration)
+    const rounds = repeat ? Math.floor(now / activeDuration) : this.rounds
+    return { place: this.inScore(place), rounds }
   }
   /** The place in the song with all rounds of it that have played, in seconds.
    * Undefined while nothing plays. A view of the notes needs it, because the first
    * round can lack some of them. */
   get elapsed() {
-    return this.songAt(this.run)
+    const now = this.songAt(this.run)
+    return now === undefined ? now : this.inScore(now)
   }
   /** The seconds that this performance has run, without the jumps taken off. */
   private get run() {
@@ -1382,7 +1300,7 @@ export class MusicTransport extends EventTarget {
       position: this.position,
       step: this.step,
       duration: this.duration,
-      tempo: this.tempo,
+      tempo: this.project.sequence.tempo,
       loop: this.loop,
       error: this.error,
     }
@@ -1403,7 +1321,8 @@ export class MusicTransport extends EventTarget {
     pingPong = false,
   ) {
     const { project } = this
-    const duration = this.duration
+    // Undo can go back to the tempo that still sounds. Then only the other edits are left.
+    const duration = this.asHeard(() => this.duration)
     const previous = this.wish
     const { scene } = project
     const going = opened && (this.playing || this.starting)
@@ -1426,8 +1345,10 @@ export class MusicTransport extends EventTarget {
     // Read the running position on the old clock. An edit to tempo preserves
     // the beat, even when validating the score took more than one frame.
     const oldTempo = this.tempo
-    const cue = (this.position * oldTempo) / sequence.tempo
+    const cue = this.position
     const { played } = this
+    // Only another tempo can wait for the workers, not another loop or meter.
+    const wait = this.repeat === loop && this.bounce === pingPong && this.sameBars
     this.tempo = sequence.tempo
     this.span = sequence.seconds
     this.barLength = sequence.length
@@ -1453,7 +1374,7 @@ export class MusicTransport extends EventTarget {
       // A song that is about to sound starts over on its new clock.
       if (changed && this.starting) this.moveTo(rest, rounds, this.openingLap, this.reopening, this.returning)
       else if (changed) this.offset = loop ? rest : Math.min(cue, this.duration)
-    } else if (changed) this.retime(ctx, rest, rounds, oldTempo)
+    } else if (changed) this.retime(ctx, rest, rounds, oldTempo, wait)
     else {
       this.edited(new Event('change'))
       if (loop && (previous?.start !== range?.start || previous?.length !== range?.length)) this.moveLoop()
@@ -1477,16 +1398,14 @@ export class MusicTransport extends EventTarget {
     const changedBars = this.chosenBars !== chosenBars
     this.chosenBars = chosenBars
     if (this.tempo !== tempo || this.barLength !== length) {
-      this.span = sequence.seconds
-      const oldTempo = this.tempo
-      const cue = (this.position * oldTempo) / tempo
-      // Count the rounds while the clock still has the tempo they were played in.
-      const { played } = this
-      this.tempo = tempo
-      this.rebar(length)
-      this.recue(cue, played, oldTempo)
+      const { sameBars } = this
+      if (!sameBars || !this.waiting) return this.reclock(sameBars)
+      // The reply to the tempo before comes first, see `awaitTempo`. A mute needs none.
+      this.silence()
       return
     }
+    // The tempo that sounds is back before the other one was heard.
+    if (this.waiting) this.closeWorkers()
     if (this.span !== sequence.seconds) {
       // The song became longer or shorter by whole bars.
       this.closeWorkers()
@@ -1511,7 +1430,7 @@ export class MusicTransport extends EventTarget {
     if (context && !notes) this.rack?.pump(context.currentTime, true)
     // A generator placed in the chain reports a score edit instead of
     // generator-recall. Its deadline still rules out a background render.
-    if (this.renderingEdit && sequence.recallQueued) this.closeWorkers()
+    if (this.renderingEdit && (this.silence() || sequence.recallQueued)) this.closeWorkers()
     if (this.pending !== undefined || this.renderingEdit) {
       if (this.unplaced) this.unplaced.again = true
       return
@@ -1561,7 +1480,8 @@ export class MusicTransport extends EventTarget {
     if (
       patch !== undefined &&
       this.activePatch === patch &&
-      this.playingVersion === sequence.performanceVersion
+      this.playingVersion === sequence.performanceVersion &&
+      !this.missing
     )
       return
     const clock = this.clock
@@ -1577,6 +1497,8 @@ export class MusicTransport extends EventTarget {
       !sequence.hasPlayedBars() &&
       current.attacks.score.seconds === sequence.seconds
     let prepared = false
+    let placing = false
+    let checked: RenderedPart[] | undefined
     if (independent && this.channels.available) {
       let revision = sequence.performanceVersion
       // Only level and pan may have changed since the last installed pass.
@@ -1589,19 +1511,39 @@ export class MusicTransport extends EventTarget {
         !receiver.channel &&
         !this.bounce &&
         !this.fitted
-      const plan = () =>
-        planChannelEdits(
-          this.project,
-          loop,
-          [...channels, ...current.voices],
-          mixOnly ? current.voices : undefined,
-          // The first delay can split a previously uniform loop. Let workers
-          // prepare its steady pass even before we have a saved one. The
-          // transport still renders the opening and checks each pass's key.
-          loop ? (current.singles ?? []) : undefined,
-        )
-      const { jobs, cached } = plan()
+      const plan = channelEditPlanner(
+        this.project,
+        loop,
+        [...channels, ...this.away, ...current.voices],
+        mixOnly ? current.voices : undefined,
+        // The first delay can split a previously uniform loop. Let workers
+        // prepare its steady pass even before we have a saved one. The
+        // transport still renders the opening and checks each pass's key.
+        loop ? (current.singles ?? []) : undefined,
+      )
+      const { jobs, cached, matched } = plan()
       prepared = cached && channels.length > 0 && !this.bounce && !this.fitted
+      // A dial that only workers can play moved on while they played it. What they sent is placed
+      // below, as far as it still fits, and the newest is asked for from there.
+      placing =
+        channels.length > 0 &&
+        jobs.length > 0 &&
+        jobs.every(({ channel }) => needsWorker(sequence.chainLayout(channel)))
+      // A complete match on a plain mix has the same layout and attacks.
+      // Keep those freshly validated voices for this synchronous turn.
+      if (
+        prepared &&
+        mixOnly &&
+        !current.last &&
+        !current.returning.size &&
+        !current.missing.size &&
+        matched?.length === current.voices.length &&
+        matched.every((part, i) => {
+          const old = current.voices[i]!
+          return old.channel === part.channel && old.source === part.source
+        })
+      )
+        checked = matched
       const finish = (parts: RenderedPart[]) => {
         // Replace only completed channels. Recalculate signatures on return
         // before accepting any of them, even after an undo or a second edit.
@@ -1632,6 +1574,7 @@ export class MusicTransport extends EventTarget {
         return plan().jobs
       }
       if (
+        !placing &&
         this.channels.render(jobs, finish, undefined, stale, {
           refresh,
           matches: (before, after) => before.signature === after.signature,
@@ -1659,6 +1602,7 @@ export class MusicTransport extends EventTarget {
           if (this.repeat && this.fitted) prepareTrips(preview, this.loopRange, false)
           this.installEdit(ctx, preview)
         }
+        this.silence()
         return
       }
     }
@@ -1700,6 +1644,7 @@ export class MusicTransport extends EventTarget {
               this.activePatch = ready.input.patch
               this.installEdit(ctx, { ...current, voices })
             }
+            this.silence()
             return
           }
         }
@@ -1711,11 +1656,20 @@ export class MusicTransport extends EventTarget {
     const before = ctx.currentTime
     const lap = this.firstLap(Math.max(before, clock.start))
     const started = performance.now()
-    const parts = this.renderFrom(lap, voice ? [voice, ...channels] : channels, prepared)
+    const parts =
+      checked && current && current.from === lap && !voice
+        ? this.remixed(current, checked)
+        : this.renderFrom(lap, voice ? [voice, ...channels] : channels, prepared)
     // Firefox can expose one audio time for the whole task, even when
     // rendering the edit took seconds. Give the device a turn to publish
     // its new time. Wall time only detects a stall, it never dates a note.
-    if (independent && ctx.currentTime === before && performance.now() - started >= swapLead * 1000) {
+    // Placing a reply of the workers renders nothing. A hand that moves on must not undo it.
+    if (
+      independent &&
+      !placing &&
+      ctx.currentTime === before &&
+      performance.now() - started >= swapLead * 1000
+    ) {
       const timer = window.setTimeout(() => {
         if (this.pending !== timer) return
         this.pending = undefined
@@ -1762,30 +1716,43 @@ export class MusicTransport extends EventTarget {
     if (this.attacks?.score.seconds === this.project.sequence.seconds)
       this.rack?.pump(ctx.currentTime, false, { recallAt: Infinity })
     const page = this.renderPage(turn, [...parts.voices, ...(booked?.parts.voices ?? [])])
-    const now = ctx.currentTime
-    const swap = this.handover(now + editLead(ctx), parts.attacks)
-    if (!page || swap.at < turn.at) this.installEdit(ctx, parts, swap)
-    else if (now < turn.at) {
+    if (!this.installEdit(ctx, parts, page ? turn.at : Infinity)) {
       // Too late to cross over before the bar. The edit arrives with the page.
-      this.cancelRecall()
-      this.refill(ctx, turn.at, true)
-    } else this.takeBooked(now)
+      if (ctx.currentTime < turn.at) {
+        this.cancelRecall()
+        this.refill(ctx, turn.at, true)
+      } else this.takeBooked(ctx.currentTime)
+    }
     if (page) this.bookPage(ctx, turn.at, page)
   }
-  private installEdit(
-    ctx: AudioContext,
-    parts: ReturnType<typeof renderParts>,
-    { at, cross } = this.handover(ctx.currentTime + editLead(ctx), parts.attacks),
-  ) {
+  /** Cross over to these. False if they can't begin before `end`, and then nothing plays them. */
+  private installEdit(ctx: AudioContext, parts: ReturnType<typeof renderParts>, end = Infinity) {
     const { audio } = this.project
     const clock = this.clock!
+    const meet = (ready: number) => {
+      const swap = this.handover(ready, parts.attacks)
+      return swap.at < end ? swap : undefined
+    }
+    const first = meet(ctx.currentTime + editLead(ctx))
+    if (!first) return false
     this.cancelRecall(true)
     const playing = this.stopVoice
-    const refresh = startParts(audio, ctx, parts, clock.start, clock, { running: playing, change: at, cross })
-    playing?.(cross, at, this.retiring)
-    this.stopVoice = refresh
-    this.keepRender(parts)
-    this.refill(ctx, at, true)
+    const players = startParts(audio, ctx, parts, clock.start, clock, {
+      running: playing,
+      change: first.at,
+      cross: first.cross,
+      // Getting ready took longer than the lead. On such a computer the rest can take long as
+      // well, so it has the whole lead again, and a longer one each time that was not enough.
+      later: tries => meet(ctx.currentTime + tries * editLead(ctx)),
+    })
+    if (!players) return false
+    players.replace(playing, this.retiring)
+    this.stopVoice = players
+    this.keepRender(parts, players.change)
+    // The gates and the rack change their notes where the sound does.
+    this.refill(ctx, players.change, true)
+    this.fetch(parts)
+    return true
   }
   /** The first moment from `now` on at which the players of an edit can take over, and
    * how long they may take. An attack inside the fade would sound in part from both,
@@ -1834,11 +1801,34 @@ export class MusicTransport extends EventTarget {
     if (!Number.isSafeInteger(((this.wish.start + this.wish.length) / was) * length)) return
     this.wish = { start: (this.wish.start / was) * length, length: (this.wish.length / was) * length }
   }
-  private keepRender(parts: ReturnType<typeof renderParts>) {
+  /** Whether the score still has the bars of the song that sounds, if perhaps in another tempo. */
+  private get sameBars() {
+    const steps = Math.round((this.activeDuration * this.tempo) / 15)
+    return this.barLength === this.project.sequence.length && steps === this.songSteps
+  }
+  /** `at` is when its first sound is heard, if others play until then. */
+  private keepRender(parts: ReturnType<typeof renderParts>, at = 0) {
     this.gated = !!this.project.gateRouting().size
     this.playingVersion = parts.revision
     this.attacks = parts.attacks
+    const { background, missing } = parts
+    this.missing = wanted(background).length ? background : undefined
+    if (background && !missing.size) this.away = background.kept
+    for (const [channel, show] of background?.shows ?? [])
+      if (!missing.has(channel)) this.showing.set(channel, { at, ...show })
+    this.showPanels()
     this.rendered = this.project.sequence.hasPlayedBars() ? undefined : parts
+  }
+  /** The panels follow the sound: once it has taken over, and only if it is another one. */
+  private showPanels() {
+    const now = this.project.audio.context?.currentTime ?? 0
+    for (const [channel, { at, key, tell }] of this.showing) {
+      if (at > now) continue
+      this.showing.delete(channel)
+      if (key !== undefined && key === this.shown.get(channel)) continue
+      this.shown.set(channel, key)
+      tell()
+    }
   }
   private disconnected() {
     const { context } = this.project.audio
@@ -1856,16 +1846,21 @@ export class MusicTransport extends EventTarget {
     const { missing } = audio
     if (missing) return this.renderFailed(unavailableInsert(this.project, missing.device, missing.id))
     const t = this.position
-    if (!this.repeat && t >= this.duration) {
+    const end = this.inScore(this.activeDuration)
+    if (!this.repeat && t >= end) {
       this.stop()
       return
     }
     this.takeBooked(audio.context.currentTime)
+    this.showPanels()
     // Do not publish edited notes to any one queue ahead of the others.
     // A continuous fader move must still let every queue refill.
-    if (this.renderingEdit && this.editingNotes) {
+    if (this.waiting || (this.renderingEdit && this.editingNotes)) {
+      // The gates go on with the notes they have. A worker can take longer than they are booked
+      // ahead, and a note of theirs would be lost.
+      this.gates?.beforeRender()
       // Refill from the committed rack plan even if synthesis takes many ticks.
-      this.rack?.pump(audio.context.currentTime, false, { recallAt: Infinity })
+      this.asHeard(() => this.rack?.pump(audio.context!.currentTime, false, { recallAt: Infinity }))
       this.channels.wake()
       // Worker setup or a failed post can pause the transport synchronously.
       if (!this.playing) return
@@ -1873,11 +1868,12 @@ export class MusicTransport extends EventTarget {
       this.turnPages(Math.max(audio.context.currentTime, this.start))
       this.gates?.schedule()
       this.prepareRecall()
+      this.placeFetched()
       if (!this.playing) return
       this.rack?.pump(audio.context.currentTime)
     }
     const now = audio.context.currentTime
-    this.project.update(t, Math.max(0, now - this.previous))
+    this.project.update(t, Math.max(0, now - this.previous), undefined, this.tempo)
     this.previous = now
     this.dispatchEvent(new Event('tick'))
   }
@@ -1953,9 +1949,10 @@ export class MusicTransport extends EventTarget {
       }
     } catch (error) {
       if (ticket !== this.ticket) return
-      // A refused speaker has played nothing. Keep the place and the rounds of a paused
-      // song for the Play after it is back.
+      // The replacement output can close during resume, before the
+      // preparation listeners take over. Keep the cue and completed loops.
       const { context } = audio
+      if (context?.state === 'closed') return this.disconnected()
       if (context && speakerFailure(context)) this.pause()
       else this.stop()
       this.error = (error as Error).message
@@ -1984,7 +1981,11 @@ export class MusicTransport extends EventTarget {
     let place = run
     let wish: StepRange | undefined
     let bounce: boolean
-    let initial: RenderedPart[] = []
+    let opening: number
+    let parts: ReturnType<typeof renderParts>
+    let initial = this.away
+    // What workers sent in the round before.
+    let replies: RenderedPart[] = []
     // The loop can move while the notes are made ready. Then others are next.
     do {
       wish = this.wish
@@ -2063,13 +2064,28 @@ export class MusicTransport extends EventTarget {
         }
       }
       if (ticket !== this.ticket) return
-    } while (wish !== this.wish || bounce !== this.bounce)
+      const lap = sequence.lapNumber(place)
+      opening = loop?.jumps ? 0 : Math.min(this.openingLap, lap)
+      // Past a page turn only the last cycle before a new output still rings.
+      const paged = reopening && !loop?.jumps && sequence.hasPlayedBars()
+      parts = this.renderFrom(paged ? Math.max(opening, lap - 1) : opening, [...initial, ...replies])
+      // Laps with notes of their own are known only now. The song can change while a
+      // worker plays them, so go round once more. What is there already is used again.
+      const { background, missing } = parts
+      if (background && missing.size) {
+        audio.playbackWindow(undefined)
+        const voices = await new Promise<RenderedPart[]>((resolve, reject) => {
+          // Another length of the song closes the workers. The next round asks for that.
+          const closed = () => resolve([])
+          if (!this.channels.render(nextJobs(background.jobs), resolve, closed))
+            reject(Error('The instruments could not be rendered'))
+        })
+        if (ticket !== this.ticket) return
+        this.away = replies = [...voices, ...background.kept]
+      }
+    } while (wish !== this.wish || bounce !== this.bounce || parts.missing.size)
     this.activePatch = this.receiverPatch()
-    const lap = sequence.lapNumber(place)
-    this.openingLap = loop?.jumps ? 0 : Math.min(this.openingLap, lap)
-    // Past a page turn only the last cycle before a new output still rings.
-    const paged = reopening && !loop?.jumps && sequence.hasPlayedBars()
-    const parts = this.renderFrom(paged ? Math.max(this.openingLap, lap - 1) : this.openingLap, initial)
+    this.openingLap = opening
     // Device loss during recorder or processor preparation can leave
     // a resolved start on a dead clock. Keep the cue for the next Play.
     if (ticket !== this.ticket) return
@@ -2080,6 +2096,8 @@ export class MusicTransport extends EventTarget {
     this.startSignal = undefined
     this.state = 'playing'
     this.timer = window.setInterval(this.tick, 16)
+    // A dial can have moved while the first sound was on its way.
+    this.fetch(parts)
     this.notify()
   }
   /** Schedule from the current offset on the existing audio clock. */
@@ -2133,7 +2151,7 @@ export class MusicTransport extends EventTarget {
     const { origin, end } = clock
     this.planner.reset()
     this.gates = new MidiGates(this.project, audio, ctx, origin, this.start, end, loop, this.planner)
-    this.stopVoice = startParts(audio, ctx, parts, this.start, clock, { fade })
+    this.stopVoice = startParts(audio, ctx, parts, this.start, clock, { fade, before: this.stopVoice })
     this.rack = startRack(
       this.project,
       audio,
@@ -2145,7 +2163,9 @@ export class MusicTransport extends EventTarget {
       loop,
       undefined,
       this.planner,
-      opening,
+      // Both Play and a clock replacement have retired the previous rack.
+      // Recover held keys if the desk took time to open on this clock.
+      true,
     )
   }
   togglePlayback = () => {
@@ -2186,14 +2206,23 @@ export class MusicTransport extends EventTarget {
     this.ticket++
     this.startSignal = undefined
     clearInterval(this.timer)
+    // The next Play has the tempo of the score, also if that one was not heard yet.
+    if (this.waiting) {
+      this.tempo = this.project.sequence.tempo
+      this.span = this.project.sequence.seconds
+    }
     this.cancelEdit()
     delete this.clock
     this.cancelRecall(true)
-    this.stopVoice?.()
+    this.stopVoice?.close()
     this.stopVoice = undefined
-    this.retiring.clear()
+    // A live key can keep the mixer open, so what still fades has to end here.
+    for (const player of [...this.retiring]) player.close()
     this.rendered = undefined
+    this.missing = undefined
     this.pass = undefined
+    this.showing.clear()
+    this.shown.clear()
     // The bars before a new output can still ring.
     if (!reopening) this.project.sequence.forgetPlayedBars()
     this.rack?.close()
@@ -2299,8 +2328,10 @@ function snapshot(project: MusicProject) {
   song.placements.restore(data.devices)
   song.restoreReturns(project.returnLanes)
   song.replaceSubmix(data.submix, data.sendModes, project.stripFeeds)
-  // Freeze held generator buttons and channel controllers at the same instant.
+  // Freeze PX19 mappings, held generator buttons and controllers at the same instant.
   sequence.replaceFrom(project.sequence, [], true)
+  // The render opens every physical address for its routes. Keep absent song owners parked.
+  sequence.mutePx19(key => !project.px19TargetPresent(key))
   for (const [i, bus] of data.audioTo.entries()) song.routeAudio(i + 1, bus)
   for (const port of data.inputs) song.receive(port.id, port.channel)
   receiver.tuneA(project.receiver.tuning)
@@ -2336,7 +2367,12 @@ export function onlyStrip(song: MusicProject, bus: Bus, printed?: ReadonlySet<Bu
   // receiving strip ready for those notes, with its own sources isolated.
   const { routes, macroMap, octopus } = song.settings
   const moving = new Set<string>(Object.keys(routes))
+  const maq = song.sequence.maq16
+  if (maq.enabled) for (const row of maq.rows) if (!row.muted && row.target) moving.add(row.target)
   for (const { targets } of [...macroMap, octopus]) for (const { key } of targets) moving.add(key)
+  if (song.sequence.hasPx19)
+    for (const { muted, key } of song.sequence.px19().mappings)
+      if (!muted && song.px19TargetPresent(key)) moving.add(key)
   if (song.sequence.hasAutomation)
     for (const n of song.tracks.midi) {
       const pattern = song.sequence.pattern(n)
@@ -2892,7 +2928,7 @@ async function render(
     }
     const update = () => {
       const now = ctx.currentTime
-      const at = songPosition(start + now, sequence.seconds)
+      const at = sequence.exportTime(start, now)
       const frame = song.playbackFrame(at, true)
       sources.offlineRoot = frame.audioRoot
       if (frame !== last) heard = alone ? { ...frame, ...alone.closed } : frame
@@ -2933,16 +2969,9 @@ async function render(
       const offline = new MusicBuffering()
       gates = new MidiGates(song, sources, ctx, origin, 0, seconds, undefined, offline)
       releases.push(() => gates!.close())
-      releases.push(
-        startParts(
-          sources,
-          ctx,
-          parts,
-          0,
-          { origin, start: 0, end: seconds },
-          { ring: wrap, settled: repeat },
-        ),
-      )
+      const file = { origin, start: 0, end: seconds }
+      const players = startParts(sources, ctx, parts, 0, file, { ring: wrap, settled: repeat })!
+      releases.push(() => players.close())
       rack = startRack(
         song,
         sources,

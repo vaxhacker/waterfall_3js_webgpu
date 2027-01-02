@@ -61,6 +61,53 @@ test('Prismist contains invalid input before it reaches the FFT or delay history
   for (const actual of [bad, play(Infinity)]) assert.deepEqual(actual, expected)
 })
 
+test('Ice Sieve finishes each long window on the next block before its first output', () => {
+  const fast = fft.workletFourier(() => assert.fail('expected Wasm'))(fourierModule)
+  for (const size of [2, 3, 4]) {
+    const plan = ice.icePlan({ ...defaults(ice.device), size })
+    let calls = 0
+    const engine = ice.iceKernel(rate, plan, n => {
+      const transform = fast(n)
+      return (re, im) => { calls++; transform(re, im) }
+    }, fft.separate, ice.opening)
+    const input = new Float32Array(128).fill(.125)
+    const hop = plan.size / 512
+    for (let block = 1; block <= 3 * hop + 1; block++) {
+      calls = 0
+      engine.process(input, input, input.slice(), input.slice())
+      const expected = Number(block >= hop && block % hop <= 1)
+      assert.equal(calls, expected, 'size ' + plan.size + ', block ' + block)
+    }
+  }
+})
+
+test('Ice Sieve contains nonfinite input before it reaches either bank', () => {
+  const fast = fft.workletFourier(() => assert.fail('expected Wasm'))(fourierModule)
+  for (const pitch of [0, -7]) {
+    const play = replace => {
+      const patch = { ...defaults(ice.device), size: 2, post: Number(pitch === 0), pitch }
+      const engine = ice.iceKernel(rate, ice.icePlan(patch), fast, fft.separate, ice.opening)
+      const left = tone(330, 12288), right = tone(504, 12288)
+      left[53] = replace ? 0 : NaN
+      right[2059] = replace ? 0 : Infinity
+      left[2505] = replace ? 0 : -Infinity
+      const out = [left.slice(), right.slice()]
+      for (let i = 0; i < left.length; i += 128) {
+        if (i === 2048) engine.update(ice.icePlan({ ...patch, size: 3 }))
+        const part = samples => samples.subarray(i, i + 128)
+        engine.process(part(left), part(right), ...out.map(part))
+      }
+      return out
+    }
+    const actual = play(false)
+    for (const side of actual) {
+      assert.ok(side.every(Number.isFinite))
+      assert.ok(side.subarray(-1000).some(v => Math.abs(v) > .001))
+    }
+    assert.deepEqual(actual, play(true))
+  }
+})
+
 test('Ice Sieve neutral reconstructs bass, DC and Nyquist in both ears', t => {
   const l = tone(30), r = l.map((_, i) => 0.25 + 0.1 * (-1) ** i)
   const p = ice.icePlan({ ...defaults(ice.device), trim: 0, drive: 0, amount: 0 })

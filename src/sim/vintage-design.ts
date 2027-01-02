@@ -55,6 +55,9 @@ const freq = (key: string, label: string, min: number, max: number, start: numbe
 })
 const depth = (key: string, label: string, range = 10) => knob(key, label, -range, range, 0, 0.1, 'dB')
 const pot = (key: string, label: string) => knob(key, label, 0, 10, 0)
+// New boards use the measured response. A missing dial in a saved board
+// identifies the original curve, including in compact links and presets.
+const calibration = () => mode('calibration', 'Curve', ['Original', 'Calibrated'], 1)
 const passive = 'Passive network'
 const desk = 'Tracking console'
 const bus = 'Bus & mastering'
@@ -372,13 +375,14 @@ unit(
   desk,
   '#465337',
   '#e3d480',
-  'Sweep a broad middle cut, then switch the width without losing its center. Each mid tightens as you push it.',
+  'Sweep a broad middle cut. The calibrated curve changes the gain and width of both mids. Original restores the earlier response.',
   [
     highpass(20, 800),
     side('a', 'Low', 30, 410, 110, 20),
     mid('b', 'Lower mid', 75, 1550, 440, 14),
     mid('c', 'Upper mid', 420, 9700, 2200, 14),
     side('d', 'High', 1480, 15000, 8600, 20),
+    ['Mid bands', calibration()],
   ],
   { a: 4, b: -5, c: 3, d: 4, dMode: 1 },
 )
@@ -457,7 +461,7 @@ unit(
   passive,
   '#1a4658',
   '#ffd397',
-  'Turn Lift and Cut together, then move Shift to clear the low mids. Cut the shelf to focus the peak. Try the 12AX7 for earlier breakup.',
+  'Lift and Cut interact. Shift moves the dip. Makeup uses the selected curve. Raw plays the passive network.',
   [
     highpass(20, 400),
     [
@@ -467,6 +471,7 @@ unit(
       pot('lift', 'Lift'),
       pot('dip', 'Cut'),
       knob('shift', 'Shift', -1, 1, 0, 0.05, 'oct'),
+      calibration(),
     ],
     [
       'Middle',
@@ -580,9 +585,10 @@ export function readVintage(raw: unknown): VintageRack {
     const values: Dials = {}
     for (const d of unit.dials) {
       const x =
-        ['bias', 'wear', 'core', 'spread', 'oversample'].includes(d.key) && !Object.hasOwn(v.values, d.key)
-          ? d.start
-          : v.values[d.key]!
+        Object.hasOwn(v.values, d.key) ? v.values[d.key]!
+        : d.key === 'calibration' ? 0
+        : ['bias', 'wear', 'core', 'spread', 'oversample'].includes(d.key) ? d.start
+        : NaN
       if (!Number.isFinite(x) || x < d.min || x > d.max || (d.stops && !d.stops.includes(x))) throw bad()
       values[d.key] = x
     }

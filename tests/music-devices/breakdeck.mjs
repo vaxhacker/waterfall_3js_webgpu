@@ -96,6 +96,54 @@ assert(energy(fx({ shape: 1, pre: 500, color: 100 }).left) > 2 * energy(fx({}).l
 const stereo = fx({ pan: 1, width: 80 }, sustained)
 assert(stereo.right[8000] > 2 * stereo.left[8000] && stereo.right[24000] < 0.5 * stereo.left[24000])
 const impulse = sample(i => i === 100 ? 0.6 : 0)
+// Equal start positions in two cells play the slice twice. A single cell
+// leaves the head running until the Length lane asks it to start again.
+assert.deepEqual(above(audition({ cueRate: 4, cueCount: 2, cue1: 0 }, impulse).left),
+  Array.from({ length: 8 }, (_, i) => 100 + 4000 * i))
+assert.deepEqual(above(audition({ cueRate: 4 }, impulse).left), [100])
+// A straight row of eighths must preserve the attack at every join, even
+// when the ideal cut is between two output samples.
+const straight = { cueRate: 4, cueCount: 8 }
+for (let i = 0; i < 8; i++) straight['cue' + i] = i * 2
+for (const tempo of [120, 121, 147]) {
+  const render = patch => audition(patch, sine, { tempo, rate: 48000 })
+  const plain = render({}), sliced = render(straight)
+  for (const side of ['left', 'right'])
+    assert(sliced[side].every((x, i) => x === plain[side][i]), 'unbroken eighths at ' + tempo)
+}
+for (const rate of [16000, 44100, 48000]) {
+  const smoothJoin = (a, at) => {
+    for (let i = at - 8; i <= at + rate * .002; i++)
+      assert(Math.abs(a[i] - a[i - 1]) <= 1.1 / (rate * .0012), 'jump at frame ' + i + ' at ' + rate)
+  }
+  for (const direction of [0, 1]) {
+    const wrapped = audition({ pitch0: 12, direction, cue0: direction ? 15 : 0 }, ramp, { rate })
+    for (const side of [wrapped.left, wrapped.right]) {
+      smoothJoin(side, rate)
+      assert(side[rate - 100] * side[rate + 100] < 0, 'wrap still lands on the other side')
+    }
+  }
+  for (const velocity of [1, 127]) {
+    const notes = [{ ...note(60, 0, 4), velocity: 128 - velocity }, { ...note(60, 4, 4), velocity }]
+    const changed = audition({ zone: 0, size: 11 }, sustained, { rate, notes })
+    for (const side of [changed.left, changed.right]) {
+      smoothJoin(side, rate / 2)
+      assert(Math.abs(side[rate / 2 + 100] - 0.25 * velocity / 127) < 1e-7)
+    }
+  }
+}
+// At 121 BPM, rounding the onset and period separately starts this roll
+// one sample before the reel changes and plays the wrong source for a step.
+const landing = audition({ size: 3, reelRate: 4, reelCount: 2, reel1: 1 }, sustained, {
+  rate: 48000, tempo: 121, sources: [sustained, sample(() => -0.25)], notes: [note(60, 1, 3)],
+})
+assert.equal(landing.left[Math.round(48000 * 30 / 121) + 100], -0.25)
+// An overfull first bar must leave room for a scheduled roll in bar two.
+const full = audition({ accent0: 0 }, sustained, {
+  bars: 2, length: 32, notes: [...Array(1024).fill(note(60, 0, 1)), note(60, 16, 1)],
+})
+assert.equal(full.left[32100], 0.25)
+
 for (const tempo of [120, 150]) {
   for (const sync of [0, 1]) {
     const delayed = fx({ sync, echo: 100, feedback: 0, timeL: 100, timeR: 250, tapL: 2, tapR: 4 }, impulse, { tempo })

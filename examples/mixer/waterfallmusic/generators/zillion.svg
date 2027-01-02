@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 600 600" fill="none">
+  <defs>
+    <linearGradient id="band" x2="0" y2="1">
+      <stop stop-color="#151619"/><stop offset=".06" stop-color="#5b5e61"/><stop offset=".13" stop-color="#37393e"/>
+      <stop offset=".36" stop-color="#16181c"/><stop offset=".4" stop-color="#09090b"/><stop offset=".44" stop-color="#4e5155"/>
+      <stop offset=".58" stop-color="#36393d"/><stop offset="1" stop-color="#0e0f10"/>
+    </linearGradient>
+    <linearGradient id="rim" x1=".19" x2=".75" y2="1">
+      <stop stop-color="#bfc2c4"/><stop offset=".08" stop-color="#484a4f"/><stop offset=".21" stop-color="#15171b"/>
+      <stop offset=".29" stop-color="#65666a"/><stop offset=".46" stop-color="#27292e"/><stop offset=".63" stop-color="#0d0f12"/>
+      <stop offset=".85" stop-color="#4e5053"/><stop offset="1" stop-color="#15171a"/>
+    </linearGradient>
+    <linearGradient id="resin" x1=".25" x2=".7" y2="1">
+      <stop stop-color="#53565b"/><stop offset=".14" stop-color="#373a40"/><stop offset=".38" stop-color="#22242a"/>
+      <stop offset=".69" stop-color="#181a1f"/><stop offset=".91" stop-color="#303338"/><stop offset="1" stop-color="#101216"/>
+    </linearGradient>
+    <linearGradient id="guard" x2="0" y2="1">
+      <stop stop-color="#131416"/><stop offset=".07" stop-color="#60636a"/><stop offset=".17" stop-color="#3a3d42"/>
+      <stop offset=".45" stop-color="#14161a"/><stop offset=".52" stop-color="#060609"/><stop offset=".75" stop-color="#303339"/>
+      <stop offset="1" stop-color="#070709"/>
+    </linearGradient>
+    <radialGradient id="steel" cx=".25" cy=".2" r=".85">
+      <stop stop-color="#e1e4e6"/><stop offset=".37" stop-color="#545761"/><stop offset=".68" stop-color="#242832"/><stop offset="1" stop-color="#676a6f"/>
+    </radialGradient>
+    <pattern id="grain" width="5" height="5" patternUnits="userSpaceOnUse">
+      <path d="M0 0h1m1 2h1m1 2h1" stroke="#fff" stroke-opacity=".055"/>
+      <path d="M2 0h1M0 3h1m2 1h1" stroke="#000" stroke-opacity=".15"/>
+    </pattern>
+    <g id="strap">
+      <path d="M125 -4H475L500 135H100Z" fill="url(#band)" stroke="#08090a" stroke-width="5"/>
+      <path d="M134 0l-6 39m338-39 6 39" stroke="#999b9d" stroke-width="3" opacity=".32"/>
+      <path d="M124 42h352" stroke="#090a0c" stroke-width="7"/>
+      <path d="M124 47h352" stroke="#76787b" stroke-width="2" opacity=".53"/>
+      <g fill="#0e0f12" stroke="#66696d" stroke-width="2">
+        <ellipse cx="165" cy="20" rx="15" ry="9"/><ellipse cx="435" cy="20" rx="15" ry="9"/>
+      </g>
+    </g>
+    <g id="ear">
+      <path d="M91 93L123 63Q130 56 138 63L172 91 103 161 69 130Q64 123 70 115Z" fill="url(#guard)" stroke="#090b0c" stroke-width="3"/>
+      <path d="M80 109l34-34M95 124l34-34" stroke="#0c0d10" stroke-width="5"/>
+      <path d="M82 112l34-34M97 127l34-34" stroke="#767980" stroke-width="2"/>
+    </g>
+    <g id="side">
+      <path d="M76 192L24 203Q11 207 10 223L2 272V330L12 385Q15 395 26 398L78 411Z" fill="url(#guard)" stroke="#08090b" stroke-width="4"/>
+      <path d="M9 252l28 5-6 88-22 3" stroke="#08090b" stroke-width="8"/>
+      <path d="M8 246l26 5M12 355l25-3" stroke="#606267" stroke-width="2"/>
+    </g>
+    <g id="bolt">
+      <circle r="12" fill="#08090b" stroke="#53565a" stroke-width="1.6"/>
+      <circle r="8" fill="url(#steel)"/>
+      <path d="M-5 5 5-5" stroke="#0a0a0c" stroke-width="3"/>
+    </g>
+    <path id="top" d="M50 300a250 250 0 0 1 500 0"/>
+    <path id="base" d="M30 300a270 270 0 0 0 540 0"/>
+    <path id="minus" d="M48 300a252 252 0 0 1 504 0"/>
+    <path id="plus" d="M48 300a252 252 0 0 0 504 0"/>
+    <text id="title" font-family="Arial,sans-serif" font-weight="900" font-size="29" letter-spacing="3.4" text-anchor="middle">
+      <textPath xlink:href="#top" startOffset="50%">TRILLIONAIRE</textPath>
+    </text>
+    <g id="flutes" stroke-width="5">
+      <path d="M42 300H61M539 300H558" stroke="#090a0b"/>
+      <path d="M42 303H61M539 303H558" stroke="#66686b" stroke-width="1.5"/>
+    </g>
+  </defs>
+  <use xlink:href="#strap"/><use xlink:href="#strap" transform="rotate(180 300 300)"/>
+  <use xlink:href="#ear"/><use xlink:href="#ear" transform="rotate(90 300 300)"/>
+  <use xlink:href="#ear" transform="rotate(180 300 300)"/><use xlink:href="#ear" transform="rotate(270 300 300)"/>
+  <use xlink:href="#side"/><use xlink:href="#side" transform="translate(600 0) scale(-1 1)"/>
+  <circle cx="300" cy="303" r="283" fill="#060708" stroke="#090a0c" stroke-width="4"/>
+  <circle cx="300" cy="300" r="281" fill="url(#rim)"/>
+  <circle cx="300" cy="300" r="276" fill="url(#resin)" stroke="#050608" stroke-width="2"/>
+  <circle cx="300" cy="300" r="270" stroke="#86888b" opacity=".23"/>
+  <circle cx="300" cy="300" r="275" fill="url(#grain)"/>
+  <circle cx="300" cy="300" r="241" fill="url(#rim)" stroke="#101113" stroke-width="2"/>
+  <circle cx="300" cy="300" r="236" fill="#0a0a0b" stroke="#050608" stroke-width="3"/>
+  <use xlink:href="#bolt" x="117" y="117"/><use xlink:href="#bolt" x="483" y="117"/>
+  <use xlink:href="#bolt" x="117" y="483"/><use xlink:href="#bolt" x="483" y="483"/>
+  <use xlink:href="#flutes"/><use xlink:href="#flutes" transform="rotate(-3 300 300)"/>
+  <use xlink:href="#flutes" transform="rotate(3 300 300)"/>
+  <use xlink:href="#title" fill="#050607" stroke="#0b0c0d" stroke-width="2.4" transform="translate(0 -1.5)"/>
+  <use xlink:href="#title" fill="#ff5746"/>
+  <g font-family="Arial,sans-serif" text-anchor="middle" font-weight="bold">
+    <text font-size="24" fill="#070809" stroke="#111214" stroke-width="3" letter-spacing="2">
+      <textPath xlink:href="#base" startOffset="50%">WATERFALL CO.</textPath>
+    </text>
+    <text font-size="24" fill="#c9cacc" letter-spacing="2">
+      <textPath xlink:href="#base" startOffset="50%">WATERFALL CO.</textPath>
+    </text>
+    <g fill="#ffaf55" font-size="16" letter-spacing="1.6">
+      <text><textPath xlink:href="#minus" startOffset="13.4%">DECREASE</textPath></text>
+      <text><textPath xlink:href="#minus" startOffset="86.6%">INCREASE</textPath></text>
+    </g>
+    <g fill="#d4d6d8" font-size="15" letter-spacing="1">
+      <text><textPath xlink:href="#plus" startOffset="13.4%" dy="12">32-BIT</textPath></text>
+      <text><textPath xlink:href="#plus" startOffset="86.6%" dy="12">MIDI SEQ</textPath></text>
+    </g>
+  </g>
+</svg>

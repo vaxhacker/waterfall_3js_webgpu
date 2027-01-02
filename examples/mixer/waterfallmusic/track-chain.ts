@@ -60,7 +60,7 @@ import '@waterfallmusic/sdk/note-meter'
 import { catalogPreview } from '@waterfallmusic/sdk/catalog-stage'
 import { trackFit } from '@waterfallmusic/sdk/device-fit'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
-import { DevicePrograms, programNames, programsFor, takeOff } from '@waterfallmusic/sdk/programs'
+import { DevicePrograms, pickerProgramNames, pickerProgramsFor, takeOff } from '@waterfallmusic/sdk/programs'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { type DeviceContext, prepareDeviceView, scenes } from '@waterfallmusic/sdk/track-device-view'
 import { trackDevices, type DeviceKind, type TrackDevice } from '@waterfallmusic/sdk/track-devices'
@@ -132,10 +132,10 @@ function adder(
   // Every existing track or strip accepts repeat devices. Only resolve
   // the available choices when the picker actually opens.
   const entries = () => addable(place, project)
-  return html`<music-add-device .entries=${entries} .kinds=${bus ? effects : undefined} .target=${target ?? placeLabel(project, place)}
+  return html`<music-add-device .groupEQ=${true} .entries=${entries} .kinds=${bus ? effects : undefined} .target=${target ?? placeLabel(project, place)}
     .locations=${() => locations(project, place)}
     .preview=${(key: string, program?: string) => catalogPreview(transport, place, key, context, program)}
-    .programs=${(key: string) => programsFor(place, key)} .names=${(key: string) => programNames(place, key)} .fit=${typeof place === 'number' ? trackFit(project, place) : undefined}
+    .programs=${(key: string) => pickerProgramsFor(place, key)} .names=${(key: string) => pickerProgramNames(place, key)} .fit=${typeof place === 'number' ? trackFit(project, place) : undefined}
     @add-device=${(event: CustomEvent<DeviceChoice>) => {
       event.stopPropagation()
       add(event.detail)
@@ -571,7 +571,7 @@ export class MusicTrackChain extends SequencePanel {
       if (bank === 'px' && implicit) return
       const replacement = pianoRoll && !overlay
       if (replacement && (bank === 'px' || drawn.includes(id))) return
-      if (feed && !replacement && bank === 'px') return
+      if (feed && !replacement && bank === 'px' && !sequence.lite(lane)) return
       if (placed || overlay) return this.tapAfter(sourceKey(lane, id || bank))
       const next = devices[index + 1]
       // Steps and a generator beside them play as one part. A take or a

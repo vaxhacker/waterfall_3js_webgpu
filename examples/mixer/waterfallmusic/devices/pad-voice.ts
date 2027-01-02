@@ -365,6 +365,10 @@ export class PadVoice {
     const amp = this.amp
     const frames = this.reader.renderBlock(l, r, false, amp, this.chopped, count)
     const { pan, gain, wet, scale, holdFrames } = this
+    // The reader already wrote the finished stereo pair for an unaltered
+    // pad. Slices and crushing have a separate envelope to apply here.
+    // Always run the reader first so filters and live Warp keep advancing.
+    if (!amp && !wet && gain === 1 && !pan.left[1] && !pan.right[0]) return
     for (let j = 0; j < frames; j++) {
       let a = l[j]!,
         b = r[j]!

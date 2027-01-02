@@ -16,7 +16,7 @@ const { outputFiles } = await build({
     contents: [
       "export { renderOn } from '@waterfallmusic/sdk/devices/audio'",
       "export { patchFor, defaultsFor } from '@waterfallmusic/sdk/devices/bank'",
-      "export { between, journey, travelTime } from '@waterfallmusic/sdk/devices/driftbank'",
+      "export { between, journey, travelTime, tanh32 } from '@waterfallmusic/sdk/devices/driftbank'",
       "export { instrumentSurface } from '@waterfallmusic/sdk/constellation/faces/surface'",
       "export { device as glacier } from '@waterfallmusic/sdk/constellation/glaciermill'",
       "export { soundRun } from '@waterfallmusic/sdk/devices/types'",
@@ -29,9 +29,31 @@ const { outputFiles } = await build({
   platform: 'node',
   format: 'esm',
 })
-const { renderOn, patchFor, defaultsFor, between, journey, travelTime, soundRun, instrumentSurface, glacier } = await import(
+const { renderOn, patchFor, defaultsFor, between, journey, travelTime, tanh32, soundRun, instrumentSurface, glacier } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
+test('grain feedback and final saturation choose the same Float32 sample at rounding edges', () => {
+  function check(x) {
+    assert.equal(Math.fround(tanh32(x)), Math.fround(Math.tanh(x)), String(x))
+  }
+  for (const x of [0, -0, NaN, Infinity, -Infinity, 1, -1, 1.1, -3, Number.MIN_VALUE]) check(x)
+  const words = new Uint32Array(1)
+  const values = new Float32Array(words.buffer)
+  for (let i = 0; i <= 16384; i++) {
+    check(i / 8192 - 1)
+    // Invert the curve on both sides of the midpoint of adjacent
+    // Float32 values, including the subnormal range.
+    words[0] = Math.floor(i * 0x3f400000 / 16384)
+    const a = values[0]
+    words[0]++
+    const x = Math.atanh((a + values[0]) / 2)
+    for (const v of [x, x * (1 + 1e-12), x * (1 - 1e-12)]) {
+      check(v)
+      check(-v)
+    }
+  }
+})
+
 const ids = ['driftbank', 'cirrusbay', 'stillroom', 'frostmill']
 const grains = ids.map(id => deviceBank.get(id))
 const device = id => deviceBank.get(id)

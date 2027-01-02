@@ -10,6 +10,7 @@ export const kindNames: Readonly<Record<DeviceKind, string>> = {
 }
 const kinds = Object.keys(kindNames) as DeviceKind[]
 export const folderPlace = (entry: CatalogEntry) => entry.kind + '/' + entry.folder
+export const isVintageEQ = (key: string) => key === 'strip:EQ+' || key.startsWith('strip:EQ+:')
 
 type Terms = ReturnType<typeof searchEntry>
 export interface IndexedDevice {
@@ -267,6 +268,7 @@ export function findDevices(
   { query, tags, place }: DeviceLook,
   { favorites }: DeviceLists,
   presets?: PresetFinder,
+  groupEqualizers = false,
 ): FoundDevices {
   const text = query.trim()
   let matches = devices
@@ -306,12 +308,19 @@ export function findDevices(
   ]
   const open = new Map<string, number>()
   const rows: CatalogEntry[] = []
+  const eqTags = new Set<string>()
   const add = (map: Map<string, number>, id: string) => map.set(id, (map.get(id) ?? 0) + 1)
   for (const { entry } of matches) {
     if (![...tags].every(tag => entry.tags.includes(tag))) continue
     if (!places(entry).includes(place)) continue
     rows.push(entry)
-    for (const tag of new Set(entry.tags)) add(open, tag)
+    for (const tag of new Set(entry.tags)) {
+      if (groupEqualizers && isVintageEQ(entry.key)) {
+        if (eqTags.has(tag)) continue
+        eqTags.add(tag)
+      }
+      add(open, tag)
+    }
   }
   return { rows, tags: open, near, presets: carried }
 }
@@ -345,11 +354,14 @@ export type PresetFinder = (text: string) => ReadonlyMap<string, FoundPreset>
 export function presetFinder(
   banks: ReadonlyMap<string, readonly Program[]>,
   devices: readonly IndexedDevice[] = [],
+  groupEqualizers = false,
 ): PresetFinder {
   const owners = new Map(devices.map(device => [device.entry.key, device]))
   const presets = [...banks].flatMap(([key, programs]) => {
-    // One unit of EQ+ has the presets of EQ+ itself, which offers them.
-    if (key.split(':').length > 2) return []
+    // The Music picker has a bank per circuit. Index each setting once,
+    // under the circuit that will actually be added.
+    if (groupEqualizers && key === 'strip:EQ+') return []
+    if (key.split(':').length > 2 && !(groupEqualizers && key.startsWith('strip:EQ+:'))) return []
     return programs.map(program => {
       const { tags = [] } = program
       // Every device has a Default, so that name says nothing.

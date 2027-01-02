@@ -35,6 +35,8 @@ class PadProcessor extends AudioWorkletProcessor {
   private readonly projected = new Uint32Array(16)
   private lastBlock = -1
   private lastLength = 0
+  private priorLength = 0
+  private renderedUntil = 0
   private lastStrike = -Infinity
   private readonly pending: (Pending | undefined)[] = []
   private head = 0
@@ -117,6 +119,16 @@ class PadProcessor extends AudioWorkletProcessor {
     this.port.postMessage({ type: 'error', message: cause instanceof Error ? cause.message : String(cause) })
   }
 
+  // A block label can repeat while the output still advances. In one
+  // observed run the host reported blocks 0, 1, 1, 1, 4 for continuous
+  // PCM. Recover the next unwritten frame for both messages and playback.
+  // Bound the correction to the last two actual block lengths. A stalled
+  // host must not run through future events, and a forward jump wins.
+  private blockStart(stamp: number) {
+    if (stamp < this.lastBlock || stamp >= this.renderedUntil) return stamp
+    return Math.min(this.renderedUntil, stamp + this.lastLength + this.priorLength)
+  }
+
   private receive(event: Command) {
     if (this.stopped) return
     if (event.type === 'stop') {
@@ -131,7 +143,8 @@ class PadProcessor extends AudioWorkletProcessor {
     }
     this.idle = false
     this.rev = event.rev
-    let frame = Math.max(currentFrame, Math.round(event.at * sampleRate))
+    const now = this.blockStart(currentFrame)
+    let frame = Math.max(now, Math.round(event.at * sampleRate))
     // A press and release can arrive together after the speaker opens.
     // A gated hit still gets the same minimum 8 ms as in buffered preview.
     if (event.type === 'up') {
@@ -192,7 +205,7 @@ class PadProcessor extends AudioWorkletProcessor {
     } else if (event.type === 'warp') {
       // Update prepared readers as well as notes currently sounding. A
       // gesture while the speaker was opening applies to the waiting hits.
-      const live = frame === currentFrame
+      const live = frame === now
       for (let i = live ? this.head : index; i < queue.length; i++) {
         const later = queue[i]!
         if (later.type !== 'down') continue
@@ -236,16 +249,13 @@ class PadProcessor extends AudioWorkletProcessor {
   }
 
   private render(left: Float32Array, right: Float32Array) {
-    // Some hosts briefly repeat the previous block's timestamp, then
-    // catch up on the next call. PCM still moves forward on both calls.
-    // Keep intrablock offsets for strikes and releases in the repeated
-    // block. Use the actual prior length and never accumulate a private
-    // clock across several repeats or mask a genuine forward jump.
     const stamp = currentFrame
-    const start = stamp === this.lastBlock ? stamp + this.lastLength : stamp
+    const start = this.blockStart(stamp)
+    const until = start + left.length
+    this.priorLength = stamp < this.lastBlock ? 0 : this.lastLength
     this.lastBlock = stamp
     this.lastLength = left.length
-    const until = start + left.length
+    this.renderedUntil = until
     let from = 0
     const queue = this.pending
     while (this.head < queue.length && queue[this.head]!.frame < until) {

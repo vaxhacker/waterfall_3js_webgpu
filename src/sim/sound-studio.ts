@@ -522,7 +522,7 @@ export function createStudio(
     if (playing) silentFrom = ctx.currentTime + nodes.lead + 0.18
     stopRefill?.()
     stopRefill = undefined
-    set(output.gain, 0, 0.018)
+    set(output.gain, 0, 0.018, 0, 0)
     parts.end('Infinity', infinity.stop)
     parts.end('PanFord', tail.clear)
     parts.end('Drone', () => padEntry.pause(ctx.currentTime))
@@ -603,7 +603,7 @@ export function createStudio(
     // A song can have a hit on its very first sample. Its strips are still silent
     // here, so they open at once. The scene's own water keeps its soft entry.
     const open: typeof set = bassFirst && inputs.genericStrips ? nodes.initialize : set
-    open(output.gain, loudness, drop(output.gain))
+    open(output.gain, loudness, drop(output.gain), 0, inputs.genericStrips ? mixer.masterStart(output.gain, loudness) : 0)
     // The voice closes itself when sound stops, so this stays at its level.
     if (bassFirst) nodes.initialize(bass.gain, loudness)
     else set(bass.gain, loudness, drop(bass.gain))
@@ -725,7 +725,8 @@ export function createStudio(
       if (!inputs.genericStrips || !stopRefill || design.audioBeatDevil) return false
       if (key !== 'audioLevel') return mixer.manual(key, value)
       if (master.processing || sharedLevel?.() !== undefined) return false
-      nodes.manual(output.gain, deckLoudness({ audioLevel: Math.min(value, ceiling?.() ?? 100) }))
+      const level = deckLoudness({ audioLevel: Math.min(value, ceiling?.() ?? 100) })
+      nodes.manual(output.gain, level, 0.004, mixer.masterStart(output.gain, level))
       return true
     },
     submix: mixer.submix,

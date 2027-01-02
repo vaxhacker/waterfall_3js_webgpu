@@ -223,6 +223,52 @@ test('no wet branch is allocated on a closed route, bypass or silent pattern', (
   stage.close()
 })
 
+test('a held stereo send stays put and releases both delay paths after bypass', () => {
+  const ctx = { sampleRate: 48000, currentTime: 0 }
+  let glides = 0
+  const param = () => ({ value: 0, setTargetAtTime() { glides++ } })
+  const node = () => ({
+    context: ctx, gain: param(), frequency: param(), Q: param(), delayTime: param(),
+    links: new Set(),
+    connect(to) { this.links.add(to); return to },
+    disconnect(to) { if (to) this.links.delete(to); else this.links.clear() },
+  })
+  for (const name of ['Gain', 'ChannelSplitter', 'BiquadFilter', 'WaveShaper', 'Delay'])
+    ctx['create' + name] = node
+  const joins = []
+  ctx.createChannelMerger = () => {
+    const join = node()
+    joins.push(join)
+    return join
+  }
+  const stage = m.returnStage('TapeA', node(), node())
+  const frame = { ...m.returnEcho.defaults, audioTempo: 120 }
+  stage.update(frame, true)
+  const started = glides
+  for (let i = 1; i <= 60; i++) {
+    ctx.currentTime = i / 60
+    stage.update(frame, true)
+  }
+  assert.equal(glides, started)
+  frame.audioReturnEchoFeedback = 62
+  stage.update(frame, true)
+  assert.equal(glides, started + 4)
+  const bypass = { ...frame, audioReturnEchoBypass: 1 }
+  stage.update(bypass, true)
+  ctx.currentTime += 0.05
+  stage.update(frame, true)
+  assert.equal(joins.length, 1)
+  assert.equal(joins[0].links.size, 2)
+  stage.update(bypass, true)
+  ctx.currentTime += 0.3
+  stage.update(bypass, true)
+  assert.equal(joins[0].links.size, 0)
+  stage.update(frame, true)
+  assert.equal(joins.length, 2)
+  stage.close()
+  assert.equal(joins[1].links.size, 0)
+})
+
 test('a dormant input uses the latest pattern when its first strike arrives', () => {
   const s = { ...empty, audioReturnEchoTap1Level: 100, audioTempo: 200, audioReturnEchoGrid: 0 }
   const dsp = m.tapKernel(48000, m.tapVoices(s, 48000))

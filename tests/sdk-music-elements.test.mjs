@@ -448,6 +448,25 @@ test('the chain editor and the picker preview use the strip names and the right 
   assert.equal(preview.querySelector('[role=status]')?.textContent.trim() ?? '', '')
 })
 
+test('only the original strip effect requests a live project snapshot', async t => {
+  const { outputFiles: [code] } = await bundle(`export { deviceView } from '@waterfallmusic/sdk/track-device-view'
+    export { addStripDevice, stripDevices } from '@waterfallmusic/sdk/track-devices'
+    export { MusicProject } from '@waterfallmusic/sdk/project'`)
+  const { api } = fixture(t, code.text)
+  const project = new api.MusicProject()
+  t.after(() => project.close())
+  const bus = project.addAudioTrack()
+  const original = api.addStripDevice(project, bus, 'strip:EQ')
+  const copy = api.addStripDevice(project, bus, 'strip:EQ')
+  const devices = api.stripDevices(project, bus)
+  const face = uid => api.deviceView(project, { playing: true }, devices.find(d => d.uid === uid))
+  const live = t.mock.getter(project, 'live')
+  face(copy)
+  assert.equal(live.mock.callCount(), 0)
+  face(original)
+  assert.ok(live.mock.callCount() > 0)
+})
+
 test('the panel of a playing device follows the pass that its own song repeats', async t => {
   const { outputFiles: [code] } = await bundle(`export { deviceView } from '@waterfallmusic/sdk/track-device-view'
     export { trackDevices } from '@waterfallmusic/sdk/track-devices'
@@ -478,6 +497,36 @@ test('the panel of a playing device follows the pass that its own song repeats',
   api.renderParts(project, true)
   // The same place in the opening and, after its end, in the pass that repeats.
   assert.deepEqual([2, 14, 16 + 2].map(scene), [1, 1, 2])
+})
+
+// While a worker plays a turn of a dial, the song may play the turn before. After Random that
+// would be a sound of the throw before, so Random has to tell the song that it is a new one.
+test('Random on Abyssal Engine is a new sound to the song, and a fader move is not', async t => {
+  const { outputFiles: [code] } = await bundle(`export { deviceView } from '@waterfallmusic/sdk/track-device-view'
+    export { trackDevices } from '@waterfallmusic/sdk/track-devices'
+    export { MusicProject } from '@waterfallmusic/sdk/project'
+    export { render } from 'lit'`)
+  const { api, roots: [root], window } = fixture(t, code.text)
+  const project = new api.MusicProject()
+  t.after(() => project.close())
+  const { sequence } = project
+  sequence.setChain(1, { ...sequence.chain(1), order: ['abyssal'] })
+  const device = () => api.trackDevices(project, 1).find(({ entry }) => entry.key === 'chain:abyssal')
+  const patch = () => JSON.stringify(sequence.chainPatch(1, 'abyssal'))
+  const draw = () => api.render(api.deviceView(project, { playing: false }, device()), root)
+  draw()
+  let before = patch()
+  const { epoch } = sequence
+  const fader = root.querySelector('.ab-strip-lane[data-lane="33"] input')
+  fader.value = '31'
+  fader.dispatchEvent(new window.Event('input', { bubbles: true }))
+  assert.notEqual(patch(), before)
+  assert.equal(sequence.epoch, epoch)
+  draw()
+  before = patch()
+  ;[...root.querySelectorAll('.ab-shell-latch')].find(key => key.textContent.trim() === 'Random').click()
+  assert.notEqual(patch(), before)
+  assert.notEqual(sequence.epoch, epoch)
 })
 
 test('changing instruments disconnects the old editor and retains host MIDI assignments', t => {
@@ -1420,6 +1469,17 @@ test('two One Waves on a track each draw a cursor in their own recording', async
   const view = await show(true, .02)
   const heads = [...view.shadowRoot.querySelectorAll('music-one-wave')].map(panel => panel.playhead?.index)
   assert.deepEqual(heads, [0, 0])
+  // A coarse device clock can sit at one sample for several screen
+  // updates. Both mounted views should use the transport's visual clock.
+  const panels = [...view.shadowRoot.querySelectorAll('music-one-wave')]
+  let views = 0
+  Object.defineProperties(view.transport, {
+    displayPosition: { get() { views++; return 0 } },
+    position: { get() { assert.fail('One Wave must not sample the coarse clock again') } },
+  })
+  view.tick()
+  assert.equal(views, 2)
+  assert.deepEqual(panels.map(panel => panel.playhead?.index), [0, 0])
 })
 
 test('an effect panel shows the notes it plays by after Transpose joins the chain', async t => {

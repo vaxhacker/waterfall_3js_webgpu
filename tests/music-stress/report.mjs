@@ -31,7 +31,8 @@ function rank(cases) {
     const sound = metrics?.audio
     if (Number.isFinite(sound?.clockPercent)) clocks.push({ ...ref, percent: sound.clockPercent })
     if (sound?.counterMismatch) counterMismatches++
-    if (Number.isFinite(sound?.lossMs) && Number.isFinite(sound.underruns))
+    if (!sound?.counterMismatch && Number.isFinite(sound?.lossMs) && sound.lossMs >= 0 &&
+        Number.isSafeInteger(sound.underruns) && sound.underruns >= 0)
       audio.push({ ...ref, lossMs: sound.lossMs, underruns: sound.underruns })
     for (const [name, op] of Object.entries(metrics?.operations ?? {})) {
       if (!(op?.count > 0) || !Number.isFinite(op.p95)) continue
@@ -52,7 +53,10 @@ function rank(cases) {
   return {
     counterMismatches, slowClocks: clocks.sort((a, b) => a.percent - b.percent).slice(0, 5),
     measured: elapsed.length, slowest: top(elapsed, 'elapsedMs'), frameGaps: top(frames, 'p95'),
-    resizeDeferrals, stalls: top(stalls, 'max'), audioMeasured: audio.length, withUnderruns: audio.filter(a => a.underruns > 0).length, audioLoss: top(audio, 'lossMs'),
+    resizeDeferrals, stalls: top(stalls, 'max'), audioMeasured: audio.length,
+    withUnderruns: audio.filter(a => a.underruns > 0).length,
+    withAudioLoss: audio.filter(a => a.underruns > 0 || a.lossMs > 0).length,
+    audioLoss: top(audio, 'lossMs'),
     operations: top(operations.values(), 'p95'), hotspots: top(hotspots.values(), 'samples'),
   }
 }
@@ -105,8 +109,8 @@ export function formatSummary({ total, duplicates, failures, browsers }) {
     if (group.counterMismatches) lines.push(`  Excluded inconsistent audio counters · ${group.counterMismatches}`)
     const sound = group.audioLoss[0]
     if (sound) lines.push(
-      `  Largest reported audio loss ${sound.lossMs.toFixed(2)} ms · ${sound.underruns} underruns · ${sound.id}` +
-      ` · ${group.audioMeasured} measured · ${group.withUnderruns} cases with underruns`,
+      `  Largest reported audio loss ${sound.lossMs.toFixed(2)} ms · ${sound.underruns} new underruns · ${sound.id}` +
+      ` · ${group.audioMeasured} measured · ${group.withAudioLoss} cases with loss or new underruns`,
     )
     else lines.push('  Audio loss unavailable')
     for (const op of operations.slice(0, 3))

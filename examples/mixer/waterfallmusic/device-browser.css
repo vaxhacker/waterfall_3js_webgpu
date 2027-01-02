@@ -221,6 +221,39 @@ tree-view {
 .details {
   padding: 14px;
 }
+.eq-options {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.eq-options label {
+  flex: 1 1 190px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+  color: #c4d7de;
+}
+.eq-options select {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px;
+  border: 1px solid #435c68;
+  border-radius: 6px;
+  background: #1e333e;
+  color: #def0f4;
+  font: inherit;
+}
+.eq-options select:focus-visible {
+  outline: 2px solid var(--warm);
+  outline-offset: 2px;
+}
+.eq-options button[aria-pressed='true'] {
+  color: #102d2f;
+  background: var(--glow);
+}
 
 footer {
   display: flex;

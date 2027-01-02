@@ -11,6 +11,8 @@ const { outputFiles } = await build({
     contents: `
     export * from '@waterfallsim/studio/ui/knob-response'
     export { KnobPreferences } from '@waterfallmusic/sdk/knob-settings'
+    export { fourControls } from '@waterfallmusic/sdk/four-controls'
+    export { makeBank, makeConfig } from '@waterfallmusic/sdk/four-model'
   `,
   },
   bundle: true,
@@ -54,6 +56,26 @@ function desk(t) {
   api.bindKnobs(root, settings, life.signal)
   return { ...api, window, settings, input, life }
 }
+
+test('Four sends only changed shelf values while a pointer crosses its graph', t => {
+  const { window, fourControls, makeBank, makeConfig } = desk(t)
+  const root = window.document.createElement('div').attachShadow({ mode: 'open' })
+  root.innerHTML = '<details id="channel"></details><div id="retro"></div><canvas id="graph"></canvas>'
+  const canvas = root.getElementById('graph')
+  canvas.setPointerCapture = () => {}
+  canvas.getBoundingClientRect = () => ({ x: 0, y: 0, width: 600, height: 300 })
+  const bank = makeBank(false), sent = []
+  Object.assign(bank[6], { eq: 1, lf: 100, lo: 0 })
+  fourControls({ root, bank, cfg: makeConfig(), invalidate() {}, tell() {}, push(i) { sent.push([i, bank[i].lo]) } })
+  const at = (clientX, clientY) => ({ pointerId: 4, button: 0, clientX, clientY, preventDefault() {} })
+  canvas.onpointerdown(at(140, 150))
+  for (let i = 0; i < 100; i++) canvas.onpointermove(at(140 + i, 150))
+  assert.deepEqual(sent, [])
+  canvas.onpointermove(at(250, 120))
+  canvas.onpointermove(at(280, 120.1))
+  canvas.onpointermove(at(300, 150))
+  assert.deepEqual(sent, [[6, 3], [6, 0]])
+})
 
 test('a new desk keeps original handling until chosen, independent of projects and other desks', t => {
   const { settings, input, life, knobTurn, KnobPreferences } = desk(t)
@@ -218,7 +240,8 @@ test('a held slider owns its gesture, ignores passive refreshes and releases wit
   Object.assign(input, { min: '0', max: '100', value: '50' })
   input.dataset.response = 'slider'
   input.setPointerCapture = () => {}
-  const changes = []
+  const changes = [], inputs = []
+  input.addEventListener('input', () => inputs.push(input.valueAsNumber))
   input.addEventListener('change', () => changes.push(input.valueAsNumber))
   const send = (type, clientX, pointerId = 1, target = input) => {
     const e = new window.MouseEvent(type, { clientX, bubbles: true, cancelable: true, composed: true })
@@ -230,6 +253,13 @@ test('a held slider owns its gesture, ignores passive refreshes and releases wit
   send('pointerup', 0)
   assert.deepEqual(changes, [])
   assert.equal(input.value, '40')
+  input.value = '50'
+  send('pointerdown', 0)
+  send('pointermove', 1)
+  input.value = '40'
+  send('pointerup', 1)
+  assert.equal(input.value, '40', 'a move smaller than one step cannot undo a refresh')
+  assert.deepEqual(changes, [])
   send('pointerdown', 0)
   send('pointerdown', 0, 2)
   send('pointermove', 160, 2)
@@ -238,6 +268,7 @@ test('a held slider owns its gesture, ignores passive refreshes and releases wit
   send('pointermove', 32)
   input.value = '90'
   send('pointerup', 32)
+  assert.deepEqual(inputs, [50, 50], 'the release also tells input-only views about the restored value')
   assert.deepEqual(changes, [50])
   assert.equal(input.value, '50')
   send('pointerdown', 0)
@@ -251,11 +282,43 @@ test('a held slider owns its gesture, ignores passive refreshes and releases wit
   send('pointermove', 32)
   window.dispatchEvent(new window.Event('blur'))
   send('pointermove', 64)
+  assert.deepEqual(inputs, [50, 50, 60], 'a matching release makes no duplicate edit')
   assert.deepEqual(changes, [50, 60])
   send('pointerdown', 0)
   life.abort()
   send('pointermove', 32)
   assert.equal(input.value, '60')
+})
+
+test('a mapped slider saves the return step even when a redraw already shows it', t => {
+  const { input, window, settings } = desk(t)
+  settings.choose('Lab Custom')
+  Object.assign(input, { min: '0', max: '127', value: '52' })
+  input.dataset.response = 'slider'
+  input.setPointerCapture = () => {}
+  const edits = []
+  input.addEventListener('input', () => edits.push(input.valueAsNumber))
+  let changes = 0
+  input.addEventListener('change', () => changes++)
+  const send = (type, clientX) =>
+    input.dispatchEvent(new window.MouseEvent(type, { clientX, bubbles: true, composed: true, cancelable: true }))
+
+  for (const returning of ['pointermove', 'pointerup']) {
+    edits.length = 0
+    send('pointerdown', 0)
+    send('pointermove', 78)
+    assert.deepEqual(edits, [83])
+    input.value = '52' // Passive MIDI refresh, with the saved volume still at 83.
+    send(returning, 0)
+    assert.deepEqual(edits, [83, 52])
+    if (returning === 'pointermove') {
+      send('pointermove', 1)
+      send('pointerup', 1)
+    }
+    assert.equal(input.valueAsNumber, 52)
+    assert.deepEqual(edits, [83, 52], 'no repeat for a sub-step move or release')
+    assert.equal(changes, 0, 'the gesture ended where it started')
+  }
 })
 
 test('reused controls discard wheel fractions on a new scale and arrow repeats never skip switches', t => {
