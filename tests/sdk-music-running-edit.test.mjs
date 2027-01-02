@@ -1757,3 +1757,42 @@ test('carried laps reuse only matching instrument takes across live edits', asyn
   edit(() => s.editChain(2, { configure: 'bufferbend', patch: { amount: 60 } }), 2)
   edit(() => s.setStep(4, 1, { note: 61, velocity: 81 }), 0)
 })
+
+test('a delayed track reuses unchanged independent passes without losing the opening', async t => {
+  const { s, song, ctx, transport, run } = desk(t)
+  song.receive('Wf33', 0)
+  s.clock(223, 16)
+  s.setBars(1)
+  for (const n of [2, 3]) {
+    s.editChain(n, { add: 'glassfin' })
+    s.editChain(n, { add: 'bufferbend' })
+    s.editChain(n, { configure: 'bufferbend', patch: { amount: 55 } })
+    s.setStep(n, 16, { note: 61, velocity: 100, gate: 80 })
+  }
+  s.setTrackDelay(3, 95)
+  const effect = t.mock.method(api.deviceBank.get('bufferbend'), 'render')
+  await transport.play()
+  run(transport.start + .1)
+  assert.ok(transport.rendered.last > 0)
+  const voice = (n, parts) => parts.voices.find(p => p.channel === n && p.source === 'Synth')
+  const change = (apply, touched) => {
+    effect.mock.resetCalls()
+    apply()
+    run(ctx.currentTime + .09)
+    const calls = effect.mock.calls.map(c => c.arguments[1].channel)
+    assert.equal(calls.includes(2), touched, 'only a change to MIDI 2 requires its effect')
+    const fresh = api.renderParts(song, true)
+    for (const n of [2, 3]) {
+      const now = voice(n, transport.rendered)
+      const cold = voice(n, fresh)
+      assert.equal(now.opening, cold.opening)
+      assert.equal(now.prefix, cold.prefix)
+      sameBuffer(now.buffer, cold.buffer)
+    }
+  }
+  change(() => s.setStep(3, 16, { velocity: 50 }), false)
+  change(() => s.setChannel(2, { pan: 28 }), true)
+  change(() => s.setTrackDelay(2, 96), true)
+  change(() => s.setTrackDelay(3, 0), true)
+  change(() => s.setTrackDelay(2, 0), true)
+})

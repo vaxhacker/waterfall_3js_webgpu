@@ -814,10 +814,10 @@ function renderChannel(
   )
   const cache = cacheOf(song)
   let signature: string | undefined
-  // Only whole voices can be reused. An individual lap is joined later.
+  // An individual pass is reusable until it is joined. The joined output has no key.
   // For a carried voice the signature includes every ordered take, from
   // its first attack through the repeating pass. External PCM isn't keyed.
-  if (previous && !lap && takes.every(t => !t.fed && !t.inputs.length && !t.score.part)) {
+  if (previous && takes.every(t => !t.fed && !t.inputs.length && !t.score.part)) {
     signature = identity(plan)
     const old = reuse(previous, channel, signature)
     if (old) {
