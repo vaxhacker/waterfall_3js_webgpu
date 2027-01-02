@@ -544,7 +544,8 @@ export function fourControls(host: FourHost) {
         if (active === i) detail()
       }
       const v = clamp(n, 0, 1)
-      const next = key === 'mf' ? Math.round(min * (max / min) ** v) : Number((min + v * (max - min)).toFixed(2))
+      const next =
+        key === 'mf' ? Math.round(min * (max / min) ** v) : Number((min + v * (max - min)).toFixed(2))
       if (!enable && s[key] === next) return
       s[key] = next
       knob.style.setProperty('--turn', v * 280 - 140 + 'deg')

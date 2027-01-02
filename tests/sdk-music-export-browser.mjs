@@ -795,6 +795,58 @@ try {
     })
   }
 
+  await check('Four captures a short first-beat punch even on a cold recorder', async () => {
+    const desk = await open({ viewport: { width: 1440, height: 1050 } })
+    try {
+      await prepareFour(desk)
+      const deck = desk.locator('music-four')
+      await deck.locator('#arm0').click()
+      const result = await deck.evaluate(async host => {
+        const { project, transport } = window.waterfallMusic
+        host.tape.data = Array.from({ length: 4 }, () => new Float32Array(48000))
+        host.load()
+        host.tapeEdit('select')
+        host.selectRange({ lane: 0, start: 0, end: 960 })
+        host.motion.mode()
+        // One 20 ms pulse at the scheduled cue. Loading the input after
+        // playback starts would lose the whole pulse on this cold device.
+        const load = Worklet.prototype.addModule
+        const tap = project.audio.tap
+        const wait = ms => new Promise(done => setTimeout(done, ms))
+        let delayed = false
+        try {
+          Worklet.prototype.addModule = async function(url, ...args) {
+            if (String(url).startsWith('blob:') && (await (await fetch(url)).text()).includes('waterfall-four-input')) {
+              delayed = true
+              await wait(180)
+            }
+            return load.call(this, url, ...args)
+          }
+          project.audio.tap = (bus, stage) => {
+            if (stage !== 'mixer' || !kit.fourRoutes(project).has(bus)) return tap.call(project.audio, bus, stage)
+            const node = project.audio.context.createConstantSource()
+            node.offset.value = .42
+            node.start(transport.playbackStart)
+            node.stop(transport.playbackStart + .02)
+            return { node, close: () => node.disconnect() }
+          }
+          const punch = host.record('punch')
+          await transport.play()
+          await Promise.race([punch, wait(3500)])
+          const track = host.tape.data[0]
+          return { delayed, peak: Math.max(...track.subarray(0, 960)), outside: track.subarray(960).some(Boolean) }
+        } finally {
+          Worklet.prototype.addModule = load
+          project.audio.tap = tap
+          transport.stop()
+        }
+      })
+      assert.ok(result.delayed && result.peak > .4 && !result.outside, JSON.stringify(result))
+    } finally {
+      await desk.context().close()
+    }
+  })
+
   await check('Four records stereo Main behind Tape-only listening and leaves 3 and 4 free', async () => {
     const desk = await open({ viewport: { width: 1440, height: 1050 } })
     try {
@@ -855,27 +907,35 @@ try {
         for (const key of ['arm0', 'arm2', 'arm3', 'capture']) await deck.locator('#' + key).click()
         await desk.evaluate(() => window.waterfallMusic.transport.play())
         await state.filter({ hasText: /Recording · [1-9]/ }).waitFor()
+        const intervals = []
+        const at = () => desk.evaluate(() => {
+          const { project, transport } = window.waterfallMusic
+          return Math.round((project.audio.context.currentTime - transport.playbackStart) * 48000)
+        })
         for (let i = 0; i < 24; i++) {
           assert.match(await state.innerText(), /Recording/)
           await deck.locator('[data-listen=' + ['tape', 'song', 'both'][i % 3] + ']').click()
+          const from = await at()
           await desk.waitForTimeout(4000)
+          intervals.push([from + 4800, (await at()) - 4800])
         }
         await state.filter({ hasText: /Recorded|failed|No signal|Cancelled/ }).waitFor({ timeout: 65000 })
         assert.match(await state.innerText(), /Recorded .*120[.]00 s/)
         await desk.evaluate(() => window.waterfallMusic.transport.stop())
-        const tracks = await deck.evaluate(host => host.tape.data.map(samples => {
-          const peaks = []
-          for (let pos = 0; pos < samples.length; pos += 480000) {
+        // Check inside each Listen position. A ten-second bin can span
+        // all three positions and hide a muted recording in one of them.
+        const tracks = await deck.evaluate((host, intervals) => host.tape.data.map(samples => {
+          const peaks = intervals.concat([[samples.length - 192000, samples.length]]).map(([from, to]) => {
             let peak = 0
-            for (const sample of samples.subarray(pos, pos + 480000)) peak = Math.max(peak, Math.abs(sample))
-            peaks.push(peak)
-          }
+            for (const sample of samples.subarray(from, to)) peak = Math.max(peak, Math.abs(sample))
+            return peak
+          })
           return { frames: samples.length, peaks }
-        }))
+        }), intervals)
         assert.equal(tracks.length, 4)
         for (const { frames, peaks } of tracks) {
           assert.equal(frames, 5760000)
-          assert.equal(peaks.length, 12)
+          assert.equal(peaks.length, 25)
           assert.ok(peaks.every(x => Number.isFinite(x) && x > 1e-6), JSON.stringify(peaks))
         }
       } finally {

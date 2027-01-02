@@ -285,8 +285,7 @@ export async function startFour(
       if (closed) return
       if (packet.used) {
         if (peaks)
-          for (let i = 0; i < peaks.length; i++)
-            appendPeaks(peaks[i]!, packet.page[i]!, written, packet.used)
+          for (let i = 0; i < peaks.length; i++) appendPeaks(peaks[i]!, packet.page[i]!, written, packet.used)
         pages.push(packet)
       }
       written += packet.used

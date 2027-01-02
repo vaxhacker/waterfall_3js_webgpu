@@ -7,7 +7,13 @@ import { FourAudio } from '@waterfallmusic/sdk/four-audio'
 import { html, render } from 'lit'
 import type { MusicLcdRange } from '@waterfallmusic/sdk/lcd-range'
 import { listenKeys, mixerSync, tapeMonitor } from '@waterfallmusic/sdk/four-output'
-import { prepareFour, startFour, fourRoutes, onFourRoutes, type FourInput } from '@waterfallmusic/sdk/four-routing'
+import {
+  prepareFour,
+  startFour,
+  fourRoutes,
+  onFourRoutes,
+  type FourInput,
+} from '@waterfallmusic/sdk/four-routing'
 import { tapeTransport } from '@waterfallmusic/sdk/tape-panel'
 import { tapeMotion } from '@waterfallmusic/sdk/four-motion'
 import {
@@ -736,8 +742,9 @@ export class MusicFour extends HTMLElement {
       const expanded = size > length
       const target = !length ? data : !expanded ? tape.data : longerTape(tape.data, size)
       const stereo = routes.has('Master') && !mark && mode === 'take'
-      const panBefore =
-        stereo ? tape.banks.map(bank => ({ left: bank[0]!.pan, right: bank[1]!.pan })) : undefined
+      const panBefore = stereo
+        ? tape.banks.map(bank => ({ left: bank[0]!.pan, right: bank[1]!.pan }))
+        : undefined
       if (stereo) {
         for (const bank of tape.banks) {
           bank[0]!.pan = -1
