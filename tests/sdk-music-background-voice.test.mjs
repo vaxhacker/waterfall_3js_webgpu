@@ -329,12 +329,19 @@ test('a drag right after a program is heard before it ends, and the program befo
   assert.equal(Math.round(desk.level() * 100), 34)
 })
 
-/** To hand over samples copies them, which takes so many seconds here, every time. */
-function slowCopies(t, ctx, seconds) {
+/** To hand over samples copies them, which takes so many seconds here, every time. `start` is
+ * how many go by from the last look at the clock to each start. */
+function slowCopies(t, ctx, seconds, start = 0) {
   const { createBufferSource } = ctx
   t.mock.method(ctx, 'createBufferSource', () => {
     let samples
-    return Object.defineProperty(createBufferSource.call(ctx), 'buffer', {
+    const source = createBufferSource.call(ctx)
+    const { start: begin } = source
+    source.start = (...when) => {
+      ctx.currentTime += start
+      begin(...when)
+    }
+    return Object.defineProperty(source, 'buffer', {
       get: () => samples,
       set(buffer) {
         ctx.currentTime += seconds
@@ -365,6 +372,22 @@ for (const [name, change] of [
     assert.ok(Math.abs(sound.at(-1) - 0.8) < 1e-6)
     assert.ok(steepest(sound) <= fading(0.3), 'largest step ' + steepest(sound))
   })
+
+// In Chrome on GitHub, 6 to 17 ms went by from the last look at the clock to the start. The
+// second lead was only 5.3 ms, so the sound began in the middle of its own fade, or after it.
+test('a hand-over that was late once has the whole lead of an edit again', async t => {
+  const desk = stage(t)
+  desk.add()
+  await desk.play()
+  const from = desk.ctx.currentTime
+  slowCopies(t, desk.ctx, 0.03, 0.01)
+  desk.turn({ v31: 80 })
+  await desk.serve()
+  desk.settle()
+  const sound = desk.hear(from)
+  assert.ok(Math.abs(sound.at(-1) - 0.8) < 1e-6)
+  assert.ok(steepest(sound) <= fading(0.3), 'largest step ' + steepest(sound))
+})
 
 test('a hand-over that is late compares both sounds where they meet then', async t => {
   const desk = stage(t)
