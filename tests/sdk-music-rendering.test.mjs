@@ -1062,7 +1062,7 @@ test('Facets recalls future attacks without changing an earlier release, tuning 
     assert.equal(actual.lanes.length, expected.lanes.length)
     expected.lanes.forEach((events, i) => {
       assert.equal(actual.lanes[i].length, events.length)
-      events.forEach((event, j) => assert.deepEqual(actual.lanes[i][j], event))
+      events.forEach((event, j) => { assert.deepEqual(actual.lanes[i][j], event) })
     })
   }
 })
