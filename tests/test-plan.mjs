@@ -214,7 +214,9 @@ function weight({ files, pattern }) {
   const first = files[0]
   // The catch-all runs most macros but only a few seconds of palm checks.
   const rest = pattern?.startsWith('^(?!')
-  if (pattern && first.endsWith('/' + windows)) return rest ? 32 : 36
+  // On two-CPU runners the A–F window checks took 471–685 seconds,
+  // compared with about 350 for the other titles.
+  if (pattern && first.endsWith('/' + windows)) return rest ? 35 : 56
   if (rest && first.endsWith('/macros.test.mjs')) return 28
   if (rest && first.endsWith('/palm-view.test.mjs')) return 1
   return files.reduce((total, file) => total + cost(file, cpuCosts), 0)
