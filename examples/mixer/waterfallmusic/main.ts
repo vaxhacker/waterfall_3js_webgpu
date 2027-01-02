@@ -40,7 +40,7 @@ function recover(failure: 'read' | 'open' | 'recordings' | 'slow', earlier?: num
   const status = element('[data-status]', cover)
   cover.setAttribute('failure', '')
   status.textContent = {
-    slow: 'Still reading your saved song. It will open automatically when it’s ready.',
+    slow: 'Still checking for a saved song. The studio will open automatically when it’s ready.',
     recordings:
       'Some recordings are missing from the latest score. Opening a copy keeps saved versions unchanged.',
     read: 'The saved song could not be read. Your saved versions are unchanged.',

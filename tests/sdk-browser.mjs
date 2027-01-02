@@ -1341,6 +1341,21 @@ async function checkKeptSong(page) {
   })
   await reloadDesk(page)
   assert.equal(await page.evaluate(() => window.waterfallMusic.documents.save()), song)
+  const audio = await page.evaluate(() => {
+    const { documents, project } = window.waterfallMusic
+    documents.clear()
+    project.addAudioTrack()
+    project.renameAudio(1, 'River recording')
+    return documents.save()
+  })
+  for (let pass = 0; pass < 2; pass++) {
+    await reloadDesk(page)
+    const state = await page.evaluate(() => {
+      const { desktop, documents, history, transport } = window.waterfallMusic
+      return [documents.save(), desktop.isOpen('mixer'), desktop.isOpen('midi'), transport.playing, history.canUndo]
+    })
+    assert.deepEqual(state, [audio, true, false, false, false], 'An audio-only song should show its audio strips')
+  }
 }
 
 // The installed project must boot without checkout files or a graphics device.

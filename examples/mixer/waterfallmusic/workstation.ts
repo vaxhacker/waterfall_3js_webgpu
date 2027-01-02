@@ -229,7 +229,8 @@ export function createWorkstation(
   const stripChain = createRef<MusicTrackChain>()
   const editors = new Map(musicInstruments.map(id => [id, createRef<InstrumentView>()] as const))
   desktop.artwork = musicOrb
-  shell.initialApp = 'midi'
+  // An audio-only song would otherwise open on the empty MIDI track prompt.
+  shell.initialApp = project.tracks.audio.length && !project.tracks.midi.length ? 'mixer' : 'midi'
   shell.shortcuts = [
     'history',
     'explorer',
