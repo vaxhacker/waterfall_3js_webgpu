@@ -502,6 +502,23 @@ test('A delay that jumps to a new time fades over, without a chirp', () => {
   near(cents(pitch(bent, rate, 1.9 * rate), 440), 1200 * Math.log2(0.86), 6, 'bend in cents')
 })
 
+test('A delay time that runs away keeps the sound of the note', () => {
+  // At 4× Time L crosses half a second in a quarter of one, up or down. A head
+  // that ran along with it heard the same sample again and again: silence.
+  const up = [20, 27, 34, 41, 48, 55, 62, 69]
+  for (const points of [up, [...up].reverse()]) {
+    const patch = { oscA: 1, key: 69, v0: 80, spin: 1, v25: 30 }
+    const still = render(plain({ ...patch, v24: 30 }), 2).left
+    const { left } = render(plain({ ...patch, speed: 3, ...motion(24, 16, [...points, ...points]) }), 2)
+    let quietest = Infinity
+    const window = rate / 50
+    for (let at = rate; at < 1.9 * rate; at += window / 8) quietest = Math.min(quietest, rms(left, at, at + window))
+    const fall = db(rms(still, rate) / quietest)
+    // Two places a fade apart may cancel in its middle, which costs 3 dB here.
+    assert.ok(fall < 6, `20 ms fall by ${fall.toFixed(1)} dB`)
+  }
+})
+
 test('A new key bends a ringing chord without a tick', () => {
   // The same chord rings on while the key goes up by two octaves.
   const notes = [
@@ -563,6 +580,25 @@ test('A key that cuts a block short does not rush a fader', () => {
       const jump = steepest(left.subarray(at - 8, at + 100))
       assert.ok(jump < 0.05, `${short} samples at ${at}: a step of ${jump.toFixed(3)}`)
     }
+})
+
+test('A key that goes up under a newer one changes nothing', () => {
+  // Bass races at 4×, so a reading of the fader at any other time than every 32
+  // samples gives another value. All places in a block are tried.
+  const points = Array.from({ length: 16 }, (_, k) => (k & 1 ? 0 : 100))
+  const fast = { oscA: 1, mode: 1, v0: 80, stage: 1, fmix: 0, speed: 3, ...motion(22, 1, points) }
+  const tempo = 176
+  const step = (15 * rate) / tempo
+  const play = frame => {
+    const covered = { at: 0, length: frame / step, note: 40, velocity: 127 }
+    const newer = { at: 0.5, length: 32, note: 45, velocity: 127 }
+    return render(plain(fast), 0.88, { tempo, notes: [covered, newer] }).left
+  }
+  const held = play(32 * step)
+  for (let i = 0; i < 32; i++) {
+    const same = play(36800 + i).every((x, j) => x === held[j])
+    assert.ok(same, 'released at ' + i)
+  }
 })
 
 test('A ringing chord is as loud after a long way up as after a short one', () => {
