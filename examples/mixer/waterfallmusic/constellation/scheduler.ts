@@ -9,6 +9,7 @@ import {
   type Pulse,
 } from '@waterfallmusic/sdk/constellation/host'
 import type { Attack, Controller, NoteGrid } from '@waterfallmusic/sdk/constellation/types'
+import { channelNumbers } from '@waterfallmusic/sdk/devices/types'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { playbackBatch } from '@waterfallsim/studio/scene/audio-playback'
 import { standardA } from '@waterfallsim/studio/scene/concert-pitch'
@@ -33,19 +34,23 @@ type Score = MusicProject['sequence']
 // Match the MIDI queue at a shared edge. A nanosecond is well below one sample.
 const epsilon = 1e-9
 
-/** The wire has already applied PX timing, channel routing, solo and MIDI FX.
- * Invert the swung clock once, including the straight last step of an odd bar.
- * The host restores absolute seconds using the actual span of each pulse. */
-function gridFor(score: Score, stepTime: (step: number) => number): NoteGrid {
-  const channels = new Map<number, Attack[]>()
-  const steps = new Map<number, Map<number, Attack[]>>()
-  const pan = new Map<number, number>()
-  const volume = new Map<number, number>()
-  const expression = new Map<number, number>()
-  const swell = new Map<number, number>()
-  const controls = new Map<number, Record<number, number>>()
-  const movements = new Map<number, Controller[]>()
-  const down = new Map<number, { channel: number; hit: Attack; start: number }>()
+type Packets = ReturnType<Score['midiSchedule']>['events']
+type Rows = WeakMap<Packets, ReturnType<typeof decodeChannel>>
+
+/** The wire already applied PX timing, channel routing, solo and MIDI FX.
+ * Each destination owns its controllers and voice IDs, including unisons. */
+function decodeChannel(score: Score, events: Packets) {
+  const attacks: Attack[] = []
+  const steps = new Map<number, Attack[]>()
+  const movements: Controller[] = []
+  const down = new Map<number, { hit: Attack; start: number }>()
+  let volume = 100,
+    expression = 127
+  let pan: number | undefined
+  let swell: number | undefined
+  let controls: Record<number, number> | undefined
+  let first: number | undefined
+  let firstMove: number | undefined
   for (const {
     bytes: [status, key, value],
     seconds,
@@ -53,62 +58,55 @@ function gridFor(score: Score, stepTime: (step: number) => number): NoteGrid {
     gesture,
     voice,
     age = 0,
-  } of score.midiSchedule().events) {
-    const channel = (status & 15) + 1
+  } of events) {
     if (value === undefined) continue
     if (status >> 4 === 11) {
       if (automation && key !== 7 && key !== 10 && key !== 11) {
-        const current = controls.get(channel) ?? {}
-        current[key] = value
-        controls.set(channel, current)
+        controls ??= {}
+        controls[key] = value
         if (key === 1 || key === 6 || (key >= 16 && key <= 24)) {
-          const row = movements.get(channel) ?? []
+          firstMove ??= seconds
           const at = (score.barNumber(seconds) - 1) * score.length + score.generatorPosition(seconds)
-          row.push({ at, cc: key, value })
-          movements.set(channel, row)
+          movements.push({ at, cc: key, value })
         }
         if (key === 1 || key === 14 || key === 15) {
           for (const held of down.values()) {
-            if (held.channel !== channel) continue
             held.hit.gesture ??= {}
             held.hit.gesture.controls ??= []
             held.hit.gesture.controls.push({ at: seconds - held.start, cc: key, value })
           }
         }
       }
-      if (key === 11) (automation ? swell : expression).set(channel, value)
-      if (key === 7 && !automation) volume.set(channel, value)
-      if (key === 10 && !automation) pan.set(channel, (value - 64) / (value < 64 ? 64 : 63))
+      if (key === 11) {
+        if (automation) swell = value
+        else expression = value
+      }
+      if (key === 7 && !automation) volume = value
+      if (key === 10 && !automation) pan = (value - 64) / (value < 64 ? 64 : 63)
     } else if (status >> 4 === 9 && value) {
-      const swelling = swell.get(channel)
-      const velocity = Math.round(
-        (value * (volume.get(channel) ?? 100) * (swelling ?? expression.get(channel) ?? 127)) / 127 ** 2,
-      )
+      const velocity = Math.round((value * volume * (swell ?? expression)) / 127 ** 2)
       if (!velocity) continue
       // A key from before the first bar has a place below zero, so no step strikes it.
       const early = Math.ceil((age * score.tempo) / (score.length * 15))
       const began = seconds - age + (early * score.length * 15) / score.tempo
       const at = (score.barNumber(began) - 1 - early) * score.length + score.generatorPosition(began)
-      const row = channels.get(channel) ?? []
-      const hit: Attack = { at, note: key, velocity, struck: value * (swelling ?? 127) }
-      const cc = controls.get(channel)
+      first ??= seconds
+      const hit: Attack = { at, note: key, velocity, struck: value * (swell ?? 127) }
+      const cc = controls
       if (gesture || cc)
         hit.gesture = {
           ...gesture,
           ...(gesture?.curves && { curves: structuredClone(gesture.curves) }),
           ...(cc && { cc: { ...cc } }),
         }
-      row.push(hit)
-      channels.set(channel, row)
+      attacks.push(hit)
       if (at >= 0) {
-        const index = steps.get(channel) ?? new Map<number, Attack[]>()
         const step = Math.floor(at)
-        const hits = index.get(step) ?? []
+        const hits = steps.get(step) ?? []
         hits.push(hit)
-        index.set(step, hits)
-        steps.set(channel, index)
+        steps.set(step, hits)
       }
-      if (voice !== undefined) down.set(voice, { channel, hit, start: seconds - age })
+      if (voice !== undefined) down.set(voice, { hit, start: seconds - age })
     } else if (status >> 4 === 8 && voice !== undefined) {
       const held = down.get(voice)
       if (held) {
@@ -118,6 +116,36 @@ function gridFor(score: Score, stepTime: (step: number) => number): NoteGrid {
       down.delete(voice)
     }
   }
+  return { attacks, steps, movements, pan, first, firstMove }
+}
+
+function gridFor(score: Score, stepTime: (step: number) => number, rows: Rows): NoteGrid {
+  const schedule = score.midiSchedule()
+  const channels = new Map<number, Attack[]>()
+  const steps = new Map<number, Map<number, Attack[]>>()
+  const pan = new Map<number, number>()
+  const movements = new Map<number, Controller[]>()
+  const active = []
+  for (const channel of channelNumbers) {
+    const packets = schedule.channel(channel)
+    if (!packets.length) continue
+    let row = rows.get(packets)
+    if (!row) {
+      row = decodeChannel(score, packets)
+      rows.set(packets, row)
+    }
+    if (row.pan !== undefined) pan.set(channel, row.pan)
+    if (row.steps.size) steps.set(channel, row.steps)
+    if (row.attacks.length || row.movements.length) active.push({ channel, row })
+  }
+  // Match the wire's first appearance order even if a later channel
+  // enters first. Equal times are ordered by destination channel.
+  const hits = active.filter(r => r.row.first !== undefined)
+  const moves = active.filter(r => r.row.firstMove !== undefined)
+  for (const { channel, row } of hits.sort((a, b) => a.row.first! - b.row.first!))
+    channels.set(channel, row.attacks)
+  for (const { channel, row } of moves.sort((a, b) => a.row.firstMove! - b.row.firstMove!))
+    movements.set(channel, row.movements)
   return {
     length: score.length * score.bars,
     barSteps: score.length,
@@ -176,7 +204,11 @@ export function readScore(
   heard: number,
   stepTime = (at: number) => score.stepTime(at),
 ) {
-  const read = () => score.laps(() => gridFor(score, stepTime))
+  return readGrids(score, seconds, heard, stepTime, new WeakMap())
+}
+
+function readGrids(score: Score, seconds: number, heard: number, stepTime: (at: number) => number, rows: Rows) {
+  const read = () => score.laps(() => gridFor(score, stepTime, rows))
   const current = score.currentLap(seconds, read)
   const upcoming = score.nextLap(read)
   const at = (index: number, id: number) => {
@@ -456,6 +488,11 @@ export function startRack(
   let committed = 0
   let committedSwing = song.settings.audioSwing
   let reserve: ((until: number | 'edit' | 'render', wake?: number) => void) | undefined
+  // Per player. A gain or pan move replaces just that channel's frozen
+  // packet array. The previous player can still hold every original row.
+  let rows: Rows = new WeakMap()
+  let rowVersion = score.noteVersion
+  let rowSwing = song.settings.audioSwing
   let notes: ReturnType<typeof readScore> | undefined
   let loopVersion = 0
   let pendingVersion: number | undefined
@@ -723,11 +760,17 @@ export function startRack(
     else if (pending?.recallAt !== Infinity && (moved || notes?.version !== score.scheduleVersion)) {
       // Read from the same bar as the gates, even if a page turns before handover.
       const at = Math.max(start, heardAt)
-      booked = readScore(
+      if (rowVersion !== score.noteVersion || rowSwing !== song.settings.audioSwing) {
+        rows = new WeakMap()
+        rowVersion = score.noteVersion
+        rowSwing = song.settings.audioSwing
+      }
+      booked = readGrids(
         score,
         Math.max(0, songTime(timing, score, at)),
         recallAfter(timing, score, at, soundingLap(timing, score, at).id),
         stepTime,
+        rows,
       )
     }
     if (!pending) notes = booked
