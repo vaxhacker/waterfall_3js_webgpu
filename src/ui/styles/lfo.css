@@ -205,6 +205,13 @@ header face-picker {
     radial-gradient(closest-side, #171c1e 78%, transparent 80%),
     conic-gradient(from -135deg, var(--accent) var(--live-turn, var(--turn)), var(--rim-idle) 0 270deg, transparent 0);
 }
+/* Zero is at the top, 135° along the ring. It fills from there to the value. */
+.knob[data-bipolar] flow-slider::part(knob) {
+  background:
+    radial-gradient(closest-side, #171c1e 78%, transparent 80%),
+    conic-gradient(from -135deg, var(--rim-idle) min(135deg, var(--live-turn, var(--turn))),
+      var(--accent) 0 max(135deg, var(--live-turn, var(--turn))), var(--rim-idle) 0 270deg, transparent 0);
+}
 .knob flow-slider::part(knob)::before {
   inset: -1px;
   background: repeating-conic-gradient(from -136.5deg, var(--rim-ink) 0 3deg, transparent 3deg 33.75deg),

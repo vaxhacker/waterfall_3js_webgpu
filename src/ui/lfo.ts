@@ -129,7 +129,7 @@ export class LfoRack extends SettingsPanel {
     const mapped = this.settings.routes[key] || this.settings[key] !== live[key]
     const division = controls[key] === lfoDials.division
     const angle = 270 * (division ? Math.log(live[key] / min) / Math.log(max / min) : (live[key] - min) / (max - min))
-    return html`<div class="knob" ?data-clock=${division} style=${mapped ? `--live-turn:${angle}deg` : nothing}>
+    return html`<div class="knob" ?data-clock=${division} ?data-bipolar=${min < 0} style=${mapped ? `--live-turn:${angle}deg` : nothing}>
       ${this.guardControls([key, short], () => keyed(key, this.dial(key, short)))}
       ${mapped ? html`<span class="live" aria-label=${'Live ' + short}>${division ? clockRatio(live[key]) : dialNumber(key, live[key]) + unit}</span>` : nothing}
     </div>`
