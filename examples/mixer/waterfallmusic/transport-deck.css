@@ -236,6 +236,13 @@ stream-fader:focus-within::part(handle) {
   }
 }
 
+/* Leave the fader its full travel beside three wide BPM digits. */
+@container (width < 340px) {
+  orb-bar::part(pace) {
+    --number-size: 16px;
+  }
+}
+
 orb-bar::part(panel) {
   background: #292520;
   box-shadow:
