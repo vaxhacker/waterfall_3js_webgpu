@@ -119,6 +119,25 @@ interface Bus {
 }
 const createBus = (): Bus => ({ left: new Float64Array(blockSize), right: new Float64Array(blockSize) })
 
+/** A setting on its way through a block. Put in at once, the values of a moving
+ * fader would be a staircase with 1500 steps a second, which crackles. So a stage
+ * walks in a straight line from the last value to the new one: it starts at `from`
+ * and adds `step` before each sample, which ends the block on the new value. A
+ * setting that rests has a step of zero. */
+interface Slide {
+  from: number
+  to: number
+  step: number
+}
+/** The first value a slide gets is where it starts. */
+const createSlide = (): Slide => ({ from: NaN, to: NaN, step: 0 })
+/** Lead a slide to a new value over the next `n` samples. */
+function slide(s: Slide, to: number, n: number) {
+  s.from = Number.isNaN(s.to) ? to : s.to
+  s.to = to
+  s.step = (to - s.from) / n
+}
+
 // How far each drift reaches a voice: not at all, in full, or the fine mode.
 const driftOptions = [
   'Fixed',
@@ -639,6 +658,7 @@ function createOscillators(p: Patch, f: AudioFrame, drift: Drift, bank: number):
       // Start apart, so eight strands do not begin as one click.
       phase: (0.13 + 0.31 * i) % 1,
       step: 0,
+      width: createSlide(),
       left: 0,
       right: 0,
     }
@@ -684,8 +704,10 @@ function createOscillators(p: Patch, f: AudioFrame, drift: Drift, bank: number):
         continue
       }
       const { kind } = s
-      const width = waveWidth(kind, Math.max(step, target), shape)
+      slide(s.width, waveWidth(kind, Math.max(step, target), shape), n)
+      let width = s.width.from
       for (let j = 0; j < n; j++) {
+        width += s.width.step
         step += (target - step) * glide
         left += (gainL - left) * glide
         right += (gainR - right) * glide
@@ -926,6 +948,13 @@ function createSoftTone(rate: number) {
     return (2 * value - 1) / (1.5 - value)
   }
 
+  const damping = createSlide(),
+    opening = createSlide(),
+    bassGain = createSlide(),
+    airGain = createSlide(),
+    driving = createSlide(),
+    mixing = createSlide()
+
   // State variable low-pass, two shelves and a symmetric soft knee.
   const channel = () => ({ band: 0, low: 0, bass: 0, air: 0 })
   const states = [channel(), channel()] as const
@@ -935,13 +964,17 @@ function createSoftTone(rate: number) {
   return (v: Float64Array, bus: Bus, n: number) => {
     const target = Math.tan((Math.PI * 55 * range ** v[20]!) / rate)
     if (!g) g = target
-    const bass = shelf(v[22]!)
-    const air = shelf(v[23]!)
-    const k = 1.45 - 1.12 * v[21]!
-    const open = clamp(1 - 10 * (1 - v[20]!)) * (1 - v[21]!)
-    const drive = v[30]!,
-      mixed = v[35]!
+    slide(bassGain, shelf(v[22]!), n)
+    slide(airGain, shelf(v[23]!), n)
+    slide(damping, 1.45 - 1.12 * v[21]!, n)
+    slide(opening, clamp(1 - 10 * (1 - v[20]!)) * (1 - v[21]!), n)
+    slide(driving, v[30]!, n)
+    slide(mixing, v[35]!, n)
+    const clean = !driving.from && !driving.to
+    const whole = mixing.from === 1 && mixing.to === 1
+    let k = damping.from
     for (let j = 0; j < n; j++) {
+      k += damping.step
       g += glide * (target - g)
       gs[j] = g
       norms[j] = 1 / (1 + g * (g + k))
@@ -950,7 +983,15 @@ function createSoftTone(rate: number) {
       const data = bus[side]
       const s = side === 'left' ? states[0] : states[1]
       let { band: bandState, low: lowState, bass: bassState, air: airState } = s
+      let open = opening.from,
+        bass = bassGain.from,
+        air = airGain.from,
+        drive = driving.from,
+        mixed = mixing.from
       for (let j = 0; j < n; j++) {
+        open += opening.step
+        bass += bassGain.step
+        air += airGain.step
         const g = gs[j]!
         const input = data[j]!
         const band = (bandState + g * (input - lowState)) * norms[j]!
@@ -963,12 +1004,14 @@ function createSoftTone(rate: number) {
         bassState = 2 * bottom - bassState
         airState = 2 * body - airState
         const y = x + bottom * bass + (x - body) * air
-        if (!drive) {
+        if (clean) {
           data[j] = y
           continue
         }
+        drive += driving.step
+        mixed += mixing.step
         const driven = (y * (1 + 3 * drive)) / (1 + 5 * drive * Math.abs(y))
-        data[j] = mixed === 1 ? driven : y + mixed * (driven - y)
+        data[j] = whole ? driven : y + mixed * (driven - y)
       }
       s.band = bandState
       s.low = lowState
@@ -1009,21 +1052,32 @@ function createHardTone(p: Patch, rate: number) {
     const t = Math.tan(Math.PI * Math.min((noteHz(79) * gain) / rate, 0.45))
     return t / (1 + t)
   }
+  const damping = createSlide(),
+    roomFor = createSlide(),
+    bassGain = createSlide(),
+    airGain = createSlide(),
+    bassPole = createSlide(),
+    airPole = createSlide(),
+    pushing = createSlide(),
+    making = createSlide(),
+    mixing = createSlide()
   let g = 0
   return (v: Float64Array, bus: Bus, n: number) => {
     const target = Math.tan(Math.PI * Math.min(noteHz(30 + 110 * v[20]!) / rate, 0.45))
     if (!g) g = target
     // Q = 1 / (2 - 2 * resonance), 0.5 up to 250. This is 1 / Q.
-    const k = 2 - 2 * between(resonanceSteps, v[21]!)
-    const room = between(resonanceRoom, v[21]!)
-    const bass = 10 ** ((36 * v[22]! - 18) / 20)
-    const air = 10 ** ((24 * v[23]! - 12) / 20)
-    const low = pole(1 / Math.sqrt(bass)),
-      high = pole(Math.sqrt(air))
-    const push = (1 + 8 * v[30]!) ** 2
-    const after = 0.5 * Math.max(0.33, 1 / push)
-    const mixed = v[35]!
+    slide(damping, 2 - 2 * between(resonanceSteps, v[21]!), n)
+    slide(roomFor, between(resonanceRoom, v[21]!), n)
+    slide(bassGain, 10 ** ((36 * v[22]! - 18) / 20), n)
+    slide(airGain, 10 ** ((24 * v[23]! - 12) / 20), n)
+    slide(bassPole, pole(1 / Math.sqrt(bassGain.to)), n)
+    slide(airPole, pole(Math.sqrt(airGain.to)), n)
+    slide(pushing, (1 + 8 * v[30]!) ** 2, n)
+    slide(making, 0.5 * Math.max(0.33, 1 / pushing.to), n)
+    slide(mixing, v[35]!, n)
+    let k = damping.from
     for (let j = 0; j < n; j++) {
+      k += damping.step
       g += glide * (target - g)
       gs[j] = g
       norms[j] = 1 / (1 + g * (g + k))
@@ -1032,7 +1086,25 @@ function createHardTone(p: Patch, rate: number) {
       const data = bus[side]
       const s = side === 'left' ? states[0] : states[1]
       let { band: bandState, low: lowState, bass: bassState, air: airState } = s
+      let k = damping.from,
+        room = roomFor.from,
+        bass = bassGain.from,
+        air = airGain.from,
+        low = bassPole.from,
+        high = airPole.from,
+        push = pushing.from,
+        after = making.from,
+        mixed = mixing.from
       for (let j = 0; j < n; j++) {
+        k += damping.step
+        room += roomFor.step
+        bass += bassGain.step
+        air += airGain.step
+        low += bassPole.step
+        high += airPole.step
+        push += pushing.step
+        after += making.step
+        mixed += mixing.step
         const g = gs[j]!
         const input = data[j]!
         const band = (bandState + g * (room * input - lowState)) * norms[j]!
@@ -1063,15 +1135,19 @@ function createHardTone(p: Patch, rate: number) {
 function createPan(rate: number, stepSeconds: number) {
   // Spin spans 256 to 2 sixteenths per revolution when following transport.
   const speed = (2 * Math.PI) / rate / (256 * stepSeconds)
+  const reach = createSlide()
   let phase = 0
   return (v: Float64Array, { left, right }: Bus, n: number) => {
     const advance = speed * 2 ** (7 * v[24]!)
-    const depth = 0.97 * v[25]!
+    slide(reach, 0.97 * v[25]!, n)
+    const still = !reach.from && !reach.to
+    let depth = reach.from
     for (let j = 0; j < n; j++) {
-      const spin = depth && depth * Math.sin(phase)
+      depth += reach.step
+      const spin = still ? 0 : depth * Math.sin(phase)
       phase += advance
       if (phase > 2 * Math.PI) phase -= 2 * Math.PI
-      if (!depth) continue
+      if (still) continue
       left[j] = left[j]! * Math.sqrt(1 - spin)
       right[j] = right[j]! * Math.sqrt(1 + spin)
     }
@@ -1092,6 +1168,34 @@ function lineRead(data: Float32Array, mask: number, at: number) {
   const d = data[(i + 2) & mask]!
   return b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)))
 }
+/** The place of a read head behind the write head, in samples. */
+interface Head {
+  /** Where the block starts, and how far each of its samples moves on. */
+  time: number
+  move: number
+  /** The place that a jump left, and how much of the new one is heard, 0 to 1. */
+  left: number
+  heard: number
+}
+const createHead = (): Head => ({ time: 0, move: 0, left: 0, heard: 1 })
+/** Lead a head towards `goal` for one block. It gets there within `seconds`, which
+ * bends the pitch. A goal too far away would take it past more than two samples at
+ * a time, up to 75 for a whole second: a chirp, and above that a screech that folds
+ * back. Such a head jumps instead and fades over from its old place, as the tape
+ * does for a new Start. The caller moves the fade on by `fadeStep` a sample. */
+function steer(h: Head, goal: number, seconds: number, rate: number, n: number) {
+  const pull = seconds * rate // three times the samples in which it gets 63% closer
+  h.move = 0
+  if (!h.time) h.time = goal
+  else if (h.heard >= 1 && Math.abs(goal - h.time) > pull / 3) {
+    h.left = h.time
+    h.time = goal
+    h.heard = 0
+  } else h.move = clamp(((goal - h.time) * (1 - Math.exp((-3 * n) / pull))) / n, -1, 1)
+}
+/** Seconds of the fade after a jump. */
+const jumpFade = 0.02
+
 /** Keeps a silent feedback path out of the range where a processor slows down. */
 const whisper = 1e-18
 
@@ -1105,30 +1209,43 @@ function createDelays(p: Patch, rate: number) {
     longestR = longest(25)
   const l = createLine(longestL),
     r = createLine(longestR)
-  // A new time is reached within 40 ms, so a moving fader bends the pitch.
-  const slew = 1 - Math.exp(-3 / (0.04 * rate))
-  let write = 0,
-    timeL = 0,
-    timeR = 0
+  const headL = createHead(),
+    headR = createHead()
+  const fadeStep = 1 / (jumpFade * rate)
+  const returning = createSlide()
+  let write = 0
   return (v: Float64Array, { left, right }: Bus, n: number) => {
-    const goalL = clamp((v[24]! + 0.005 * v[36]!) * rate, 3, longestL)
-    const goalR = clamp(v[25]! * rate, 3, longestR)
-    if (!timeL) {
-      timeL = goalL
-      timeR = goalR
-    }
-    const back = 1.6 * v[37]! - 0.8
+    // A new time is reached within 40 ms, so a moving fader bends the pitch.
+    steer(headL, clamp((v[24]! + 0.005 * v[36]!) * rate, 3, longestL), 0.04, rate, n)
+    steer(headR, clamp(v[25]! * rate, 3, longestR), 0.04, rate, n)
+    slide(returning, 1.6 * v[37]! - 0.8, n)
+    let timeL = headL.time,
+      timeR = headR.time,
+      back = returning.from
     for (let j = 0; j < n; j++) {
-      timeL += (goalL - timeL) * slew
-      timeR += (goalR - timeR) * slew
-      const a = lineRead(l.data, l.mask, write - timeL)
-      const b = lineRead(r.data, r.mask, write - timeR)
+      back += returning.step
+      let a = lineRead(l.data, l.mask, write - timeL)
+      let b = lineRead(r.data, r.mask, write - timeR)
+      if (headL.heard < 1) {
+        const old = lineRead(l.data, l.mask, write - headL.left)
+        a = old + tapeFade(headL.heard) * (a - old)
+        headL.heard += fadeStep
+      }
+      if (headR.heard < 1) {
+        const old = lineRead(r.data, r.mask, write - headR.left)
+        b = old + tapeFade(headR.heard) * (b - old)
+        headR.heard += fadeStep
+      }
+      timeL += headL.move
+      timeR += headR.move
       l.data[write & l.mask] = left[j]! - back * a + whisper
       r.data[write & r.mask] = right[j]! - back * a + whisper
       write++
       left[j] = a
       right[j] = b
     }
+    headL.time = timeL
+    headR.time = timeR
   }
 }
 
@@ -1153,6 +1270,9 @@ function createRings(p: Patch, rate: number) {
   }))
   const chordL = new Float64Array(blockSize),
     chordR = new Float64Array(blockSize)
+  const holding = createSlide(),
+    striking = createSlide(),
+    mixing = createSlide()
   let pitch = 0
   // With the fader down for good, nothing of the ring can be heard.
   const unused = !motionRate(p, 26) && !p.v26
@@ -1169,16 +1289,20 @@ function createRings(p: Patch, rate: number) {
     }
     // Time to fall 60 dB, per sample.
     const ringSeconds = 0.13 + 4.8 * v[27]! ** 2
-    const radius = Math.exp(-6.908 / (rate * ringSeconds))
+    slide(holding, Math.exp(-6.908 / (rate * ringSeconds)), n)
     // Keep excitation per second independent of sample rate. Feed less
     // into longer rings so sustained notes can still bloom without swamping.
-    const strike = pitch > 0 ? 90 / (rate * Math.sqrt(ringSeconds)) : 0
+    slide(striking, pitch > 0 ? 90 / (rate * Math.sqrt(ringSeconds)) : 0, n)
     chordL.fill(0)
     chordR.fill(0)
     for (const mode of modes) {
       const { pan, cos, sin } = mode
       let { x, y } = mode
+      let radius = holding.from,
+        strike = striking.from
       for (let j = 0; j < n; j++) {
+        radius += holding.step
+        strike += striking.step
         const l = left[j]!
         const input = l + (right[j]! - l) * pan
         const turned = radius * (x * cos - y * sin) + strike * input
@@ -1190,8 +1314,10 @@ function createRings(p: Patch, rate: number) {
       mode.x = x
       mode.y = y
     }
-    const wet = v[26]!
+    slide(mixing, v[26]!, n)
+    let wet = mixing.from
     for (let j = 0; j < n; j++) {
+      wet += mixing.step
       const l = left[j]!,
         r = right[j]!,
         a = chordL[j]!,
@@ -1269,8 +1395,7 @@ function createCombs(p: Patch, rate: number) {
   const longest = Math.ceil(Math.min(longestComb, 2 / lowestComb(p)) * rate) + 8
   const shelf = 1 - Math.exp((-2 * Math.PI * noteHz(54)) / rate)
   const shelfCut = 1 - 10 ** (-0.2 / 20)
-  // A new pitch is reached within 10 ms.
-  const settle = 1 - Math.exp((-3 * blockSize) / (0.01 * rate))
+  const fadeStep = 1 / (jumpFade * rate)
   const combs = chord.notes.map((note, i) => ({
     ...createLine(longest),
     ratio: 2 ** (note / 12 + (chord.cents ?? combCents)[i]! / 1200),
@@ -1278,7 +1403,7 @@ function createCombs(p: Patch, rate: number) {
     tone: combTones[i]!,
     goal: 0,
     g: 0,
-    delay: 0,
+    head: createHead(),
     band: 0,
     low: 0,
     bass: 0,
@@ -1300,15 +1425,18 @@ function createCombs(p: Patch, rate: number) {
   const wetL = new Float64Array(blockSize),
     wetR = new Float64Array(blockSize)
   const unused = !motionRate(p, 26) && !p.v26
+  const holding = createSlide(),
+    feeding = createSlide(),
+    mixing = createSlide()
   let write = 0,
     turn = 0
   return (v: Float64Array, hz: number, { left, right }: Bus, n: number) => {
     if (unused) return
     wetL.fill(0)
     wetR.fill(0)
-    const loop = combGain(v[27]!)
+    slide(holding, combGain(v[27]!), n)
     // Equal loudness from a short to a long ring, for sound without a pitch.
-    const feed = 0.5 * Math.sqrt(1 - loop * loop)
+    slide(feeding, 0.5 * Math.sqrt(1 - holding.to * holding.to), n)
     turn = (turn + (combWobble.hz * n) / rate) % 1
     const wobble = combWobble.seconds * rate * Math.sin(2 * Math.PI * turn)
     if (tuned !== hz || toned !== v[38]!) {
@@ -1322,34 +1450,47 @@ function createCombs(p: Patch, rate: number) {
       const wet = c & 1 ? wetR : wetL
       const { g } = s
       const norm = 1 / (1 + g * (g + Math.SQRT2))
-      const goal = clamp(s.goal + wobble, 3, longest)
-      const from = s.delay || goal
-      const to = from + (goal - from) * settle
-      const move = (to - from) / n
-      s.delay = to
+      // A new pitch is reached within 10 ms.
+      const { head } = s
+      steer(head, clamp(s.goal + wobble, 3, longest), 0.01, rate, n)
       const { data, mask } = s
-      const back = s.sign * loop
+      const { sign } = s
+      let loop = holding.from,
+        feed = feeding.from
       let { band: bandState, low: lowState, bass } = s
-      let at = write - from
+      let at = write - head.time
+      const before = write - head.left
+      const speed = 1 - head.move
+      const jumped = head.heard < 1
+      head.time += n * head.move
       for (let j = 0; j < n; j++) {
-        const x = lineRead(data, mask, at)
+        loop += holding.step
+        feed += feeding.step
+        let x = lineRead(data, mask, at)
+        if (jumped) {
+          const old = lineRead(data, mask, before + j)
+          x = old + tapeFade(Math.min(1, head.heard)) * (x - old)
+          head.heard += fadeStep
+        }
         const band = (bandState + g * (x - lowState)) * norm
         const y = lowState + g * band
         bandState = 2 * band - bandState
         lowState = 2 * y - lowState
         bass += shelf * (y - bass)
         const echo = y - shelfCut * bass
-        data[(write + j) & mask] = feed * input[j]! + back * echo + whisper
+        data[(write + j) & mask] = feed * input[j]! + sign * loop * echo + whisper
         wet[j] = wet[j]! + echo
-        at += 1 - move
+        at += speed
       }
       s.band = bandState
       s.low = lowState
       s.bass = bass
     }
     write += n
-    const mixed = v[26]!
+    slide(mixing, v[26]!, n)
+    let mixed = mixing.from
     for (let j = 0; j < n; j++) {
+      mixed += mixing.step
       const l = left[j]!,
         r = right[j]!,
         a = wetL[j]!,
@@ -1384,11 +1525,18 @@ function createPlate(rate: number) {
     c = 0,
     d = 0
   let returnGain = 0
+  const holding = createSlide(),
+    mixing = createSlide()
   return (v: Float64Array, { left, right }: Bus, n: number) => {
     // Time to fall 60 dB, per mean room round trip.
-    const feedback = Math.exp((-6.908 * 0.03125) / (0.33 + 6.4 * v[29]! ** 2))
-    const gainTarget = 1.35 * Math.sqrt(1 - feedback * feedback)
+    slide(holding, Math.exp((-6.908 * 0.03125) / (0.33 + 6.4 * v[29]! ** 2)), n)
+    const gainTarget = 1.35 * Math.sqrt(1 - holding.to * holding.to)
+    slide(mixing, v[28]!, n)
+    let feedback = holding.from,
+      mixed = mixing.from
     for (let j = 0; j < n; j++) {
+      feedback += holding.step
+      mixed += mixing.step
       const l = left[j]!,
         r = right[j]!
       // Reflect the four delayed signals across their common axis. The reflection
@@ -1417,8 +1565,8 @@ function createPlate(rate: number) {
       if (++iC === lineC.length) iC = 0
       if (++iD === lineD.length) iD = 0
       returnGain += glide * (gainTarget - returnGain)
-      const wet = returnGain * v[28]! * 0.5,
-        dry = 1 - 0.62 * v[28]!
+      const wet = returnGain * mixed * 0.5,
+        dry = 1 - 0.62 * mixed
       left[j] = dry * l + wet * (a - b + c + d)
       right[j] = dry * r + wet * (a + b - c + d)
     }
@@ -1494,9 +1642,13 @@ function createRoom(p: Patch, rate: number) {
     turn = 0,
     lastSway = 0
   let decay = -1,
-    backL = 0,
-    backR = 0,
+    holdL = 0,
+    holdR = 0,
     even = 0
+  const holdingL = createSlide(),
+    holdingR = createSlide(),
+    wetting = createSlide(),
+    drying = createSlide()
   /** Three diffusers, one after the other. */
   const spread = (s: typeof l, input: number) => {
     const a = s.one[s.i]! - scatter * input
@@ -1521,19 +1673,29 @@ function createRoom(p: Patch, rate: number) {
     if (decay !== v[29]!) {
       decay = v[29]!
       const seconds = rt * 16 ** (decay - 0.5)
-      backL = 10 ** ((-3 * l.ms) / 1000 / seconds)
-      backR = 10 ** ((-3 * r.ms) / 1000 / seconds)
+      holdL = 10 ** ((-3 * l.ms) / 1000 / seconds)
+      holdR = 10 ** ((-3 * r.ms) / 1000 / seconds)
       // The shelves take part of what comes round, so a long room needs only half
       // of the correction for its feedback to sound as loud as the plate.
-      even = 0.85 * (1 - backL * backR) ** 0.25
+      even = 0.85 * (1 - holdL * holdR) ** 0.25
     }
     turn = (turn + (sway[0] * n) / rate) % 1
     const swayTo = depth * Math.sin(2 * Math.PI * turn)
     const move = (swayTo - lastSway) / n
-    const wet = even * v[28]!,
-      dry = 1 - 0.62 * v[28]!
+    slide(holdingL, holdL, n)
+    slide(holdingR, holdR, n)
+    slide(wetting, even * v[28]!, n)
+    slide(drying, 1 - 0.62 * v[28]!, n)
+    let backL = holdingL.from,
+      backR = holdingR.from,
+      wet = wetting.from,
+      dry = drying.from
     for (let j = 0; j < n; j++) {
       lastSway += move
+      backL += holdingL.step
+      backR += holdingR.step
+      wet += wetting.step
+      dry += drying.step
       const a = left[j]!,
         b = right[j]!
       const fromL = lineRead(l.data, l.mask, write - l.time - depth - lastSway)
