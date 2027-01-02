@@ -9,7 +9,9 @@ import type { Settings, Parameter } from '@waterfallsim/studio/scene/settings'
 import type { Request } from '@waterfallsim/studio/scene/input-source'
 import { sliderLabel } from '@waterfallsim/studio/ui/catalog'
 import { controlAvailable, keepsFocus } from '@waterfallsim/studio/ui/concealed'
-import { signalName, simulationSources } from '@waterfallsim/studio/ui/input-routing'
+import type { TargetMapping } from '@waterfallsim/studio/ui/click-mapping'
+import { emit } from '@waterfallsim/studio/ui/events'
+import { listedParameters, signalName, simulationSources, type ParameterGroup } from '@waterfallsim/studio/ui/input-routing'
 import type { ModulationDestination } from '@waterfallsim/studio/ui/modulation-destination'
 import '@waterfallsim/studio/ui/modulation-destination'
 import '@waterfallsim/studio/ui/signal-mixer'
@@ -25,7 +27,7 @@ export class OctopusMix extends LitElement {
   static override styles = [shared, styles]
   static override properties = {
     base: { attribute: false }, live: { attribute: false }, device: { attribute: false },
-    mode: {}, editing: {}, picking: { state: true },
+    mode: {}, editing: {}, picking: { state: true }, cancelClick: { state: true },
   }
   declare base: Settings
   declare live: Settings
@@ -33,10 +35,16 @@ export class OctopusMix extends LitElement {
   declare mode?: Request
   declare editing?: Parameter
   declare private picking: boolean
+  /** Set while the next dial that is clicked, in any window, gets the mix. */
+  declare private cancelClick: (() => void) | undefined
+  private devices: readonly ParameterGroup[] = []
   private readonly simulation = simulationSources(this)
 
-  private save({ octopus }: Partial<Settings>) {
-    if (!octopus || !controlAvailable(this)) return
+  private save(patch: Partial<Settings>) {
+    if (controlAvailable(this)) this.assign(patch)
+  }
+  private assign({ octopus }: Partial<Settings>) {
+    if (!octopus) return
     this.dispatchEvent(new CustomEvent('assign', { detail: { before: this.base.octopus, octopus } }))
   }
   private example() {
@@ -65,17 +73,44 @@ export class OctopusMix extends LitElement {
     return true
   }
   private async showPicker(enable: boolean) {
+    // Its key goes away with the menu.
+    if (!enable) this.cancelClick?.()
     const current = keepsFocus(this)
+    if (enable) this.devices = listedParameters(this)
     this.picking = enable
     await this.updateComplete
-    if (current() && controlAvailable(this))
-      this.renderRoot.querySelector<HTMLElement>(enable ? 'parameter-picker' : '.add')?.focus()
+    if (!current() || !controlAvailable(this)) return
+    const control = this.renderRoot.querySelector<HTMLElement>(enable ? 'parameter-picker' : '.add')
+    control?.focus()
+    // The menu is longer than the search field that has the focus.
+    if (enable && this.devices.length) control?.scrollIntoView({ block: 'nearest' })
+  }
+  private allows(key: string): key is Parameter {
+    const { source, targets } = this.base.octopus
+    return octopusTarget(key, source) && !targets.some(t => t.key === key)
+  }
+  /** The gesture of the other modulators. Escape or the same key ends it. */
+  private clickDial(button: HTMLButtonElement) {
+    if (this.cancelClick) return this.cancelClick()
+    const { device } = this
+    emit<TargetMapping>(this, 'map-target', {
+      name: 'Octopus', button,
+      valid: () => this.isConnected && this.device === device && this.base.octopus.targets.length < octopusLimit,
+      blocked: key => this.allows(key) ? undefined : this.base.octopus.targets.some(t => t.key === key)
+        ? 'Octopus moves this one already.' : 'Octopus cannot move this one. Choose another dial.',
+      // The dial can be in a window that covers this one. The focus stays there.
+      connect: key => {
+        this.picking = false
+        this.assign(addArm(this.base, key))
+      },
+      feedback: cancel => { this.cancelClick = cancel },
+    })
   }
   private pick() {
     const { source, targets } = this.base.octopus
-    return guard([source, ...targets.map(t => t.key)], () => {
+    return guard([source, this.devices, ...targets.map(t => t.key)], () => {
       const allow = (key: string) => octopusTarget(key, source) && !targets.some(t => t.key === key)
-      return html`<parameter-picker compact .suggestions=${suggestions} .allow=${allow} label="Find a control…"
+      return html`<parameter-picker compact .groups=${this.devices} .suggestions=${suggestions} .allow=${allow} label="Find a control…"
         @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
           if (e.key !== 'Escape' || e.defaultPrevented) return
           e.preventDefault()
@@ -84,6 +119,7 @@ export class OctopusMix extends LitElement {
         })}
         @choose-parameter=${(e: CustomEvent<Parameter>) => {
           if (!this.picking || !allow(e.detail) || !(e.currentTarget instanceof HTMLElement) || !controlAvailable(e.currentTarget)) return
+          this.cancelClick?.()
           this.picking = false
           this.save(addArm(this.base, e.detail))
           void this.reveal(e.detail)
@@ -140,6 +176,8 @@ export class OctopusMix extends LitElement {
         @mix-edit=${(e: CustomEvent<SignalMix>) => this.save({ octopus: { ...this.base.octopus, mix: e.detail } })}></signal-mixer>
       <section class="sheet" aria-label="Destinations">
         <div class="rail"><b>03</b><strong>Destinations</strong><small>${targets.length} / ${octopusLimit}</small>
+          ${this.picking && count && this.devices.length ? html`<button aria-pressed=${!!this.cancelClick}
+            @click=${(e: Event) => this.clickDial(e.currentTarget as HTMLButtonElement)}>Click a dial</button>` : nothing}
           <button class="add" ?disabled=${!count || targets.length >= octopusLimit} aria-expanded=${!!this.picking}
             @click=${() => this.showPicker(!this.picking)}>${this.picking ? 'Cancel' : '+ Map control'}</button>
         </div>

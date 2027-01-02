@@ -4,6 +4,7 @@ import { icon } from '@waterfallsim/studio/ui/icons'
 import type { ProgramBar } from '@waterfallsim/studio/ui/program-bar'
 import '@waterfallsim/studio/ui/program-bar'
 import '@waterfallmusic/sdk/soft-key'
+import { songParameters } from '@waterfallmusic/sdk/song-parameters'
 import { DevicePrograms } from '@waterfallmusic/sdk/programs'
 import { studioModulators, type StudioModulator } from '@waterfallmusic/sdk/studio-routes'
 import { studioApp } from '@waterfallmusic/sdk/track-devices'
@@ -12,10 +13,12 @@ import { musicCommands, musicAutomation } from '@waterfallmusic/sdk/automation'
 import { offerPage, type AppCommand } from '@waterfallsim/sdk/automation'
 import { launcherOnly } from '@waterfallsim/studio/ui/events'
 import {
+  listParameters,
   offerEnvelopes,
   omitParameters,
   omitSimulationSources,
   routeKeys,
+  sourceTint,
 } from '@waterfallsim/studio/ui/input-routing'
 import { MusicDocuments, documentsApp } from '@waterfallmusic/sdk/documents'
 import { MusicHistory } from '@waterfallmusic/sdk/history'
@@ -35,6 +38,8 @@ import { ownerBookmarks } from '@waterfallmusic/sdk/explorer-owners'
 import { explorerPanels } from '@waterfallmusic/sdk/explorer-panels'
 import { explorerApp, type MusicExplorer } from '@waterfallmusic/sdk/explorer'
 import { envelopeAt } from '@waterfallmusic/sdk/explorer-envelopes'
+import { envelopeColor } from '@waterfallmusic/sdk/envelope-sources'
+import { envelopeLanes } from '@waterfallsim/studio/scene/envelope-lanes'
 import '@waterfallmusic/sdk/envelope-window'
 import type { EnvelopeWindow } from '@waterfallmusic/sdk/envelope-window'
 import { exportApp } from '@waterfallmusic/sdk/export-window'
@@ -47,7 +52,7 @@ import { audioSettingsApp } from '@waterfallmusic/sdk/audio-settings'
 import { monitoringLive } from '@waterfallmusic/sdk/live-monitor'
 import { musicOutput } from '@waterfallmusic/sdk/output'
 import { MusicScript, musicScriptApp } from '@waterfallmusic/sdk/script'
-import { html } from 'lit'
+import { html, nothing } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { keyed } from 'lit/directives/keyed.js'
 import { createRef, ref } from 'lit/directives/ref.js'
@@ -295,7 +300,10 @@ export function createWorkstation(
     if (id === 'sensor')
       return html`<sensor-studio processing .pins=${picture ? undefined : bookmarks.pins} ${ref(picture ? undefined : sensor)} .owner=${owner} .settings=${live} .authored=${s}
         .paused=${!transport.playing} .playing=${audio.state === 'running'}></sensor-studio>`
-    return html`<instrument-view external-pins .pins=${picture ? undefined : bookmarks.pins} ${ref(picture ? undefined : editors.get(id))} standalone strip-elsewhere .haptics=${!!audio.haptics} .owner=${owner} .editVisit=${owner} .app=${id} .base=${s} .settings=${live}
+    // A low graph in Octopus leaves the window to the list of what it moves. 48 px is the
+    // least that still holds the three numbers beside it.
+    const low = id === 'octopus' ? '--scope-height:48px' : nothing
+    return html`<instrument-view style=${low} external-pins .pins=${picture ? undefined : bookmarks.pins} ${ref(picture ? undefined : editors.get(id))} standalone strip-elsewhere .haptics=${!!audio.haptics} .owner=${owner} .editVisit=${owner} .app=${id} .base=${s} .settings=${live}
     .audio=${audio} .playing=${!picture && transport.playing} .audible=${audio.state === 'running'}
     .readTime=${readTime}></instrument-view>`
   }
@@ -751,7 +759,10 @@ export function createWorkstation(
   launcherOnly(shell, scope.signal)
   omitSimulationSources(shell, scope.signal)
   offerEnvelopes(shell, scope.signal)
+  // A dial shows the envelope that moves it in the color of its row.
+  for (const lane of envelopeLanes) shell.style.setProperty(sourceTint(lane), envelopeColor(lane))
   omitParameters(shell, absentParameters, scope.signal)
+  listParameters(shell, () => songParameters(project), scope.signal)
   // Another song has patterns of its own.
   documents.addEventListener('change', () => releasePatterns(sequence), { signal: scope.signal })
   project.addEventListener(

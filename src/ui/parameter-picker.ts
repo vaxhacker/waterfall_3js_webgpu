@@ -8,7 +8,7 @@ import { controlAvailable, keepsFocus } from '@waterfallsim/studio/ui/concealed'
 import { emit } from '@waterfallsim/studio/ui/events'
 import type { Field } from '@waterfallsim/studio/ui/fields'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
-import { omittedParameters } from '@waterfallsim/studio/ui/input-routing'
+import { omittedParameters, type ParameterGroup } from '@waterfallsim/studio/ui/input-routing'
 import { pageControls } from '@waterfallsim/studio/ui/page-controls'
 import { pathFor } from '@waterfallsim/studio/ui/paths'
 import '@waterfallsim/studio/ui/search-field'
@@ -24,19 +24,24 @@ export class ParameterPicker<Key extends Field = Parameter> extends LitElement {
   static override properties = {
     hint: {}, from: { attribute: false }, scene: { attribute: false }, editKey: { attribute: false },
     label: {}, compact: { type: Boolean }, allow: { attribute: false }, suggestions: { attribute: false },
-    query: { state: true }, page: { state: true },
+    groups: { attribute: false }, query: { state: true }, page: { state: true }, device: { state: true },
   }
   declare label: string
   declare hint?: string
   /** Moving an existing mapping between macros must be explicit. */
   declare from?: (key: Key) => string | undefined
   declare compact?: boolean
+  /** The devices in use. They are a menu until something is typed, and a
+   * search looks in them first. */
+  declare groups?: readonly ParameterGroup[]
   declare allow: (key: string) => key is Key
   declare suggestions?: readonly Key[]
   declare scene?: Settings
   declare editKey?: (event: KeyboardEvent) => string | undefined
   declare private query?: string
   declare private page?: number
+  /** The device whose parameters are on screen. */
+  declare private device?: string
   private results: readonly Field[] = []
   private omitted: ReadonlySet<string> = new Set()
 
@@ -48,9 +53,16 @@ export class ParameterPicker<Key extends Field = Parameter> extends LitElement {
     return !this.omitted.has(key) && this.allow(key)
   }
 
+  private found(query: string) {
+    const all = searchSettings(query, this.scene), typed = query.toLowerCase()
+    const used = new Set<string>(this.groups?.flatMap(({ fields }) => fields.map(({ key }) => key)))
+    // An exact registry key is found wherever it belongs.
+    return all.some(key => used.has(key)) ? all.filter(key => used.has(key) || key.toLowerCase() === typed) : all
+  }
+
   private search(text: string) {
     const query = text.trim()
-    if (query !== this.query?.trim()) this.results = query ? searchSettings(query, this.scene) : []
+    if (query !== this.query?.trim()) this.results = query ? this.found(query) : []
     this.query = text
     this.page = 0
   }
@@ -80,6 +92,22 @@ export class ParameterPicker<Key extends Field = Parameter> extends LitElement {
     emit(this, 'choose-parameter', key)
   }
 
+  private menu() {
+    const groups = (this.groups ?? [])
+      .map(({ label, fields }) => ({ label, fields: fields.filter(({ key }) => this.offers(key)) }))
+      .filter(({ fields }) => fields.length)
+    const shown = groups.find(({ label }) => label === this.device) ?? groups[0]
+    return shown && html`<div class="browse">
+      <div role="group" aria-label="Devices">${groups.map(({ label }) => html`<button type="button" aria-pressed=${label === shown.label}
+        @click=${() => { this.device = label }}>${label}</button>`)}</div>
+      <div role="group" aria-label=${shown.label}>${repeat(shown.fields, ({ key }) => key, ({ key, label }) => {
+        const from = this.offers(key) && this.from?.(key)
+        return html`<button type="button"
+          @click=${() => { if (this.offers(key)) this.choose(key) }}>${label}${from ? html`<small>Move from ${from}</small>` : nothing}</button>`
+      })}</div>
+    </div>`
+  }
+
   protected override render() {
     const query = this.query?.trim() ?? ''
     const candidates: readonly Field[] = query ? this.results : this.suggestions ?? []
@@ -95,6 +123,7 @@ export class ParameterPicker<Key extends Field = Parameter> extends LitElement {
     const page = Math.min(this.page ?? 0, Math.max(0, pages - 1))
     const choices = eligible.slice(page * pageSize, (page + 1) * pageSize)
     const compact = !query && this.compact
+    const menu = query ? undefined : this.menu()
     return html`<search-field .label=${this.label} .hint=${this.hint} .value=${this.query ?? ''}
       @search-change=${(e: CustomEvent<string>) => this.search(e.detail)}
       @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
@@ -111,18 +140,18 @@ export class ParameterPicker<Key extends Field = Parameter> extends LitElement {
       ${query && !choices.length ? html`<small role="status">No available matches</small>` : nothing}
       ${blocked ? html`<small role="status">That setting is unavailable. Select a different result.</small>` : nothing}
       ${pageControls(page, pages, next => { this.page = next })}
-      <div class=${compact ? 'suggestions' : 'results'}>
+      ${menu ?? html`<div class=${compact ? 'suggestions' : 'results'}>
         ${repeat(choices, key => key, key => {
-          const path = pathFor(key)
+          const path = pathFor(key), place = this.groups?.find(({ fields }) => fields.some(field => field.key === key))?.label ?? path
           const from = this.from?.(key)
-          const detail = from ? 'Move from ' + from + ' · ' + path : path
+          const detail = from ? 'Move from ' + from + ' · ' + place : place
           return html`<button type="button" class="result" aria-label=${settingLabel(key)} aria-description=${detail} data-tip=${detail}
             @click=${() => this.choose(key)}>
             <span>${ownerIcon(key, path)}${settingLabel(key)}</span>
             ${compact ? nothing : html`<small>${detail}</small>`}
           </button>`
         })}
-      </div>`
+      </div>`}`
   }
 }
 

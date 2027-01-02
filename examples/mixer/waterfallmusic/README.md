@@ -423,7 +423,7 @@ Open **LFO Studio**, **Octopus**, **Sens0R** or **Envelope Factory** from **Apps
 
 Four **envelopes** rise and fall each time something starts them: a beat, a bar, the notes on a MIDI channel or a follower that passes half of its travel. Four **followers** go with the level of a sound: the main mix, an audio channel or the microphone. An audio channel is read after its effects and ahead of its fader, so a muted channel can still be followed. Use **Low cut** and **High cut** to follow only the bass or only the hats.
 
-Press **Map** on a row, then click a dial in any window. The row lists every dial it moves, with both ends of its travel. Click one to change its amount, range and curve, or × to take it off. Each row keeps its color. An SC socket and Octopus offer the same eight sources under **Envelopes**. A dial takes one SC source at a time, and its LFOs go on beside it.
+Press **Map** on a row, then click a dial in any window. Or press **+ Assign** and choose a device of the song and one of its controls. The row lists every dial it moves, with both ends of its travel. Click one to change its amount, range and curve, or × to take it off. Each row keeps its color. The SC socket of a dial lights up in the color of the envelope that moves it. An SC socket and Octopus offer the same eight sources under **Envelopes**. A dial takes one SC source at a time, and its LFOs go on beside it.
 
 Envelopes that a beat, a bar or notes start are the same in Play and in an export. Notes are those of the song, not keys played live. Followers listen again during an export, except to the microphone, which is silent there. WF-33 renders its voice ahead of time, so followers cannot move the dials of that voice. All sources rest while the song is stopped.
 

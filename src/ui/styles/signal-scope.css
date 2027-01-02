@@ -2,7 +2,8 @@
   display: flex;
   min-width: 0;
   gap: 9px;
-  height: 122px;
+  /* A host that needs the room for its list makes the graph lower. */
+  height: var(--scope-height, 122px);
   padding: 11px 10px 11px 6px;
   box-sizing: border-box;
   background: #10191c;

@@ -1464,7 +1464,7 @@ test('LFO Studio resamples just the affected scopes and keeps the dials connecte
 })
 
 test('Octopus offers only what a song has: no scene sources, no example with rain, no picture controls', async t => {
-  const { music, deep, settle, errors, window } = await desk(t, 0)
+  const { music, deep, settle, shell, errors, window } = await desk(t, 0)
   // JSDOM has no layout. The pickers ask whether they can be seen.
   window.Element.prototype.checkVisibility = () => true
   await music.openInstrument('octopus')
@@ -1485,9 +1485,41 @@ test('Octopus offers only what a song has: no scene sources, no example with rai
   assert.deepEqual(named('signal-mixer', '.empty button'), ['+ Kick', '+ LFO A', '+ Manual'])
   await press('signal-mixer', '+ Kick')
   await press('octopus-mix', '+ Map control')
-  assert.deepEqual(named('parameter-picker', '.result'), ['FM depth', 'FM attack'])
+  // The menu has the devices of this song on the left and what one of them has on the right.
+  const lists = () => words('parameter-picker', '.browse > div').map(list => [...list.querySelectorAll('button')].map(el => el.textContent.trim()))
+  assert.ok(lists()[0].includes('Return A · Echo'), lists()[0].join())
+  assert.ok(lists()[0].every(name => !/BAD MATH|Belfry/.test(name)), 'a device that is not in the song has no line')
+  await press('parameter-picker', 'Return B · Reverb')
+  const [first, second, third] = lists()[1]
+  await press('parameter-picker', first)
+  const targets = () => music.project.settings.octopus.targets
+  assert.equal(targets().length, 1)
+  assert.equal(words('octopus-mix', 'parameter-picker').length, 0, 'one press assigns it and closes the menu')
+  await press('octopus-mix', '+ Map control')
+  await press('parameter-picker', 'Return B · Reverb')
+  assert.equal(lists()[1][0], second, 'an assigned control is not offered again')
+  // The same menu can wait for a click on a dial in any window, like the other modulators.
+  let gesture
+  shell.addEventListener('map-target', event => { gesture = event.detail })
+  const waiting = () => words('octopus-mix', 'button').find(el => el.textContent.trim() === 'Click a dial').getAttribute('aria-pressed')
+  await press('octopus-mix', 'Click a dial')
+  assert.equal(waiting(), 'true')
+  await press('octopus-mix', 'Click a dial')
+  assert.equal(waiting(), 'false', 'a second press ends the wait')
+  assert.ok(gesture.blocked(targets()[0].key), 'a dial that Octopus moves already is refused')
+  await press('parameter-picker', third)
+  await press('octopus-mix', '+ Map control')
+  const other = targets()[1].key
+  music.project.tune({ octopus: { ...music.project.settings.octopus, targets: targets().slice(0, 1) } })
+  await settle()
+  assert.equal(gesture.blocked(other), undefined)
+  gesture.connect(other)
+  await settle()
+  assert.deepEqual(targets().slice(1).map(target => target.key), [other])
+  assert.equal(words('octopus-mix', 'parameter-picker').length, 0)
+  await press('octopus-mix', '+ Map control')
   assert.deepEqual(await offered('mist density'), [])
-  assert.ok((await offered('belfry')).length)
+  assert.ok((await offered('belfry')).length, 'a device that is not in the song is found when nothing in it has the name')
   await press('octopus-mix', 'Cancel')
   // The older view of the same app, with one input for all arms.
   music.project.tune({ octopus: { source: 'octopusInput', targets: [] } })

@@ -1,7 +1,9 @@
 // The window of Envelope Factory. One row per envelope, always in view: what it goes by,
 // its level now, and every dial it moves with the ends of its travel. Each one keeps
 // its color everywhere. A connection belongs to its dial, so this only reads and edits those.
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, nothing } from 'lit'
+import { guard } from 'lit/directives/guard.js'
 import { repeat } from 'lit/directives/repeat.js'
 import {
   envelopeName,
@@ -9,18 +11,23 @@ import {
   shapeLanes,
   type EnvelopeLane,
 } from '@waterfallsim/studio/scene/envelope-lanes'
+import { assignable } from '@waterfallsim/studio/scene/destinations'
 import { editRoute, setConnection, sidechainConnection } from '@waterfallsim/studio/scene/routing'
-import type { Parameter } from '@waterfallsim/studio/scene/settings'
+import { controls, type Parameter } from '@waterfallsim/studio/scene/settings'
 import { emit } from '@waterfallsim/studio/ui/events'
 import {
   display,
+  listedParameters,
   newConnection,
   predict,
   routeKeys,
+  signalName,
   targetLabel,
+  type ParameterGroup,
 } from '@waterfallsim/studio/ui/input-routing'
 import { numberField } from '@waterfallsim/studio/ui/number-field'
 import '@waterfallsim/studio/ui/panel-dial'
+import '@waterfallsim/studio/ui/parameter-picker'
 import '@waterfallsim/studio/ui/sidechain-fields'
 import type { SidechainValue } from '@waterfallsim/studio/ui/sidechain-fields'
 import '@waterfallsim/studio/ui/signal-plot'
@@ -132,6 +139,7 @@ export class EnvelopeWindow extends LitElement {
     transport: { attribute: false },
     open: { state: true },
     editing: { state: true },
+    picking: { state: true },
     refusal: { state: true },
   }
   declare project: MusicProject
@@ -140,6 +148,9 @@ export class EnvelopeWindow extends LitElement {
   declare private open: EnvelopeLane | undefined
   /** The mapped dial whose amount and range are on screen. */
   declare private editing: Parameter | undefined
+  /** The row whose menu of devices is open. */
+  declare private picking: EnvelopeLane | undefined
+  private devices: readonly ParameterGroup[] = []
   /** Why the browser did not open a microphone, and for which row. */
   declare private refusal: { lane: EnvelopeLane; text: string } | undefined
   private unwatch: (() => void) | undefined
@@ -193,6 +204,51 @@ export class EnvelopeWindow extends LitElement {
       name: envelopeName(lane),
       connect: (key: Parameter) => this.write(key, newConnection(this.project.settings, key, lane)),
     })
+  }
+  /** Opens the menu of a row, or closes it without one. The keyboard goes along. */
+  private async pick(lane?: EnvelopeLane) {
+    const row = lane ?? this.picking
+    if (lane) this.devices = listedParameters(this)
+    this.picking = lane
+    await this.updateComplete
+    const control = this.renderRoot.querySelector<HTMLElement>(
+      `[data-lane="${row}"] ` + (lane ? 'parameter-picker' : '.assign'),
+    )
+    control?.focus()
+    // The menu is longer than the search field that has the focus.
+    if (lane) control?.scrollIntoView({ block: 'nearest' })
+  }
+  /** What the envelope can move: the devices of the song, as in Octopus. */
+  private menu(lane: EnvelopeLane) {
+    // What moves a dial now, if anything does.
+    const source = (key: Parameter) => {
+      const { routes, chainLanes } = this.project.settings
+      return (routes[key] ?? 0) & 16 ? (chainLanes[key] ?? 0) : undefined
+    }
+    const allow = (key: string): key is Parameter =>
+      Object.hasOwn(controls, key) && assignable(key as Parameter) && source(key as Parameter) !== lane
+    // A dial takes one source, so the menu names the one that this envelope would replace.
+    const from = (key: Parameter) => {
+      const other = source(key)
+      return other === undefined ? undefined : signalName(other, undefined, false)
+    }
+    // The transport redraws this window. The list only changes with what is mapped.
+    const mapped = routeKeys(this.project.settings).map(key => key + source(key))
+    return guard(
+      [lane, this.devices, ...mapped],
+      () => html`<parameter-picker .groups=${this.devices} .allow=${allow} .from=${from} label="Find a control…"
+        @keydown=${inputDispatcher.focused((e: KeyboardEvent) => {
+          if (e.key !== 'Escape' || e.defaultPrevented) return
+          e.preventDefault()
+          e.stopPropagation()
+          void this.pick()
+        })}
+        @choose-parameter=${(e: CustomEvent<Parameter>) => {
+          if (!allow(e.detail)) return
+          this.write(e.detail, newConnection(this.project.settings, e.detail, lane))
+          void this.pick()
+        }}></parameter-picker>`,
+    )
   }
   private write(key: Parameter, { lane, amount, range }: SidechainValue) {
     this.project.tune(
@@ -287,12 +343,15 @@ export class EnvelopeWindow extends LitElement {
         <music-envelope-level .label=${name} .color=${envelopeColor(lane)} .running=${this.transport.playing}
           .read=${() => project.envelopes.level(lane)}></music-envelope-level>
         <button aria-label=${'Map ' + name} @click=${() => this.map(lane)}>${target} Map</button>
+        <button class="assign" aria-label=${'Assign ' + name} aria-expanded=${this.picking === lane}
+          @click=${() => this.pick(this.picking === lane ? undefined : lane)}>+ Assign</button>
         <button aria-label=${'Shape ' + name} aria-expanded=${open} @click=${() => {
           this.open = open ? undefined : lane
         }}>Shape</button>
       </div>
       ${this.refusal?.lane === lane ? html`<small role="status">${this.refusal.text}</small>` : nothing}
       ${this.dials(lane)}
+      ${this.picking === lane ? this.menu(lane) : nothing}
       ${open ? this.settings(lane, shape) : nothing}
     </div>`
   }

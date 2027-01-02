@@ -48,6 +48,30 @@ export function omittedParameters(host: HTMLElement): ReadonlySet<string> {
   return omitted
 }
 
+/** One device in use and what can be mapped on it, in the order of the desk. */
+export interface ParameterGroup {
+  readonly label: string
+  readonly fields: readonly { readonly key: Parameter, readonly label: string }[]
+}
+
+/** Call before mounting a desktop that can name the devices in use. An editor
+ * asks for them with listedParameters when it opens a list. */
+export function listParameters(host: HTMLElement, read: () => readonly ParameterGroup[], signal: AbortSignal) {
+  host.addEventListener('list-parameters', event => {
+    (event as CustomEvent<ParameterGroup[]>).detail.push(...read())
+  }, { signal })
+}
+export function listedParameters(host: HTMLElement): readonly ParameterGroup[] {
+  const groups: ParameterGroup[] = []
+  host.dispatchEvent(new CustomEvent('list-parameters', { detail: groups, bubbles: true, composed: true }))
+  return groups
+}
+
+/** A host can give one SC source a color of its own in this custom property.
+ * The others stay pink, as every SC socket is. */
+export const sourceTint = (lane: ChainLane | 0) => '--sc-source-' + lane
+export const sourceColor = (lane: ChainLane | 0) => `var(${sourceTint(lane)}, #fa91bc)`
+
 // Slot zero follows the whole connected source, never the sum of the
 // scene sensors. Give it the same name in the picker, matrix and socket.
 const inputLevels: Record<Request, string> = {

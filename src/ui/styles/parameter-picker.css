@@ -9,6 +9,12 @@
   font-variant-numeric: tabular-nums;
 }
 .pager button { min-width: 40px; padding: 2px 6px; }
+/* Devices on the left, and what can be mapped on one of them on the right. */
+.browse { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-block-start: 7px; }
+/* Nine lines and a half, so a longer list shows that it goes on. */
+.browse > div { display: flex; flex-direction: column; gap: 1px; max-height: 300px; overflow: auto; scrollbar-width: thin; }
+.browse button { flex: none; flex-wrap: wrap; gap: 0 8px; justify-content: start; min-height: 30px; border-color: transparent; }
+.browse button[aria-pressed=true] { color: var(--aqua); background: color-mix(in srgb, var(--aqua) 18%, transparent); }
 .suggestions, .results {
   display: flex;
   gap: 5px;
@@ -43,5 +49,5 @@ small {
 }
 :host > small { margin-block-start: 6px; }
 @media (pointer: coarse) {
-  button { min-height: 40px; }
+  button, .browse button { min-height: 40px; }
 }

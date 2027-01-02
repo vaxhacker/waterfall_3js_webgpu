@@ -22,7 +22,7 @@ h2 { margin: 0; padding: 10px 0; font-size: 14px; }
 .row { display: grid; gap: 8px; padding: 9px 0; border-top: 1px solid #ffffff21; }
 .line {
   display: grid;
-  grid-template-columns: 26px minmax(120px, 1fr) minmax(150px, 1.6fr) auto auto;
+  grid-template-columns: 26px minmax(120px, 1fr) minmax(130px, 1.4fr) auto auto auto;
   gap: 10px;
   align-items: center;
 }
@@ -63,7 +63,9 @@ button:focus-visible { text-decoration: underline; text-underline-offset: .18em;
 .target button[aria-expanded='true'] b { color: inherit; }
 .target .remove { justify-content: center; width: 32px; padding: 0; color: #b1bdcd; font-size: 18px; }
 .target .remove:hover { color: #ffae9b; }
-sidechain-fields { margin-left: 36px; padding: 10px; border-radius: 6px; background: #1a1d22; }
+sidechain-fields, parameter-picker { margin-left: 36px; padding: 10px; border-radius: 6px; background: #1a1d22; }
+/* The chosen device lights up in the color of the envelope. */
+parameter-picker { --aqua: var(--tint); }
 
 .settings { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-left: 36px; }
 signal-plot {
@@ -97,9 +99,12 @@ small { margin-left: 36px; color: #ffd692; }
 signal-scope { flex: 1; }
 output { width: 41px; color: var(--tint); font: bold 13px ui-monospace, 'DejaVu Sans Mono', monospace; text-align: right; }
 
-/* On a phone the level gets a line of its own. */
+/* On a phone the source, the level and the three buttons each get a line, beside the number. */
 @container (max-width: 560px) {
-  .line { grid-template-columns: 26px minmax(0, 1fr) auto auto; }
+  .line { grid-template-columns: 26px repeat(3, minmax(0, 1fr)); }
+  .line > b { grid-row: 1 / span 3; align-self: start; }
+  .line > music-dropdown { grid-column: 2 / -1; }
   music-envelope-level { grid-area: 2 / 2 / auto / -1; }
-  .targets, .settings, sidechain-fields, small { margin-left: 0; }
+  .line > button { justify-content: center; padding: 0 6px; }
+  .targets, .settings, sidechain-fields, parameter-picker, small { margin-left: 0; }
 }

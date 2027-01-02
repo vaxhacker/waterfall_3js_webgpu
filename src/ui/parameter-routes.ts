@@ -14,6 +14,7 @@ import { controlAvailable, revealBank } from '@waterfallsim/studio/ui/concealed'
 import { ControlScene } from '@waterfallsim/studio/ui/control-scene'
 import { GestureAxis } from '@waterfallsim/studio/ui/gesture-axis'
 import { icon } from '@waterfallsim/studio/ui/icons'
+import { sourceColor } from '@waterfallsim/studio/ui/input-routing'
 import { retireWhenHidden } from '@waterfallsim/studio/ui/scene-gesture'
 import '@waterfallsim/studio/ui/route-range'
 import focus from './styles/focus.css'
@@ -105,9 +106,16 @@ export class ParameterRoutes extends LitElement {
     // Sliders receive the whole scene for the open amount editor and
     // macro hints. The value, route mask, ranges and amounts have their
     // own bindings. Keep the latest sources without redrawing idle knobs.
-    return changed.size !== 1 || !changed.has('sources') || !!this.editing || !!this.mapping || this.rests !== this.rested
+    return changed.size !== 1 || !changed.has('sources') || !!this.editing || !!this.mapping || this.rests !== this.rested ||
+      this.source !== this.sourceDrawn
   }
   private rested?: string
+  /** The SC source in use, which gives the socket its color. Another source keeps
+   * the mask, so it is compared on its own. */
+  private get source() {
+    return this.mask & 16 ? this.sources?.chainLanes[this.param] ?? 0 : 0
+  }
+  private sourceDrawn?: number
   /** Why no source can move this setting in this scene, or nothing. */
   private get rests() {
     if (!this.sources) return ''
@@ -116,6 +124,7 @@ export class ParameterRoutes extends LitElement {
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     this.rested = this.rests
+    this.sourceDrawn = this.source
     // Lit can reuse this slider for another LFO channel or EQ band.
     // Close the previous destination's editor before displaying the new one.
     if (changed.get('param') || (this.hasUpdated && changed.has('scene'))) {
@@ -262,7 +271,7 @@ export class ParameterRoutes extends LitElement {
       : 'Click to connect. Hold or press ↓ for amount and range.')
     return html`<button
       class=${channel ? '' : 'sidechain'}
-      style=${'--signal:' + (channel ? lfoColors[channel] : '#fa91bc')}
+      style=${'--signal:' + (channel ? lfoColors[channel] : sourceColor(this.source))}
       part=${active ? 'socket connected' : 'socket'}
       data-bit=${bit} data-tip=${help}
       aria-label=${(channel ? 'LFO ' + channel : 'Sidechain') + ' · ' + label}
@@ -343,7 +352,7 @@ export class ParameterRoutes extends LitElement {
         }
       })}>
       <div class="row route-title">
-        <b style=${'--signal:' + (channel ? lfoColors[channel] : '#fa91bc')}>${name}</b>
+        <b style=${'--signal:' + (channel ? lfoColors[channel] : sourceColor(this.source))}>${name}</b>
         <strong>${label}</strong>
         <button class="map route-key" aria-label="Close amount" @click=${() => { if (active()) this.closeAmount() }}>${icon('close', 14)}</button>
       </div>
