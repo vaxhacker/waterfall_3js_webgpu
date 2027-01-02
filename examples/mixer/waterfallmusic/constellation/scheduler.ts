@@ -764,6 +764,16 @@ export function startRack(
               down.delete(hit)
           }
         }
+        // The old rack could only name the keys that were down when it closed, at the
+        // cue. Add those struck since then, by the score or by a jump of the loop.
+        if (held) {
+          const { base, from, opens, returning } = sounding
+          const jumped = opens && !returning && base + from > start + epsilon
+          for (const hit of down.keys()) {
+            const begin = grid.stepTime?.(hit.at) ?? score.stepTime(hit.at)
+            if (jumped || base + begin >= start - epsilon) held.add(hit.note)
+          }
+        }
         // At its origin a song has none, but chosen bars can.
         if (clock > origin || down.size) played.chase = { time: clock, held: down, resume: { notes: held } }
       }

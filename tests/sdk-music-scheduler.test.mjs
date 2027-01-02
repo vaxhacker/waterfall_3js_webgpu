@@ -21,6 +21,7 @@ const { outputFiles } = await build({
       export { cellKey, emptyCell, packCell } from '@waterfallmusic/sdk/constellation/slatequarry'
       export { createTrailGlass, strikeKey } from '@waterfallmusic/sdk/constellation/trailglass'
       export { latestAttack } from '@waterfallmusic/sdk/constellation/bank'
+      export { LoopClock } from '@waterfallmusic/sdk/loop-clock'
     `,
     resolveDir: resolve('examples/mixer'),
   },
@@ -36,7 +37,7 @@ const { outputFiles } = await build({
 })
 const {
   MusicProject, MusicDocuments, MusicTransport, listeners, addDevice,
-  generators, generatorDefaults, devices, fresh, createRack, startRack, readScore, latestAttack, createTrailGlass, strikeKey, cellKey, emptyCell, packCell,
+  generators, generatorDefaults, devices, fresh, createRack, startRack, readScore, latestAttack, createTrailGlass, strikeKey, cellKey, emptyCell, packCell, LoopClock,
 } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
@@ -2880,5 +2881,85 @@ for (const rate of [44100, 48000, 96000]) {
     near(notes[0].duration, .576)
     near(notes[1].time, .2)
     near(notes[1].duration, 1)
+  })
+}
+
+/** Glacier Mill without its grains. Like the real one it says which keys are down. */
+function mill(t, ctx) {
+  const keys = []
+  t.mock.method(devices.glaciermill, 'create', () => {
+    const own = []
+    return {
+      update() {}, pulse() {}, stream() {}, close() {},
+      trigger(_patch, { time }, note, _velocity, duration) {
+        const key = { time, note, duration }
+        own.push(key)
+        keys.push(key)
+      },
+      heldKeys: () => new Set(own
+        .filter(key => key.time <= ctx.currentTime && key.time + key.duration > ctx.currentTime)
+        .map(key => key.note)),
+    }
+  })
+  return keys
+}
+
+// A tempo change closes the old rack at 1 s. The new one is ready 24 ms later, at 150 BPM,
+// where a sixteenth lasts 0.1 s. `place` is the sixteenth at 1 s, `down` whether the
+// old rack still held its first key, and `sounds` the notes with what is left of them.
+for (const { name, steps, place, loop, down = false, sounds } of [
+  {
+    name: 'the next step', place: 3.92, down: true,
+    // 62 comes 8 ms after the change. 64 comes with it and is over before the rack is ready.
+    steps: [[1, 1, { ...long, note: 60 }], [1, 5, { ...long, note: 62 }], [3, 5, { velocity: 100, gate: 10, note: 64 }]],
+    sounds: [[60, .384], [62, .784]],
+  },
+  {
+    name: 'the next step, after power let go of the first key', place: 3.92,
+    steps: [[1, 1, { ...long, note: 60 }], [1, 5, { ...long, note: 62 }]],
+    sounds: [[62, .784]],
+  },
+  {
+    // The key from before the range comes again with each jump, here 10 ms after the change.
+    name: 'the jump of a loop range', place: 7.9, loop: [4, false],
+    steps: [[1, 3, { ...long, note: 65, time: 4 }]],
+    sounds: [[65, .186]],
+  },
+  {
+    name: 'no step, inside a loop range where power let go of the key', place: 5, loop: [4, false],
+    steps: [[1, 3, { ...long, note: 65, time: 4 }]],
+    sounds: [],
+  },
+  {
+    // Step 7 comes again on the way back, for the length of that one step.
+    name: 'the turn of Ping-Pong', place: 7.9, loop: [4, true],
+    steps: [[1, 7, { ...long, note: 67 }]],
+    sounds: [[67, .086]],
+  },
+]) {
+  test('a late rack at a tempo change plays the Glacier Mill keys of ' + name, t => {
+    const { ctx, song, s, play, mix } = fixture(t)
+    const keys = mill(t, ctx)
+    s.clock(120, 16)
+    s.setTrack(3, { channel: 1 })
+    for (const step of steps) s.setStep(...step)
+    song.setConstellation({ glaciermill: slot('glaciermill', { channel: 1 }) })
+    const old = play(0, 0, 10)
+    // Power lets go of a key without a word to the score.
+    if (!down) for (const key of keys) key.duration = 0
+    s.clock(150, 16)
+    old.close()
+    const before = keys.length
+    ctx.currentTime = 1.024
+    const clock = loop && new LoopClock({ start: loop[0], length: 4 }, 16, place, loop[1])
+    const rack = startRack(song, mix, ctx, 1, 1 - place / 10, 10, 10, clock, undefined, undefined, true)
+    t.after(() => rack.close())
+    // Later notes can be booked by now as well.
+    const now = keys.slice(before).filter(key => key.time < 1.024 + 1e-9)
+    assert.deepEqual(now.map(key => key.note), sounds.map(([note]) => note))
+    for (const [i, [, left]] of sounds.entries()) {
+      near(now[i].time, 1.024)
+      near(now[i].duration, left)
+    }
   })
 }
