@@ -1271,10 +1271,11 @@ function createRings(p: Patch, rate: number) {
   const modes = intervals.map((semitones, i) => ({
     ratio: 2 ** (semitones / 12),
     pan: [0.5, 0.13, 0.87, 0.35][i]!,
+    hz: 0,
     x: 0,
     y: 0,
-    cos: 1,
-    sin: 0,
+    cos: createSlide(),
+    sin: createSlide(),
   }))
   const chordL = new Float64Array(blockSize),
     chordR = new Float64Array(blockSize)
@@ -1287,30 +1288,40 @@ function createRings(p: Patch, rate: number) {
   return (v: Float64Array, hz: number, { left, right }: Bus, n: number) => {
     if (unused) return
     if (pitch !== hz && hz > 0 && Number.isFinite(hz)) {
-      pitch = hz
-      for (const mode of modes) {
-        let freq = Math.min(pitch, rate * 4) * mode.ratio
-        while (freq > rate * 0.46) freq *= 0.5
-        mode.cos = Math.cos(radians * freq)
-        mode.sin = Math.sin(radians * freq)
-      }
+      // A new key bends the modes within 2 ms, like the strands. Turned at once,
+      // a loud ring has a corner there that ticks.
+      const near = pitch + (hz - pitch) * (1 - Math.exp(-n / (0.002 * rate)))
+      pitch = pitch && Math.abs(near - hz) > 1e-4 * hz ? near : hz
+    }
+    if (!pitch) return
+    for (const mode of modes) {
+      if (mode.hz === pitch && !mode.cos.step && !mode.sin.step) continue
+      mode.hz = pitch
+      let freq = Math.min(pitch, rate * 4) * mode.ratio
+      while (freq > rate * 0.46) freq *= 0.5
+      slide(mode.cos, Math.cos(radians * freq), n)
+      slide(mode.sin, Math.sin(radians * freq), n)
     }
     // Time to fall 60 dB, per sample.
     const ringSeconds = 0.13 + 4.8 * v[27]! ** 2
     slide(holding, Math.exp(-6.908 / (rate * ringSeconds)), n)
     // Keep excitation per second independent of sample rate. Feed less
     // into longer rings so sustained notes can still bloom without swamping.
-    slide(striking, pitch > 0 ? 90 / (rate * Math.sqrt(ringSeconds)) : 0, n)
+    slide(striking, 90 / (rate * Math.sqrt(ringSeconds)), n)
     chordL.fill(0)
     chordR.fill(0)
     for (const mode of modes) {
-      const { pan, cos, sin } = mode
+      const { pan } = mode
       let { x, y } = mode
+      let cos = mode.cos.from,
+        sin = mode.sin.from
       let radius = holding.from,
         strike = striking.from
       for (let j = 0; j < n; j++) {
         radius += holding.step
         strike += striking.step
+        cos += mode.cos.step
+        sin += mode.sin.step
         const l = left[j]!
         const input = l + (right[j]! - l) * pan
         const turned = radius * (x * cos - y * sin) + strike * input
