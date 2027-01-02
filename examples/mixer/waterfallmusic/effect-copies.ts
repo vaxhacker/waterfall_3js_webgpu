@@ -69,8 +69,8 @@ function checked(copy: EffectCopy): EffectCopy {
   const { effect } = copy
   if (Object.keys(copy).length !== 4 || (effect !== 'Avenue' && !availableEffects(strip).includes(effect)))
     invalid()
-  // A song can be older than one of the dials. Such a dial has its default, as it
-  // has in the first insert and in a Constellation module.
+  // A dial that the copy does not name has its default, as in the first insert
+  // and in a Constellation module.
   const dials = effect === 'Avenue' ? [] : copyFields(strip, effect)
   const values = { ...Object.fromEntries(dials.map(key => [key, defaults[key]])), ...copy.patch }
   const keys = new Set<string>([effect === 'Avenue' ? 'avenue' : 'vintageFX', ...dials])

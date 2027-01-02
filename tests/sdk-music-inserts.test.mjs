@@ -843,8 +843,7 @@ test('reject invalid effect copies before changing the open song', t => {
   }
 })
 
-// MISTBANK gained Early focus and 48 kHz match in 1.32. Songs of 1.31 have neither.
-test('a second effect on a strip opens without the dials that came after its song, as the first one does', t => {
+test('a dial that a second effect does not name takes its default, as in the first one', t => {
   const { project, docs } = desk(t)
   const bus = project.addAudioTrack()
   for (const strip of [bus, 'Master']) {
