@@ -259,6 +259,44 @@ test('Music Main retains an edit until the live desk catches up, while a scene f
   mixer.remove()
 })
 
+test('MIDI holds keep native controls and readouts in sync while edits change the saved value', async t => {
+  const { desk: { project, sequence, transport }, window } = musicDesk(t)
+  const channel = project.addMidiTrack()
+  const mixer = Object.assign(window.document.createElement('midi-channel-mixer'), { sequence, transport })
+  const strip = Object.assign(window.document.createElement('music-channel-strip'), { sequence, project, transport, channel })
+  window.document.body.append(mixer, strip)
+  const draw = () => Promise.all([mixer.updateComplete, strip.updateComplete])
+  const touch = (input, value) => {
+    input.valueAsNumber = value
+    input.dispatchEvent(new window.Event('input', { bubbles: true }))
+  }
+  for (const field of ['volume', 'pan']) {
+    sequence.setChannel(channel, { [field]: 82 })
+    sequence.hold([{ channel, field, value: 52 }])
+    mixer.select(channel, field, false)
+    await draw()
+    const bank = mixer.shadowRoot.querySelector(`[aria-label="MIDI channel ${channel}"] [data-control="${field}"] input`)
+    const inline = strip.shadowRoot.querySelector(field === 'pan' ? '[data-control="pan"] input' : '.volume input')
+    for (const input of [bank, inline, inline, bank]) {
+      touch(input, 83)
+      await draw()
+      assert.equal(sequence.channel(channel, false)[field], 83)
+      assert.equal(sequence.channel(channel)[field], 52)
+      assert.equal(bank.value, '52')
+      assert.equal(inline.value, '52')
+      assert.ok(bank.isConnected && inline.isConnected)
+    }
+    sequence.hold([])
+    await draw()
+    assert.equal(bank.value, '83')
+    assert.equal(inline.value, '83')
+    touch(bank, 41)
+    sequence.setChannel(channel, { [field]: 83 })
+    await draw()
+    assert.equal(bank.value, '83')
+  }
+})
+
 test('MIDI knobs sample the release coordinate exactly once and ignore cancellation', async t => {
   const { desk: { project, sequence, transport }, window } = musicDesk(t)
   const channel = project.addMidiTrack()
