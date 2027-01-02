@@ -131,7 +131,7 @@ export class TapeMeters extends LitElement {
     const live = m?.state === 'active'
     const message = this.status || (!this.running ? 'Audio off'
       : m?.state === 'loading' ? 'Starting'
-      : m?.state === 'unavailable' ? 'AudioWorklet unavailable · dry'
+      : m?.state === 'unavailable' ? 'Tape unavailable · muted'
       : !m ? 'Waiting for signal'
       : 'Pitch ' + (m.cents > 0 ? '+' : '') + m.cents.toFixed(1) + ' ct')
     const compact = this.stock >= 0
