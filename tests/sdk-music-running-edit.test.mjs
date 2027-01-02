@@ -1992,3 +1992,49 @@ test('a delayed track reuses unchanged independent passes without losing the ope
   change(() => s.setTrackDelay(3, 0), true)
   change(() => s.setTrackDelay(2, 0), true)
 })
+
+for (const action of ['play', 'edit again', 'stop', 'fail']) {
+  test('a long render with a frozen audio timestamp waits for the device before booking · ' + action, async t => {
+    const { song, s, ctx, transport, run } = desk(t)
+    s.clock(120, 16)
+    s.setStep(1, 1, { note: 64, velocity: 91 })
+    await transport.play()
+    run(transport.start + .1)
+    const initial = transport.playingVersion
+    const started = ctx.currentTime
+    let elapsed = 0
+    t.mock.method(performance, 'now', () => ctx.currentTime * 1000 + elapsed)
+    const render = transport.renderFrom.bind(transport)
+    t.mock.method(transport, 'renderFrom', (...args) => {
+      const result = render(...args)
+      elapsed += 500
+      return result
+    })
+    s.setStep(1, 1, { note: 65, velocity: 90 })
+    clearTimeout(transport.pending)
+    transport.applyEdit()
+    assert.equal(transport.playingVersion, initial)
+    assert.notEqual(transport.pending, undefined)
+    const booked = []
+    const install = transport.installEdit.bind(transport)
+    t.mock.method(transport, 'installEdit', (context, parts) => {
+      booked.push(parts.revision)
+      if (action === 'fail') throw Error('test edit could not start')
+      return install(context, parts)
+    })
+    if (action === 'stop') transport.stop()
+    if (action === 'edit again') s.setStep(1, 1, { note: 66, velocity: 99 })
+    ctx.currentTime = started + .5
+    run(ctx.currentTime + .05)
+    if (action === 'stop') assert.deepEqual(booked, [])
+    else assert.deepEqual(booked, [s.performanceVersion])
+    if (action === 'fail') assert.match(transport.error, /test edit could not start/)
+    if (action === 'stop' || action === 'fail') assert.equal(transport.playing, false)
+    else {
+      assert.equal(transport.playingVersion, s.performanceVersion)
+      assert.ok(transport.stopVoice.change >= started + .5)
+    }
+    assert.equal(transport.pending, undefined)
+    assert.equal(song.audio, ctx)
+  })
+}
