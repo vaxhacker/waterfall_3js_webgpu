@@ -1,7 +1,7 @@
 import { onOutputClose } from '@waterfallsim/studio/scene/audio-lifecycle'
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
-import { BLOCK, RATE } from '@waterfallmusic/sdk/four-model'
+import { appendPeaks, BLOCK, peakStep, RATE, tapePeaks } from '@waterfallmusic/sdk/four-model'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 
 export type FourInput = Bus | 'Master'
@@ -132,6 +132,8 @@ registerProcessor('${recorder}', class extends AudioWorkletProcessor {
 })`,
 )
 
+const empty = new Float32Array(0)
+
 interface Page {
   page: Float32Array[]
   used: number
@@ -142,6 +144,7 @@ interface Page {
 // the recorded PCM off the UI thread, one lane at a time. No song graph.
 async function take(
   pages: Page[],
+  peaks: Float32Array[] | undefined,
   lanes: number[],
   frames: number,
   rate: number,
@@ -154,7 +157,9 @@ async function take(
     signal.throwIfAborted()
     const i = lanes.indexOf(lane)
     if (i < 0 || !size) {
-      data.push(new Float32Array(size))
+      const blank = new Float32Array(size)
+      tapePeaks(blank, new Float32Array(Math.ceil(size / peakStep)))
+      data.push(blank)
       continue
     }
     const convert = rate !== RATE ? new OfflineAudioContext(1, size, RATE) : undefined
@@ -163,6 +168,8 @@ async function take(
     let pos = 0
     for (const { page, used } of pages) {
       track.set(page[i]!.subarray(0, used), pos)
+      // Drop each transferred page as soon as its lane has been assembled.
+      page[i] = empty
       pos += used
     }
     if (convert && input) {
@@ -171,7 +178,10 @@ async function take(
       source.connect(convert.destination)
       source.start()
       data.push((await convert.startRendering()).getChannelData(0))
-    } else data.push(track)
+    } else {
+      if (peaks) tapePeaks(track, peaks[i])
+      data.push(track)
+    }
   }
   signal.throwIfAborted()
   return data
@@ -242,6 +252,10 @@ export async function startFour(
   const done = new Promise<Float32Array[]>((resolve, reject) => {
     const release: (() => void)[] = []
     const pages: Page[] = []
+    // At native speed, spread the scan over incoming pages instead of
+    // visiting 23 million samples in one UI task when the user presses Stop.
+    // Resampled lanes need their peaks measured after conversion.
+    const peaks = rate === RATE ? lanes.map(() => new Float32Array(Math.ceil(limit / peakStep))) : undefined
     let written = 0
     let closed = false
     const finish = (error?: unknown) => {
@@ -253,7 +267,7 @@ export async function startFour(
       merger.disconnect()
       for (const close of release) close()
       if (error) reject(error)
-      else resolve(take(pages, lanes, written, rate, limit, signal))
+      else resolve(take(pages, peaks, lanes, written, rate, limit, signal))
     }
     const abort = () => finish(signal.reason)
     // If the device itself goes away or never answers Stop, keep the
@@ -269,7 +283,12 @@ export async function startFour(
     }
     const receive = (packet: Page) => {
       if (closed) return
-      if (packet.used) pages.push(packet)
+      if (packet.used) {
+        if (peaks)
+          for (let i = 0; i < peaks.length; i++)
+            appendPeaks(peaks[i]!, packet.page[i]!, written, packet.used)
+        pages.push(packet)
+      }
       written += packet.used
       progress(written / rate)
       if (packet.done) finish()

@@ -5,6 +5,7 @@ import { signed, tapeReadHead } from '@waterfallmusic/sdk/tape-edits'
 import { gesture } from '@waterfallmusic/sdk/four-controls'
 import {
   RATE,
+  tapePeaks,
   clamp,
   db,
   parts,
@@ -244,9 +245,6 @@ export function tapeMotion(host: MotionHost) {
     host.tell('All four tracks in sync.')
   }
 
-  // A take owns its 10 ms peaks. Reopening it can reuse them without a
-  // full PCM scan. Paste, punch, overdub and undo all patch them via redraw.
-  const cachedPeaks = new WeakMap<Float32Array, Float32Array>()
   let peaks: Float32Array[] = []
   const rows = colors.map(() => ({
     at: NaN,
@@ -262,19 +260,8 @@ export function tapeMotion(host: MotionHost) {
   const meters = stereoMeters(el)
   const effects = el('retro')
   let litTrack = -1
-  const step = RATE / 100
-  function scan(source: Float32Array, trace: Float32Array, from: number, to: number) {
-    const limit = Math.ceil(to / step)
-    for (let i = Math.floor(from / step); i < limit; i++) {
-      let high = 0
-      const end = Math.min((i + 1) * step, source.length)
-      for (let k = i * step; k < end; k++) high = Math.max(high, Math.abs(source[k]!))
-      trace[i] = high
-    }
-  }
-  function redraw(data: Float32Array[], edits: TapeEdit[]) {
-    for (const { lane, start, samples } of edits) {
-      scan(data[lane]!, peaks[lane]!, start, start + samples.length)
+  function redraw(edits: TapeEdit[]) {
+    for (const { lane } of edits) {
       rows[lane]!.overview = undefined
       rows[lane]!.at = NaN
     }
@@ -290,14 +277,7 @@ export function tapeMotion(host: MotionHost) {
       row.at = NaN
       row.overview = undefined
     }
-    peaks = data.map(source => {
-      const cached = cachedPeaks.get(source)
-      if (cached) return cached
-      const trace = new Float32Array(Math.ceil(source.length / step))
-      scan(source, trace, 0, source.length)
-      cachedPeaks.set(source, trace)
-      return trace
-    })
+    peaks = data.map(source => tapePeaks(source))
     refresh()
   }
   function overview(trace: Float32Array, w: number) {

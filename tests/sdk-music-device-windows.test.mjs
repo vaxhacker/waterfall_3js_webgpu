@@ -4258,6 +4258,57 @@ test('Four appends at the end without wrapping, leaving an unmarked overdub park
   }
 })
 
+test('Four rejects a damaged take before changing a cassette, hard pans or Undo', async t => {
+  const host = await fourDesk(t)
+  const { deck, el, window, fill, settle } = host
+  const { choose } = await tapeInputs(host)
+  fill()
+  await choose('Master', 1)
+  el('arm1').click()
+  deck.transport = Object.assign(new window.EventTarget(), { starting: false, playing: true })
+  const before = deck.tape.data
+  const pan = () => deck.tape.banks.map(bank => [bank[0].pan, bank[1].pan])
+  const pans = pan()
+  const undo = deck.tape.undo
+  for (const bad of [NaN, Infinity, -Infinity]) {
+    const take = Array.from({ length: 4 }, () => new Float32Array(2048).fill(.75))
+    take[1][2047] = bad
+    deck.startRecording = async () => ({ done: Promise.resolve(take) })
+    el('capture').click()
+    await settle()
+    assert.match(el('captureState').textContent, /Invalid input sample/)
+    assert.equal(deck.tape.data, before)
+    assert.equal(deck.tape.undo, undo)
+    assert.deepEqual(pan(), pans)
+    assert.ok(before.every(track => track.every(x => x === .25)))
+  }
+})
+
+test('Four Undo restores a blank cassette and both pan banks after the first stereo take', async t => {
+  const host = await fourDesk(t)
+  const { deck, el, window, settle } = host
+  const { choose } = await tapeInputs(host)
+  await choose('Master', 1)
+  el('arm0').click()
+  deck.transport = Object.assign(new window.EventTarget(), { starting: false, playing: true })
+  const pan = () => deck.tape.banks.map(bank => [bank[0].pan, bank[1].pan])
+  const initial = pan()
+  captureSession(deck, 0, .5)
+  el('capture').click()
+  await settle()
+  el('stop').click()
+  await settle()
+  assert.equal(deck.tape.data.length, 4)
+  const undo = el('edits').shadowRoot.getElementById('undo')
+  assert.equal(undo.disabled, false)
+  undo.click()
+  await settle()
+  assert.equal(deck.tape.data.length, 0)
+  assert.equal(deck.tape.head, 0)
+  assert.deepEqual(pan(), initial)
+  assert.equal(undo.disabled, true)
+})
+
 test('Four Undo restores both pan banks when a stereo take replaces or extends the tape', async t => {
   const host = await fourDesk(t)
   const { deck, el, window, fill, settle } = host
@@ -4465,7 +4516,7 @@ test('Four parks on Stop and only the local stopped key rewinds, even with Mixer
   assert.equal(commands.at(-1).seek, 0)
   assert.equal(commands.at(-1).run, false)
   deck.receive({ ...deck.meter, t: .65, turn: parked.turn })
-  deck.receive({ end: true, turn: parked.turn })
+  deck.receive({ end: true, turn: parked.turn, t: 1 - 1 / 48000 })
   assert.equal(deck.tape.head, 0)
   assert.equal(deck.cfg.delay[2], 140)
   assert.equal(deck.mark, mark)

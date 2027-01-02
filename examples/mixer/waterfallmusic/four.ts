@@ -14,6 +14,7 @@ import {
   RATE,
   makeBank,
   makeConfig,
+  tapePeaks,
   liveTapeEdit,
   longerTape,
   paste,
@@ -366,7 +367,11 @@ export class MusicFour extends HTMLElement {
         this.stop()
         this.tape.data = this.tape.shorter
         this.tape.shorter = undefined
-        if (this.mark && this.mark.end > this.tape.data[0]!.length) this.mark = undefined
+        if (!this.tape.data.length) {
+          this.mark = undefined
+          this.selecting = false
+          this.tape.head = 0
+        } else if (this.mark && this.mark.end > this.tape.data[0]!.length) this.mark = undefined
         this.tape.head = Math.min(this.tape.head, Math.max(0, this.duration - 1 / RATE))
         this.reloadAudio()
       } else if (this.tape.undo.length) this.edit(this.tape.undo, true)
@@ -381,7 +386,7 @@ export class MusicFour extends HTMLElement {
     tape.panBefore = undefined
     tape.shorter = undefined
     tape.undo = previous
-    this.motion.redraw(tape.data, edits)
+    this.motion.redraw(edits)
     this.audio?.send({ edits })
     this.buttons()
   }
@@ -448,7 +453,7 @@ export class MusicFour extends HTMLElement {
     if (m.turn !== this.turn || !this.tape.data.length) return
     if ('end' in m) {
       this.playing = false
-      this.tape.head = this.duration - 1 / RATE
+      this.tape.head = m.t
       this.controls.clearRepeat()
       this.buttons()
       return
@@ -715,7 +720,15 @@ export class MusicFour extends HTMLElement {
       const lanes = mark
         ? [mark.lane]
         : [...routes].flatMap(([bus, lane]) => (bus === 'Master' ? [0, 1] : [lane - 1]))
-      if (!frames || !lanes.some(lane => data[lane]!.some(x => Math.abs(x) > 1e-7))) {
+      // Max preserves NaN and infinity. Check every armed lane before
+      // changing the cassette, its pan settings or the previous Undo.
+      let signalPeak = 0
+      for (const lane of lanes) {
+        const trace = tapePeaks(data[lane]!)
+        for (let i = 0; i < trace.length; i++) signalPeak = Math.max(signalPeak, trace[i]!)
+      }
+      if (!Number.isFinite(signalPeak)) throw Error('Invalid input sample · tape unchanged')
+      if (!frames || signalPeak <= 1e-7) {
         status.textContent = 'No signal · tape unchanged'
         return
       }
@@ -724,7 +737,7 @@ export class MusicFour extends HTMLElement {
       const target = !length ? data : !expanded ? tape.data : longerTape(tape.data, size)
       const stereo = routes.has('Master') && !mark && mode === 'take'
       const panBefore =
-        stereo && length ? tape.banks.map(bank => ({ left: bank[0]!.pan, right: bank[1]!.pan })) : undefined
+        stereo ? tape.banks.map(bank => ({ left: bank[0]!.pan, right: bank[1]!.pan })) : undefined
       if (stereo) {
         for (const bank of tape.banks) {
           bank[0]!.pan = -1
@@ -737,6 +750,7 @@ export class MusicFour extends HTMLElement {
         }
       }
       if (!length) {
+        tape.shorter = tape.data
         tape.data = target
         tape.head = 0
         this.reloadAudio()

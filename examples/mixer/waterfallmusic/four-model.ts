@@ -134,13 +134,48 @@ export interface TapeEdit {
   samples: Float32Array
 }
 
+// The live input, waveform and signal check share one 10 ms envelope. A
+// recorder page can start inside an existing bin, so keep its earlier peak.
+export const peakStep = RATE / 100
+const waveforms = new WeakMap<Float32Array, Float32Array>()
+export function appendPeaks(trace: Float32Array, source: Float32Array, offset: number, used: number) {
+  for (let n = 0; n < used; ) {
+    const bin = Math.floor((offset + n) / peakStep)
+    const end = Math.min(used, (bin + 1) * peakStep - offset)
+    let high = trace[bin]!
+    while (n < end) high = Math.max(high, Math.abs(source[n++]!))
+    trace[bin] = high
+  }
+}
+
+export function tapePeaks(source: Float32Array, recorded?: Float32Array) {
+  const cached = waveforms.get(source)
+  if (cached) return cached
+  const bins = Math.ceil(source.length / peakStep)
+  const trace = recorded ? recorded.subarray(0, bins) : new Float32Array(bins)
+  if (!recorded) appendPeaks(trace, source, 0, source.length)
+  waveforms.set(source, trace)
+  return trace
+}
+
 // Keep the strip clocks and effects running. Only send the edited ranges to the
 // worklet. Check every range before touching any channel, including on Undo.
 export function writeTape(data: Float32Array[], edits: TapeEdit[]) {
   for (const { lane, start, samples } of edits)
     if (!data[lane] || !Number.isInteger(start) || start < 0 || start + samples.length > data[lane]!.length)
       throw RangeError('The clip extends past the end of this tape.')
-  for (const { lane, start, samples } of edits) data[lane]!.set(samples, start)
+  for (const { lane, start, samples } of edits) {
+    const source = data[lane]!
+    source.set(samples, start)
+    const trace = waveforms.get(source)
+    if (!trace) continue
+    const first = Math.floor(start / peakStep)
+    const last = Math.ceil((start + samples.length) / peakStep)
+    const from = first * peakStep
+    const range = source.subarray(from, last * peakStep)
+    trace.fill(0, first, last)
+    appendPeaks(trace, range, from, range.length)
+  }
 }
 
 export function previousTape(data: Float32Array[], edits: TapeEdit[]) {
@@ -242,12 +277,15 @@ export function liveTapeEdit(
   const samples = consume && source.buffer !== target.buffer ? range : range.slice()
   spliceEdges(samples, start, target.length, layer ? undefined : target)
   if (layer) {
-    for (let i = 0; i < samples.length; i++) samples[i] = samples[i]! + target[start + i]!
+    for (let i = 0; i < samples.length; i++) {
+      samples[i] = samples[i]! + target[start + i]!
+      if (!Number.isFinite(samples[i])) throw Error('Invalid overdub sample · tape unchanged')
+    }
   }
   return { lane, start, samples }
 }
 
-export type FourMessage = (FourMeter | { end: true }) & { turn: number }
+export type FourMessage = (FourMeter | { end: true; t: number }) & { turn: number }
 export type FourReply = FourMessage | 'ready' | { failure: string }
 
 // Low and high shelves with an optional swept bell, for the plot and the processing strip.
