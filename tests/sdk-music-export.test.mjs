@@ -603,6 +603,85 @@ test('cancelling a render releases the mixer while a recording is still loading'
   assert.equal(released, 1)
 })
 
+/** A page whose frames bring their own audio classes, as in a browser. Like
+ * Chrome it loads the empty document inside append(). A test can set `render`,
+ * which runs when a pass starts and holds its end. */
+function framedPage(t) {
+  const before = globalThis.document
+  const open = new Set(), seen = [], page = { open, seen, render() {} }
+  t.after(() => { if (before) globalThis.document = before; else delete globalThis.document })
+  // The page's own class must stay unused, or nothing would end its audio thread.
+  globalThis.OfflineAudioContext = class { constructor() { assert.fail('a render in the page itself') } }
+  globalThis.document = {
+    createElement(name) {
+      assert.equal(name, 'iframe')
+      const frame = {
+        style: {},
+        addEventListener(type, run) { assert.equal(type, 'load'); this.load = run },
+        remove() { assert.ok(open.delete(this), 'removed once') },
+      }
+      // Arrays of another page fail instanceof here.
+      const channel = runInNewContext('(length, level) => new Float32Array(length).fill(level)')
+      frame.contentWindow = { OfflineAudioContext: class extends Clock {
+        constructor(...given) { super(...given); seen.push(this) }
+        async startRendering() {
+          await page.render()
+          const { length, sampleRate, numberOfChannels } = this
+          const sides = Array.from({ length: numberOfChannels }, () => channel(length, .25))
+          return { length, sampleRate, numberOfChannels, getChannelData: side => sides[side] }
+        }
+      } }
+      return frame
+    },
+    body: { append(frame) { open.add(frame); frame.load() } },
+  }
+  return page
+}
+
+test('every render has a frame of its own, and the host gets a buffer of the page', async t => {
+  const { song } = desk(t)
+  audioBuffer(t)
+  let most = 0
+  const strips = [song.addAudioTrack(), song.addAudioTrack()]
+  const page = framedPage(t), { open, seen } = page
+  page.render = () => { most = Math.max(most, open.size) }
+  for (let round = 1; round <= 3; round++) {
+    const left = (await renderSong(song, .02)).getChannelData(0)
+    assert.ok(left instanceof Float32Array)
+    assert.ok(left.length && left.every(x => x === .25))
+    await setImmediate()
+    assert.equal(open.size, 0)
+    assert.equal(seen.length, round)
+  }
+  const files = []
+  await renderStrips(song, strips, .02, { mixed: true }, (bus, buffer) => files.push([bus, buffer.getChannelData(1)]))
+  assert.deepEqual(files.map(([bus]) => bus), strips)
+  assert.ok(files.every(([, right]) => right instanceof Float32Array && right[0] === .25))
+  await setImmediate()
+  assert.deepEqual([seen.length, open.size, most], [5, 0, 1])
+})
+
+test('a cancelled render keeps its frame until it has ended, a failed one gives it back', async t => {
+  const { song } = desk(t)
+  audioBuffer(t)
+  const abort = new AbortController(), ending = deferred()
+  const page = framedPage(t), { open } = page
+  page.render = () => { abort.abort(); return ending.promise }
+  await assert.rejects(renderSong(song, .1, undefined, { signal: abort.signal }), { name: 'AbortError' })
+  assert.equal(open.size, 1, 'the render is still running')
+  ending.resolve()
+  await setImmediate()
+  assert.equal(open.size, 0)
+  page.render = () => { throw Error('Lost') }
+  await assert.rejects(renderSong(song, .1), /Lost/)
+  await setImmediate()
+  assert.equal(open.size, 0)
+  // A failure before the render starts has nothing to wait for.
+  t.mock.method(Clock.prototype, 'submix', () => { throw Error('No room') })
+  await assert.rejects(renderSong(song, .1), /No room/)
+  assert.equal(open.size, 0)
+})
+
 test('aborting from the final progress callback still cancels the render', async t => {
   const { song } = desk(t)
   const abort = new AbortController()

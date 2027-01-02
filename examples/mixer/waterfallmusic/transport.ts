@@ -28,7 +28,7 @@ import {
 import { MidiGates } from '@waterfallmusic/sdk/gates'
 import { watchAvenue } from '@waterfallsim/studio/scene/insert'
 import { isMovingPlan, isSpectralPlan, readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
-import { checkAudioRender, finishAudioRender } from '@waterfallsim/sdk/audio/render'
+import { checkAudioRender, finishAudioRender, RenderPage } from '@waterfallsim/sdk/audio/render'
 import { movingEQCandidates } from '@waterfallsim/studio/scene/insert-path'
 import { chooseSpeaker, speakerFailure, speakerReady } from '@waterfallsim/studio/scene/audio-output'
 import { copyHeldSounds, finishHeldCopy, ownSounds } from '@waterfallsim/studio/scene/held-sound'
@@ -2510,7 +2510,8 @@ async function checkRenderBuffer(raw: AudioBuffer, length: number, pairs: number
   let until = performance.now() + 8
   for (let side = 0; side < raw.numberOfChannels; side++) {
     const data = raw.getChannelData(side)
-    if (!(data instanceof Float32Array) || data.length !== length)
+    // The channels come from the frame of the render, where instanceof fails.
+    if (Object.prototype.toString.call(data) !== '[object Float32Array]' || data.length !== length)
       throw Error(`Offline render returned an incomplete channel ${side + 1}. No file was saved.`)
     for (let start = 0; start < length; start += 65536) {
       const end = Math.min(length, start + 65536)
@@ -2763,13 +2764,15 @@ async function render(
     sure: number,
     length: number,
     pace: RenderPace,
+    page: RenderPage,
   ) {
     const { taps, only } = pass
     const { alone, routing } = exportRouting(song, only, printed)
     const whole = song.frame(start, true, true)
     const first = alone ? { ...whole, ...alone.closed } : whole
     const reserve = renderDelay(first, routing)
-    const ctx = new OfflineAudioContext(2 * Math.max(1, taps.length), length + reserve, rate)
+    const ctx = await page.open(2 * Math.max(1, taps.length), length + reserve, rate)
+    signal?.throwIfAborted()
     const avenues = watchAvenue(ctx)
     const stops = openRenderStops(ctx)
     ownSounds(
@@ -2985,7 +2988,7 @@ async function render(
       }
       signal?.throwIfAborted()
       const pumping = drive()
-      const rendering = pauses.start(signal)
+      const rendering = page.during(pauses.start(signal))
       const [raw] = await Promise.all([rendering, pumping]).catch(async error => {
         close()
         if (error instanceof RenderSlip) await rendering
@@ -3007,10 +3010,14 @@ async function render(
       endless ||= tails.some(tail => tail?.audible)
       done += seconds
       report()
+      // Hosts get a buffer of this page, never one of the frame.
+      const ours = raw.getChannelData(0) instanceof Float32Array
       for (let pair = 0; pair < Math.max(1, taps.length); pair++) {
         const skip = skips[pair]!
         each(
-          wrap || reserve || skip || taps.length > 1 ? takePair(raw, pair, frames, skip, tails[pair]) : raw,
+          !ours || wrap || reserve || skip || taps.length > 1
+            ? takePair(raw, pair, frames, skip, tails[pair])
+            : raw,
           pass,
           pair,
         )
@@ -3050,7 +3057,14 @@ async function render(
     // Strips with a file of their own in this set of stems.
     const alone = passes.flatMap(({ only }) => only ?? [])
     const printed = passes.length > 1 ? new Set(alone) : undefined
-    for (const pass of passes) await mixPass(parts, pass, printed, sure, length, new RenderPace())
+    for (const pass of passes) {
+      const page = new RenderPage()
+      try {
+        await mixPass(parts, pass, printed, sure, length, new RenderPace(), page)
+      } finally {
+        page.close()
+      }
+    }
     if (endless) faded?.()
   } finally {
     releaseRender?.()
