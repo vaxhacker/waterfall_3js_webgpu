@@ -1196,7 +1196,7 @@ test('Waterfall Four takes only armed live inputs, preserves Main stereo and rel
   await assert.rejects(unplugged.done, /input disconnected/)
   assert.deepEqual(closed, connected)
   await assert.rejects(four.startFour(song, armed, 1, new AbortController().signal, () => {}), /Tape To/)
-  assert.deepEqual(connected, Array(5).fill([b, 'Master']).flat())
+  assert.deepEqual(connected, Array(6).fill([b, 'Master']).flat())
 })
 
 test('solo prints and paired stems fold the tail after their own compensated bar', async t => {
