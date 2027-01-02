@@ -343,6 +343,54 @@ test('WaterfallScript completes the published vocabulary and runs bounded desk e
   assert.equal(script.terminals.canAdd, false)
 })
 
+test('W/UX follows the page theme and display scale without changing the embedded desk or song', async t => {
+  const { shell, api, window, deep } = await desk(t, 0)
+  assert.equal(shell.hasAttribute('data-wux'), false)
+  const queries = new Set()
+  window.matchMedia = media => ({
+    addEventListener: (_, fn) => { if (media.startsWith('(resolution:')) queries.add(fn) },
+    removeEventListener: (_, fn) => queries.delete(fn),
+  })
+  const page = api.mountWaterfallMusic(window.document.body, { page: true, initialApp: false })
+  const deskFrame = page.shell
+  try {
+    const song = page.documents.save()
+    assert.equal(deskFrame.dataset.wux, 'steel')
+    assert.equal(queries.size, 1)
+    const art = () => deskFrame.style.getPropertyValue('--wux-bands')
+    const initial = art()
+    assert.match(initial, /image\/svg\+xml/)
+    window.devicePixelRatio = 1.25
+    for (const draw of [...queries]) draw()
+    assert.notEqual(art(), initial)
+    assert.equal(queries.size, 1)
+    await page.desktop.open('midi')
+    await page.desktop.open('interface')
+    await deskFrame.updateComplete
+    const mixer = deep('#desktop-midi', deskFrame)[0]
+    const tuning = deep('interface-studio', deskFrame)[0]
+    const choose = async theme => {
+      tuning.dispatchEvent(new window.CustomEvent('tune', { detail: { theme } }))
+      await deskFrame.updateComplete
+    }
+    const width = mixer.style.getPropertyValue('--desktop-width')
+    assert.equal(width, '1120px')
+    await choose('Mac OS 9 Platinum')
+    assert.equal(deskFrame.dataset.wux, 'platinum')
+    assert.equal(mixer.style.getPropertyValue('--desktop-width'), width)
+    await choose('Windows 95')
+    assert.equal(deskFrame.hasAttribute('data-wux'), false)
+    assert.equal(queries.size, 0)
+    await choose('Mac OS 9 Platinum')
+    assert.equal(queries.size, 1)
+    assert.equal(page.documents.save(), song)
+    assert.equal(shell.hasAttribute('data-wux'), false)
+  } finally {
+    page.close()
+  }
+  assert.equal(queries.size, 0)
+})
+
 test('About WaterfallMusic opens one local credit window without changing the song', async t => {
   const { shell, desktop, music, click, deep, settle, errors } = await desk(t, 0)
   const before = music.documents.save()

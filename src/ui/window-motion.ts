@@ -320,7 +320,7 @@ export class WindowMotion implements ReactiveController {
   }
   foldControl(label: string, content?: string) {
     const folded = this.host.folded
-    return html`<button type="button" class="square" aria-label=${(folded ? 'Expand ' : 'Fold ') + label}
+    return html`<button type="button" class="square" part="window-button fold" aria-label=${(folded ? 'Expand ' : 'Fold ') + label}
        aria-expanded=${!folded} aria-controls=${content ?? nothing}
        aria-description=${folded ? 'Show the controls again.' : 'Hide the controls and keep the title bar in place.'}
        @click=${() => this.toggle()}>${icon(folded ? 'down' : 'minus', 17)}</button>`
@@ -328,11 +328,11 @@ export class WindowMotion implements ReactiveController {
   handle(label: string, content: unknown) {
     const hint =
       'Drag or use arrow keys to move. Alt-drag skips snapping. Hold Shift for larger steps. Double-click the title to fold or expand. Home docks the window.'
-    return html`<span class="handle" ${this.stripes} role="group" aria-label=${'Move ' + label} tabindex="0"
+    return html`<span class="handle" part="handle" ${this.stripes} role="group" aria-label=${'Move ' + label} tabindex="0"
       aria-description=${hint} data-tip=${label + ' · ' + hint} @pointerdown=${this.begin} @pointermove=${this.move}
       @pointerup=${this.end} @pointercancel=${this.end} @lostpointercapture=${this.end}
       @keydown=${inputDispatcher.focused(this.keys)}>
-      <span class="grip" aria-hidden="true"></span>${content}
+      <span class="grip" part="grip" aria-hidden="true"></span>${content}
     </span>`
   }
 }

@@ -12,6 +12,7 @@ import { appDirectory } from '@waterfallsim/studio/ui/app-directory'
 import { icon } from '@waterfallsim/studio/ui/icons'
 import '@waterfallsim/studio/ui/interface-studio'
 import '@waterfallsim/studio/ui/tip'
+import { wuxWindows } from '@waterfallsim/studio/ui/wux-window'
 import { updateWindowStyle } from '@waterfallsim/studio/ui/window-theme'
 
 export type DesktopPictures = Record<string, string | { src: string; preview: string }>
@@ -66,7 +67,15 @@ export function installAppearance(
       // Stale, damaged or unavailable storage must never block startup.
     }
   }
-  updateWindowStyle(shell.style, settings)
+  const windows = wuxWindows(shell)
+  const applyAppearance = () => {
+    updateWindowStyle(shell.style, settings)
+    if (!page) return
+    // Follow the existing theme picker. Other themes keep their own frames.
+    const chrome = shell.style.getPropertyValue('--desk-chrome')
+    windows(chrome === 'platinum' ? 'platinum' : settings.theme === defaults.theme ? 'steel' : undefined)
+  }
+  applyAppearance()
   const values = () => Object.fromEntries(appearanceKeys.map(key => [key, settings[key]]))
   const commit = () => {
     if (page) {
@@ -94,7 +103,7 @@ export function installAppearance(
     event.stopPropagation()
     const patch = readAppPatch(event.detail, allowed)
     settings = Object.assign(draftFrame(defaults), values(), patch.theme ? palette(patch.theme) : {}, patch)
-    updateWindowStyle(shell.style, settings)
+    applyAppearance()
     commit()
   }
   const wallpaper = {
@@ -201,7 +210,10 @@ export function installAppearance(
   return {
     wallpaper,
     background,
-    close: projection.close,
+    close() {
+      windows()
+      projection.close()
+    },
     /** Glass uses a small still. Never capture a live canvas on toolbar updates. */
     picture: () => (failed || live(current) ? undefined : stills.get(current)?.preview),
     tips: () => html`<control-tip scoped .settings=${settings}></control-tip>`,

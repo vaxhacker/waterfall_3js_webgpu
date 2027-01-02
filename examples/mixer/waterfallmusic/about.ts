@@ -16,9 +16,9 @@ import ace from './marks/ace.svg' with { type: 'text' }
 const mark = (art: string, name: string) =>
   html`<img alt=${name} draggable="false" src=${'data:image/svg+xml,' + encodeURIComponent(art)}>`
 
-const crest = mark(company, 'Waterfall Co.')
-const credits = html`<p class="intro">Five teams submitted their own builds of <b>WaterfallMusic</b>.
-  Casa Verde’s workbench shipped with parts from all four rivals.</p>
+const crest = () => mark(company, 'Waterfall Co.')
+const credits = () => html`<p class="intro">Five teams built competing versions of <b>WaterfallMusic</b>.
+  Casa Verde combined their best work on the W/UX desktop.</p>
   <div class="teams">
     <figure>${mark(computing, 'Waterfall Co. Computing Systems Division')}
       <figcaption>SPECTRASCOPE and signal analysis</figcaption></figure>
@@ -54,15 +54,17 @@ class MusicAbout extends LitElement {
   static override styles = styles
   static override properties = { story: { state: true } }
   declare private story: boolean
+  private readonly crest = crest()
+  private readonly credits = credits()
 
   protected override render() {
     const version = this.ownerDocument.querySelector<HTMLMetaElement>(
       'meta[name="application-name"][content="WaterfallMusic"] ~ meta[name="app-version"]',
     )?.content
     return html`<article aria-label=${this.story ? 'Company history' : 'Release credits'}>
-      ${crest}
+      ${this.crest}
       <div class="pages">
-        <section ?inert=${this.story}>${credits}</section>
+        <section ?inert=${this.story}>${this.credits}</section>
         <section ?inert=${!this.story}>${history}</section>
       </div>
     </article>
