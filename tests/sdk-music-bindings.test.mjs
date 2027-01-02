@@ -839,3 +839,22 @@ test('a clock that stands still while a note renders does not date its start in 
   assert.ok(sources[0].end, 'and does not stay down')
   live.stop()
 })
+
+test('octave and notes off on a MIDI control work on that input, not on the keyboard', t => {
+  const { devices, keys } = playable(t)
+  devices.editBindings([
+    { action: 'set', source: 'midi:1:1:cc20', target: '@keys.higher' },
+    { action: 'set', source: 'midi:1:1:cc21', target: '@keys.off' },
+  ])
+  const press = control => {
+    devices.midi.enqueue(1, [0xb0, control, 127])
+    devices.midi.enqueue(1, [0xb0, control, 0])
+    devices.pollMidi()
+  }
+  press(20)
+  assert.deepEqual([keys.octave('midi:1'), keys.octave()], [1, 0])
+  const released = []
+  keys.release = port => { released.push(port) }
+  press(21)
+  assert.deepEqual(released, ['midi:1'])
+})
