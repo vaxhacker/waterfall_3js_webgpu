@@ -429,6 +429,8 @@ export function startRack(
   loop?: LoopClock,
   lookahead?: number,
   buffering = new MusicBuffering(),
+  // Rebuilding a playing rack after an edit must not re-attack held keys.
+  chaseLateStart = false,
 ) {
   const score = song.sequence
   const tempo = score.tempo
@@ -748,8 +750,9 @@ export function startRack(
       const played = pulseAt(count, plan, sustains)
       // Only the opening pulse can restore keys at Play. Later refills and
       // mixer edits leave the sounding voices alone.
-      if (sustains && grid && clock === start && count === beat) {
-        const down = heldKeys(score, grid, start - sounding.base).held
+      // PCM setup can finish after the cue. Chase what is still down now.
+      if (sustains && grid && (chaseLateStart || clock === start) && count === beat) {
+        const down = heldKeys(score, grid, clock - sounding.base).held
         if (sounding.returning && loop?.bounce) {
           // Only this step's attacks and notes tied across the far turn can
           // already be down. Earlier steps have yet to play on the way back.
@@ -762,7 +765,7 @@ export function startRack(
           }
         }
         // At its origin a song has none, but chosen bars can.
-        if (start > origin || down.size) played.chase = { time: start, held: down, resume: { notes: held } }
+        if (clock > origin || down.size) played.chase = { time: clock, held: down, resume: { notes: held } }
       }
       return { ...played, from: Math.max(played.from ?? played.time, clock), to: end }
     }
@@ -913,6 +916,7 @@ export function startRack(
   song.inserts.clock(ctx).begin(start)
   try {
     pump(ctx.currentTime)
+    chaseLateStart = false
   } catch (error) {
     close()
     throw error

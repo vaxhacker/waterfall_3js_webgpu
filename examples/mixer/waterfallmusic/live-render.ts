@@ -220,6 +220,13 @@ export function liveReason(project: MusicProject, channel: number): string {
   return livePath(project, channel).reason
 }
 
+/** Preflight once per render. Retain the actual destinations so a failure
+ * can be attributed to the inputs of a live take. */
+export function liveRoute(project: MusicProject, channel: number) {
+  const { reason, targets } = livePath(project, channel)
+  return { reason, channels: targets.map(target => target.channel) }
+}
+
 /** How many channels a live note reaches. One of them can stay silent until key-up. */
 export function liveTargets(project: MusicProject, channel: number): number {
   return livePath(project, channel).targets.length

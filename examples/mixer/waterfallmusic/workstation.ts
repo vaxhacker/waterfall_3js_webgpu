@@ -461,7 +461,8 @@ export function createWorkstation(
       id: 'midi',
       title: 'MIDI Mixer',
       icon: 'sliders',
-      width: attachControllers ? 1120 : 1530,
+      // Below 1216 the chain counts as narrow and folds a device when another is added.
+      width: attachControllers ? 1216 : 1530,
       // The case fills the window. Moving meters and playheads would otherwise
       // force the browser to blur the desktop behind the entire mixer again.
       opaque: true,
