@@ -687,7 +687,10 @@ test('a stalled channel worker pauses without losing the final edit', async t =>
   advance()
   change(47)
   const edited = s.chain(2)
-  advance(5.1)
+  advance(29.9)
+  assert.equal(worker.closed, false)
+  assert.equal(transport.playing, true)
+  advance(.2)
   assert.equal(worker.closed, true)
   assert.equal(transport.playing, false)
   assert.match(transport.error, /instruments worker failed.*timed out/)
@@ -769,7 +772,11 @@ for (const [failure, message] of [
     const [worker] = workers
     if (failure === 'startup' || failure === 'input') worker.onmessage({ data: { error: true, input: failure === 'input' } })
     else if (failure === 'error') worker.onerror(new Event('error'))
-    else t.mock.timers.tick(5001)
+    else {
+      t.mock.timers.tick(29_999)
+      assert.equal(worker.closed, false)
+      t.mock.timers.tick(2)
+    }
     await started
     assert.equal(worker.closed, true)
     assert.equal(transport.playing, false)
