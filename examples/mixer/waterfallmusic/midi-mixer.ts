@@ -359,7 +359,7 @@ export class MidiChannelMixer extends SequencePanel {
           <div><i></i><i></i></div><b ${ref(refs.before)}>000</b><span ${ref(refs.after)}>000</span>
         </div>
         <label data-control="volume">${rangeInput({
-          response: 'slider',
+          response: 'fader',
           label: name(n) + ' Volume',
           value: p.volume,
           min: 0,

@@ -198,14 +198,14 @@ export const fourFace = `
   .fader { display: flex; justify-content: center; align-items: center; width: 100%; gap: 5px;
     background: repeating-linear-gradient(#c2d4de82 0 1px,transparent 1px 12.5px) left center/8px 100% no-repeat;
     height: 139px; margin: 6px 0 }
-  .fader input { -webkit-appearance: none; appearance: none; writing-mode: vertical-lr; direction: rtl;
+  .fader input { --thumb: 31px; -webkit-appearance: none; appearance: none; writing-mode: vertical-lr; direction: rtl;
     border-radius: 5px; height: 100%; width: 24px;
     background: linear-gradient(90deg,transparent 8px,#0c141d 9px 14px,#8b9ba685 15px,transparent 16px);
-    box-shadow: none; margin: 0 4px; min-width: 24px }
-  .fader input::-webkit-slider-thumb { appearance: none; width: 31px; height: 31px; border: 1px solid #111923;
+    box-shadow: none; margin: 0 4px; min-width: 24px; touch-action: pan-x }
+  .fader input::-webkit-slider-thumb { appearance: none; width: var(--thumb); height: var(--thumb); border: 1px solid #111923;
     border-radius: 3px; box-shadow: 0 4px 4px #000a;
     background: linear-gradient(#fff9,transparent 22%,transparent 42%,#28354a 43% 55%,transparent 56%,transparent 80%,#9c998c 95%),repeating-linear-gradient(#eeeada 0 2px,#c5c4b7 2px 3px) }
-  .fader input::-moz-range-thumb { background: var(--mark); width: 28px; height: 25px }
+  .fader input::-moz-range-thumb { box-sizing: border-box; background: var(--mark); width: var(--thumb); height: var(--thumb) }
   .bar { height:100%; width:9px; overflow:hidden; border-radius:2px; box-shadow:0 0 0 2px #0c1722,0 1px 0 2px #8296a1;
     background:linear-gradient(#f06451 11%,#f1bb5d 11% 30%,#6bdfbe 30%); position:relative }
   .bar:after { content:""; position:absolute; inset:0; background:repeating-linear-gradient(#0e1a23 0 1px,transparent 1px 5%) }
@@ -500,7 +500,7 @@ export const fourFace = `
     .strip.sel .lamp { display: block; grid-column: 3/-1; align-self: center }
     .strip.sel .mute { grid-column: 3/5; display: block; height: 44px }
     .strip.sel .fader { display: flex; grid-column: 1/-1; margin: 0; background: none; height: 39px; grid-row: 5 }
-    .strip.sel .fader input { writing-mode: horizontal-tb; direction: ltr; width: 94%; height: 32px; margin: 0;
+    .strip.sel .fader input { writing-mode: horizontal-tb; direction: ltr; width: 94%; height: 32px; margin: 0; touch-action: pan-y;
       background: linear-gradient(transparent 36%,#111b23 37% 60%,#8599a3 61% 64%,transparent 65%) }
     .fader:before, .strip.sel .bar { display: none }
     .strip.sel .group .rot { width: 25%; flex: 1 }

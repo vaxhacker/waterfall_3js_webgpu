@@ -4,6 +4,7 @@ import type { Parameter } from '@waterfallsim/studio/scene/settings'
 import { controlAvailable } from '@waterfallsim/studio/ui/concealed'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { HeldValue } from '@waterfallsim/studio/ui/held-value'
+import type { RangeKind } from '@waterfallsim/studio/ui/knob-response'
 import { RotaryDrag, rotaryDraft } from '@waterfallsim/studio/ui/rotary'
 import type { SceneGesture } from '@waterfallsim/studio/ui/scene-gesture'
 
@@ -43,7 +44,7 @@ export class DialGesture {
     this.end()
     delete this.drag // Discard accumulated wheel travel on a cut.
   }
-  press(event: PointerEvent, value: number, rotary?: number | ((value: number) => number), slider = false) {
+  press(event: PointerEvent, value: number, rotary?: number | ((value: number) => number), kind: RangeKind = 'dial') {
     const target = event.currentTarget as HTMLInputElement | null
     if (!target) return
     const scene = this.host.scene, key = this.field()
@@ -71,7 +72,7 @@ export class DialGesture {
       this.hand.move(applied)
       return typeof rotary === 'function' ? rotary(applied) : applied
     })
-    this.drag.start(event, typeof rotary === 'function' ? rotary(value) : rotary, take, slider)
+    this.drag.start(event, typeof rotary === 'function' ? rotary(value) : rotary, take, kind)
   }
   turn(event: PointerEvent) { this.drag?.move(event) }
   wheel(event: WheelEvent) {

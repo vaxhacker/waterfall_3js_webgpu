@@ -179,7 +179,7 @@ test('turns clamp at the ends, reverse immediately, snap at center and cross the
   const around = knobTurn(input, point(-10, 1), 0, pan)
   assert.ok(Math.abs(around(point(-10, -1)) - 8.46) < 0.1)
   settings.edit({ slider: 0 })
-  assert.equal(knobTurn(input, point(0, 0), 0, pan, true), undefined)
+  assert.equal(knobTurn(input, point(0, 0), 0, pan, 'slider'), undefined)
 })
 
 test('marked sliders start from their value, honor orientation and release one edit', t => {
@@ -213,6 +213,42 @@ test('marked sliders start from their value, honor orientation and release one e
   assert.equal(commits, 1)
   settings.edit({ slider: 0 })
   assert.equal(fire('pointerdown', 4, 90), true)
+})
+
+test('the cap of a mixer fader stays under the hand, whatever the slider throw', t => {
+  // 128 steps, so that every distance below is an exact fraction.
+  const level = { min: 0, max: 128, step: 1 }
+  const strip = desk(t)
+  const grab = ({ input, knobTurn }) => knobTurn(input, point(0, 0), 64, level, 'fader')
+  // jsdom keeps the first computed style of an element, so style it before any grab.
+  strip.input.style.writingMode = 'vertical-lr'
+  strip.input.style.setProperty('--thumb', '15px')
+  strip.settings.choose('Lab Custom')
+  // A fader without a layout, as in a hidden window, keeps the 320 px throw.
+  assert.equal(grab(strip)(point(0, 80)), 32)
+  // A 79 px track and a 15 px cap leave 64 px of travel, so 16 px are a quarter.
+  strip.input.getBoundingClientRect = () => ({ width: 29, height: 79 })
+  for (const name of ['Quick', 'Lab Custom', 'Balanced', 'Long']) {
+    strip.settings.choose(name)
+    assert.equal(grab(strip)(point(0, 16)), 32, name)
+    // Shift still divides the movement by 8.
+    assert.equal(grab(strip)(point(0, 16, true)), 60, name)
+  }
+  strip.settings.edit({ slider: 0 })
+  assert.equal(grab(strip), undefined)
+})
+
+test('a fader with a cap of its own takes its throw from the box that cap runs in', t => {
+  const { input, window, settings, knobTurn } = desk(t)
+  const groove = window.document.createElement('div')
+  const run = window.document.createElement('span')
+  run.dataset.capRun = ''
+  run.getBoundingClientRect = () => ({ width: 128, height: 44 })
+  input.replaceWith(groove)
+  groove.append(input, run)
+  settings.choose('Lab Custom')
+  const drag = knobTurn(input, point(0, 0), 64, { min: 0, max: 128, step: 1 }, 'fader')
+  assert.equal(drag(point(32, 0)), 96)
 })
 
 test('only the focused dial takes the wheel and a notch is a fraction of its octave sweep', t => {
@@ -368,7 +404,7 @@ test('sliders follow the track scale and exact editors keep their offset between
   const { input, settings, knobTurn, knobKey, window } = desk(t)
   settings.choose('Lab Custom')
   const q = { min: 0.1, max: 10, step: 0.01, unit: 'Q' }
-  const slide = knobTurn(input, point(0, 0), q.min, q, true)
+  const slide = knobTurn(input, point(0, 0), q.min, q, 'slider')
   const dial = knobTurn(input, point(0, 0), q.min, q)
   assert.equal(slide(point(160, 0)), 5.05)
   assert.equal(dial(point(0, -130)), 1)

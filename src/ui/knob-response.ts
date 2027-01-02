@@ -25,9 +25,29 @@ export interface KnobHost extends EventTarget {
 }
 const hosts = new WeakMap<Node, KnobHost>()
 
-function rangeKind(el: EventTarget | undefined) {
+/** How a range follows a drag once a preset is on. A dial uses the knob throw
+ * and a device slider the slider throw, which may be far longer than the
+ * slider itself for finer steps. A mixer fader keeps its cap under the hand. */
+export type RangeKind = 'dial' | 'slider' | 'fader'
+
+function rangeKind(el: EventTarget | undefined): RangeKind | undefined {
   if (!(el instanceof HTMLInputElement) || el.type !== 'range') return
-  return el.dataset.response ?? (el.closest('[data-device-ranges]') ? 'slider' : undefined)
+  return (
+    (el.dataset.response as RangeKind | undefined) ?? (el.closest('[data-device-ranges]') ? 'slider' : undefined)
+  )
+}
+
+// The size browsers give the thumb of a range that draws none of its own.
+const nativeThumb = 16
+/** How far the cap of a fader can run, in the pixels of the pointer. Its middle
+ * stops half a cap before each end, so one cap (`--thumb`) comes off the track.
+ * A fader that draws its cap beside the input marks the box its middle runs in
+ * with `data-cap-run`. Returns 0 while nothing is laid out. */
+function capTravel(el: HTMLElement, vertical: boolean) {
+  const run = el.parentElement?.querySelector('[data-cap-run]')
+  const { width, height } = (run ?? el).getBoundingClientRect()
+  const thumb = run ? 0 : parseFloat(getComputedStyle(el).getPropertyValue('--thumb')) || nativeThumb
+  return Math.max(0, (vertical ? height : width) - thumb)
 }
 
 export function bindKnobs(root: HTMLElement, host: KnobHost, signal: AbortSignal) {
@@ -39,7 +59,7 @@ export function bindKnobs(root: HTMLElement, host: KnobHost, signal: AbortSignal
     event => {
       const el = event.composedPath()[0]
       const kind = rangeKind(el)
-      if (kind && el instanceof HTMLInputElement) grabRange(event, el, kind === 'slider', signal)
+      if (kind && el instanceof HTMLInputElement) grabRange(event, el, kind, signal)
     },
     { capture: true, signal },
   )
@@ -109,14 +129,17 @@ export function knobTurn(
   start: Point,
   value: number,
   d: KnobDomain,
-  slider = false,
+  kind: RangeKind = 'dial',
   sideways = false,
 ) {
   const p = knobHost(el)?.response
+  const slider = kind !== 'dial'
   if (!p || (slider && !p.slider) || !(d.max > d.min)) return
   const circle = !slider && !sideways && (p.motion === 'circle' || p.motion === 'twice')
   const rect = circle ? el.getBoundingClientRect() : undefined
-  const vertical = slider && getComputedStyle(el).writingMode?.startsWith('vertical')
+  const vertical = slider && !!getComputedStyle(el).writingMode?.startsWith('vertical')
+  // Measure a fader once, at the press. A move must never wait for layout.
+  const travel = (kind === 'fader' && capTravel(el, vertical)) || (slider ? p.slider : p.travel)
   // A slider already exposes its track coordinates (including log tracks).
   // Only dials need a second mapping from pitch to displayed rotation.
   const scale = slider ? undefined : p
@@ -152,7 +175,7 @@ export function knobTurn(
           : Math.atan2(Math.sin(a), Math.cos(a)) / (Math.PI * (p.motion === 'twice' ? 4 : 1.5))
     } else {
       const amount = axis === 'vertical' ? dy : axis === 'horizontal' ? dx : dx + dy
-      delta = amount / (slider ? p.slider : p.travel)
+      delta = amount / travel
     }
     x = e.clientX
     y = e.clientY
@@ -261,11 +284,11 @@ export function rangeKey(e: KeyboardEvent) {
 
 // The desk owns the listeners, but each finger can play its own control.
 const grabbed = new WeakSet<HTMLInputElement>()
-function grabRange(e: PointerEvent, el: HTMLInputElement, slider: boolean, life: AbortSignal) {
+function grabRange(e: PointerEvent, el: HTMLInputElement, kind: RangeKind, life: AbortSignal) {
   if (e.button !== 0 || e.ctrlKey || el.disabled || e.defaultPrevented) return
   if (grabbed.has(el)) return e.preventDefault()
   const d = rangeDomain(el)
-  const turn = knobTurn(el, e, el.valueAsNumber, d, slider)
+  const turn = knobTurn(el, e, el.valueAsNumber, d, kind)
   if (!turn) return
   e.preventDefault()
   el.setPointerCapture(e.pointerId)

@@ -159,7 +159,7 @@ export class MusicChannelStrip extends SequencePanel {
         )}</div>
       </div>
       <label class="volume">VOL${rangeInput({
-        response: 'slider',
+        response: 'fader',
         label: label + ' volume',
         value: part.volume,
         min: 0,
@@ -219,17 +219,19 @@ export class MusicChannelStrip extends SequencePanel {
         min-height: 26px;
       }
       .volume input {
+        --thumb: 15px;
         flex: 1;
         min-width: 0;
         height: 26px;
         margin: 0;
         appearance: none;
         cursor: pointer;
+        touch-action: pan-y;
         background: linear-gradient(#0b0d0e, #0b0d0e) center / 100% 4px no-repeat;
       }
       .volume input::-webkit-slider-thumb {
         appearance: none;
-        width: 15px;
+        width: var(--thumb);
         height: 25px;
         border: 1px solid #0b0d0e;
         border-radius: 3px;
@@ -240,7 +242,7 @@ export class MusicChannelStrip extends SequencePanel {
       }
       .volume input::-moz-range-thumb {
         box-sizing: border-box;
-        width: 15px;
+        width: var(--thumb);
         height: 25px;
         border: 1px solid #0b0d0e;
         border-radius: 3px;

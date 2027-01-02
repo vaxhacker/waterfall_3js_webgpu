@@ -1,4 +1,4 @@
-import { knobTurn, knobWheel, rangeDomain } from '@waterfallsim/studio/ui/knob-response'
+import { knobTurn, knobWheel, rangeDomain, type RangeKind } from '@waterfallsim/studio/ui/knob-response'
 import type { Parameter } from '@waterfallsim/studio/scene/settings'
 import { controlAvailable } from '@waterfallsim/studio/ui/concealed'
 import type { PreciseValue } from '@waterfallsim/studio/ui/precise-value'
@@ -53,13 +53,13 @@ export class RotaryDrag {
     grab.input.focus({ preventScroll: true })
   }
 
-  start(event: PointerEvent, value: number, handoff?: () => number | undefined, slider = false) {
+  start(event: PointerEvent, value: number, handoff?: () => number | undefined, kind: RangeKind = 'dial') {
     if (event.button !== 0 || event.ctrlKey) return
     event.preventDefault()
     if (this.grab && this.grab.id !== event.pointerId) return
     const target = event.currentTarget as HTMLInputElement
     const style = getComputedStyle(target)
-    const scrolls = !slider && event.pointerType === 'touch' && style.touchAction === 'pan-y'
+    const scrolls = kind === 'dial' && event.pointerType === 'touch' && style.touchAction === 'pan-y'
     const travel = Number(style.getPropertyValue('--dial-travel')) || 130
     target.setPointerCapture(event.pointerId)
     this.end()
@@ -68,7 +68,7 @@ export class RotaryDrag {
       input: target, primary: event.isPrimary !== false, handoff }
     if (!scrolls) {
       this.focus(this.grab)
-      if (this.grab) this.grab.turn = knobTurn(target, event, this.grab.value, rangeDomain(target), slider)
+      if (this.grab) this.grab.turn = knobTurn(target, event, this.grab.value, rangeDomain(target), kind)
     }
   }
 
@@ -93,7 +93,7 @@ export class RotaryDrag {
       // Preserve vertical touch scrolling. A sideways drag still follows
       // the chosen throw, center and frequency scale after pickup.
       const start = { clientX: grab.x, clientY: grab.y, shiftKey: event.shiftKey }
-      grab.turn = knobTurn(input, start, grab.value, rangeDomain(input), false, true)
+      grab.turn = knobTurn(input, start, grab.value, rangeDomain(input), 'dial', true)
     }
     const min = Number(input.min), max = Number(input.max), step = Number(input.step)
     const delta = event.clientX - grab.x - (grab.scrolls ? 0 : event.clientY - grab.y)

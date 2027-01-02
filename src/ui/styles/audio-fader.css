@@ -230,17 +230,18 @@
 :host([horizontal]) > input { width:100%; min-width:0; accent-color:var(--aqua); margin:0; }
 
 :host([horizontal]) > input {
+  --thumb: 22px;
   appearance: none;
   height: 29px;
   background:
     linear-gradient(90deg,#110f0f,#0b0b0a,#110f0f) center / 100% 5px no-repeat,
-    repeating-linear-gradient(to right,#eddfc6aa 0 1px,transparent 1px 9.09%) center / calc(100% - 22px) 19px no-repeat;
+    repeating-linear-gradient(to right,#eddfc6aa 0 1px,transparent 1px 9.09%) center / calc(100% - var(--thumb)) 19px no-repeat;
   cursor: ew-resize;
   touch-action:none;
 }
 :host([horizontal]) > input::-webkit-slider-thumb {
   appearance:none;
-  width:22px;
+  width:var(--thumb);
   height:26px;
   background:linear-gradient(to right,#baa78c,#fff2dc 18%,#c8b593 41%,#2d2216 44% 53%,#fff7e3 57%,#b6a48c 91%);
   border:1px solid #32281b;
