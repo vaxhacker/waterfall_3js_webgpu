@@ -324,13 +324,14 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
       try {
         // No audio quantum runs on the reference engine while loading.
         if (effect.fourier) {
+          // The page can be busy for seconds while WaterfallSim starts. Wait as long as its program may take.
           let timeout: ReturnType<typeof setTimeout> | undefined
           try {
             await Promise.race([
               Promise.all([install(ctx), prepareFourier()]),
               new Promise<never>((_, reject) => {
                 if (typeof setTimeout === 'function')
-                  timeout = setTimeout(() => reject(Error('worklet registration timed out')), 6000)
+                  timeout = setTimeout(() => reject(Error('worklet registration timed out')), 30_000)
               }),
             ])
           } finally {
@@ -374,7 +375,7 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
           await new Promise<void>(resolve => {
             const timer = setTimeout(() => {
               if (node === active) failed('worklet activation timed out')
-            }, 5000)
+            }, 30_000)
             confirm = () => {
               clearTimeout(timer)
               resolve()
