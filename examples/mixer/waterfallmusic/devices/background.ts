@@ -21,7 +21,7 @@ export class BackgroundChannels extends RenderWorker<Request, Reply, RenderedPar
   // A worker owns its copy until eviction. Missing entries are safe:
   // mixChannel re-creates them from the plan and validates every key.
   private seeded = new WeakSet<object>()
-  private sent?: Set<keyof typeof banks>
+  private sent: Set<keyof typeof banks> | undefined
   constructor(private readonly width = 1) {
     // 30 seconds, as the WAV writer waits. The time includes unpacking the program and the
     // first long part on a busy computer. Nothing else renders this song when it runs out,
