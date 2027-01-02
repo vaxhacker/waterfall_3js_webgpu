@@ -577,6 +577,19 @@ export class SongSlider extends LitElement {
           0 -1px 0 2px #947855,
           0 1px 0 2px #e2c58a;
       }
+      @container style(--wux-deck: steel) {
+        :host([dial]) .fader {
+          border-radius: 2px;
+          background: linear-gradient(#1c262f, #121a22 48%, #0b1117 49%, #171f27);
+          box-shadow: inset 0 2px 4px #080e16, 0 0 0 1px #080f14, 0 1px 0 1px #7e8b98;
+        }
+        :host([dial]) b:first-of-type {
+          margin-left: 4px;
+        }
+        :host([dial]) :is(.scale, b) {
+          text-shadow: none;
+        }
+      }
       .scale {
         inset: 0;
         background:
