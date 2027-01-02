@@ -276,7 +276,7 @@ export function songTitle(
   if (group === 'tracks') {
     if (field === 'steps') return named('Step ' + (Number(model) + 1) + ' · ' + words(end), part(n))
     if (field === 'bank') return named('Pattern · ' + (end === 'playing' ? 'Launch' : words(end)), part(n))
-    if (field === 'pattern') return named('PX-24XXL · Lanes', part(n))
+    if (field === 'pattern') return named('PX19Lite · Lanes', part(n))
     if (field === 'generator') {
       const id = model === 'patches' ? path[4] : song.tracks[n - 1]!.generator?.active
       const spec = id && generators[id]

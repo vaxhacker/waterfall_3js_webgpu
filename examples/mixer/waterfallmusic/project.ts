@@ -165,7 +165,7 @@ export class Px24XXL extends StepSequence {
     return [...super.rowParts(i), this.patterns[i]]
   }
   override replaceFrom(source: StepSequence, edited?: Iterable<number>, live = false) {
-    if (!(source instanceof Px24XXL)) throw TypeError('Expected a PX-24XXL score')
+    if (!(source instanceof Px24XXL)) throw TypeError('Expected a PX19Lite score')
     this.patterns = structuredClone(source.patterns)
     super.replaceFrom(source, edited, live)
   }
@@ -183,6 +183,11 @@ export class Px24XXL extends StepSequence {
     this.changed()
   }
   playhead(track: number, time: number) {
+    const lite = this.lite(track)
+    if (lite) {
+      const tick = this.unswung((this.patternTime(time) * this.tempo) / 15)
+      return Math.floor((tick * lite.clock) / 16 + 1e-9) % lite.length
+    }
     const seconds = this.barTime(time)
     // Reset on the PX panel moves free-running automation only. The MIDI
     // row always marks the note that was scheduled on the song clock.

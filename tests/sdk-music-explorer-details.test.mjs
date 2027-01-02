@@ -120,7 +120,7 @@ test('The PX lane link stays on the assigned track and returns to the exact audi
     p.addAudioTrack()
     for (const n of [1, 2]) {
       p.addMidiTrack()
-      api.addDevice(p, n, 'px')
+      p.sequence.setGenerator(n, { active: null, patches: {}, px: true })
     }
     const pattern = p.sequence.pattern(2)
     pattern.on = true
@@ -129,7 +129,7 @@ test('The PX lane link stays on the assigned track and returns to the exact audi
   })
   const saved = desk.documents.save()
   await search('Audio 1 pan')
-  assert.match(details().textContent, /MIDI 2 · PX-24XXL A/)
+  assert.match(details().textContent, /MIDI 2 · PX19Lite A/)
   await follow('2/2:px#laneA-target')
   await follow('Falls#audioMixFallsPan')
   assert.equal(desk.documents.save(), saved)

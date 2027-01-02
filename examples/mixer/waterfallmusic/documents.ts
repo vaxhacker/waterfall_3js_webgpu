@@ -530,6 +530,7 @@ function readSong(text: string) {
     if (bank !== undefined) {
       if (!bank || !Array.isArray(bank.other) || bank.other.length > 16)
         throw RangeError('Invalid pattern bank.')
+      if (bank.lite) sequence.setLite(n, bank.lite)
       sequence.launch(n, bank.playing)
       sequence.setTrackDelay(n, bank.delayMs)
       sequence.setNotePattern(n, bank.playing, {
@@ -551,7 +552,7 @@ function readSong(text: string) {
     !same(checked.channels, song.channels) ||
     !same(checked.tracks, song.tracks)
   )
-    throw TypeError('Incomplete or unexpected MIDI or PX-24XXL fields.')
+    throw TypeError('Incomplete or unexpected MIDI or PX19Lite fields.')
   if (song.submix !== undefined) {
     song.submix = checkedSubmix(song.submix)
     if (!Object.keys(song.submix).length) throw TypeError('Expected nonempty audio routes.')
@@ -594,7 +595,7 @@ function summary(
   const cells = (n: number) =>
     sequence
       .steps(n)
-      .slice(0, sequence.length)
+      .slice(0, sequence.lite(n)?.length ?? sequence.length)
       .filter(({ velocity, shift = 0, bar = 1 }) => velocity > 0 && shift % bar < bars).length
   for (const n of channelNumbers) {
     const index = sequence.primary(n) - 1
@@ -609,7 +610,7 @@ function summary(
         count += take.notes.filter(note => note.velocity > 0 && note.at < sequence.length * bars).length
       }
       if (
-        !feed &&
+        (!feed || sequence.lite(n)) &&
         (!take || sequence.overlays(n)) &&
         sequence.sourceStages(n, source).some(s => s.id === 'px' && !s.bypass)
       )

@@ -68,11 +68,11 @@ test('Explorer exposes custom generator dials, PX cells and MIDI effect defaults
   pitch.field('semitones').restore(-7)
   assert.equal(pitch.field('semitones').format(-7), '-7 st')
   assert.equal(pitch.field('semitones').initial, 0)
-  s.setStep(second, 1, { gate: 15 })
-  const gate = px.field('gate1')
-  assert.equal(gate.initial, 85)
-  gate.restore(gate.initial)
-  assert.equal(s.notePattern(second).steps[0].gate, 85)
+  s.setStep(second, 1, { durationOffset: 15 })
+  const duration = px.field('durationOffset1')
+  assert.equal(duration.initial, 0)
+  duration.restore(duration.initial)
+  assert.equal(px.field('durationOffset1').value, 0)
   for (const item of [generator, pitch, px]) {
     for (const c of item.fields()) {
       assert.notEqual(c.initial, undefined, c.key)

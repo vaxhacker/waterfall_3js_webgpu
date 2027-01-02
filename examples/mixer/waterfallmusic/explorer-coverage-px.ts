@@ -4,7 +4,7 @@ import { deviceReader, laneOf } from '@waterfallmusic/sdk/chain-place'
 import { dial, type SongControl, toggle } from '@waterfallmusic/sdk/explorer-controls'
 import { menu } from '@waterfallmusic/sdk/explorer-coverage-routing'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
-import { patternSlots } from '@waterfallmusic/sdk/sequence'
+import { liteClocks, liteInputs, patternSlots } from '@waterfallmusic/sdk/sequence'
 import type { TrackDevice } from '@waterfallmusic/sdk/track-devices'
 import {
   divisions,
@@ -27,6 +27,7 @@ export function pxControls(
 ): SongControl[] {
   const s = project.sequence
   const track = laneOf(device)
+  const lite = s.lite(track)
   const state = s.track(track)
   const pattern = s.pattern(track)
   const resolve = deviceReader(project, device)
@@ -34,6 +35,64 @@ export function pxControls(
     if (resolve()) s.setPattern(track, { ...s.pattern(track), ...patch })
   }
   const clock = (patch: Partial<Pattern>) => update({ ...patch, start: project.readTime(), offset: 0 })
+  if (lite) {
+    const setting = (
+      key: 'length' | 'base' | 'time',
+      name: string,
+      min: number,
+      max: number,
+      value: number,
+    ) =>
+      dial({ key, label: name, min, max, step: key === 'time' ? 0.1 : 1, value, unit: '' }, lite[key], n => {
+        if (resolve()) s.setLite(track, { [key]: n })
+      })
+    return [
+      setting('length', 'Length', 1, 16, 16),
+      setting('base', 'Base', 0, 127, 60),
+      setting('time', 'Time', 0, 200, 10),
+      toggle('mono', 'Mono', lite.mono, mono => {
+        if (resolve()) s.setLite(track, { mono })
+      }),
+      menu(
+        'input',
+        'MIDI input',
+        lite.input,
+        'Off',
+        () => liteInputs.map(id => ({ id, label: id })),
+        id => {
+          if (resolve()) s.setLite(track, { input: liteInputs.find(mode => mode === id)! })
+        },
+        id => id,
+      ),
+      menu(
+        'clock',
+        'Clock',
+        String(lite.clock),
+        '16',
+        () => liteClocks.map(n => ({ id: String(n), label: String(n) })),
+        id => {
+          if (resolve()) s.setLite(track, { clock: liteClocks.find(n => String(n) === id)! })
+        },
+        id => id,
+      ),
+      menu(
+        'playingSlot',
+        'Playing pattern',
+        String(s.playingSlot(track)),
+        '0',
+        () =>
+          patternSlots.slice(0, 16).map(slot => ({
+            id: String(slot),
+            label: slotName(String(slot)),
+            empty: !s.occupied(track, slot),
+          })),
+        id => {
+          if (resolve()) s.launch(track, Number(id))
+        },
+        slotName,
+      ),
+    ]
+  }
   const rows: SongControl[] = [
     dial(
       { key: 'trackDelay', label: 'Track delay', min: 0, max: 127, step: 1, value: 0, unit: ' ms' },

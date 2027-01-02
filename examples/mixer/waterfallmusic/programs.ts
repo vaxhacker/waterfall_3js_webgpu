@@ -195,7 +195,8 @@ const eqBank = () => (equalizers ??= new AppPresetLibrary('mixer', undefined, { 
 function shapeFor({ entry, settings, bus = channelIds[0]! }: ProgramOwner): Shape {
   const [bank, id = ''] = entry.key.split(/:(.*)/s)
   const fields = Object.keys(settings!.read())
-  const music = (shape: Omit<Shape, 'user'>) => ({ ...shape, user: musicBank(entry.key, shape.check) })
+  const idForBank = settings!.presetBank ?? entry.key
+  const music = (shape: Omit<Shape, 'user'>) => ({ ...shape, user: musicBank(idForBank, shape.check) })
   if (bank === 'chain') {
     if (isBasic(id)) return music(basicShape(id))
     const model = deviceBank.get(id)
@@ -233,7 +234,7 @@ function shapeFor({ entry, settings, bus = channelIds[0]! }: ProgramOwner): Shap
 }
 const shapes = new Map<string, Shape>()
 function shapeOf(device: ProgramOwner) {
-  const key = device.entry.key + '@' + (device.bus ?? '')
+  const key = (device.settings?.presetBank ?? device.entry.key) + '@' + (device.bus ?? '')
   const shape = shapes.get(key) ?? shapeFor(device)
   shapes.set(key, shape)
   return shape
