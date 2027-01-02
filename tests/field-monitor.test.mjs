@@ -288,6 +288,44 @@ test('stereo bypass loads no processor, quad folds by side and the recording str
   assert.equal(edges(quad).length, 0)
 })
 
+test('a recording that plays goes on until its mics can take over, and one that begins with them waits', async t => {
+  for (const offline of [false, true]) await t.test(offline ? 'export' : 'playback', async () => {
+    const { nodes, ctx, processors, edges } = audioGraph()
+    if (offline) ctx.startRendering = () => {}
+    const glides = []
+    nodes.set = (param, value, seconds) => { param.value = value; glides.push([param, value, seconds]) }
+    ctx.currentTime = 1
+    const room = m.createFieldRoom(nodes, nodes.gain(1))
+    const dry = edges(room.input(2))[0].to
+    room.update(m.defaults)
+    room.update(m.arrange(0))
+    room.update(m.arrange(0))
+    assert.equal(room.state(), 'loading')
+    assert.equal(dry.gain.value, 1)
+    assert.deepEqual(glides, [])
+    await room.ready
+    // Both sides move in the same glide of 14 ms.
+    const wet = edges(processors[0])[0].to
+    assert.deepEqual(glides, [[dry.gain, 0, .014], [wet.gain, 1, .014]])
+    const late = m.createFieldRoom(nodes, nodes.gain(1))
+    const waiting = edges(late.input(2))[0].to
+    late.update(m.arrange(0))
+    assert.equal(waiting.gain.value, 0)
+    for (const each of [room, late]) each.close()
+  })
+  const { nodes, ctx, edges } = audioGraph()
+  ctx.currentTime = 1
+  ctx.audioWorklet.addModule = async () => { throw Error('blocked') }
+  const room = m.createFieldRoom(nodes, nodes.gain(1))
+  const dry = edges(room.input(2))[0].to
+  room.update(m.defaults)
+  room.update(m.arrange(0))
+  await room.ready
+  assert.equal(room.state(), 'unavailable')
+  assert.equal(dry.gain.value, 0, 'mics that failed leave the strip silent')
+  room.close()
+})
+
 test('mic meter reads share a subscription, expire stale peaks and never wake a bypassed room', async () => {
   const { nodes, ctx, processors } = audioGraph()
   const room = m.createFieldRoom(nodes, nodes.gain(1))

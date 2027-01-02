@@ -30,6 +30,8 @@ export function createFieldRoom(nodes: VoiceNodes, target: GainNode) {
   let ready: Promise<void> | undefined
   let impulse = false
   let loading = false, closed = false, on = false
+  // Whether the recording has played without the mics.
+  let played = false
   let settings: FieldMix
   let space: FieldArea | undefined
   let again = 0
@@ -167,6 +169,7 @@ export function createFieldRoom(nodes: VoiceNodes, target: GainNode) {
     const wasOn = on
     on = s.audioFieldRigEnable >= .5 && s.audioFieldRigMix > 0
     if (!on) {
+      played = true
       if (wasOn) blend()
       if (processor && !release) {
         release = afterFade(ctx, .19, retire)
@@ -176,7 +179,9 @@ export function createFieldRoom(nodes: VoiceNodes, target: GainNode) {
     release?.()
     release = undefined
     if (!processor) {
-      if (!wasOn) muteDry()
+      // A recording that sounds already goes on until the mics can take over, and then
+      // both fade together. One that begins with them waits in silence, as does a failed one.
+      if (!wasOn && !(played && ctx.currentTime && !failure.lasts)) muteDry()
       if (!loading && !failure.lasts) start()
       return
     }
