@@ -350,3 +350,15 @@ console.log(
 	"maximum retrigger jump",
 	jump,
 );
+
+// A future voice steal cannot shorten the release already heard.
+{
+	const keys = Array.from({ length: 6 }, (_, i) => ({
+		...hit, note: 60 + i, length: i ? 7 : 1,
+	}));
+	const patch = { ...dry, priority: 0, glide: 0, release: 1000 };
+	const before = render(patch, { rate: 48000, notes: keys });
+	const after = render(patch, { rate: 48000, notes: [...keys, { ...hit, note: 72, at: 5, length: 2 }] });
+	for (const side of ["left", "right"])
+		assert.equal(before[side].subarray(0, 30000).findIndex((x, i) => x !== after[side][i]), -1);
+}
