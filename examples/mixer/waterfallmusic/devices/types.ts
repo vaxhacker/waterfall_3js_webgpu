@@ -217,6 +217,8 @@ export function playerNotes<T extends object>(device: string) {
 }
 type Notebook = (player?: EventTarget) => Map<string, object>
 const notebooks = new Map<string, Notebook>()
+/** Whether renders of this model leave something for its panel. */
+export const leavesNotes = (device: string) => notebooks.has(device)
 /** All notes of one player on one device. Undefined if the model leaves none. */
 export const notebookOf = (device: string, player: EventTarget) => notebooks.get(device)?.(player)
 /** A restarting instrument has no tail buffer. Ease only the end of a looping
@@ -275,7 +277,9 @@ export interface Device {
   title: string
   kind: 'generator' | 'transform' | 'instrument' | 'effect' | 'monitor'
   /** Recreate a score-only panel when a worker supplies the sound. The
-   * last argument is the number of sample frames in the first pass. */
+   * last argument is the number of sample frames in the first pass. The same
+   * pass can come again after an edit that it does not hear, such as a fader
+   * move. A panel that counts its rounds goes on counting then. */
   panelClock?: (
     patch: Patch,
     score: Score & Slot & { player?: EventTarget; rate: number; heard?: number },
@@ -347,9 +351,6 @@ export interface Device {
    * after a new program for example. For drones, which have no attack to hide a quick
    * change behind. Sounds that are alike always change places within a few milliseconds. */
   blend?: number
-  /** The pass of a channel that the desk plays from now on. A worker cannot reach the
-   * panel, so a device whose panel follows its own pass reads it here, not in `render`. */
-  plays?: (patch: Patch, pass: Score & Slot & Pick<AudioFrame, 'player'>) => void
   /** Which settings can affect these scores. Used only for comparing renders. */
   audiblePatch?: (patch: Patch, scores: readonly Score[]) => Patch
   /** Notes can outlast the pass. The render also fills frame.opening. */

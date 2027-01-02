@@ -10,6 +10,7 @@ const api = await bundle(`
   export { MusicProject } from '@waterfallmusic/sdk/project'
   export { deviceBank } from '@waterfallmusic/sdk/devices/bank'
   export { channelRenderer } from '@waterfallmusic/sdk/devices/audio'
+  export { notebookOf, slotKey } from '@waterfallmusic/sdk/devices/types'
   export { MusicTransport, renderParts } from '@waterfallmusic/sdk/transport'
   export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
 `)
@@ -105,18 +106,19 @@ for (const [name, { before, change }] of Object.entries(changes))
 
 test('the panel follows the pass that plays, without a render on the page', async t => {
   const desk = stage(t)
-  const seen = []
-  const plays = t.mock.method(abyssal, 'plays', (_, { bars, length, channel, player }) =>
-    seen.push([bars, length, channel, player === desk.song.clips.events]),
-  )
+  const clock = t.mock.method(abyssal, 'panelClock')
+  const pass = () => {
+    const { bars, bar } = api.notebookOf('abyssal', desk.song.clips.events).get(api.slotKey({ channel, copy: 0 }))
+    return { bars, bar }
+  }
   desk.add()
   await desk.play()
-  assert.deepEqual(seen.at(-1), [4, 64, channel, true])
+  assert.deepEqual(pass(), { bars: 4, bar: 16 })
   // Another track makes the song longer. This channel keeps its own four bars.
   desk.s.setBars(8)
   await desk.serve()
-  assert.deepEqual(seen.at(-1), [4, 64, channel, true])
-  assert.ok(plays.mock.callCount() > 1)
+  assert.deepEqual(pass(), { bars: 4, bar: 16 })
+  assert.ok(clock.mock.callCount() > 1)
   assert.equal(desk.count.page, 0)
 })
 
@@ -543,6 +545,44 @@ test('a drone that still rises in a range is up from the next round on', async t
   assert.ok(steepest(desk.hear(transport.start)) < smooth)
 })
 
+// A mixer move has a shorter way than other edits. It takes the parts that play and only
+// changes their levels, so it has to put away the new sound for the next Play itself.
+test('Stop and Play after a mixer move use the sound that is there', async t => {
+  const desk = stage(t)
+  const remixed = t.mock.method(desk.transport, 'remixed')
+  desk.add()
+  await desk.play()
+  desk.s.setChannel(channel, { volume: 110 })
+  await desk.serve()
+  assert.equal(remixed.mock.callCount(), 1, 'the shorter way')
+  const asked = desk.sent.length
+  desk.transport.stop()
+  await desk.play()
+  assert.equal(desk.sent.length, asked, 'nothing is rendered again')
+  assert.equal(desk.count.page, 0)
+})
+
+// The lamps of a neighbour count how often its pass came round. They start again only
+// with another pass, and not with a fader of the mixer.
+test('a mixer move leaves the lamps beside a drone in their round', async t => {
+  const desk = stage(t)
+  const { song, s } = desk
+  desk.add()
+  s.editChain(channel, { add: 'driftbank' })
+  s.setStep(channel, 1, { note: 48, velocity: 100 })
+  await desk.play()
+  const run = () => api.notebookOf('driftbank', song.clips.events).get(api.slotKey({ channel, copy: 0 }))
+  const first = run()
+  assert.ok(first)
+  s.setChannel(channel, { pan: 90 })
+  await desk.serve()
+  assert.equal(run(), first, 'the same pass')
+  s.setStep(channel, 5, { note: 50, velocity: 100 })
+  await desk.serve()
+  assert.notEqual(run(), first, 'another pass')
+  assert.equal(desk.count.page, 0)
+})
+
 test('Ping-Pong keeps a drone up as well', async t => {
   const desk = stage(t)
   rising(t)
@@ -630,7 +670,7 @@ test('a reply for an edit that is no longer current is never heard, and never re
   const { ctx, transport, run, s } = desk
   // Each sound has a level of its own, so that any of them would show.
   const shown = []
-  t.mock.method(abyssal, 'plays', patch => shown.push(patch.v31))
+  t.mock.method(abyssal, 'panelClock', patch => shown.push(patch.v31))
   desk.add()
   await desk.play()
   const from = ctx.currentTime

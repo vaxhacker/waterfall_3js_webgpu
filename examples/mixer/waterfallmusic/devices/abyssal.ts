@@ -2437,13 +2437,14 @@ function waterfall(s: Face): ReturnType<Face['html']> {
 }
 
 /** The pass that each channel plays: its bars, the sixteenths in a bar and the bars
- * that its patch asked for. A panel gets the length of the whole song. The host sends
- * this from the page, because the sound itself is made in a worker. */
+ * that its patch asked for. A panel gets the length of the whole song. */
 const played = playerNotes<{ bars: number; bar: number; cycle: number }>('abyssal')
-const showPass: NonNullable<Device['plays']> = (p, pass) => {
-  const { bars = 1, length } = pass
-  const bar = Math.round(length / bars)
-  played(pass.player).set(slotKey(pass), { bars, bar, cycle: motionBars(p, bar) })
+const panelClock: NonNullable<Device['panelClock']> = (p, score, frames) => {
+  const { bars: all = 1, length, tempo, rate } = score
+  // A sound that runs on comes with all passes up to the one that repeats.
+  const passes = Math.round((length * 15 * rate) / (frames * tempo))
+  const bar = Math.round(length / all)
+  played(score.player).set(slotKey(score), { bars: all / passes, bar, cycle: motionBars(p, bar) })
 }
 
 /** Where this channel is in its own pass, in sixteenths, with a tick below zero
@@ -4245,7 +4246,7 @@ export const device: Device = {
   // After 6 ms a new program still moves a band by 17 dB within 5 ms, and after this by no
   // more than the sound does on its own. A longer one gains nothing.
   blend: 0.06,
-  plays: showPass,
+  panelClock,
   render: renderAbyssal,
   face: abyssalFace,
 }

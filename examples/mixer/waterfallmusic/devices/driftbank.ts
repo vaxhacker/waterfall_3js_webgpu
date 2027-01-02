@@ -152,7 +152,9 @@ export function sceneClock(device: string) {
     const steps = Math.round((frames * tempo) / (15 * f.rate))
     const once = steps * (f.heard ?? 1)
     const run = { patch, notes, controls, tempo, length, bars, steps, once, offset: length - steps }
-    tracks(f.player).set(slotKey(f), run)
+    const runs = tracks(f.player)
+    // A new one starts to count from its first pass, so the same one has to stay.
+    if (JSON.stringify(runs.get(slotKey(f))) !== JSON.stringify(run)) runs.set(slotKey(f), run)
   }
   function view(state: Face) {
     const { tick, now, change, patch } = state

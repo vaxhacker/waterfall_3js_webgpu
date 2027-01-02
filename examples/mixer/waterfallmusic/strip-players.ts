@@ -147,7 +147,7 @@ function ramps(curved: boolean) {
 const trips = new RoundTrips()
 /** See `Device.blend`. Only instruments drone, and a receiver or a recording does not. */
 const blendFor = ({ sequence }: MusicProject, { source, channel }: RenderedPart) =>
-  source === 'Synth' ? blendOf(sequence.chain(channel)) : 0
+  source === 'Synth' ? blendOf(sequence.chainLayout(channel)) : 0
 function timelineFor(
   { song, score, risen }: SongParts,
   part: RenderedPart,

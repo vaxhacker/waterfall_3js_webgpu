@@ -748,8 +748,12 @@ test('The panel follows the pass of its own channel in a longer song', t => {
     ),
   })
   const player = new EventTarget()
-  // The desk says which pass it plays. The sound itself can come from a worker.
-  const plays = (pass, player) => device.plays({ ...defaults, ...patch }, { channel: 5, ...pass, player })
+  // The desk says which pass it plays. The sound itself can come from a worker. Here
+  // the song has one pass, and the last value is its length in sample frames.
+  const plays = ({ bars, length }, player) => {
+    const score = { channel: 5, bars, length, tempo: 120, rate: 48000, player }
+    device.panelClock({ ...defaults, ...patch }, score, length * 6000)
+  }
   plays({ bars: 1, length: 16 }, player)
   const ui = panel(t, patch, { channel: 5, player, tick: 4 })
   const alone = ui.reading(31)

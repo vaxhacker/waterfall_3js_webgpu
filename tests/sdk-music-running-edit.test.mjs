@@ -627,7 +627,7 @@ test('score-only panels follow the actual worker passes and the next fader sends
     const d = api.deviceBank.get(id)
     const { render, panelClock } = d
     t.mock.method(d, 'render', (p, f) => {
-      if (!f.player) heard.push(snapshot(id, f, f.starts?.[1] ?? f.left.length))
+      if (f.player !== song.clips.events) heard.push(snapshot(id, f, f.starts?.[1] ?? f.left.length))
       render(p, f)
     })
     t.mock.method(d, 'panelClock', (p, f, frames) => {

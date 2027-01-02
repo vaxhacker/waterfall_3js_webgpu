@@ -45,7 +45,7 @@ for (const id of ['cirrusbay', 'driftbank', 'frostmill', 'onewave', 'phasewell',
 test('a panel shows the new pass when its sound takes over, and not before', async t => {
   const desk = stage(t)
   const shown = []
-  t.mock.method(api.deviceBank.get('abyssal'), 'plays', patch => shown.push(patch.v31))
+  t.mock.method(api.deviceBank.get('abyssal'), 'panelClock', patch => shown.push(patch.v31))
   desk.add()
   await desk.play()
   shown.length = 0

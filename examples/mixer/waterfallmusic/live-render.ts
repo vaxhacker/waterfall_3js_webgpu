@@ -186,7 +186,7 @@ export function liveRoute(project: MusicProject, channel: number) {
 
 /** Whether a live note reaches an instrument that the page must not wait for. */
 export function liveNeedsWorker({ sequence }: MusicProject, channels: readonly number[]) {
-  return channels.some(n => needsWorker(sequence.chain(n)))
+  return channels.some(n => needsWorker(sequence.chainLayout(n)))
 }
 
 /** How many channels a live note reaches. One of them can stay silent until key-up. */

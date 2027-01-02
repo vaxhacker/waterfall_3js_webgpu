@@ -677,21 +677,17 @@ export class MusicTransport extends EventTarget {
     if (this.repeat) prepareTrips(parts, this.loopRange, this.bounce)
     return parts
   }
-  /** The parts that play now with other levels. Their panels show the right pass already.
-   * A drone that is up by now stays up, so that has to be read again. */
+  /** The parts that play now with other levels. Their panels show the right pass already. */
   private remixed(current: ReturnType<typeof renderParts>, voices: RenderedPart[]) {
     const { sequence } = this.project
-    const kept = voices.filter(part => needsWorker(sequence.chain(part.channel)))
-    const parts: typeof current = {
+    const kept = voices.filter(part => needsWorker(sequence.chainLayout(part.channel)))
+    return {
       ...current,
       voices,
       revision: sequence.performanceVersion,
-      returning: new Map(),
-      risen: this.risen(),
-      background: current.background && { kept, jobs: [], shows: new Map() },
+      returning: new Map<number, number[]>(),
+      background: current.background && { kept, jobs: [], shows: new Map<number, () => void>() },
     }
-    if (this.repeat) prepareTrips(parts, this.loopRange, this.bounce)
-    return parts
   }
   // A live render can also happen outside the edit worker, in the clock
   // or an input event. Retire a failed voice once before another tick can
