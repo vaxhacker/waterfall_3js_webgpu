@@ -473,6 +473,7 @@ function renderPads(patch: Patch, frame: AudioFrame) {
 
 export const pads: Device = {
   id: 'legowelt',
+  workerBank: () => 'padTakes',
   followsLaps: true,
   title: 'DRUMWELT',
   kind: 'instrument',

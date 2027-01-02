@@ -1052,6 +1052,7 @@ function face({ html, svg, patch: p, tick, change, now, tempo, notes }: Face) {
 
 export const device: Device = {
   id: 'breakdeck',
+  workerBank: patch => (patch.bank === 2 ? 'breakTakes' : undefined),
   title: 'Break Deck',
   kind: 'instrument',
   continuous: () => true,

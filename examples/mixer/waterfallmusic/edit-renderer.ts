@@ -71,7 +71,7 @@ export abstract class RenderWorker<Input extends object, Reply, Output> {
     private readonly script: string,
     private readonly name: string,
     private readonly timeout: number,
-    private readonly initialize?: (worker: Worker) => void,
+    private readonly initialize?: (worker: Worker, element: HTMLElement) => void,
   ) {}
 
   protected abstract accept(input: Input, reply: Reply): Output
@@ -85,7 +85,10 @@ export abstract class RenderWorker<Input extends object, Reply, Output> {
     if (typeof document === 'undefined') return false
     return !!document.getElementById?.(this.script) || !!document.getElementById?.('waterfallmusic')
   }
-  private open(script: Blob) {
+  /** Attach private resources only when the target worker is ready.
+   * A cancelled load must never mark an asset as sent to its replacement. */
+  protected prepare?(input: Input): Input
+  private open(script: Blob, element: HTMLElement) {
     const url = URL.createObjectURL(script)
     try {
       const worker = new Worker(url, { name: this.name })
@@ -122,7 +125,7 @@ export abstract class RenderWorker<Input extends object, Reply, Output> {
         this.pending = undefined
         request.finish(result)
       }
-      this.initialize?.(worker)
+      this.initialize?.(worker, element)
       return worker
     } finally {
       URL.revokeObjectURL(url)
@@ -157,9 +160,10 @@ export abstract class RenderWorker<Input extends object, Reply, Output> {
         // A timeout, Stop or a replacement Play can retire an inflating job.
         if (this.pending?.id !== id) return
         stage = 'start the worker'
-        worker = this.open(script)
+        worker = this.open(script, element)
       }
       stage = 'send the request'
+      if (this.prepare) input = this.prepare(input)
       worker.postMessage(checkpoints ? { ...input, id, checkpoints } : { ...input, id })
     } catch (cause) {
       if (this.pending?.id !== id) return

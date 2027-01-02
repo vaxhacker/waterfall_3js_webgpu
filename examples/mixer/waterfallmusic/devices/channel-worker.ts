@@ -1,9 +1,20 @@
 import { channelRenderer, type ChannelJob } from '@waterfallmusic/sdk/devices/audio'
+import { padTakes, breakTakes } from '@waterfallmusic/sdk/devices/pad-recordings'
 
 let renderer: ReturnType<typeof channelRenderer> | undefined
-type Request = { id: number; jobs: ChannelJob[]; width?: number; checkpoints?: number }
-self.onmessage = ({ data: { id, jobs, width, checkpoints = 0 } }: MessageEvent<Request>) => {
+type Request = {
+  id: number
+  jobs: ChannelJob[]
+  width?: number
+  checkpoints?: number
+  recordings?: { padTakes?: string[]; breakTakes?: string[] }
+}
+self.onmessage = ({ data: { id, jobs, width, recordings, checkpoints = 0 } }: MessageEvent<Request>) => {
   try {
+    // Only the embedded worker starts with empty private banks. The request
+    // carries its own missing banks, so a later job cannot overtake them.
+    if (!padTakes.length && recordings?.padTakes) padTakes.push(...recordings.padTakes)
+    if (!breakTakes.length && recordings?.breakTakes) breakTakes.push(...recordings.breakTakes)
     renderer ??= channelRenderer(width)
     const render = renderer
     let next = 1

@@ -8,9 +8,11 @@ import {
 } from '@waterfallmusic/sdk/devices/audio'
 import { rackTakes } from '@waterfallmusic/sdk/devices/recordings'
 import { padTakes, heldTakes, breakTakes, loopTakes } from '@waterfallmusic/sdk/devices/pad-recordings'
+import { chainDevice } from '@waterfallmusic/sdk/devices/bank'
 import { RenderWorker } from '@waterfallmusic/sdk/edit-renderer'
 
-type Request = { jobs: ChannelJob[]; width: number }
+const banks = { padTakes, breakTakes }
+type Request = { jobs: ChannelJob[]; width: number; recordings?: Partial<typeof banks> }
 type Reply = { parts?: ChannelResult[] }
 
 /** Dry voices and their inserts stay together. The sample bank is sent
@@ -19,14 +21,35 @@ export class BackgroundChannels extends RenderWorker<Request, Reply, RenderedPar
   // A worker owns its copy until eviction. Missing entries are safe:
   // mixChannel re-creates them from the plan and validates every key.
   private seeded = new WeakSet<object>()
+  private sent?: Set<keyof typeof banks>
   constructor(private readonly width = 1) {
     // 30 seconds, as the WAV writer waits. The time includes unpacking the program and the
     // first long part on a busy computer. Nothing else renders this song when it runs out,
     // and each new Play starts a cold worker, so a short limit could refuse Play for good.
-    super('music-channel-worker', 'WaterfallMusic instruments', 30_000, worker => {
+    super('music-channel-worker', 'WaterfallMusic instruments', 30_000, (worker, element) => {
       this.seeded = new WeakSet()
-      worker.postMessage({ padTakes, heldTakes, breakTakes, loopTakes, rackTakes })
+      // A host embedding an older worker still needs the complete first message.
+      this.sent = element.dataset?.recordings === 'incremental' ? new Set() : undefined
+      worker.postMessage(
+        this.sent
+          ? { rackTakes, padTakes: [], breakTakes: [], heldTakes: [], loopTakes: [] }
+          : { padTakes, heldTakes, breakTakes, loopTakes, rackTakes },
+      )
     })
+  }
+  protected override prepare(input: Request) {
+    const sent = this.sent
+    if (!sent) return input
+    for (const job of input.jobs) {
+      for (const id of job.processors ?? []) {
+        const bank = chainDevice(id)?.workerBank?.(job.patches[id]!)
+        if (!bank || sent.has(bank)) continue
+        sent.add(bank)
+        input.recordings ??= {}
+        input.recordings[bank] = banks[bank]
+      }
+    }
+    return input
   }
   protected override accept({ jobs }: Request, { parts }: Reply) {
     if (

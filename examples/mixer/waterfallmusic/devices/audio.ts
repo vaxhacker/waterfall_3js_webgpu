@@ -955,7 +955,14 @@ export function acceptChannel(result: ChannelResult): RenderedPart {
 }
 
 function kit() {
-  rackSounds ??= Object.freeze(Array.from({ length: 16 }, (_, i) => recording(i + 1)))
+  if (!rackSounds) {
+    // A synth can render without reading any samples. Expose the same
+    // numbered bank, but let recording() decode and cache only accessed pads.
+    const sources = new Array<Source>(16)
+    for (let i = 0; i < sources.length; i++)
+      Object.defineProperty(sources, i, { enumerable: true, get: () => recording(i + 1) })
+    rackSounds = Object.freeze(sources)
+  }
   return rackSounds
 }
 

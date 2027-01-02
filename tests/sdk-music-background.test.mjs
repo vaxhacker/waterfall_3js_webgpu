@@ -31,7 +31,10 @@ function embedded(id) {
   const end = page.indexOf('</script>', body)
   assert.ok(end > body)
   const header = page.slice(page.lastIndexOf('<', start), body)
-  return { textContent: page.slice(body, end), dataset: { compression: header.match(/data-compression="(.*?)"/)?.[1] } }
+  return { textContent: page.slice(body, end), dataset: {
+    compression: header.match(/data-compression="(.*?)"/)?.[1],
+    recordings: header.match(/data-recordings="(.*?)"/)?.[1],
+  } }
 }
 
 function globals(t, values) {
@@ -196,7 +199,7 @@ test('a matching channel signature cannot hide lost samples or a bad loop bounda
 
 test('the shipped channel worker transfers both drum passes and never reuses a stale effect edit', async t => {
   let transfers, failure
-  const progress = []
+  const progress = [], banks = []
   class ChannelWorker {
     constructor(url) {
       // The CPU runner uses --input-type=module. The inline worker uses CommonJS.
@@ -222,7 +225,11 @@ test('the shipped channel worker transfers both drum passes and never reuses a s
         this.onerror(error)
       })
     }
-    postMessage(...args) { this.thread.postMessage(...args) }
+    postMessage(data) {
+      const samples = data.jobs ? data.recordings : data
+      banks.push(Object.keys(samples ?? {}).filter(key => samples[key].length))
+      this.thread.postMessage(data)
+    }
     terminate() { void this.thread.terminate() }
   }
   // The worker shares a CPU with the test runner. Allow slow starts under load.
@@ -236,6 +243,31 @@ test('the shipped channel worker transfers both drum passes and never reuses a s
 
   const sequence = new api.StepSequence()
   const song = { sequence, receiver: { tuning: 442, channel: 0 } }
+  // Start with synthesis, then send each kind of recording to the same
+  // worker only on first use. Exercise a live change of a device's bank.
+  const other = new api.StepSequence()
+  const desk = { sequence: other, receiver: song.receiver }
+  other.clock(120, 8)
+  other.editChain(1, { add: 'glassfin' })
+  other.setStep(1, 1, { note: 60, velocity: 101 })
+  const compare = async () => {
+    const jobs = api.channelJobs(desk, true, [])
+    assert.equal(jobs.length, 1)
+    const [answer] = await render(jobs)
+    const [fresh] = api.renderDevices(desk, desk, [], true)
+    for (const side of [0, 1])
+      sameSamples(answer.buffer.getChannelData(side), fresh.buffer.getChannelData(side), 'late bank')
+  }
+  await compare()
+  assert.deepEqual(banks, [['rackTakes'], []])
+  other.editChain(1, { add: 'breakdeck' })
+  await compare()
+  assert.deepEqual(banks.at(-1), [])
+  other.editChain(1, { configure: 'breakdeck', patch: { bank: 2 } })
+  await compare()
+  assert.deepEqual(banks.at(-1), ['breakTakes'])
+  await compare()
+  assert.deepEqual(banks.at(-1), [])
   sequence.clock(120, 8)
   sequence.setChannel(2, { pan: 31 })
   sequence.editChain(2, { add: 'legowelt' })
@@ -254,6 +286,7 @@ test('the shipped channel worker transfers both drum passes and never reuses a s
   const ready = render(jobs)
   edit(19)
   const [voice] = await ready
+  assert.deepEqual(banks.at(-1), ['padTakes'])
   assert.ifError(failure)
   assert.equal(transfers, 2)
   assert.equal(voice.channel, 2)
@@ -273,6 +306,7 @@ test('the shipped channel worker transfers both drum passes and never reuses a s
   assert.deepEqual(progress, [1, 2, 3])
   assert.equal(transfers, 10)
   assert.equal(batch.length, 5)
+  assert.deepEqual(banks.at(-1), [])
   for (const part of batch) for (const side of [0, 1])
     sameSamples(part.buffer.getChannelData(side), voice.buffer.getChannelData(side), `batch channel ${side}`)
 
@@ -281,6 +315,7 @@ test('the shipped channel worker transfers both drum passes and never reuses a s
   assert.equal(renderer.busy, false)
   assert.equal(renderer.available, true)
   const [fresh] = await render(jobs)
+  assert.deepEqual(banks.slice(-2), [['rackTakes'], ['padTakes']])
   assert.equal(transfers, 2)
   for (const side of [0, 1])
     sameSamples(fresh.buffer.getChannelData(side), voice.buffer.getChannelData(side), `retried channel ${side}`)
