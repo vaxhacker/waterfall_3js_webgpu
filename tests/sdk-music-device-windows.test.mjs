@@ -4236,6 +4236,58 @@ test('Four requires a route and an arm even if the song has content', async t =>
   assert.equal(deck.tape.data.length, 0)
 })
 
+test('Four shows both Main input peaks before arming and scrolls uncommitted input while recording', async t => {
+  const host = await fourDesk(t)
+  const { deck, el, window, settle } = host
+  const { choose } = await tapeInputs(host)
+  await choose('Master', 1)
+  await settle()
+  const patch = el('source').querySelector('music-tape-inputs')
+  let reads = 0
+  patch.reader = (id, stage) => {
+    assert.equal(id, 'Master')
+    assert.equal(stage, 'Limiter')
+    reads++
+    return [.5, .25]
+  }
+  await patch.updateComplete
+  assert.equal(reads, 1)
+  assert.deepEqual([...patch.querySelectorAll('small')].map(n => n.textContent), ['-6', '-12', '', ''])
+  assert.equal(el('capture').disabled, true)
+  el('arm1').click()
+  const take = deferred()
+  let advance
+  deck.transport = Object.assign(new window.EventTarget(), { playing: true, starting: false })
+  deck.startRecording = async (_, routes, seconds, signal, progress) => {
+    advance = progress
+    signal.addEventListener('abort', () => take.resolve([]))
+    return { done: take.promise }
+  }
+  const canvas = el('waves')
+  const fills = []
+  canvas.getContext = () => ({ setTransform() {}, clearRect() {}, fillRect(...rect) { fills.push(rect) } })
+  Object.defineProperties(canvas, { clientWidth: { value: 600 }, clientHeight: { value: 208 } })
+  const pending = deck.record()
+  await settle()
+  const input = [new Float32Array(100).fill(1), new Float32Array(100), undefined, undefined]
+  for (const time of [.25, .5]) {
+    advance(time, input)
+    fills.length = 0
+    deck.motion.draw(1000 * time, 0, deck.meter)
+    assert.equal(el('state').textContent, 'REC')
+    assert.equal(el('lcdpos').getAttribute('aria-label'), '0' + time.toFixed(2) + ' seconds')
+    assert.ok(fills.some(([x, , w]) => x === 300 - time * 100 && w === time * 100))
+    assert.equal(deck.tape.data.length, 0)
+    assert.equal(el('ms0').value, '0')
+  }
+  el('cancelCapture').click()
+  await pending
+  deck.motion.draw(600, 0, deck.meter)
+  assert.equal(el('state').textContent, 'STOP')
+  assert.equal(el('lcdpos').getAttribute('aria-label'), '00.00 seconds')
+  assert.equal(deck.tape.data.length, 0)
+})
+
 test('Four keeps a cancelled first take visible after losing its armed input', async t => {
   const host = await fourDesk(t)
   const { deck, project, el, settle } = host

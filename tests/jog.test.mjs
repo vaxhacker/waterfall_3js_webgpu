@@ -225,7 +225,12 @@ test('inertia changes only the coast after the hand leaves the wheel', () => {
 
 test('SCRUBZ preserves old preferences and bounds the four controls even with damaged storage', async () => {
   const { outputFiles } = await build({ entryPoints: ['src/ui/tape-feel.ts'], bundle: true, format: 'esm', write: false, target: 'es2022' })
-  const { readFeel, studioFeel, tapeSensitivity } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+  const { readFeel, studioFeel, tapeSensitivity, tapeArc } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+  const rim = { angle: Math.PI - .01, radius: 100 }
+  assert.ok(Math.abs(tapeArc(rim, -100, -1) - .02) < .00001)
+  assert.equal(tapeArc(rim, 1, 1), 0)
+  assert.equal(tapeArc(rim, 100, 0), 0)
+  assert.equal(tapeArc(rim, 0, -100), -Math.PI / 2)
   assert.equal(readFeel(null), studioFeel)
   assert.deepEqual(readFeel({ torque: NaN, inertia: '90' }), studioFeel)
   assert.deepEqual(readFeel({ torque: 104, inertia: 42.8, brake: -5, samples: [0, 1] }),

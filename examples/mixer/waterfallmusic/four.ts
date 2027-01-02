@@ -16,6 +16,7 @@ import {
 } from '@waterfallmusic/sdk/four-routing'
 import { tapeTransport } from '@waterfallmusic/sdk/tape-panel'
 import { tapeMotion } from '@waterfallmusic/sdk/four-motion'
+import { beatSteps } from '@waterfallmusic/sdk/time-signature'
 import {
   RATE,
   makeBank,
@@ -131,10 +132,45 @@ export class MusicFour extends HTMLElement {
     // Keep the error visible even when that handler publishes a reading.
     this.el('msg').textContent = this.fault || text
   }
-  sync() {
+  get headMs() {
+    return this.tape.head * 1000
+  }
+  get beatMs() {
+    const song = this.project.sequence
+    return (15000 * beatSteps(song.signature.unit)) / song.tempo
+  }
+  private audition: { lane: number; from: number } | undefined
+  sync(lane?: number, from = 0) {
     this.requestPaint()
-    this.audio?.send({ cfg: this.cfg })
     if (!this.playing) this.meter.lag = this.cfg.delay.slice()
+    if (
+      lane === undefined ||
+      this.playing ||
+      this.starting ||
+      this.pending ||
+      this.monitor.muted ||
+      this.fault ||
+      !this.tape.data.length ||
+      this.disposed
+    ) {
+      this.audition = undefined
+      this.audio?.send({ cfg: this.cfg })
+      return
+    }
+    if (this.audition?.lane === lane) return
+    if (this.audio?.ctx.state === 'running' && !this.audition && this.ready) {
+      this.audio.send({ cfg: this.cfg, scrub: { lane } })
+      return
+    }
+    const gesture = { lane, from }
+    this.audition = gesture
+    void this.start().then(open => {
+      if (this.audition !== gesture) return
+      this.audition = undefined
+      if (open && !this.playing && !this.monitor.muted && !this.pending)
+        this.audio?.send({ cfg: this.cfg, scrub: gesture })
+      else this.audio?.send({ cfg: this.cfg })
+    })
   }
   push(index?: number, mixOnly = false) {
     if (mixOnly) this.requestPaint()
@@ -224,10 +260,12 @@ export class MusicFour extends HTMLElement {
     const field = this.el('source')
     render(
       routes.size
-        ? html`<span class="patch">${this.inputs.map((bus, i) => {
-            const name = bus === 'Master' ? (i ? 'Main R' : 'Main L') : bus && this.titles.get(bus)
-            return html`<span title=${name ?? 'Off'}><b>${i + 1}</b> ${name ?? '—'}</span>`
-          })}</span>`
+        ? html`<music-tape-inputs class="patch" aria-label="Tape inputs · dBFS"
+            .reader=${this.project.audio.meterLevels}
+            .inputs=${this.inputs}
+            .names=${this.inputs.map((bus, i) =>
+              bus === 'Master' ? (i ? 'Main R' : 'Main L') : bus ? (this.titles.get(bus) ?? bus) : 'Off',
+            )}></music-tape-inputs>`
         : 'Choose Tape To in Audio Mixer',
       field,
     )
@@ -283,7 +321,7 @@ export class MusicFour extends HTMLElement {
     render(listenKeys(m), this.el('listenKeys'))
     const out = this.el('outLevel')
     const blank = !this.tape.data.length
-    const tape = blank ? 'Blank tape' : 'Tape'
+    const tape = blank ? (this.motion.recording ? 'Tape silent' : 'Blank tape') : 'Tape'
     out.textContent = m.muted ? 'Song only' : m.only ? tape : 'Song + ' + tape
     out.classList.toggle('silent', m.only && (blank || !m.gain))
   }
@@ -406,7 +444,13 @@ export class MusicFour extends HTMLElement {
     this.pressed('bank', this.tape.vintage)
     this.button('bank').textContent = this.tape.vintage ? 'Cassette' : 'Modern'
     this.recordKeys()
-    this.el('state').textContent = this.cfg.hand !== null ? 'HAND' : this.playing ? 'PLAY' : 'STOP'
+    this.el('state').textContent = this.motion.recording
+      ? 'REC'
+      : this.cfg.hand !== null
+        ? 'HAND'
+        : this.playing
+          ? 'PLAY'
+          : 'STOP'
     this.el('shelf')
       .querySelectorAll('button')
       .forEach((b, i) => {
@@ -414,9 +458,12 @@ export class MusicFour extends HTMLElement {
         b.setAttribute('aria-pressed', String(this.tapeIndex === i))
         const tape = this.tapes[i]!
         b.querySelector('span')!.textContent = tape.name
-        b.querySelector('small')!.textContent = tape.data[0]
-          ? (tape.data[0].length / RATE).toFixed(1) + ' s'
-          : 'Blank'
+        b.querySelector('small')!.textContent =
+          i === this.tapeIndex && this.motion.recording
+            ? 'Recording'
+            : tape.data[0]
+              ? (tape.data[0].length / RATE).toFixed(1) + ' s'
+              : 'Blank'
         b.title = 'Load cassette ' + (i + 1) + ' · ' + tape.name
         b.disabled = busy
       })
@@ -483,12 +530,14 @@ export class MusicFour extends HTMLElement {
     this.tell('')
     this.buttons()
   }
+  private ready = false
   private async start() {
     const turn = this.turn
     if (!this.tape.data.length || this.disposed) return false
     let opening = this.audio
     try {
       if (!opening) {
+        this.ready = false
         const audio = new FourAudio(this.monitor)
         this.audio = audio
         opening = audio
@@ -503,6 +552,7 @@ export class MusicFour extends HTMLElement {
       await this.opening
       if (opening !== this.audio) return false
       await opening.ctx.resume()
+      if (opening === this.audio) this.ready = true
       return turn === this.turn && opening === this.audio && !this.disposed
     } catch (error) {
       if (opening === this.audio && !this.disposed) this.failed('Cannot start cassette · ' + String(error))
@@ -737,7 +787,18 @@ export class MusicFour extends HTMLElement {
         routes,
         (end - start) / RATE,
         signal,
-        progress,
+        (elapsed, traces) => {
+          if (signal.aborted) return
+          if (elapsed && traces) {
+            const first = !this.motion.recording
+            this.motion.record(start / RATE, elapsed, traces, mark?.lane, mode === 'overdub')
+            if (first) {
+              this.buttons()
+              this.monitorUI()
+            }
+          }
+          progress(elapsed)
+        },
         cue,
       )
       this.recorder = input
@@ -807,6 +868,8 @@ export class MusicFour extends HTMLElement {
     } catch (e) {
       status.textContent = signal.aborted ? 'Cancelled · tape unchanged' : 'Recording failed · ' + String(e)
     } finally {
+      this.motion.endRecording()
+      this.monitorUI()
       this.recordingInputs = undefined
       this.recorder = undefined
       this.pending = undefined

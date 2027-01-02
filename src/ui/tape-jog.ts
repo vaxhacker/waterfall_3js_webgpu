@@ -3,7 +3,7 @@ import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, type PropertyValues } from 'lit'
 import type { SpeakerJog } from '@waterfallsim/studio/scene/speaker-jog'
 import type { TapePosition } from '@waterfallsim/studio/scene/jog-kernel'
-import { tapeFeel, tapeSensitivity } from '@waterfallsim/studio/ui/tape-feel'
+import { tapeArc, tapeFeel, tapeSensitivity } from '@waterfallsim/studio/ui/tape-feel'
 import { emit, focusWindow } from '@waterfallsim/studio/ui/events'
 import styles from './styles/tape-jog.css'
 
@@ -110,12 +110,7 @@ export class TapeJog extends LitElement {
     let seconds: number
     if (orbit) {
       const x = e.clientX - orbit.cx, y = e.clientY - orbit.cy
-      const angle = Math.atan2(y, x), delta = angle - orbit.angle
-      orbit.angle = angle
-      // Ignore the singular point at the spindle. The shortest signed
-      // arc crosses ±π without accidentally scrubbing a whole turn.
-      if (Math.hypot(x, y) < orbit.radius * .25) return
-      seconds = Math.atan2(Math.sin(delta), Math.cos(delta)) * orbit.seconds / (2 * Math.PI)
+      seconds = tapeArc(orbit, x, y) * orbit.seconds / (2 * Math.PI)
     } else seconds = dx / 24 * tapeSensitivity(tapeFeel())
     if (!seconds) return
     this.engage()

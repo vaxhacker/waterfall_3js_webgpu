@@ -118,6 +118,8 @@ export interface FourCommand {
   /** A single channel on the same ordered port as cassette loads and bank changes. */
   strip?: { index: number; settings: FourMix | FourStrip }
   cfg?: FourConfig
+  /** Move a parked read head audibly, without starting the motor. */
+  scrub?: { lane: number; from?: number }
   seek?: number
   run?: boolean
 }
@@ -138,14 +140,79 @@ export interface TapeEdit {
 // recorder page can start inside an existing bin, so keep its earlier peak.
 export const peakStep = RATE / 100
 const waveforms = new WeakMap<Float32Array, Float32Array>()
-export function appendPeaks(trace: Float32Array, source: Float32Array, offset: number, used: number) {
+export function appendPeaks(
+  trace: Float32Array,
+  source: Float32Array,
+  offset: number,
+  used: number,
+  step = peakStep,
+) {
   for (let n = 0; n < used; ) {
-    const bin = Math.floor((offset + n) / peakStep)
-    const end = Math.min(used, (bin + 1) * peakStep - offset)
+    const bin = Math.floor((offset + n) / step)
+    const end = Math.min(used, Math.max(n + 1, Math.ceil((bin + 1) * step) - offset))
     let high = trace[bin]!
     while (n < end) high = Math.max(high, Math.abs(source[n++]!))
     trace[bin] = high
   }
+}
+
+// Align the attack nearest the read head. Limit the search to a small part
+// of the cached envelope, regardless of the length of the cassette.
+export function magneticDelay(
+  lane: number,
+  delay: number,
+  headMs: number,
+  beatMs: number,
+  offsets: readonly number[],
+  traces: readonly { peaks: Float32Array; source: Float32Array }[],
+) {
+  const master = lane === 4 ? delay : offsets[4]!
+  let distance = 301
+  let selected = -1
+  let bin = 0
+  const attack = (peaks: Float32Array, j: number) => {
+    const was = Math.max(peaks[j - 1] ?? 0, peaks[j - 2] ?? 0)
+    return (peaks[j] ?? 0) > Math.max(0.04, was * 2.5)
+  }
+  // Refine only candidate attacks against PCM. A bin boundary alone
+  // can be ten milliseconds away from the leading edge of a drum hit.
+  const edge = (i: number, j: number) => {
+    const { peaks, source } = traces[i]!
+    const threshold = peaks[j]! * 0.4
+    let n = j * peakStep
+    const end = Math.min(n + peakStep, source.length)
+    while (n < end && Math.abs(source[n]!) < threshold) n++
+    return (n * 1000) / RATE
+  }
+  for (let i = 0; i < traces.length; i++) {
+    if (lane !== 4 && lane !== i) continue
+    const offset = master + (lane === 4 ? offsets[i]! : delay)
+    const centre = Math.round((headMs - offset) / 10)
+    const peaks = traces[i]!.peaks
+    for (let j = Math.max(0, centre - 30); j <= centre + 30 && j < peaks.length; j++) {
+      const at = j * 10 + offset
+      if (Math.abs(at - headMs) >= distance || !attack(peaks, j)) continue
+      selected = i
+      bin = j
+      distance = Math.abs(at - headMs)
+    }
+  }
+  if (selected < 0) return delay
+  const hit = edge(selected, bin) + master + (lane === 4 ? offsets[selected]! : delay)
+  let delta = beatMs > 0 ? Math.round(hit / beatMs) * beatMs - hit : Infinity
+  if (lane !== 4) {
+    for (let i = 0; i < traces.length; i++) {
+      if (lane === i) continue
+      const target = hit - offsets[i]! - master
+      const centre = Math.round(target / 10)
+      for (let j = centre - 2; j <= centre + 1; j++) {
+        if (!attack(traces[i]!.peaks, j)) continue
+        const shift = edge(i, j) - target
+        if (Math.abs(shift) <= Math.abs(delta)) delta = shift
+      }
+    }
+  }
+  return Math.abs(delta) <= 12 ? delay + delta : delay
 }
 
 export function tapePeaks(source: Float32Array, recorded?: Float32Array) {
