@@ -2299,8 +2299,10 @@ function snapshot(project: MusicProject) {
   song.placements.restore(data.devices)
   song.restoreReturns(project.returnLanes)
   song.replaceSubmix(data.submix, data.sendModes, project.stripFeeds)
-  // Freeze held generator buttons and channel controllers at the same instant.
+  // Freeze PX19 mappings, held generator buttons and controllers at the same instant.
   sequence.replaceFrom(project.sequence, [], true)
+  // The render opens every physical address for its routes. Keep absent song owners parked.
+  sequence.mutePx19(key => !project.px19TargetPresent(key))
   for (const [i, bus] of data.audioTo.entries()) song.routeAudio(i + 1, bus)
   for (const port of data.inputs) song.receive(port.id, port.channel)
   receiver.tuneA(project.receiver.tuning)
@@ -2337,6 +2339,9 @@ export function onlyStrip(song: MusicProject, bus: Bus, printed?: ReadonlySet<Bu
   const { routes, macroMap, octopus } = song.settings
   const moving = new Set<string>(Object.keys(routes))
   for (const { targets } of [...macroMap, octopus]) for (const { key } of targets) moving.add(key)
+  if (song.sequence.hasPx19)
+    for (const { muted, key } of song.sequence.px19().mappings)
+      if (!muted && song.px19TargetPresent(key)) moving.add(key)
   if (song.sequence.hasAutomation)
     for (const n of song.tracks.midi) {
       const pattern = song.sequence.pattern(n)

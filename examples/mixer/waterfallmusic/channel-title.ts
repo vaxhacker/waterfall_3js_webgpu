@@ -3,7 +3,7 @@ import { mixerBuses, type Bus } from '@waterfallsim/studio/scene/mixer'
 import { devices, outputChannel, type Id } from '@waterfallmusic/sdk/constellation/bank'
 import { chainDevice } from '@waterfallmusic/sdk/devices/bank'
 import type { AudioDestination, MusicProject } from '@waterfallmusic/sdk/project'
-import { channelNumbers, patternSlots } from '@waterfallmusic/sdk/sequence'
+import { channelNumbers } from '@waterfallmusic/sdk/sequence'
 
 // The name of every channel, in one place. A name the user typed is the only one
 // that is saved. The others follow what is on the track and are never written to a song.
@@ -78,9 +78,9 @@ function plays(project: MusicProject, row: ChannelPlayers, lanes: readonly numbe
     const { placed, active, steps } = sequence.sourceSummary(lane)
     const id = placed?.[0]
     if (id) return generators[id]!.title
-    pattern ||= !!active || (steps && patternSlots.some(slot => sequence.occupied(lane, slot)))
+    pattern ||= !!active || (steps && sequence.usesPx(lane))
   }
-  return pattern ? 'PX-24XXL' : undefined
+  return pattern ? 'PX19Lite' : undefined
 }
 
 /** Keep typed names as they are. Number a default that is already taken. */

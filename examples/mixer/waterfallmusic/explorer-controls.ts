@@ -435,10 +435,18 @@ const cells: Record<string, [string, number, number, string?]> = {
   releaseVelocity: ['Key-up velocity', -1, 127],
   delayMs: ['Delay', 0, 499, ' ms'],
 }
-function noteDial(key: string, initial: number): DeviceDial | undefined {
+function noteDial(key: string, initial: number, lite: boolean): DeviceDial | undefined {
   const field = key.replace(/\d+$/, '')
   const n = key.slice(field.length)
-  const spec = cells[field]
+  const liteCells: typeof cells = {
+    ...cells,
+    pitch: ['Pitch', -64, 64],
+    bar: ['Bar', 1, 64],
+    shift: ['Shift', 0, 64],
+    durationOffset: ['Duration offset', -99, 99],
+    delayMs: ['Delay', 0, 255, ' ms'],
+  }
+  const spec = (lite ? liteCells : cells)[field]
   if (!spec) return
   const [name, min, max, unit = ''] = spec
   return {
@@ -1006,7 +1014,7 @@ export function deviceControls(project: MusicProject, device: TrackDevice): Song
     if (typeof value !== 'number') continue
     let d = dials.get(key)
     let hint = ''
-    if (bank === 'px') d = noteDial(key, Number(neutral?.[key]))
+    if (bank === 'px') d = noteDial(key, Number(neutral?.[key]), Object.hasOwn(patch, 'pitch1'))
     else if (!spec && Object.hasOwn(midiControls, key)) {
       const { label, min, max, unit, tip } = midiControls[key as MidiControl]
       hint = tip

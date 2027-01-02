@@ -14,8 +14,9 @@ export async function fillTracks(page, sequencers = []) {
       while (project.tracks.audio.length < 16) project.addAudioTrack()
       while (project.tracks.midi.length < 16) project.addMidiTrack()
     })
+    // The full-desk fixtures use the original 24-step songs.
     for (const channel of channels)
-      window.waterfallMusic.script.run('add_device({channel:' + channel + ',key:"px"})')
+      sequence.setGenerator(channel, { active: null, patches: {}, px: true })
     sequence.selectChannel(1)
   }, sequencers)
 }
@@ -41,7 +42,7 @@ export async function emptyTrackChecks(page) {
   const midi = page.locator('midi-channel-mixer')
   const audio = page.locator('sound-mixer')
   const button = (panel, name) => panel.getByRole('button', {name, exact:true})
-  // PX-24XXL in the chain below has parts called strip as well.
+  // PX19Lite in the chain below has parts called strip as well.
   const tracks = midi.locator('.strips > .strip')
   const strips = audio.locator('.generators mix-strip')
   await midi.waitFor()
