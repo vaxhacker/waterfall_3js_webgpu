@@ -246,3 +246,17 @@ test('damaged, unknown and blocked storage all read as Auto', () => {
   preferences.set({ buffer: 512 })
   assert.deepEqual(plain(preferences.value), { buffer: 512 }, 'the choice still holds for this page')
 })
+
+test('refusing the manual buffer keeps a supported rate and routes the final output once', async () => {
+  for (const rate of world().sampleRates) for (const preview of [false, true]) {
+    const w = world({ noHint: true })
+    const choice = { rate, buffer: 4096, speaker: { id: 'desk', label: 'Desk' } }
+    const ctx = preview ? w.previewContext(choice, { latencyHint: 'interactive' }) : w.open(choice).ctx
+    await w.speakerReady(ctx)
+    assert.deepEqual(ctx.attempts, ['desk'])
+    assert.equal(ctx.sampleRate, rate)
+    assert.equal(ctx.hint, preview ? 'interactive' : undefined)
+    assert.equal(w.playbackBatch(ctx), 0)
+    assert.deepEqual(w.made.filter(c => c.state !== 'closed'), [ctx])
+  }
+})
