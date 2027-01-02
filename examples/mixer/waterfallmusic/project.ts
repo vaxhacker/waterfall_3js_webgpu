@@ -81,7 +81,16 @@ import { Wf33Receiver, decodePart, songStart, withoutSceneEffects } from '@water
 import type { MidiChain } from '@waterfallmusic/sdk/midi-effects'
 import { StepSequence, channelName, channelNumbers } from '@waterfallmusic/sdk/sequence'
 import { defaultPx19, px19Frame, px19VoiceTarget, readPx19, type Px19Program } from '@waterfallmusic/sdk/px19'
-import { applyMaq, maqTarget } from '@waterfallmusic/sdk/maq16'
+import {
+  applyMaq,
+  assignMaq,
+  defaultMaq,
+  type Maq16,
+  maqMidi,
+  maqRack,
+  maqTarget,
+  readMaq,
+} from '@waterfallmusic/sdk/maq16'
 import {
   canReach,
   checkedSend,
@@ -157,6 +166,43 @@ export class Px24XXL extends StepSequence {
     this.patterns[n - 1] = { ...initialPattern(), sync: true }
     super.emptyChannel(n)
   }
+  private modulation = defaultMaq()
+  get maq16() {
+    return structuredClone(this.modulation)
+  }
+  /** Release live assignments in the same edit as the removed device.
+   * Saved memories remain available for an explicit recall. */
+  private releaseMaq(matches: (target: string) => boolean) {
+    const { rows } = this.modulation
+    if (!rows.some(row => row.target && matches(row.target))) return false
+    this.modulation = {
+      ...this.modulation,
+      rows: rows.map(row => (row.target && matches(row.target) ? assignMaq(row, '') : row)),
+    }
+    return true
+  }
+  setMaq16(pattern: Maq16) {
+    const next = readMaq(pattern)
+    if (JSON.stringify(next) === JSON.stringify(this.modulation)) return
+    this.modulation = next
+    this.changed()
+  }
+  rackModulation(rack: Rack, tick: number) {
+    if (!this.modulation.enabled) return {}
+    return maqRack(rack, this.modulation, this.maqTick(this.exportTime(0, this.stepTime(tick))))
+  }
+  protected override midiModulation(n: number) {
+    if (
+      !this.modulation.enabled ||
+      !this.modulation.rows.some(r => !r.muted && r.target.startsWith('midi/' + n + '/'))
+    )
+      return
+    return (id: string, seconds: number) => maqMidi(this.modulation, n, id, this.maqTick(seconds))
+  }
+  protected override releaseMidiMapping(n: number, id?: string) {
+    const prefix = 'midi/' + n + '/' + (id ? id + '/' : '')
+    this.releaseMaq(target => target.startsWith(prefix))
+  }
   releaseMaqDials(patch: Partial<Settings>) {
     if (this.releaseMaq(target => Object.hasOwn(patch, target))) this.changed()
   }
@@ -225,6 +271,7 @@ export class Px24XXL extends StepSequence {
     if (!(source instanceof Px24XXL)) throw TypeError('Expected a PX19Lite score')
     this.patterns = structuredClone(source.patterns)
     this.px19Program = source.px19()
+    this.modulation = source.maq16
     super.replaceFrom(source, edited, live)
   }
   pattern(track: number) {

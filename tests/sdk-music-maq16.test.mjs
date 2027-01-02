@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
+import { resolve } from 'node:path'
 import { test } from 'node:test'
-import { MusicDocuments, MusicProject, MusicTransport, StepSequence, songHistory, trackDevices } from './midi/workstation.mjs'
+import { build } from 'esbuild'
+import { MusicDocuments, MusicProject, MusicTransport, songHistory, trackDevices } from './midi/workstation.mjs'
 import { modules } from './music-dsp.mjs'
 
 const { maq, bank } = await modules({ maq: 'maq16', bank: 'constellation/bank' })
@@ -15,7 +17,7 @@ function desk(t) {
   return new MusicDocuments(project, transport)
 }
 function pattern(sequence) {
-  const p = sequence.maq16
+  const p = sequence ? sequence.maq16 : maq.defaultMaq()
   p.enabled = true
   p.rows[0] = {
     ...maq.assignMaq(p.rows[0], 'audioWf33Bright'),
@@ -24,6 +26,18 @@ function pattern(sequence) {
   }
   return p
 }
+
+test('The standalone MIDI sequencer bundles without Studio or the MAQ16 rack registry', async () => {
+  const result = await build({
+    stdin: {
+      contents: "export { StepSequence } from '@waterfallmusic/sdk/sequence'",
+      resolveDir: resolve('examples/mixer'),
+    },
+    bundle: true, write: false, metafile: true, platform: 'node', format: 'esm',
+  })
+  const files = Object.keys(result.metafile.inputs).map(file => file.replaceAll('\\', '/'))
+  assert.deepEqual(files.filter(file => /\/(?:maq16|constellation\/bank)\.ts$/.test(file)), [])
+})
 
 test('MAQ16 follows the song clock without modifying the stored parameter', t => {
   const { project } = desk(t)
@@ -110,7 +124,7 @@ test('First and last, both pendulums, reverse, one shot, random, and single-step
 })
 
 test('Step mutes hold the previous value, glide interpolates, and ranges can invert', () => {
-  const row = pattern(new StepSequence()).rows[0]
+  const row = pattern().rows[0]
   row.mutes = 2
   assert.equal(maq.maqValue(row, 2), 0)
   row.mutes = 65535
@@ -125,7 +139,7 @@ test('Step mutes hold the previous value, glide interpolates, and ranges can inv
 })
 
 test('One shot holds the last audible step across long muted tails', () => {
-  const row = pattern(new StepSequence()).rows[0]
+  const row = pattern().rows[0]
   row.mode = 5
   row.mutes = 4
   row.glide = 100
@@ -405,7 +419,7 @@ test('Invalid row edits and duplicate mappings leave the saved song intact', t =
 })
 
 test('Scan selects a single column and releasing it follows the clock again', () => {
-  const row = pattern(new StepSequence()).rows[0]
+  const row = pattern().rows[0]
   row.scan = 2
   assert.equal(maq.maqStep(row, 23), 1)
   assert.equal(maq.mappedValue(row, 23), 100)

@@ -11,7 +11,6 @@ import {
 } from '@waterfallmusic/sdk/routing'
 export type { MidiFeed, MidiTake, TrackRouting, TapStage, TapNote } from '@waterfallmusic/sdk/routing'
 import { channelNumbers, songEnd, stripControllers, type Control } from '@waterfallmusic/sdk/devices/types'
-import { assignMaq, defaultMaq, readMaq, type Maq16, maqMidi, maqRack } from '@waterfallmusic/sdk/maq16'
 import type { Score, Hit } from '@waterfallmusic/sdk/devices/types'
 import {
   chainDevice,
@@ -25,6 +24,7 @@ import {
   aroundBars,
   chainCycles,
   chainInputs,
+  type MidiModulation,
   chainWraps,
   basicModel,
   onBarLine,
@@ -604,44 +604,17 @@ function turnSources(state: GeneratorState, tick?: number) {
 }
 
 export class StepSequence extends EventTarget {
-  protected modulation = defaultMaq()
-  get maq16() {
-    return structuredClone(this.modulation)
+  // A standalone MIDI sequence needs neither the Studio control registry
+  // nor rack instruments. Music supplies these hooks on its project score.
+  protected midiModulation(_n: number): MidiModulation | undefined {
+    return undefined
   }
-  /** Release live assignments in the same edit as the removed device.
-   * Saved memories remain available for an explicit recall. */
-  protected releaseMaq(matches: (target: string) => boolean) {
-    const { rows } = this.modulation
-    if (!rows.some(row => row.target && matches(row.target))) return false
-    this.modulation = {
-      ...this.modulation,
-      rows: rows.map(row => (row.target && matches(row.target) ? assignMaq(row, '') : row)),
-    }
-    return true
-  }
-  setMaq16(pattern: Maq16) {
-    const next = readMaq(pattern)
-    if (JSON.stringify(next) === JSON.stringify(this.modulation)) return
-    this.modulation = next
-    this.changed()
-  }
+  protected releaseMidiMapping(_n: number, _id?: string) {}
   /** Use the same straight sixteenths for playback, display and export. */
   maqTick(seconds: number) {
     const span = this.length * (this.selection?.cycle ?? this.bars)
     const tick = this.unswung((seconds * this.tempo) / 15)
     return (tick + 1e-9) % span
-  }
-  rackModulation(rack: Parameters<typeof maqRack>[0], tick: number) {
-    if (!this.modulation.enabled) return {}
-    return maqRack(rack, this.modulation, this.maqTick(this.exportTime(0, this.stepTime(tick))))
-  }
-  private midiModulation(n: number) {
-    if (
-      !this.modulation.enabled ||
-      !this.modulation.rows.some(r => !r.muted && r.target.startsWith('midi/' + n + '/'))
-    )
-      return
-    return (id: string, seconds: number) => maqMidi(this.modulation, n, id, this.maqTick(seconds))
   }
   // Mixer focus is UI state. Switching channels must not invalidate the MIDI
   // queue, restart a voice, rewrite a saved route or dirty a song.
@@ -2019,7 +1992,7 @@ export class StepSequence extends EventTarget {
   /** Never renumber the neighbours or replay a saved route. */
   protected emptyChannel(n: number) {
     const i = address(n)
-    this.releaseMaq(target => target.startsWith('midi/' + n + '/'))
+    this.releaseMidiMapping(n)
     const empty = new StepSequence()
     this.names[i] = ''
     this.parts[i] = empty.parts[i]!
@@ -2085,7 +2058,6 @@ export class StepSequence extends EventTarget {
     for (const n of edited) this.useTrack(n)
     this.beforeClock(source.bpm, source.span)
     this.parts = structuredClone(source.parts)
-    this.modulation = source.maq16
     this.outputs = structuredClone(source.outputs)
     for (const slots of [...this.feedSlots, ...this.sendSlots]) slots.clear()
     this.routes = structuredClone(source.routes)
@@ -2218,7 +2190,7 @@ export class StepSequence extends EventTarget {
     const next = readMidiChain(chain)
     this.chains[i] = next
     for (const id of previous.order) {
-      if (!next.order.includes(id)) this.releaseMaq(target => target.startsWith('midi/' + n + '/' + id + '/'))
+      if (!next.order.includes(id)) this.releaseMidiMapping(n, id)
     }
     this.passes = this.cycle(this.span)
     this.useTrack(n)
@@ -2248,7 +2220,7 @@ export class StepSequence extends EventTarget {
       this.chains[i] = { ...previous, patches: { ...previous.patches, [edit.configure]: patch } }
     } else this.chains[i] = editMidiChain(previous, edit)
     const removed = 'remove' in edit && processesMidi(edit.remove)
-    if (removed) this.releaseMaq(target => target.startsWith('midi/' + n + '/' + edit.remove + '/'))
+    if (removed) this.releaseMidiMapping(n, edit.remove)
     if (removed || ('add' in edit && processesMidi(edit.add))) {
       const prior = previous.order.filter(processesMidi)
       const at = removed ? prior.indexOf(edit.remove) : prior.length
