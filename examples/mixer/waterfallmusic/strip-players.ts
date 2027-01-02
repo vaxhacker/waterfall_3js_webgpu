@@ -265,6 +265,8 @@ export class Player {
   private readonly loaded: { voice: AudioBufferSourceNode; take: LoopTake }[] = []
   private readonly sources: { voice: AudioBufferSourceNode; until?: number | undefined }[] = []
   private begins = Infinity
+  /** When it is up, after the fade in which it came. */
+  private up = 0
   private ends = Infinity
   /** A hand-over that is booked and can still be taken back. */
   private leaving: { end: number; undo: () => void } | undefined
@@ -354,6 +356,10 @@ export class Player {
   hears(time: number, frames: number) {
     return hearTakes(this.takes, time, frames)
   }
+  /** Seconds that the fade in which it came still needs then. */
+  rises(time: number) {
+    return Math.max(0, this.up - time)
+  }
   private plan(at: number): readonly LoopTake[] {
     const { clock, score, timeline } = this
     const { buffer, blend, risen } = timeline
@@ -393,6 +399,7 @@ export class Player {
     const { clock, sources } = this
     if (swap.seconds) new Envelope(this.entry.gain, 0).raise(swap)
     this.begins = swap.at
+    this.up = swap.at + swap.seconds
     const end = this.cut ? clock.end + declick : clock.end
     for (const { voice, take } of this.loaded.splice(0)) {
       const { until } = take
@@ -515,10 +522,10 @@ export class Players {
     for (const player of this.routes)
       if (!next.holds(player)) player.yield(next.swaps.get(player.strip) ?? next.exit)
     // One that an edit just before that time still fades out goes too, or it would add up
-    // with the new one. It has no successor of its own, so it never stops in one step.
+    // with the new one. Without a new one it goes on with its own fade.
     for (const player of retiring) {
       const swap = next.swaps.get(player.strip)
-      if (swap) player.yield({ ...swap, seconds: Math.max(swap.seconds, crossing) })
+      if (swap) player.yield(swap)
     }
   }
   /** Go on after all. */
@@ -555,19 +562,23 @@ export class Players {
   }
 }
 
-/** How a drone and the sound before it change places, if that takes longer than to hide the
+/** How a drone and the sound before it change places, which can take longer than to hide the
  * join. Listen to both: a fader that moved a little needs no more than that. */
-function blendInto(player: Player, seconds: number, at: number, before?: Players) {
+function blendInto(player: Player, seconds: number, at: number, cross: number, before?: Players) {
   const old = [...(before?.routes ?? [])].findLast(({ strip }) => strip === player.strip)
   const frames = Math.round(seconds * rate)
   // A player that begins in silence rises as slowly as one that replaces another.
   const alike = old ? likeness(old.hears(at, frames), player.hears(at, frames)) : 0
   // Small moves are at 0.99, another root, mode or program is below 0.3. From
   // 0.5 up a straight line loses at most 1.2 dB on the way.
-  return alike < 0.5 ? { seconds, alike: Math.max(0, alike) } : undefined
+  if (!old || alike < 0.5) return { seconds, alike: Math.max(0, alike) }
+  // In the middle of a fade it takes over what is left of that. The sound that is still on
+  // its way out would otherwise be cut short, and it can be the louder one.
+  return { seconds: Math.max(cross, old.rises(at)), alike: 1 }
 }
 
-/** Start the parts of a render. The caller lets the players before them leave, see `Players`. */
+/** Start the parts of a render. The caller lets the players before them leave, see `Players`.
+ * Undefined if it took too long and `later` gives no other time. Then nothing has changed. */
 export function startParts(
   mix: PatchBay,
   ctx: BaseAudioContext,
@@ -585,7 +596,7 @@ export function startParts(
     /** Seconds to cross from the running players to these. */
     cross?: number
     /** Where to change places instead, if it took too long for `change` to get ready. */
-    later?: (ready: number) => { at: number; cross: number }
+    later?: (ready: number) => { at: number; cross: number } | undefined
     fade?: boolean
     ring?: boolean
     settled?: boolean
@@ -598,7 +609,11 @@ export function startParts(
   const fades = !!options.fade || (!!running && change > start)
   const joins = fades || !!before
   const cut = ring && score.patternTime(end - lapOrigin(clock, score)) > 1e-6
-  const fresh: { player: Player; drone: boolean; slow?: ReturnType<typeof blendInto> }[] = []
+  const fresh: { player: Player; blend: number; way?: Omit<Swap, 'at'> }[] = []
+  /** Choose how the drones come in, if they do so at this time. */
+  const compare = (at: number, cross: number) => {
+    for (const one of fresh) if (one.blend) one.way = blendInto(one.player, one.blend, at, cross, before)
+  }
   const keep: Player[] = []
   let players: Players | undefined
   try {
@@ -606,11 +621,8 @@ export function startParts(
       const opens = loop?.bounce ? opensOf(parts, part) : undefined
       const begin = { booked, joins, ring, cut, settled, standIn }
       const player = new Player(mix, ctx, parts, part, clock, begin, opens)
-      const blend = joins ? blendFor(song, part) : 0
-      const one: (typeof fresh)[number] = { player, drone: blend > 0 }
-      fresh.push(one)
+      fresh.push({ player, blend: joins ? blendFor(song, part) : 0 })
       player.load(booked, standIn?.fits(score.seconds) ? undefined : standIn?.reads(booked))
-      if (blend) one.slow = blendInto(player, blend, booked, before)
     }
     // An edit changes a few receivers, or only a panel. The others play on.
     for (const part of voices) {
@@ -621,23 +633,28 @@ export function startParts(
     }
     for (const old of before?.routes ?? [])
       if (isMissing(old.part, missing) && !old.goesOn(clock, score.seconds)) load(old.part, old)
+    const planned = { at: booked, cross: options.cross ?? crossing }
+    compare(booked, planned.cross)
     // A start or a fade that lies in the past is a cut, and everything up to here takes time.
     // So the clock is read only now. If it is past the booked time, all of the players begin
     // and leave together at the next moment that is still to come.
     const now = ctx.currentTime
     const ready = now + soon
     const late = booked < (fades ? ready : now)
-    const planned = { at: booked, cross: options.cross ?? crossing }
-    const { at, cross } = !late
-      ? planned
-      : fades && later
-        ? later(ready)
-        : { ...planned, at: joins ? ready : now }
+    const meet = !late ? planned : later ? later(ready) : { ...planned, at: joins ? ready : now }
+    if (!meet) {
+      for (const { player } of fresh) player.close()
+      return
+    }
+    const { at, cross } = meet
+    // They meet at another place now. Two sounds that were alike need not be so there. To
+    // listen again is quick, as the first time has unpacked the samples.
+    if (late) compare(at, cross)
     const smooth = fades || (joins && late)
     const exit = { at, seconds: smooth ? cross : 0, alike: 1 }
     players = new Players(song, missing, smooth ? at : change, exit)
-    for (const { player, drone, slow } of fresh) {
-      const swap = { ...exit, ...(drone && { seconds: cross }), ...slow }
+    for (const { player, way } of fresh) {
+      const swap = { ...exit, ...way }
       player.begin(swap)
       players.add(player, swap)
       if (ring && !cut) for (const tail of parts.tails) if (stripOf(tail) === player.strip) player.ring(tail)

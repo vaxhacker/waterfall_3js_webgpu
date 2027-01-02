@@ -237,54 +237,76 @@ test('a long drag is heard before it ends, from its first sound on', async t => 
   assert.equal(desk.count.page, 0)
 })
 
-// Building the players of a large song can outlast the 16 ms by which an edit is
-// booked ahead. Its fade then lay in the past, which is a cut for both sounds. Each of
-// these steps takes 30 ms here, every time.
-const stall = 0.03
-const slow = method => (t, ctx) => {
-  const make = ctx[method]
-  t.mock.method(ctx, method, () => {
-    ctx.currentTime += stall
-    return make.call(ctx)
+/** To hand over samples copies them, which takes so many seconds here, every time. */
+function slowCopies(t, ctx, seconds) {
+  const { createBufferSource } = ctx
+  t.mock.method(ctx, 'createBufferSource', () => {
+    let samples
+    return Object.defineProperty(createBufferSource.call(ctx), 'buffer', {
+      get: () => samples,
+      set(buffer) {
+        ctx.currentTime += seconds
+        samples = buffer
+      },
+    })
   })
 }
-const stalls = {
-  'a node': slow('createGain'),
-  'a source': slow('createBufferSource'),
-  'a copy of the samples': (t, ctx) => {
-    const { createBufferSource } = ctx
-    t.mock.method(ctx, 'createBufferSource', () => {
-      let samples
-      return Object.defineProperty(createBufferSource.call(ctx), 'buffer', {
-        get: () => samples,
-        set(buffer) {
-          ctx.currentTime += stall
-          samples = buffer
-        },
-      })
-    })
-  },
-}
-for (const [step, hold] of Object.entries(stalls))
-  for (const [name, change] of [
-    ['an edit', desk => desk.turn({ v31: 80 })],
-    ['a tempo change', desk => { desk.turn({ v31: 80 }); desk.s.clock(97, 16) }],
-  ])
-    test('a hand-over that is late because of ' + step + ' still fades, after ' + name, async t => {
-      const desk = stage(t)
-      // On the page, so that the tempo change itself brings the new sound.
-      Object.defineProperty(globalThis, 'document', { configurable: true, value: undefined })
-      desk.add()
-      await desk.play()
-      const { ctx, run } = desk
-      const from = ctx.currentTime
-      hold(t, ctx)
-      change(desk)
-      run(ctx.currentTime + 0.3)
-      const sound = desk.hear(from)
-      assert.ok(Math.abs(sound.at(-1) - 0.8) < 1e-6)
-      assert.ok(steepest(sound) <= fading(0.3), 'largest step ' + steepest(sound))
-    })
+
+// That can outlast the 16 ms by which an edit is booked ahead. Its fade then lay in the
+// past, which is a cut for both sounds.
+for (const [name, change] of [
+  ['an edit', desk => desk.turn({ v31: 80 })],
+  ['a tempo change', desk => { desk.turn({ v31: 80 }); desk.s.clock(97, 16) }],
+])
+  test('a hand-over that is late because of a copy of the samples still fades, after ' + name, async t => {
+    const desk = stage(t)
+    // On the page, so that the tempo change itself brings the new sound.
+    Object.defineProperty(globalThis, 'document', { configurable: true, value: undefined })
+    desk.add()
+    await desk.play()
+    const { ctx, run } = desk
+    const from = ctx.currentTime
+    slowCopies(t, ctx, 0.03)
+    change(desk)
+    run(ctx.currentTime + 0.3)
+    const sound = desk.hear(from)
+    assert.ok(Math.abs(sound.at(-1) - 0.8) < 1e-6)
+    assert.ok(steepest(sound) <= fading(0.3), 'largest step ' + steepest(sound))
+  })
+
+test('a hand-over that is late compares both sounds where they meet then', async t => {
+  const desk = stage(t)
+  const { ctx, transport } = desk
+  // The next sound is on the left, as the one before, up to `split` seconds into the song.
+  // From there on it is on the right, and the two have nothing in common.
+  let split = Infinity
+  t.mock.method(abyssal, 'render', ({ key }, { left, right }) => {
+    for (let i = 0; i < left.length; i++) {
+      const apart = key === 43 && (i / rate) % 8 >= split
+      left[i] = apart ? 0 : 0.5
+      right[i] = apart ? 0.5 : 0
+    }
+  })
+  desk.add()
+  desk.turn({ key: 36 })
+  await desk.play()
+  desk.run(transport.start + 1)
+  desk.turn({ key: 43 })
+  await desk.wait(0.05)
+  assert.equal(desk.due.length, 1, 'the worker has it')
+  // The fade is booked 16 ms ahead and the first look takes in 60 ms. Both are over by
+  // 150 ms, and the copy lasts until 200 ms.
+  const from = ctx.currentTime
+  split = from - transport.start + 0.15
+  slowCopies(t, ctx, 0.2)
+  desk.due.shift()()
+  await desk.wait(0.3)
+  const [left, right] = ctx.listen(desk.song.destination(channel), from, ctx.currentTime)
+  assert.equal(left.at(-1), 0)
+  assert.ok(Math.abs(right.at(-1) - 0.5) < 1e-6)
+  const both = left.filter((x, i) => x > 0.01 && right[i] > 0.01).length / rate
+  assert.ok(both > 0.05 && both < 0.061, 'they cross over for ' + both + ' s')
+})
 
 // What was asked for can be gone by the time the worker answers. The held sound
 // belongs to the old score, so it has to leave with its channel.

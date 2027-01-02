@@ -1704,6 +1704,45 @@ test('a page that is rendered too late crosses over once, without a click', asyn
   assert.equal(changes, 1)
 })
 
+test('a page whose samples take until after the bar turns together with its notes', async t => {
+  const { song, transport, run, ctx, page } = await turning(t)
+  const { start } = transport
+  run(start + 3.58)
+  // The page is rendered in time. To hand over its samples takes until 20 ms after the bar.
+  const { createBufferSource } = ctx
+  let late = 0
+  t.mock.method(ctx, 'createBufferSource', () => {
+    let samples
+    return Object.defineProperty(createBufferSource.call(ctx), 'buffer', {
+      get: () => samples,
+      set(buffer) {
+        if (ctx.currentTime < start + 4) {
+          ctx.currentTime = start + 4.02
+          late++
+        }
+        samples = buffer
+      },
+    })
+  })
+  // Where the gates and the rack go over to other notes.
+  const turns = []
+  const refill = transport.refill.bind(transport)
+  t.mock.method(transport, 'refill', (context, at, handover) => {
+    turns.push(at)
+    refill(context, at, handover)
+  })
+  run(start + 5)
+  assert.equal(late, 1)
+  const [old] = page(3.7, 3.8)
+  assert.notEqual(page(4.8, 4.9)[0], old)
+  const [tone] = ctx.listen(song.destination(1, 'Wf33'), start + 3.9, start + 4.9)
+  const change = start + 3.9 + tone.findIndex(x => Math.abs(x - old) > 0.01) / rate
+  assert.ok(change > start + 4.02, 'the sound changes at ' + (change - start) + ' s')
+  const places = turns.map(at => at - start)
+  assert.ok(turns.some(at => Math.abs(at - change) < 0.001), 'the notes change at ' + places)
+  assert.ok(tone.every((x, i) => !i || Math.abs(x - tone[i - 1]) < 0.1), 'without a click')
+})
+
 test('a recall inside a loop range turns on the jump, and old bars do not come back', async t => {
   const { s, song, transport, run, midi } = desk(t)
   s.clock(120, 16)

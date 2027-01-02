@@ -233,8 +233,9 @@ for (const [name, lengths] of Object.entries({ once: [32], 'three times': [32, 1
     const sound = power(desk, change - 0.02, change + 0.08)
     // While west still was at 97% the new east came in at full level, which is 3 dB more.
     assert.ok(highest(sound) < 0.5 * 10 ** (2 / 20), 'level ' + highest(sound))
-    // The move cuts the fade down to 6 ms. Two sides in a straight line lose 3 dB halfway.
-    assert.ok(lowest(sound) > 0.5 * 10 ** (-3.3 / 20), 'level ' + lowest(sound))
+    // All of them change places over the rest of the 60 ms. By calculation that loses 1.04 dB
+    // at worst. Within 6 ms it was 3 dB, as west is hardly lower yet when the loop moves.
+    assert.ok(lowest(sound) > 0.5 * 10 ** (-1.2 / 20), 'level ' + lowest(sound))
     desk.run(ctx.currentTime + 0.1)
     const [left, right] = ctx.listen(desk.song.destination(channel), ctx.currentTime - 0.01, ctx.currentTime)
     assert.equal(highest(left), 0, 'west is gone')

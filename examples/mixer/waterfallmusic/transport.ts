@@ -728,9 +728,9 @@ export class MusicTransport extends EventTarget {
     return sequence.nextLap(() => this.renderFrom(lap, ready), played)
   }
   private bookPage(ctx: AudioContext, at: number, page: ReturnType<typeof renderParts>) {
-    if (at > ctx.currentTime) return this.takeOver(page, at)
-    // The render outlasted the bar, and the page before it still sounds. Turn
-    // now and cross over like an edit, instead of cutting one into the other.
+    if (at > ctx.currentTime && this.takeOver(page, at)) return
+    // The render or the setup outlasted the bar, and the page before it still sounds.
+    // Turn now and cross over like an edit, instead of cutting one into the other.
     this.turnPages(ctx.currentTime)
     this.installEdit(ctx, page)
   }
@@ -776,14 +776,23 @@ export class MusicTransport extends EventTarget {
     const page = this.liveRender(() => this.renderPage(turn))
     if (page) this.bookPage(ctx, turn.at, page)
   }
+  /** Book these for that time. A moved loop can begin later than that if it took long to get
+   * ready. A page belongs on its bar, and this is false if that has passed. */
   private takeOver(parts: ReturnType<typeof renderParts>, at: number, outgoing?: OutgoingLoop) {
     const { audio } = this.project
     const before = this.stopVoice
-    const players = startParts(audio, audio.context!, parts, at, this.clock!, { before, booked: true })
+    const later = (ready: number) => outgoing && { at: ready, cross: crossing }
+    const players = startParts(audio, audio.context!, parts, at, this.clock!, {
+      before,
+      booked: true,
+      later,
+    })
+    if (!players) return false
     before?.book(players, this.retiring)
     // It took longer than that to get ready, if they begin later.
     this.upcoming = { at: Math.max(at, players.change), parts, players, outgoing }
     this.fetch(parts)
+    return true
   }
   /** The next start of a bar on the audio clock. Where the song jumps a bar
    * starts too, so a queued recall never waits for a bar that is not reached. */
@@ -1629,37 +1638,41 @@ export class MusicTransport extends EventTarget {
     if (this.attacks?.score.seconds === this.project.sequence.seconds)
       this.rack?.pump(ctx.currentTime, false, { recallAt: Infinity })
     const page = this.renderPage(turn, [...parts.voices, ...(booked?.parts.voices ?? [])])
-    const now = ctx.currentTime
-    const swap = this.handover(now + editLead(ctx), parts.attacks)
-    if (!page || swap.at < turn.at) this.installEdit(ctx, parts, swap)
-    else if (now < turn.at) {
+    if (!this.installEdit(ctx, parts, page ? turn.at : Infinity)) {
       // Too late to cross over before the bar. The edit arrives with the page.
-      this.cancelRecall()
-      this.refill(ctx, turn.at, true)
-    } else this.takeBooked(now)
+      if (ctx.currentTime < turn.at) {
+        this.cancelRecall()
+        this.refill(ctx, turn.at, true)
+      } else this.takeBooked(ctx.currentTime)
+    }
     if (page) this.bookPage(ctx, turn.at, page)
   }
-  private installEdit(
-    ctx: AudioContext,
-    parts: ReturnType<typeof renderParts>,
-    { at, cross } = this.handover(ctx.currentTime + editLead(ctx), parts.attacks),
-  ) {
+  /** Cross over to these. False if they can't begin before `end`, and then nothing plays them. */
+  private installEdit(ctx: AudioContext, parts: ReturnType<typeof renderParts>, end = Infinity) {
     const { audio } = this.project
     const clock = this.clock!
+    const meet = (ready: number) => {
+      const swap = this.handover(ready, parts.attacks)
+      return swap.at < end ? swap : undefined
+    }
+    const first = meet(ctx.currentTime + editLead(ctx))
+    if (!first) return false
     this.cancelRecall(true)
     const playing = this.stopVoice
     const players = startParts(audio, ctx, parts, clock.start, clock, {
       running: playing,
-      change: at,
-      cross,
-      later: ready => this.handover(ready, parts.attacks),
+      change: first.at,
+      cross: first.cross,
+      later: meet,
     })
+    if (!players) return false
     players.replace(playing, this.retiring)
     this.stopVoice = players
     this.keepRender(parts, players.change)
     // The gates and the rack change their notes where the sound does.
     this.refill(ctx, players.change, true)
     this.fetch(parts)
+    return true
   }
   /** The first moment from `now` on at which the players of an edit can take over, and
    * how long they may take. An attack inside the fade would sound in part from both,
@@ -2859,7 +2872,7 @@ async function render(
       gates = new MidiGates(song, sources, ctx, origin, 0, seconds, undefined, offline)
       releases.push(() => gates!.close())
       const file = { origin, start: 0, end: seconds }
-      const players = startParts(sources, ctx, parts, 0, file, { ring: wrap, settled: repeat })
+      const players = startParts(sources, ctx, parts, 0, file, { ring: wrap, settled: repeat })!
       releases.push(() => players.close())
       rack = startRack(
         song,
