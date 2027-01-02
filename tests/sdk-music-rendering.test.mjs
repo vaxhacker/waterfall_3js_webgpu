@@ -17,7 +17,7 @@ const music = await bundle(`
   export * as bloomtap from '@waterfallmusic/sdk/constellation/bloomtap'
   export * as notemotel from '@waterfallmusic/sdk/constellation/notemotel'
   export { devices, ids, sources, fresh, destinations, routed, readRack } from '@waterfallmusic/sdk/constellation/bank'
-  export { StripProcessors } from '@waterfallmusic/sdk/constellation/inserts'
+  export { longestGap, StripProcessors } from '@waterfallmusic/sdk/constellation/inserts'
   export { frequency, position } from '@waterfallmusic/sdk/constellation/millwheel'
   export { createRack } from '@waterfallmusic/sdk/constellation/host'
   export { onAudioKernelFailure } from '@waterfallsim/sdk/audio/kernel'
@@ -29,7 +29,7 @@ const music = await bundle(`
   export { MusicProject } from '@waterfallmusic/sdk/project'
   export { addDevice, addStripDevice, stripDevices } from '@waterfallmusic/sdk/track-devices'
   export { LoopClock } from '@waterfallmusic/sdk/loop-clock'
-  export { followTail, longestGap, MusicTransport, renderSong } from '@waterfallmusic/sdk/transport'
+  export { followTail, MusicTransport, renderSong } from '@waterfallmusic/sdk/transport'
   export { panGains } from '@waterfallmusic/sdk/devices/stereo-pan'
 `)
 const { devices, ids, sources, fresh, destinations, routed, createRack, StripProcessors, strikeStore, preparedSample } = music

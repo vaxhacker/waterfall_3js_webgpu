@@ -3,6 +3,7 @@ import { onSoundBreak } from '@waterfallsim/studio/scene/audio-lifecycle'
 import { onSpeakerFailure, speakerFailure, speakerReady } from '@waterfallsim/studio/scene/audio-output'
 import { movingEQCandidates } from '@waterfallsim/studio/scene/insert-path'
 import { prepareLimiter } from '@waterfallsim/studio/scene/limiter'
+import { longestGap } from '@waterfallmusic/sdk/constellation/inserts'
 import type { FourInput } from '@waterfallmusic/sdk/four-routing'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 
@@ -22,9 +23,6 @@ export interface LiveMonitor {
 
 // The end of a tail follows the export. It is below −100 dBFS, which no file keeps.
 const silence = 1e-5
-// Seconds. BLKH0LE can wait 16 s before a sound comes back. Silence has to outlast
-// that by a second.
-const longestGap = 17
 // Milliseconds, a minute. A freeze, an endless echo and tape hiss never fall silent.
 const longestTail = 60_000
 // Frames, the most that an analyser keeps. 0.34 s at 96 kHz, the highest rate on offer.
@@ -237,13 +235,16 @@ class ParkedMixer {
     // Echoes keep the time of the audio clock. A faulty device can stop that clock, so
     // the page counts the minute.
     const began = performance.now()
+    // Seconds. As in the export, silence has to outlast the longest echo by a second. That
+    // is 7 s for a dry desk. A BLKH0LE that waits 16 s makes it 23 s.
+    const gap = longestGap(this.project.settings, this.project.inserts.order) + 1
     let heard = ctx.currentTime
     return () => {
       if (!this.active) return false
       this.sounding ??= listenToMain(this.project, ctx)
       const now = ctx.currentTime
       if (this.sounding()) heard = now
-      return now - heard < longestGap && performance.now() - began < longestTail
+      return now - heard < gap && performance.now() - began < longestTail
     }
   }
   async hold(take?: AbortController, { signal = take?.signal, inputs }: Opening = {}) {
