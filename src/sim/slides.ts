@@ -11,7 +11,7 @@ import { baseFocalLength, glassDials } from '@waterfallsim/studio/scene/lens-pro
 import { assignable, carryFeedback } from '@waterfallsim/studio/scene/modulation'
 import { isBlend, readShape, transitionDefaults, transitionClock, type TransitionShape } from '@waterfallsim/studio/scene/transition'
 import { channels, lettering, lfoDials } from '@waterfallsim/studio/scene/setting-options'
-import { copySettings } from '@waterfallsim/studio/scene/frames'
+import { copySettings, draftFrame } from '@waterfallsim/studio/scene/frames'
 import { turnIce } from '@waterfallsim/studio/scene/ice-cone'
 import { patternPicks } from '@waterfallsim/studio/scene/pattern-picks'
 import { controls, preset, presets, type Settings, type Parameter } from '@waterfallsim/studio/scene/settings'
@@ -201,14 +201,27 @@ function morphSurface(surface: Settings) {
   return s
 }
 
+const defaultLag = 0.36
+
 // Discrete properties and terrain dimensions change once when the new stage takes over.
 // Continually rebuilding the height field would stall both physics and rendering.
-export function morph(from: Settings, to: Settings, t: number, stagger: boolean, lag = 0.36, surface = from) {
+export function morph(from: Settings, to: Settings, t: number, stagger: boolean, lag = defaultLag, surface = from) {
   if (t <= 0) return from
   if (t >= 1) return to
   // A scrub can run in either direction. Keep each simulation's own discrete
   // controls and terrain while giving both the same interpolated numeric dials.
-  const s = morphSurface(surface)
+  return sampleMorph(from, to, t, stagger, lag, surface, morphSurface(surface))
+}
+
+// A transition asks what its intermediate pictures will need before it can
+// start. Snapshot the outgoing controls once so an edit cannot change the
+// queued terrain, and keep only each sample's differences until worker upload.
+export function morphHints(from: Settings, to: Settings, times: readonly number[], stagger: boolean) {
+  const base = morphSurface(from)
+  return times.map(t => sampleMorph(from, to, t, stagger, defaultLag, from, draftFrame(base)))
+}
+
+function sampleMorph(from: Settings, to: Settings, t: number, stagger: boolean, lag: number, surface: Settings, s: Settings) {
   interpolate(from, to, t, stagger, lag, s, moving(from, to))
   const way = waterTravel(t, stagger, lag)
   turnIce(s, surface, surface === to ? from : to, surface === to ? 1 - way : way, water)

@@ -13,7 +13,13 @@ import {
   type ChainDetector,
 } from '@waterfallsim/studio/scene/modulation'
 import { alignShots, cleanMix } from '@waterfallsim/studio/scene/match-cut'
-import { morph, isBlend, type SlideFrame, type Transition } from '@waterfallsim/studio/scene/slides'
+import {
+  morph,
+  morphHints,
+  isBlend,
+  type SlideFrame,
+  type Transition,
+} from '@waterfallsim/studio/scene/slides'
 import { draftFrame } from '@waterfallsim/studio/scene/frames'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import {
@@ -198,7 +204,7 @@ export class Stage {
   /** The pictures of a blend on the way to a scene. Its own settings stay there,
    * and only those of the scene that leaves change. */
   private along(source: Settings, target: Settings, cascade = false) {
-    return [target, ...halfway.map(at => morph(source, target, at, cascade))]
+    return [target, ...morphHints(source, target, halfway, cascade)]
   }
   /** What the scene that someone waits for still lacks. */
   private asked:

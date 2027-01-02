@@ -62,6 +62,27 @@ export class CoverageMaps {
   }
 }
 
+// Firefox can resume a GPU fence before it paints. Two slow shader jobs
+// can then block the same frame. Let one frame through, with a deadline
+// for a suspended canvas or a tab that stops receiving animation frames.
+function paintAfterStall() {
+  if (globalThis.document?.visibilityState !== 'visible' || typeof requestAnimationFrame !== 'function')
+    return
+  return new Promise<void>(resolve => {
+    const finish = () => {
+      clearTimeout(timer)
+      cancelAnimationFrame(frame)
+      document.removeEventListener('visibilitychange', finish)
+      resolve()
+    }
+    const timer = setTimeout(finish, 64)
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(finish)
+    })
+    document.addEventListener('visibilitychange', finish)
+  })
+}
+
 export type Variant = (pipeline: GPURenderPipeline) => GPURenderPipeline
 export const ordinary: Variant = pipeline => pipeline
 
@@ -86,7 +107,16 @@ export class CoveragePipelines {
   readonly broken = new Set<string>()
   /** Set while hints are given: the effects they are for. */
   named: Set<string> | undefined
-  constructor(private readonly device: GPUDevice) {}
+  private readonly starts: RenderQueue
+  constructor(
+    private readonly device: GPUDevice,
+    firefox = false,
+  ) {
+    this.starts = new RenderQueue(
+      () => device.queue.onSubmittedWorkDone(),
+      firefox ? paintAfterStall : undefined,
+    )
+  }
   /** From here on, compile one pipeline after another, for a phone's memory. */
   takeTurns() {
     this.turn ??= Promise.resolve()
@@ -136,7 +166,6 @@ export class CoveragePipelines {
   }
   private pacing = false
   private cutting = false
-  private readonly starts = new RenderQueue(() => this.device.queue.onSubmittedWorkDone())
   /** Pace guesses and blends. A manual selection can claim a queued material
    * without waiting for unrelated work or duplicating a driver request. */
   paced<T>(start: () => Promise<T>, key = '') {

@@ -2521,6 +2521,9 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     }
     this.lab.onWait = (waiting) => {
       this.waiting = waiting
+      // A cold Firefox pipeline can block the next render. Publish the
+      // pointer in the input task, then let render track later theme edits.
+      this.style.setProperty('--busy', waiting ? waitPointer(this.lab.glance) : '')
       this.requestUpdate()
     }
     this.lab.onLoadingView = (visible, finished) => {

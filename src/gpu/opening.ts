@@ -102,7 +102,7 @@ export function openingDetails(
     rain: quick && !sky && s.weather === 'Rain',
     rocks: lighting || grade,
     scanned: lighting || grade,
-    pool: pool || grade || dye,
+    pool: pool || grade || (quick && dye),
     curtain: water || dye,
     glisten: water || dye,
     realCurtain: water || grade || dye,
@@ -112,7 +112,7 @@ export function openingDetails(
     struckGlisten: water,
     struckRealCurtain: water,
     struckRealGlisten: water,
-    struckSpray: spray,
+    struckSpray: quick && spray,
   }
 }
 

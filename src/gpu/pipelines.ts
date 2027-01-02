@@ -79,17 +79,16 @@ export function startPlan(
 
 const detailOrder = orderedPasses(firstPasses)
 
-// Contact already carries the dye atlas. On a clear frame the same shader
-// bypasses the rock field. Quick has its own surface detail and refinement.
+// At zero strength the photographic sheet draws ordinary glass. Rock contact
+// and dye are uniform switches, so both depth states can stay resident.
 const contactSheets = {
-  curtain: 'struckCurtain',
-  glisten: 'struckGlisten',
+  curtain: 'struckRealCurtain',
+  glisten: 'struckRealGlisten',
+  struckCurtain: 'struckRealCurtain',
+  struckGlisten: 'struckRealGlisten',
   realCurtain: 'struckRealCurtain',
   realGlisten: 'struckRealGlisten',
 } as const
-function contactSheet(pass: string) {
-  if (Object.hasOwn(contactSheets, pass)) return contactSheets[pass as keyof typeof contactSheets]
-}
 
 function hasDetail(key: string, needs?: OpeningDetails): key is FirstPass {
   return !!needs && Object.hasOwn(firstParts, key) && !!needs[key as FirstPass]
@@ -104,7 +103,14 @@ export function pipelinePlan(
   initialLook: FallsLook | null = '',
   quick = false,
 ) {
-  const firstCurtain = initialLook === null ? undefined : fallsPass('Curtain', 'clear', initialLook)
+  // Quick keeps its own detail upgrades. Direct links keep full materials.
+  function contactSheet(pass: string) {
+    if (plain && !quick && Object.hasOwn(contactSheets, pass))
+      return contactSheets[pass as keyof typeof contactSheets]
+  }
+  const sharedSheet = <K extends keyof typeof effects>(pass: K) => contactSheet(pass) ?? pass
+  const firstCurtain =
+    initialLook === null ? undefined : sharedSheet(fallsPass('Curtain', 'clear', initialLook))
   const specs = scenePasses(device, format, plain, quick)
   const {
     core,
@@ -129,7 +135,7 @@ export function pipelinePlan(
     xmasSun,
   } = specs
   const firefox = /Firefox\//.test(globalThis.navigator?.userAgent)
-  const variants = new CoveragePipelines(device)
+  const variants = new CoveragePipelines(device, firefox)
   const opening = new WeakMap<GPURenderPipeline, FirstPass>()
   function track(key: string, pipeline: GPURenderPipeline) {
     if (plain && Object.hasOwn(firstParts, key)) opening.set(pipeline, key as FirstPass)
@@ -157,17 +163,9 @@ export function pipelinePlan(
   // A hint and the eventual draw must choose the same descriptor and key.
   const detail = (pass: FirstPass, needs: OpeningDetails): Parameters<typeof optional> => {
     const mode = needs[pass] === 'dye' ? 'dye' : 'complete'
-    const contact = plain && !quick && mode === 'dye' && contactSheet(pass)
+    const contact = mode === 'dye' && contactSheet(pass)
     if (contact) return [contact, effects[contact]]
     return [`${mode} ${pass}`, detailed(pass, mode)]
-  }
-  // With a dry atlas dyeCoat returns the original color. After a dyed
-  // scene, reuse its sheet if the otherwise identical clear one is cold.
-  // Quick's clear surface has different detail and stays independent.
-  function drySheet(pass: ReturnType<typeof fallsPass>, needs?: OpeningDetails) {
-    if (!plain || !needs || quick || cache.get(pass) || hasDetail(pass, needs)) return
-    const contact = contactSheet(pass)
-    return contact && cache.get(contact)
   }
   const library = {
     ...specs.layouts.groups,
@@ -212,7 +210,14 @@ export function pipelinePlan(
     masked: variants.masked,
     shaped: variants.shaped,
     warmCoverage: (pipeline: GPURenderPipeline, shaped: boolean) => variants.warm(pipeline, shaped),
-    warm: (key: keyof typeof effects, shaped?: boolean) => warm(key, effects[key], shaped),
+    warm(key: keyof typeof effects, shaped?: boolean) {
+      if (plain && !quick && key === 'struckSpray') {
+        if (shaped !== undefined && built.spray) return variants.warm(built.spray, shaped)
+        return
+      }
+      const sheet = sharedSheet(key)
+      return warm(sheet, effects[sheet], shaped)
+    },
     settled: () => variants.settled(),
     gather: (hints: () => void, mode?: boolean | 'cut') => variants.gather(hints, mode),
     get compiling() {
@@ -412,9 +417,8 @@ export function pipelinePlan(
      * would synchronously build an unused pipeline before selecting it. */
     warmSheet(pass: ReturnType<typeof fallsPass>, shaped?: boolean, needs?: OpeningDetails) {
       if (hasDetail(pass, needs)) return
-      const dry = drySheet(pass, needs)
-      if (!dry) warm(pass, effects[pass], shaped)
-      else if (shaped !== undefined) variants.warm(dry, shaped)
+      const sheet = sharedSheet(pass)
+      warm(sheet, effects[sheet], shaped)
     },
     falls(
       part: FallsLayer,
@@ -428,7 +432,7 @@ export function pipelinePlan(
       const pass = fallsPass(part, rock, look)
       if (stain) return stained(pass)
       if (needs && hasDetail(pass, needs)) return optional(...detail(pass, needs))
-      return drySheet(pass, needs) ?? effect(pass)
+      return effect(needs ? sharedSheet(pass) : pass)
     },
     /** Whether the strands in front of these falls can be drawn without compiling anything. */
     hasGlisten(
@@ -440,12 +444,13 @@ export function pipelinePlan(
       needs?: OpeningDetails,
     ) {
       const pass = fallsPass('Glisten', rock, look)
-      const sheet = needs && hasDetail(pass, needs) ? detail(pass, needs)[0] : pass
+      const sheet =
+        needs && hasDetail(pass, needs) ? detail(pass, needs)[0] : needs ? sharedSheet(pass) : pass
       const known = boil
         ? cache.get(boilingKey('Glisten', rock, look, stain))
         : stain
           ? cache.get(`stained ${pass}`)
-          : (cache.get(sheet) ?? drySheet(pass, needs))
+          : cache.get(sheet)
       return !!known && (shaped === undefined || variants.has(known, shaped))
     },
     /** Stained falls in each of these looks or on the rock of a slide, and the pool below them. */
@@ -491,6 +496,7 @@ export function pipelinePlan(
     mistLayer: (boil: boolean) => effect(boil ? 'boilLayer' : 'mistLayer'),
     /** Spray, with the mist that hangs in front of it if there is any. */
     drops(rock: Rock, veiled: boolean) {
+      if (plain && !quick && rock === 'struck' && !veiled) return built.spray
       if (rock === 'clear') return veiled ? effect('mistSpray') : built.spray
       return effect(veiled ? `${rock}MistSpray` : `${rock}Spray`)
     },
@@ -540,7 +546,8 @@ export function pipelinePlan(
         })
       if (serial) variants.takeTurns()
       else {
-        for (const key of hints) {
+        for (const hint of hints) {
+          const key = sharedSheet(hint)
           if (starts.has(key)) continue
           starts.set(key, () => {
             warm(key, effects[key])

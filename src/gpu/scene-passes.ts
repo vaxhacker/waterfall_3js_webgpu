@@ -98,8 +98,11 @@ export const quickPasses: readonly FirstPass[] = [
  * Both synchronous and asynchronous callers consume the same descriptors.
  */
 export function scenePasses(device: GPUDevice, format: GPUTextureFormat, plain: boolean, quick = false) {
-  const initial = (key: FirstPass, ...omit: ShaderPart[]) => {
+  const initial = (key: FirstPass, ...omit: ShaderPart[]): ShaderPart[] => {
     if (!plain) return omit
+    // The dry atlas exits before sampling. One shared pool avoids a second
+    // cold pool shader when incoming river pigment first reaches the basin.
+    if (!quick && key === 'pool') return [...omit, 'water', 'lighting']
     // Keep the ordinary glass, surges, stained and boiling variants intact.
     if (quick && quickPasses.includes(key)) omit.push('surfaceDetail')
     if (quick && (key === 'sky' || key === 'captureSky')) omit.push('stormClouds')
@@ -450,6 +453,8 @@ export function scenePasses(device: GPUDevice, format: GPUTextureFormat, plain: 
       }),
     completeOutput: () => post('finish', { drawing: false, extra: finish, output: format }),
     extended: () => post('finish', { drawing: false, output: FLOAT, extra: finish }),
+    plainExtended: () =>
+      post('finish', { drawing: false, output: FLOAT, extra: finish, without: ['postExtras'] }),
     litDrums: () => descriptor(drops, 'litDrumVS', 'barrelFS', { depth: 'read', blend: 'over' }),
     barrels: () => descriptor(env, 'barrelVS', 'barrelFS', { depth: 'read', blend: 'over' }),
     outfalls: () => descriptor(env, 'outfallVS', 'outfallFS', { depth: 'write', blend: 'over' }),
@@ -744,7 +749,7 @@ export function scenePasses(device: GPUDevice, format: GPUTextureFormat, plain: 
       depth: 'write',
       extra: bankPhase,
     }),
-    spray: descriptor(drops, 'sprayVS', 'particleFS', {
+    spray: descriptor(plain && !quick ? shaders.struck() : drops, 'sprayVS', 'particleFS', {
       without: initial('spray'),
       depth: 'read',
       blend: 'over',

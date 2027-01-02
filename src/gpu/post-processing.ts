@@ -54,6 +54,12 @@ export function needsPostExtras(s: Settings, diving = s.diveEnabled, quick = tru
   )
 }
 
+// A blend writes to a floating-point plate. Keep the same photographic
+// program as the canvas when neither view requires extra finishing effects.
+function extendedFinish(p: ScenePipelines, s: Settings, diving: boolean) {
+  return p.plain && !p.quick && !needsPostExtras(s, diving, false) ? 'plainExtended' : 'extended'
+}
+
 export function warmPost(p: ScenePipelines, s: Settings, morph: boolean) {
   const { digital, analog, filtered, drawing, effects } = filters(s)
   // An active router grades the picture into a floating-point plate.
@@ -64,7 +70,7 @@ export function warmPost(p: ScenePipelines, s: Settings, morph: boolean) {
   if (riftActive(s)) p.warm('rescan')
   if (filtered || switching || s.dubMix) p.warm(passedOn ? 'displayHDR' : 'display')
   if (drawing) p.warmDrawing(passedOn || filtered || s.dubMix ? FLOAT : p.format)
-  else if (passedOn || filtered || s.dubMix) p.warm('extended')
+  else if (passedOn || filtered || s.dubMix) p.warm(extendedFinish(p, s, s.diveEnabled))
   else if (p.plain && needsPostExtras(s, s.diveEnabled, p.quick)) p.warm('completeOutput')
 }
 
@@ -398,7 +404,7 @@ export class PostProcessing {
     const grade = plan.drawing
       ? p.drawingOutput(target.format)
       : target.format === FLOAT
-        ? p.extended
+        ? p[extendedFinish(p, s, frame.diving)]
         : p.plain && needsPostExtras(s, frame.diving, p.quick)
           ? p.completeOutput
           : p.output

@@ -209,6 +209,9 @@ fn rockTear(r: Ribbon, strands: f32, front: f32, clump: f32) -> vec3f {
 }
 
 fn rockTakes(x: f32, family: f32, haze: bool) -> bool {
+  if (g.cliffSurface.w > 0.) {
+    return false;
+  }
   let hit = rockHit(x);
   // With Rock spray off most drops still pass on to the pool.
   let share = mix(mix(.4, 1., min(1., rockAmount())), 1., hit.own);
@@ -217,6 +220,9 @@ fn rockTakes(x: f32, family: f32, haze: bool) -> bool {
 
 // Falling drops end where the sheet lands.
 fn rockCatch(x: f32, t: f32) -> f32 {
+  if (g.cliffSurface.w > 0.) {
+    return 0.;
+  }
   let hit = rockHit(x);
   return rockHold(hit) * smoothstep(hit.t - .04, hit.t, t);
 }

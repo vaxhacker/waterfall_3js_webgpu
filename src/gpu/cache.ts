@@ -176,8 +176,14 @@ export class LandscapeCache {
       }
       return false
     }
-    const waiting = () =>
-      [settings, ...blends].map(s => !!this.shaders(s)).includes(true) || building() || compiling
+    // A staged blend also lists the destination. Ask once per identity, but
+    // always start every distinct picture even if the first is still busy.
+    const pictures = new Set([settings, ...blends])
+    const waiting = () => {
+      let busy = false
+      for (const picture of pictures) if (this.shaders(picture)) busy = true
+      return busy || building() || compiling
+    }
     return waiting() ? waiting : undefined
   }
   prefetch(settings: Settings, selected = false) {

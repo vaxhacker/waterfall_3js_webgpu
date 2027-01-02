@@ -1041,7 +1041,9 @@ test('a plain visit can switch materials, lights and sky and return without comp
     // The active sheet stays until the replacement is ready.
     await renderer.looks.pending
     await draw(glass, [])
-    assert.equal(used.get('fallsFS').fragment.constants.realFalls, 0)
+    // At zero strength the shared sheet draws glass without a second program.
+    assert.equal(used.get('fallsFS'), opening.get('fallsFS'))
+    assert.equal(used.get('particleFS'), opening.get('particleFS'))
     await draw({}, [])
     await renderer.looks.pending
     await draw({ moon: 6 }, ['atmosphere'])

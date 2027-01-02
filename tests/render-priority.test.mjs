@@ -29,7 +29,7 @@ test('order the falls, water, ground, scenery and finishing effects without drop
   ])
 })
 
-function fixture() {
+function fixture(firefox = false) {
   const fences = [], requests = []
   const device = {
     queue: { onSubmittedWorkDone: () => new Promise(resolve => fences.push(resolve)) },
@@ -38,7 +38,7 @@ function fixture() {
       return Promise.resolve(spec)
     },
   }
-  const compiler = new CoveragePipelines(device)
+  const compiler = new CoveragePipelines(device, firefox)
   const cache = pipelineCache(compiler, (_, pipeline) => pipeline)
   const request = key => cache.warm(key, () => ({ label: key }))
   return { fences, requests, compiler, cache, request }
@@ -174,3 +174,54 @@ test('a failed quick surface leaves subsequent shaders alone', async () => {
   }
   assert.equal(calls, 1)
 })
+
+for (const resume of ['paint', 'timeout', 'visibilitychange']) {
+  test('a slow Firefox fence leaves room for paint and a click until ' + resume, async t => {
+    let clock = 1000, id = 0
+    t.mock.method(performance, 'now', () => clock)
+    t.mock.timers.enable({ apis: ['setTimeout'] })
+    const frames = new Map()
+    function paint() {
+      const queued = [...frames.values()]
+      frames.clear()
+      for (const callback of queued) callback(clock)
+    }
+    const page = Object.assign(new EventTarget(), { visibilityState: 'visible' })
+    for (const [name, value] of Object.entries({
+      document: page,
+      requestAnimationFrame(callback) { frames.set(++id, callback); return id },
+      cancelAnimationFrame(handle) { frames.delete(handle) },
+    })) {
+      const previous = Object.getOwnPropertyDescriptor(globalThis, name)
+      Object.defineProperty(globalThis, name, { configurable: true, value })
+      t.after(() => {
+        if (previous) Object.defineProperty(globalThis, name, previous)
+        else delete globalThis[name]
+      })
+    }
+    const { compiler, request, requests, fences } = fixture(true)
+    const work = compiler.gather(() => ['sky', 'deer', 'bloom'].forEach(request), true)
+    await turn()
+    clock += 100
+    fences.shift()()
+    await turn()
+    assert.deepEqual(requests, ['sky'])
+    assert.equal(frames.size, 1)
+    assert.equal(compiler.busy, true)
+    await compiler.gather(() => request('bloom'), 'cut')
+    assert.deepEqual(requests, ['sky', 'bloom'])
+    paint()
+    await turn()
+    assert.equal(requests.length, 2)
+    if (resume === 'paint') paint()
+    else if (resume === 'timeout') t.mock.timers.tick(64)
+    else page.dispatchEvent(new Event('visibilitychange'))
+    await turn()
+    assert.equal(frames.size, 0)
+    assert.deepEqual(requests, ['sky', 'bloom', 'deer'])
+    fences.shift()()
+    await work
+    await compiler.settled()
+    assert.equal(compiler.busy, false)
+  })
+}

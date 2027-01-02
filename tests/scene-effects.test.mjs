@@ -31,7 +31,8 @@ const { outputFiles } = await build({
       export { CascadeLab } from './src/main'
       export { landscapes } from './src/gpu/cache'
       export { prepare } from './src/gpu/preparation'
-      export { preset, presets } from './src/sim/settings'
+      export { preset, presets, materializeFrame } from './src/sim/settings'
+      export { morph, morphHints } from './src/sim/slides'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
@@ -51,7 +52,7 @@ const { outputFiles } = await build({
     `,
   },
 })
-const { CascadeLab, landscapes, prepare, preset, presets } = await import(
+const { CascadeLab, landscapes, prepare, preset, presets, materializeFrame, morph, morphHints } = await import(
   'data:text/javascript;base64,' + Buffer.from(`${outputFiles[0].text}\n//# sourceURL=effects-app.mjs`).toString('base64')
 )
 const scene = (name) => {
@@ -590,4 +591,26 @@ test('a manual transition inspects the blend once, retries a failure, and still 
   attempts[1].resolve(false)
   await app.until(() => lab.index === to && !shell.track.active, 'a retry')
   assert.equal(attempts.length, 2)
+})
+
+test('queued transition samples match independent pictures after the outgoing scene is edited', () => {
+  const times = [.25, .5, .75]
+  for (const stagger of [false, true]) {
+    const from = { ...preset(357) }, to = preset(1)
+    const expected = times.map(t => morph(from, to, t, stagger))
+    const hints = morphHints(from, to, times, stagger)
+    from.terrainSeed++
+    for (const [i, hint] of hints.entries()) assert.deepEqual(materializeFrame(hint), expected[i])
+  }
+})
+
+test('waiting for a blend visits each distinct picture once per poll even when the first is busy', () => {
+  const cache = new landscapes.constructor()
+  const a = preset(0), b = { ...a }
+  const seen = []
+  cache.shaders = s => { seen.push(s); return seen.length === 1 }
+  const waiting = cache.requestScene(a, { blends: [a, b, b], lands: [] })
+  assert.equal(waiting(), false)
+  assert.equal(seen.length, 4)
+  for (const [i, picture] of [a, b, a, b].entries()) assert.equal(seen[i], picture)
 })

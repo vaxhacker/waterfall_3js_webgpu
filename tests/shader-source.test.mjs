@@ -180,7 +180,7 @@ test('the opening omits unused shaders and restores the direct-link programs on 
     return key === 'glisten' ? p.falls('Glisten', 'clear', '') : p[key]
   }
   const passes = [
-    ['pool', /fn (silverFoot|pondLayer|dyeStain)\(/],
+    ['pool', /fn (silverFoot|pondLayer)\(/],
     ['spray', /fn (silverBead|lavaBead|immersedBubble|materialSpray|jetDirection)\(/],
     ['sky', /fn (planetDisc|moonfallSky|lakeBeyond)\(/],
     ['captureSky', /fn (planetDisc|moonfallSky)\(/],
@@ -200,7 +200,9 @@ test('the opening omits unused shaders and restores the direct-link programs on 
     total += code(original).length
     assert.ok(removed.test(code(original)), key)
     assert.ok(!removed.test(code(current)), key)
-    assert.ok(code(general(current)) === code(original), key)
+    // Ordinary spray includes the rock path even on a clear frame.
+    const complete = key === 'spray' ? full.drops('struck', false) : original
+    assert.ok(code(general(current)) === code(complete), key)
     assert.equal(first.forView({})(current), current)
     assert.equal(first.forView(needs, first.shaped)(current), first.shaped(general(current)))
     assert.equal(first.forView(needs, first.masked)(current), first.masked(general(current)))
@@ -585,6 +587,8 @@ test('quick photographic output restores the normal finish for optional effects 
   const desktop = m.pipelinePlan(deviceForAudit(), 'bgra8unorm', true, 'Real').now()
   const normal = m.pipelinePlan(deviceForAudit(), 'bgra8unorm', false, 'Real').now()
   const source = pass => pass.fragment.module.code
+  assert.ok(source(desktop.plainExtended) === source(desktop.output))
+  assert.deepEqual(desktop.plainExtended.fragment.targets, desktop.extended.fragment.targets)
   assert.match(source(desktop.output), /if\(g\.post\.y>0\./)
   assert.doesNotMatch(source(fast.output), /if\(g\.post\.y>0\./)
   assert.doesNotMatch(source(desktop.output), /if\(damageLevel>0\.|if\(g\.julia\.x>0\./)
@@ -674,7 +678,8 @@ test('dye restores its atlas without other liquids, even across views and covera
     const base = material(first), ink = dye(base)
     assert.match(code(ink), /fn dyeStain\(/)
     assert.doesNotMatch(code(ink), /fn (silverCord|silverFoot|syrupCord)\(/)
-    assert.doesNotMatch(code(base), /fn dyeStain\(/)
+    if (base === first.pool) assert.equal(ink, base)
+    else assert.doesNotMatch(code(base), /fn dyeStain\(/)
     assert.ok(code(mixed(base)) === code(material(direct)))
     assert.equal(first.forView(needs, first.shaped)(base), first.shaped(ink))
     assert.equal(first.forView(needs, first.masked)(base), first.masked(ink))
@@ -744,5 +749,19 @@ test('clear and struck dye sheets share both depth modes without changing Quick 
         }
       }
     }
+  }
+})
+
+test('only the ordinary opening shares rock spray and keeps the pool dye atlas resident', () => {
+  for (const quick of [false, true]) {
+    const p = m.pipelinePlan(deviceForAudit(), 'bgra8unorm', true, 'Real', quick).now()
+    const needs = m.openingDetails({ ...m.preset(0), dyeEnabled: true, riverEnabled: true }, false, false, quick)
+    assert.equal(p.drops('clear', false) === p.drops('struck', false), !quick)
+    assert.notEqual(p.drops('struck', true), p.spray)
+    assert.notEqual(p.drops('parted', false), p.spray)
+    assert.equal(p.forView(needs)(p.pool) === p.pool, !quick)
+    assert.equal(/fn dyeStain\(/.test(p.pool.fragment.module.code), !quick)
+    assert.match(p.forView(needs)(p.pool).fragment.module.code, /fn dyeStain\(/)
+    if (!quick) assert.match(p.spray.fragment.module.code, /g\.cliffSurface\.w/)
   }
 })
