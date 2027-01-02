@@ -105,8 +105,11 @@ test('clones of the Fourier module share a plan, and only a later clone replaces
   let made = 0, trap = false
   api.Instance = class {
     constructor(module, imports) {
+      const { exports } = new WebAssembly.Instance(module, imports), { fft } = exports
+      // Other programs are instantiated while the bundle loads.
+      this.exports = exports
+      if (!fft) return
       made++
-      const { fft } = new WebAssembly.Instance(module, imports).exports
       this.exports = { fft(...args) { if (trap) throw Error('trapped'); fft(...args) } }
     }
   }

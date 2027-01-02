@@ -126,13 +126,12 @@ function helpers() {
   const peak = data => data.reduce((top, x) => Math.max(top, Math.abs(x)), 0)
   /** The return reverb draws its room at random. Give renders that are compared the same one. */
   const seeded = async render => {
-    const { random } = Math, { OfflineAudioContext } = window
+    const { random } = Math, { createElement } = document
     let x = 1
-    window.OfflineAudioContext = class extends OfflineAudioContext {
-      constructor(...given) {
-        super(...given)
-        x = 1
-      }
+    // Each pass opens its context in a new frame.
+    document.createElement = (...given) => {
+      if (given[0] === 'iframe') x = 1
+      return createElement.apply(document, given)
     }
     Math.random = () => {
       x = (x * 16807) % 2147483647
@@ -142,7 +141,7 @@ function helpers() {
       return await render()
     } finally {
       Math.random = random
-      window.OfflineAudioContext = OfflineAudioContext
+      delete document.createElement
     }
   }
   /** The largest difference between two signals. */
@@ -423,6 +422,27 @@ try {
       assert.ok(middle[bus].file[0] < 0.03, bus + ' differs from playback by ' + middle[bus].file[0])
     }
     assert.ok(Math.abs(middle.Wf33.file[1] - middle.Bells.file[1]) < 2, 'strips start together')
+  })
+
+  await check('many exports in one visit give back the memories of their effects', async () => {
+    const result = await page.evaluate(async () => {
+      const p = test.song()
+      // Each holds at least one WebAssembly memory of its own. A tab has room
+      // for about 125, so 24 exports of six would fail without a release.
+      const strips = ['Wf33', 'Master', ...Array.from({ length: 4 }, () => p.addAudioTrack())]
+      for (const strip of strips) kit.addStripDevice(p, strip, 'strip:MISTBANK')
+      const peaks = []
+      try {
+        for (let n = 0; n < 24; n++)
+          peaks.push(test.peak(test.left(await kit.renderSong(p, .1))))
+      } finally {
+        p.close()
+      }
+      return { peaks, frames: document.querySelectorAll('iframe').length }
+    })
+    assert.equal(result.peaks.length, 24)
+    assert.ok(result.peaks.every(peak => peak > .001), 'every file has its sound')
+    assert.equal(result.frames, 0)
   })
 
   await check('the twenty real bypass paths null against a shifted stereo impulse', async () => {

@@ -2361,7 +2361,7 @@ async function previewDesk(t) {
   }
   const release = keys.press('note:60', 100)
   await settle()
-  return { w, keys, release, node }
+  return { w, keys, release, get node() { return node } }
 }
 
 test('WF-33 bounds held worklet keys by the actual voice slots', async t => {
@@ -2568,3 +2568,141 @@ test('a speaker chosen during cancelled WF-33 preparation still gets the first n
   await playing
   assert.deepEqual([...new Set(w.from(w.ctx))], ['headphones'])
 })
+
+test('a speaker refused during a stalled resume releases Play without waiting for the clock', async t => {
+  const w = world(t)
+  w.page.starting = new Promise(() => {})
+  const playing = w.transport.play()
+  await settle()
+  const { ctx } = w
+  assert.equal(ctx.state, 'suspended')
+  w.page.missing.add('headphones')
+  w.musicOutput.set({ speaker: headphones })
+  await settle()
+  assert.equal(w.transport.starting, false)
+  await playing
+  assert.match(w.transport.error, /selected speaker is unavailable/)
+  assert.deepEqual([ctx.state, w.from(ctx)], ['closed', []])
+  w.page.starting = undefined
+  w.page.missing.clear()
+  await w.transport.play()
+  assert.ok(w.transport.playing, w.transport.error)
+  assert.equal(w.ctx.sinkId, 'headphones')
+})
+
+for (const wait of ['speaker', 'recorder']) test('losing the output releases a stuck ' + wait + ' at the cue', async t => {
+  const w = world(t)
+  w.pulse()
+  await w.transport.play()
+  tick(w, .5)
+  w.transport.pause()
+  let release
+  w.transport.prepareRecording = () => new Promise(done => { release = done })
+  const playing = w.transport.play()
+  await settle()
+  const { ctx } = w
+  if (wait === 'speaker') {
+    w.page.gate = new Promise(() => {})
+    w.musicOutput.set({ speaker: headphones })
+    release()
+    await settle()
+    ctx.dispatchEvent(new Event('error'))
+  } else await ctx.close()
+  await settle()
+  assert.equal(w.transport.starting, false)
+  await playing
+  assert.match(w.transport.error, /Playback device disconnected/)
+  assert.deepEqual([ctx.state, w.from(ctx)], ['closed', []])
+  assert.ok(Math.abs(w.transport.position - .5) < 1e-9)
+  w.page.gate = undefined
+  w.transport.prepareRecording = undefined
+  await w.transport.play()
+  assert.ok(w.transport.playing, w.transport.error)
+  release()
+  await settle()
+  assert.ok(w.transport.playing)
+  assert.ok(Math.abs(w.transport.position - .5) < 1e-9)
+})
+
+for (const notify of [true, false]) {
+  test('WF-33 replaces a stopped preview clock on the next key, event=' + notify, async t => {
+    const desk = await previewDesk(t)
+    const first = desk.node
+    first.block()
+    first.port.onmessage({ data: 0 })
+    const old = desk.w.made.at(-1)
+    await old.suspend()
+    if (notify) old.dispatchEvent(new Event('statechange'))
+    desk.keys.press('note:65', 100)
+    await settle()
+    desk.release()
+    assert.equal(old.state, 'closed')
+    assert.notEqual(desk.node, first)
+    assert.equal(desk.w.made.at(-1).state, 'running')
+    assert.ok(desk.node.block().some(x => x !== 0))
+    assert.equal(desk.node.processor.keys.size, 1)
+  })
+
+  for (const worklet of [true, false]) {
+    test('Drumwelt replaces a stopped preview clock, event=' + notify + ', worklet=' + worklet, async t => {
+      const w = padWorklet(t, worklet)
+      w.down('first')
+      await settle()
+      const old = w.made.at(-1)
+      old.state = 'interrupted'
+      if (notify) old.dispatchEvent(new Event('statechange'))
+      w.down('second')
+      await settle()
+      const next = w.made.at(-1)
+      assert.equal(old.state, 'closed')
+      assert.equal(next.state, 'running')
+      assert.deepEqual([...w.input.held.keys()], ['second'])
+      if (worklet) {
+        assert.equal(w.nodes[0].output, undefined)
+        assert.equal(w.nodes[1].messages.filter(m => m.type === 'down').length, 1)
+      } else assert.ok(next.sources.length)
+      w.input.stop()
+    })
+  }
+}
+
+test('WF-33 releases a dead command port even if shutdown also throws', async t => {
+  const desk = await previewDesk(t)
+  const old = desk.w.made.at(-1)
+  const disconnected = t.mock.method(desk.node, 'disconnect')
+  desk.node.port.postMessage = () => { throw Error('lost port') }
+  desk.release()
+  assert.equal(old.state, 'closed')
+  assert.equal(disconnected.mock.callCount(), 1)
+  assert.match(desk.keys.message, /command failed/)
+  desk.keys.press('note:65', 100)
+  await settle()
+  assert.ok(desk.node.block().some(x => x !== 0))
+})
+
+for (const device of [44100, 48000, 96000]) {
+  test('a buffered WF-33 tap gets the first 30 ms of a held key at ' + device, async t => {
+    const w = world(t, { device })
+    async function sound(tap) {
+      const keys = new w.Wf33Keys(w.project)
+      keys.setTarget('preview')
+      const release = keys.press('note:60', 100)
+      if (tap) release()
+      await settle()
+      const ctx = w.made.at(-1)
+      const samples = []
+      for (let i = 0; samples.length < device * .06; i++) {
+        const { buffer, when, onended } = ctx.sources[i]
+        samples.push(...buffer.getChannelData(0))
+        ctx.currentTime = when + buffer.duration
+        onended()
+      }
+      keys.stop()
+      return samples
+    }
+    const tap = await sound(true), held = await sound(false)
+    const difference = tap.findIndex((value, i) => value !== held[i])
+    assert.ok(tap.some(x => Math.abs(x) > .0001))
+    assert.ok(difference >= device * .03 && difference < device * .06, difference)
+  })
+}

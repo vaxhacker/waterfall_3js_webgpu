@@ -16,6 +16,57 @@ function renderFor(ctx: BaseAudioContext): Render {
   return render
 }
 
+/** The page of one offline render.
+ *
+ * Chrome lets a tab hold about 125 WebAssembly memories, and the audio thread
+ * of a finished render keeps its own until the tab reloads. With ten of them
+ * in a song the 13th export was refused. The audio thread of a frame ends when
+ * the frame leaves the document, so each render gets a frame.
+ *
+ * The result belongs to the frame as well. It stays readable afterwards, but
+ * `instanceof Float32Array` is false for its channels. */
+export class RenderPage {
+  private frame: HTMLIFrameElement | undefined
+  private work: Promise<unknown> | undefined
+
+  async open(channels: number, length: number, rate: number): Promise<OfflineAudioContext> {
+    const body = typeof document === 'undefined' ? undefined : document.body
+    if (body) {
+      const frame = document.createElement('iframe')
+      const scope = () => frame.contentWindow as (Window & typeof globalThis) | null
+      // Chrome loads the empty document inside append(). Firefox replaces the
+      // first one a moment later, and a context made before that would stop.
+      const loaded = new Promise(done => frame.addEventListener('load', done, { once: true }))
+      frame.style.display = 'none'
+      this.frame = frame
+      body.append(frame)
+      if (scope()?.OfflineAudioContext) {
+        await loaded
+        return new (scope()!.OfflineAudioContext)(channels, length, rate)
+      }
+      this.close()
+    }
+    // SDK hosts without a browser page bring a context of their own.
+    return new OfflineAudioContext(channels, length, rate)
+  }
+
+  /** Keep the frame until this has settled, even if close() comes first. A
+   * render cannot stop early, and without its frame it would never settle. */
+  during<T>(work: Promise<T>): Promise<T> {
+    this.work = work
+    return work
+  }
+
+  close(): void {
+    const { frame, work } = this
+    this.frame = this.work = undefined
+    if (!frame) return
+    const remove = () => frame.remove()
+    if (work) void work.then(remove, remove)
+    else remove()
+  }
+}
+
 export function renderEnd(ctx: BaseAudioContext): number {
   return 'startRendering' in ctx ? (ctx as OfflineAudioContext).length ?? 0 : 0
 }
