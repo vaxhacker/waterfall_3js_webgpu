@@ -4579,6 +4579,43 @@ test('Four links its arm keys for stereo Main and releases both when the route d
   assert.equal(el('capture').disabled, true)
 })
 
+test('Four distinguishes a real mixer seek from Stop and immediate Play while opening audio', async t => {
+  const host = await fourDesk(t)
+  const { deck, project, el, fill, settle } = host
+  const bus = project.addAudioTrack()
+  const { choose } = await tapeInputs(host)
+  fill()
+  await choose(bus, 1)
+  const opening = deferred()
+  t.mock.method(project.audio, 'resume', () => opening.promise)
+  const transport = deck.transport
+  const taps = captureSession(deck, 0, .5)
+  el('arm0').click()
+  await settle()
+  el('edits').shadowRoot.getElementById('overdub').click()
+  await settle()
+  const take = deck.pending
+  assert.ok(take)
+  const first = transport.play()
+  transport.seek(0)
+  await settle()
+  assert.equal(transport.starting, true)
+  assert.equal(deck.pending, take)
+  assert.equal(take.signal.aborted, false)
+  transport.stop()
+  const next = transport.play()
+  await settle()
+  assert.equal(transport.starting, true)
+  assert.equal(deck.pending, undefined)
+  assert.equal(take.signal.aborted, true)
+  assert.equal(transport.prepareRecording, undefined)
+  assert.deepEqual(taps, [])
+  assert.equal(deck.tape.data[0][2400], .25)
+  transport.stop()
+  opening.resolve()
+  await Promise.all([first, next])
+})
+
 test('Four follows Mixer Sync stop during an overdub without losing the recording', async t => {
   const host = await fourDesk(t)
   const { deck, project, el, window, fill, settle } = host
