@@ -219,10 +219,12 @@ export function tapeMotion(host: MotionHost) {
       width = 0,
       head = 0,
       origin = 0,
-      fine = false
+      fine = false,
+      delays = cfg.delay
     gesture(
       jog,
       e => {
+        delays = cfg.delay
         marking = host.selecting && !live && i < 4
         if (marking) {
           jog.focus({ preventScroll: true })
@@ -239,6 +241,8 @@ export function tapeMotion(host: MotionHost) {
         jog.focus({ preventScroll: true })
       },
       e => {
+        // Another cassette brings its own delays. This drag began on the last one.
+        if (delays !== cfg.delay) return
         if (marking) {
           if (host.selecting) markTo(point(e))
         } else {

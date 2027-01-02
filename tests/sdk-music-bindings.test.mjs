@@ -646,6 +646,14 @@ test('a MIDI-only sender follows its receiver, including mute and Audio To Off',
   assert.match(keys.reason(), /Audio To is Off/)
 })
 
+test('an instrument that live keys cannot play is named as its track is', t => {
+  const { project, keys } = playable(t)
+  const track = project.addMidiTrack()
+  addDevice(project, track, 'studio:tekher')
+  keys.setTarget(track)
+  assert.equal(keys.reason(), 'BAD MATH does not support live keys')
+})
+
 /** One track with a plucked instrument on a mixer that already runs. The test
  * moves the audio clock. `cost` is how many seconds pass while a note renders. */
 function liveDesk(t, cost = 0) {
@@ -692,6 +700,50 @@ function liveDesk(t, cost = 0) {
   return { project, channel, ctx, sources, live: liveInput(project), wait, sound }
 }
 
+test('one MIDI Hold packet does not publish another project change per frame', t => {
+  const { project, devices } = playable(t)
+  const source = 'midi:1:1:cc7'
+  devices.routes = { [source]: [{ ...link('+@studio.audioWf33X'), amount: 100, attack: 0, release: 0 }] }
+  const changes = []
+  project.addEventListener('change', () => changes.push(project.performance.audioWf33X))
+  const input = value => {
+    devices.midi.enqueue(1, [0xb0, 7, value])
+    devices.pollMidi()
+    devices.advanceHost(1 / 60)
+  }
+  const prior = project.performance.audioWf33X
+  input(40)
+  assert.notEqual(project.performance.audioWf33X, prior)
+  for (let i = 0; i < 60; i++) devices.advanceHost(1 / 60)
+  assert.equal(changes.length, 1)
+  input(0)
+  assert.equal(changes.length, 2)
+  assert.equal(project.performance.audioWf33X, prior)
+})
+
+test('held notes only schedule new mix targets on the channel that moved', async t => {
+  const { project, channel, ctx, live, sound } = liveDesk(t)
+  const targets = []
+  for (const [method, param] of [['createGain', 'gain'], ['createStereoPanner', 'pan']]) {
+    const create = ctx[method]
+    t.mock.method(ctx, method, () => {
+      const node = create()
+      node[param].setTargetAtTime = (value, at, ramp) => targets.push([param, value, at, ramp])
+      return node
+    })
+  }
+  live.press(channel, 60, 100, 0)
+  await sound(1)
+  targets.length = 0
+  const other = project.addMidiTrack()
+  project.sequence.setChannel(other, { pan: 21 })
+  assert.deepEqual(targets, [])
+  project.sequence.setChannel(channel, { pan: 127 })
+  project.sequence.setChannel(other, { pan: 22 })
+  project.sequence.setChannel(other, { solo: true })
+  assert.deepEqual(targets, [['pan', 1, ctx.currentTime, .003], ['gain', 0, ctx.currentTime, .003]])
+})
+
 test('notes pressed together start together, however long each of them renders', async t => {
   const { ctx, channel, sources, live, sound } = liveDesk(t, .04)
   for (const pitch of [60, 64, 67]) live.press(channel, pitch, 100, 0)
@@ -701,6 +753,33 @@ test('notes pressed together start together, however long each of them renders',
   assert.ok(sources.every(({ at }) => at === sources[0].at), 'a chord, not a strum')
   assert.ok(sources[0].at >= ctx.currentTime, 'the clock has not passed the start of the first note')
   live.stop()
+})
+
+test('a note that cannot start leaves the rest of its chord playing, and ending', async t => {
+  const { project, ctx, channel, sources, live, wait, sound } = liveDesk(t, .04)
+  const { createBufferSource } = ctx
+  let made = 0
+  ctx.createBufferSource = () => {
+    const source = createBufferSource()
+    if (++made !== 2) return source
+    // As in a browser, a source that never started cannot be stopped.
+    return Object.assign(source, {
+      start() { throw Error('no voice left') },
+      stop() { throw Error('cannot stop before start') },
+    })
+  }
+  const keys = [60, 64, 67].map(pitch => live.press(channel, pitch, 100, 0))
+  await sound(2)
+  assert.equal(sources.length, 2)
+  assert.match(live.error, /no voice left/)
+  for (const up of keys) up()
+  assert.ok(sources.every(({ end }) => end > ctx.currentTime), 'both of them end')
+  let renders = 0
+  const { sequence } = project, { chain } = sequence
+  sequence.chain = n => { renders++; return chain.call(sequence, n) }
+  live.stop()
+  await wait()
+  assert.equal(renders, 0, 'All notes off leaves no ring to render')
 })
 
 test('a short tap goes on from the same place and rings as that note does in a song', async t => {

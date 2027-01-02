@@ -3,6 +3,7 @@ import { chainDevice } from '@waterfallmusic/sdk/devices/bank'
 import type { AudioFrame, Hit, Score, Stereo } from '@waterfallmusic/sdk/devices/types'
 import { applyMidiEffects, processChain, type MidiChain } from '@waterfallmusic/sdk/midi-effects'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
+import { mixerBuses } from '@waterfallsim/studio/scene/strip-catalog'
 import { wf33Frame, wf33Kernel, wf33Rows, wf33Shape } from '@waterfallsim/studio/scene/wf33-kernel'
 import { wf33Blend, wf33Way } from '@waterfallsim/studio/scene/wf33-path'
 import { tableNames, wf33Table } from '@waterfallsim/studio/scene/wf33-tables'
@@ -199,7 +200,9 @@ function livePath(project: MusicProject, track: number, hit?: Hit, span = hit?.l
       continue
     }
     if (rack || gate) {
-      reason = (rack?.title ?? gate?.[0]) + ' does not support live keys'
+      // A gate is stored by its id. Show the name its track has.
+      const title = rack?.title ?? mixerBuses.find(b => b.id === gate?.[0])?.name
+      reason = title + ' does not support live keys'
       return { targets: [], chains, reason }
     }
     // Never start another copy of a free-running pattern on every press.
@@ -215,6 +218,13 @@ function livePath(project: MusicProject, track: number, hit?: Hit, span = hit?.l
 
 export function liveReason(project: MusicProject, channel: number): string {
   return livePath(project, channel).reason
+}
+
+/** Preflight once per render. Retain the actual destinations so a failure
+ * can be attributed to the inputs of a live take. */
+export function liveRoute(project: MusicProject, channel: number) {
+  const { reason, targets } = livePath(project, channel)
+  return { reason, channels: targets.map(target => target.channel) }
 }
 
 /** How many channels a live note reaches. One of them can stay silent until key-up. */

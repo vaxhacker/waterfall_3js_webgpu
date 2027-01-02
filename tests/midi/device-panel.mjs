@@ -8,6 +8,17 @@ import { policy } from '../../build/sdk-check.mjs'
 // Draw the same Lit chain as a device window, without opening either mixer.
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
 let script
+// On a desk a pad plays through the mixer channel of its track. There is none here,
+// so a pad opens a small output of its own, which a test can replace in one class.
+// music-output.test.mjs and sdk-music-bindings.test.mjs cover the channel.
+const directPads = {
+  name: 'direct-pads',
+  setup({ onResolve, onLoad }) {
+    onResolve({ filter: /\/live-input$/ }, ({ importer }) =>
+      importer.endsWith('track-device-view.ts') ? { path: 'direct-pads', namespace: 'panel' } : undefined)
+    onLoad({ filter: /^direct-pads$/, namespace: 'panel' }, () => ({ contents: 'export const padOutput = () => undefined' }))
+  },
+}
 export async function panel(t, place, key) {
   if (!script) {
     const { targets } = policy(manifest('packages/sdk'), manifest('src'))
@@ -23,7 +34,7 @@ export async function panel(t, place, key) {
           export { render } from 'lit'`,
       },
       alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
-      bundle: true, write: false, platform: 'browser', format: 'iife', globalName: 'desk',
+      plugins: [directPads], bundle: true, write: false, platform: 'browser', format: 'iife', globalName: 'desk',
       loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'empty' },
     })
     script = new Script(outputFiles[0].text + '\ndesk')

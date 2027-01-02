@@ -320,15 +320,16 @@ await writeFile('.cache/insert-response.html', '<!doctype html><title>Rack measu
 const browser = await launchChrome({ channel: 'chrome', args: ['--mute-audio', '--disable-gpu'] })
 const errors = []
 async function visit(check) {
-  const page = await browser.newPage()
-  page.on('pageerror', e => errors.push(e.message))
-  page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()) })
+  const context = await browser.newContext()
   try {
+    const page = await context.newPage()
+    page.on('pageerror', e => errors.push(e.message))
+    page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()) })
     await page.goto(pathToFileURL(resolve('.cache/insert-response.html')).href)
     await page.addScriptTag({ content: outputFiles[0].text })
     return await check(page)
   } finally {
-    await page.close()
+    await context.close()
   }
 }
 
@@ -342,8 +343,9 @@ try {
   const probes = process.env.EFFECTS?.split(',') ?? names.filter(id => !['UNDERTOW', 'RIPTIDE', 'FUMAR0LE'].includes(id))
   assert.ok(probes.length && probes.every(name => names.includes(name)))
   // A renderer can run out of WebAssembly address space before Chrome
-  // collects earlier offline contexts. Retire the page after at most 60
-  // live strips, keeping every min/min/max comparison on the same clock.
+  // collects earlier offline contexts. Two batches of 15 racks need at
+  // most 60 memories. Keep each min/min/max comparison on the same clock.
+  const perPage = 2
   const queue = []
   const plans = []
   for (const effect of probes) {
@@ -358,7 +360,7 @@ try {
     }
     const batches = dialBatches(inventory[effect])
     const parts = []
-    for (const [i, group] of inGroups(batches, 4).entries()) {
+    for (const [i, group] of inGroups(batches, perPage).entries()) {
       queue.push(async () => {
         parts[i] = await visit(page => page.evaluate(render, { effect, batches: group }))
       })

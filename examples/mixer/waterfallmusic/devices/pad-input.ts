@@ -132,7 +132,11 @@ export class PadInput {
   private deadline?: number
   private releaseSpeaker?: () => void
   private readonly stateChanged = () => {
-    if (this.context?.state === 'closed') this.close()
+    // Buffered hosts can accept a strike before resume resolves. Only
+    // mark the preview as started once it has a destination.
+    const ctx = this.context
+    if (ctx && (ctx.state === 'closed' || (!this.desk && this.destination && ctx.state !== 'running')))
+      this.close()
   }
   private readonly waiting = new Set<{
     id: string
@@ -253,6 +257,8 @@ export class PadInput {
     // or start the free LFO clock in either preview path.
     const layers = padsFor(face.patch, note)
     if (!layers.some(pad => acceptsStrike(face.patch, pad, velocity))) return
+    // The device's statechange event can arrive after this gesture.
+    this.stateChanged()
     if (!this.context) {
       let ctx: AudioContext
       try {

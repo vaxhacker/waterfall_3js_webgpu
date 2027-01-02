@@ -2579,7 +2579,6 @@
     "./ui/world-view": "./ui/world-view.ts",
     "./ui/wrlds-settings": "./ui/wrlds-settings.ts",
     "./ui/wrlds-studio": "./ui/wrlds-studio.ts",
-    "./ui/wux-window": "./ui/wux-window.ts",
     "./ui/zone-sends": "./ui/zone-sends.ts",
     "./scene/dsp-tuning": "./sim/dsp-tuning.ts",
     "./scene/avenue-tuning": "./sim/avenue-tuning.ts",

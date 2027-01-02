@@ -770,7 +770,7 @@ export class MusicFour extends HTMLElement {
       // must never switch an armed, synchronized take to free recording.
       if (immediate && !this.transport.playing && !this.transport.starting) {
         status.textContent = 'Opening live input'
-        live = await openLiveMonitor(this.project, controller)
+        live = await openLiveMonitor(this.project, controller, { inputs: routes })
         signal.throwIfAborted()
       }
       const waitForCue = !live && !this.transport.playing
@@ -822,11 +822,11 @@ export class MusicFour extends HTMLElement {
           progress(elapsed)
         },
         cue,
+        () => live?.captured(),
       )
       this.recorder = input
       progress(0)
       const data = await input.done
-      live?.check()
       signal.throwIfAborted()
       const frames = Math.min(end - start, data[0]?.length ?? 0)
       // An audible strip must not cause another, silent input to erase its

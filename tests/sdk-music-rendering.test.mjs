@@ -3202,3 +3202,30 @@ test('Loop Tavern keeps the audible CC speed while Drive moves before and after 
     assert.equal(actual.findIndex((x, i) => x !== reference[i]), -1)
   }
 })
+
+test('a Mangrove export hears its first pulse and edits before the next render block', async t => {
+  for (const loaded of [false, true]) {
+    const { ctx } = graph(true)
+    ctx.startRendering = ctx.suspend = () => {}
+    const run = runWorklets(t, ctx, true)
+    const slot = { ...fresh('mangrove'), on: true, level: 100 }
+    slot.patch.memory = 100
+    const inserts = new StripProcessors(() => ({ mangrove: slot }))
+    const stage = inserts.order.Master[0].create(ctx.createGain())
+    const clock = inserts.clock(ctx)
+    clock.update({}, 110, 120)
+    stage.update(true)
+    if (loaded) await stage.ready
+    const pulse = (step, time) => clock.pulse({ step, time, seconds: .125, root: 110, barSteps: 16 }, {}, ctx.currentTime)
+    pulse(0, 0)
+    await stage.ready
+    assert.ok(run.arrived.some(({ data }) => data?.time === 0), 'the first pulse has arrived')
+    const input = Float32Array.from({ length: 8192 }, (_, i) => .2 * Math.sin(2 * Math.PI * 440 * i / rate))
+    assert.ok(run(0, input).some(x => Math.abs(x) > .001))
+    pulse(2, .25)
+    clock.refill(ctx.currentTime, [])
+    await stage.ready
+    assert.ok(run.arrived.some(({ data }) => data?.cancel === .25), 'the edit has arrived')
+    stage.close()
+  }
+})

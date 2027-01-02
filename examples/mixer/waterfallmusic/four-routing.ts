@@ -214,7 +214,8 @@ export async function prepareFour(ctx: AudioContext, signal: AbortSignal) {
 }
 
 /** Record the armed subset of the live mixer. Stop commits the partial
- * take, abort discards it. An empty assignment never implies Main. */
+ * take, abort discards it. An empty assignment never implies Main. `captured` runs
+ * at once when the last sample is here, before a slow conversion to the tape's rate. */
 export async function startFour(
   project: MusicProject,
   routes: ReadonlyMap<FourInput, number>,
@@ -222,6 +223,7 @@ export async function startFour(
   signal: AbortSignal,
   progress: (seconds: number, traces: readonly (Float32Array | undefined)[]) => void,
   startTime = 0,
+  captured = () => {},
 ) {
   signal.throwIfAborted()
   if (!Number.isFinite(seconds) || seconds < 1 / RATE || seconds > 120)
@@ -269,8 +271,13 @@ export async function startFour(
       signal.removeEventListener('abort', abort)
       merger.disconnect()
       for (const close of release) close()
+      // Async, so that an error of the caller's `captured` rejects the take.
+      const deliver = async () => {
+        captured()
+        return take(pages, peaks, lanes, written, rate, limit, signal)
+      }
       if (error) reject(error)
-      else resolve(take(pages, peaks, lanes, written, rate, limit, signal))
+      else resolve(deliver())
     }
     const abort = () => finish(signal.reason)
     // If the device itself goes away or never answers Stop, keep the
