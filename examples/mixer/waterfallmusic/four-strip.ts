@@ -231,7 +231,7 @@ export class Strip {
     for (const valve of this.tube) valve.set(c.tube, c.heat, c.cathode / 100, c.sag / 100)
   }
 
-  run() {
+  run(master?: Mods) {
     const [left, right] = this.x
     if (this.i !== 6) this.heat()
     this.equalizer.run(left, right)
@@ -262,6 +262,14 @@ export class Strip {
       }
       l = gain * this.leftScale
       r = gain * this.rightScale
+      // A held slice must follow the knobs as they move. Keep the
+      // pre-fader samples without dividing by a quiet or muted channel.
+      if (master) {
+        this.tmp[0][n] = gain ? left[n]! : 0
+        this.tmp[1][n] = gain ? right[n]! : 0
+        master.balance[0][n] = l
+        master.balance[1][n] = r
+      }
       left[n] = left[n]! * l
       right[n] = right[n]! * r
       this.max = Math.max(this.max, Math.abs(left[n]!), Math.abs(right[n]!))
@@ -306,6 +314,7 @@ export class Mods {
   readonly x = pair(2)
   readonly fi = [filterCircuit(RATE * 2, true), filterCircuit(RATE * 2, true)]
   readonly mem = pair(memory)
+  readonly balance = [new Float64Array(BLOCK), new Float64Array(BLOCK)] as const
   cur = 0
   count = 0
   looped = 0
@@ -327,14 +336,16 @@ export class Mods {
     return dry + (Math.tanh(this.bp[side]! * 9) * 0.27 - dry * 0.58) * this.choose
   }
 
-  process(c: FourConfig, x: Stereo) {
+  process(c: FourConfig, x: Stereo, beforeMaster?: Stereo) {
     const boost = c.mods && c.od ? 10 ** (c.grind / 20) : 1
     // The last fraction of the release can round back to itself forever.
     // Land at unity so a bypassed drive stops saturating both ears.
     if (boost === 1 && Math.abs(this.gain - 1) < 1e-12) this.gain = 1
     const filter = c.mods && c.ladder
     const length = clamp(Math.round((RATE * c.repeat) / 1000), 1, memory)
-    const rewind = c.mods && c.rep && this.filled >= length
+    // Turning Slice past the available history must not start recording
+    // a new moment while the button is still held.
+    const rewind = c.mods && c.rep && this.filled > 0 && (this.once || this.filled >= length)
     const cutoff = 32 * (18000 / 32) ** c.freq
     const resonance = 0.92 * c.res
     if (rewind && !this.once) {
@@ -359,7 +370,7 @@ export class Mods {
       // A new length waits for the end of this slice. Only there the sound is at zero.
       if (this.count >= this.slice) {
         this.count = 0
-        this.slice = length
+        this.slice = rewind ? Math.min(length, this.filled) : length
       }
       const at = (this.looped - this.slice + this.count + memory) % memory
       const edge = Math.min(1, this.count / 48, (this.slice - this.count) / 48)
@@ -368,9 +379,12 @@ export class Mods {
         const ring = this.mem[side]!
         const z = this.x[side]!
         let y = samples[n]!
-        const freeze = ring[at]! * edge
-        if (!rewind) ring[this.cur] = y
-        y += this.grow * (freeze - y)
+        if (this.grow > 0) {
+          const held = ring[at]!
+          const freeze = beforeMaster ? Math.fround(held * this.balance[side]![n]!) : held
+          y += this.grow * (freeze * edge - y)
+        }
+        if (!rewind) ring[this.cur] = (beforeMaster ?? x)[side]![n]!
         const high = b * y + z[0]!
         z[0] = b1 * y + z[1]! - a1 * high
         z[1] = b * y - a2 * high
