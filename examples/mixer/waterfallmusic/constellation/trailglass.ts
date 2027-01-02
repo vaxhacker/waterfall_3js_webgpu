@@ -303,11 +303,10 @@ export function vocode(signal: Float32Array, out: Float32Array, scan: Scan, pitc
 }
 
 function makeReader(ctx: BaseAudioContext) {
-  // Retain at most a forward and a reverse pass per path and pitch. Edits invalidate by value,
-  // so unrelated controls, focus changes and transport redraws need no new audio.
+  // Recall can rewind several scattered launches on one key. Keep their
+  // distinct starts, limiting the 32 passes together to 16 MiB of mono PCM.
   const cache = new Map<string, { key: string; buffer: AudioBuffer }>()
-  // Eight paths in both directions, and as many more for a melody. A pass is a few seconds long.
-  const most = 32
+  const maxFrames = (16 * 1024 * 1024) / Float32Array.BYTES_PER_ELEMENT
   function read(
     p: Patch,
     n: number,
@@ -323,12 +322,11 @@ function makeReader(ctx: BaseAudioContext) {
     const pitch = clamp(samplePitch(recorded, root) * 2 ** (shift / 12), 1 / 8, 8)
     const mode = p['mode' + n]!,
       width = p['grain' + n]!
-    const slot = [n, motion.reverse, by].join('/')
+    const slot = [n, motion.reverse, by, motion.start].join('/')
     const key = [
       p.sourceCard,
       length,
       pitch,
-      motion.start,
       mode,
       mode ? 0 : width,
       points.length,
@@ -342,9 +340,16 @@ function makeReader(ctx: BaseAudioContext) {
     const scan = (t: number) => location(points, motion, t).x
     if (mode) vocode(signal, out, scan, pitch)
     else grains(signal, out, scan, pitch, (width * rate) / 1000)
+    if (length > maxFrames) return buffer
     cache.delete(slot)
+    let frames = length
+    for (const entry of cache.values()) frames += entry.buffer.length
+    for (const [id, entry] of cache) {
+      if (cache.size < 32 && frames <= maxFrames) break
+      cache.delete(id)
+      frames -= entry.buffer.length
+    }
     cache.set(slot, { key, buffer })
-    if (cache.size > most) cache.delete(cache.keys().next().value!)
     return buffer
   }
   return { read, clear: () => cache.clear() }

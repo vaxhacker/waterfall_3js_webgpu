@@ -2835,6 +2835,35 @@ test('Cascade Eight reads each fractional MIDI attack and velocity independently
   assert.deepEqual(rates([rackKey(45, .25, 32), rackKey(45, .75, 115)]), expected)
 })
 
+test('Trail Glass reuses each scattered pass when a queued pair is recalled', () => {
+  const { ctx, nodes } = graph()
+  const { patch } = keySlot('trailglass', {
+    solo: 1, direction1: 0, jitter1: 0, scatter1: 100, mode1: 1, duration1: 24,
+  })
+  const unit = devices.trailglass.create(ctx, ctx.createGain())
+  let made = 0
+  ctx.createBuffer = (...args) => { made++; return buffer(...args) }
+  unit.update(patch, 110, 300)
+  const play = time => {
+    unit.noteOn(patch, patch.key1, 100, { step: 0, time, seconds: .05, root: 110 })
+    return nodes.findLast(n => n.kind === 'BufferSource')
+  }
+  const a = play(1), b = play(1.05)
+  assert.notEqual(a.buffer, b.buffer)
+  unit.recall(.5)
+  const c = play(1), d = play(1.05)
+  assert.notEqual(a, c)
+  assert.notEqual(b, d)
+  assert.equal(a.buffer, c.buffer)
+  assert.equal(b.buffer, d.buffer)
+  assert.equal(made, 2)
+  unit.recall(.5)
+  patch.direction1 = 1
+  assert.notEqual(play(1).buffer, a.buffer)
+  assert.equal(made, 3)
+  unit.close()
+})
+
 test('Trail Glass restores a sounding note after its queued replacement is deleted', () => {
   const slot = keySlot('trailglass', { limit1: 1, solo: 1, direction1: 2, duration1: 6 })
   const key = slot.patch.key1
