@@ -435,6 +435,29 @@ test('a hand-over that was late once has the whole lead of an edit again', async
   assert.ok(steepest(sound) <= fading(0.3), 'largest step ' + steepest(sound))
 })
 
+// To compare the two sounds again takes time too, and nobody looked at the clock after that. In
+// Chrome, at a quarter of the speed, a sound began 1 to 16 ms after its fade had.
+test('a hand-over looks at the clock again after it has compared the sounds once more', async t => {
+  const desk = stage(t)
+  desk.add()
+  await desk.play()
+  const { ctx } = desk
+  const from = ctx.currentTime
+  // 5 ms for each side of each of the two sounds are 20 ms for one comparison.
+  const { getChannelData } = AudioBuffer.prototype
+  const slow = t.mock.method(AudioBuffer.prototype, 'getChannelData', function (side) {
+    ctx.currentTime += 0.005
+    return getChannelData.call(this, side)
+  })
+  desk.turn({ v31: 80 })
+  await desk.serve()
+  slow.mock.restore()
+  desk.settle()
+  const sound = desk.hear(from)
+  assert.ok(Math.abs(sound.at(-1) - 0.8) < 1e-6)
+  assert.ok(steepest(sound) <= fading(0.3), 'largest step ' + steepest(sound))
+})
+
 test('a hand-over that is late compares both sounds where they meet then', async t => {
   const desk = stage(t)
   const { ctx, transport } = desk

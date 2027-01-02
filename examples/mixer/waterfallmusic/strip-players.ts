@@ -596,8 +596,9 @@ export function startParts(
     change?: number
     /** Seconds to cross from the running players to these. */
     cross?: number
-    /** Where to change places instead, if it took too long for `change` to get ready. */
-    later?: (ready: number) => { at: number; cross: number } | undefined
+    /** Where to change places instead, if it took too long for `change` to get ready. It counts
+     * the tries from 1. */
+    later?: (tries: number) => { at: number; cross: number } | undefined
     fade?: boolean
     ring?: boolean
     settled?: boolean
@@ -636,21 +637,26 @@ export function startParts(
       if (isMissing(old.part, missing) && !old.goesOn(clock, score.seconds)) load(old.part, old)
     const planned = { at: booked, cross: options.cross ?? crossing }
     compare(booked, planned.cross)
+    let meet = planned
+    let late = false
     // A start or a fade that lies in the past is a cut, and everything up to here takes time.
     // So the clock is read only now. If it is past the booked time, all of the players begin
-    // and leave together at the next moment that is still to come.
-    const now = ctx.currentTime
-    const ready = now + soon
-    const late = booked < (fades ? ready : now)
-    const meet = !late ? planned : later ? later(ready) : { ...planned, at: joins ? ready : now }
-    if (!meet) {
-      for (const { player } of fresh) player.close()
-      return
+    // and leave together at a moment that is still to come. Two sounds that were alike need not
+    // be so there. To listen again takes time as well, so look at the clock once more after it.
+    // Each try is further ahead, and the third one has to do, or a slow computer never gets there.
+    for (let tries = 1; tries <= 3; tries++) {
+      const now = ctx.currentTime
+      if (meet.at >= (fades || (joins && late) ? now + soon : now)) break
+      late = true
+      const next = later ? later(tries) : { ...planned, at: joins ? now + tries * soon : now }
+      if (!next) {
+        for (const { player } of fresh) player.close()
+        return
+      }
+      meet = next
+      compare(meet.at, meet.cross)
     }
     const { at, cross } = meet
-    // They meet at another place now. Two sounds that were alike need not be so there. To
-    // listen again is quick, as the first time has unpacked the samples.
-    if (late) compare(at, cross)
     const smooth = fades || (joins && late)
     const exit = { at, seconds: smooth ? cross : 0, alike: 1 }
     players = new Players(song, missing, smooth ? at : change, exit)

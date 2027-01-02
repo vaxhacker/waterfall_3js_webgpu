@@ -1686,9 +1686,9 @@ export class MusicTransport extends EventTarget {
       running: playing,
       change: first.at,
       cross: first.cross,
-      // Getting ready took longer than the lead. On such a computer the rest can take long as well,
-      // so it has the whole lead again.
-      later: () => meet(ctx.currentTime + editLead(ctx)),
+      // Getting ready took longer than the lead. On such a computer the rest can take long as
+      // well, so it has the whole lead again, and a longer one each time that was not enough.
+      later: tries => meet(ctx.currentTime + tries * editLead(ctx)),
     })
     if (!players) return false
     players.replace(playing, this.retiring)
