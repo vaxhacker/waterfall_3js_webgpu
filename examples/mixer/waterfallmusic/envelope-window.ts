@@ -157,8 +157,8 @@ export class EnvelopeWindow extends LitElement {
     super.disconnectedCallback()
   }
 
-  /** Brings a row on screen and focuses one of its settings, or the edit button of a dial
-   * that it moves. */
+  /** The element of one setting of a row, or the edit button of a dial that it moves, with
+   * everything around it open. */
   async reveal(lane: EnvelopeLane, key = 'from') {
     const moved = routeKeys(this.project.settings).find(id => id === key)
     if (moved) this.editing = moved
@@ -166,9 +166,7 @@ export class EnvelopeWindow extends LitElement {
     await this.updateComplete
     const row = this.renderRoot.querySelector<HTMLElement>(`[data-lane="${lane}"]`)
     const control = row?.querySelector<HTMLElement>(`[data-key="${CSS.escape(key)}"]`)
-    row?.scrollIntoView({ block: 'nearest' })
-    control?.focus({ preventScroll: true })
-    return !!control
+    return control ?? undefined
   }
 
   private edit(lane: EnvelopeLane, patch: Partial<Shape> | Partial<Follower>) {

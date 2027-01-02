@@ -1652,7 +1652,7 @@ test('mapped steps, set_app, list_apps and openInstrument keep working', async t
   assert.deepEqual(uids(), ['1:studio:agate'])
   assert.deepEqual(plain(await run('set_app', { id: 'generate-millrace', open: true })), { id: 'generate-millrace', open: false })
   await assert.rejects(run('set_app', { id: 'bogus', open: true }), /Unknown music app/)
-  for (const id of ['midi', 'mixer', 'lfo', 'octopus', 'sensor', 'midi-effects', 'documents'])
+  for (const id of ['midi', 'mixer', 'lfo', 'octopus', 'sensor', 'envelopes', 'midi-effects', 'documents'])
     assert.ok(await row(id), id)
   const ids = (await run('list_apps')).map(({ id }) => id)
   assert.equal(new Set(ids).size, ids.length)

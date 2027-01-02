@@ -1882,7 +1882,7 @@ test('a song that nothing moves shares one frame between updates, also with a mo
   t.after(() => project.close())
   const plain = ({ ...frame }) => frame
   const route = { key: `audioMix${project.addAudioTrack()}Pan`, bit: 1, amount: .5 }
-  for (const [name, off, routed] of [['all apps on', [], false], ['LFO Studio off', ['lfo'], true], ['all apps off', ['lfo', 'sensor', 'octopus'], true]]) {
+  for (const [name, off, routed] of [['all apps on', [], false], ['LFO Studio off', ['lfo'], true], ['all apps off', ['lfo', 'sensor', 'envelopes', 'octopus'], true]]) {
     if (routed && !Object.keys(project.settings.routes).length) project.route(route)
     project.bypassedApps = off
     for (const offline of [false, true]) {

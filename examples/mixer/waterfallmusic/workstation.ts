@@ -361,7 +361,7 @@ export function createWorkstation(
             const lane = address && envelopeAt(address)
             const view = envelopes.value
             if (!lane) return
-            return inOwner(view, current, async () => view?.reveal(lane, key ?? field))
+            return inOwner(view, current, async () => landOn(await view?.reveal(lane, key ?? field), current))
           }
           const view = editors.get(app)?.value
           if (!view) return

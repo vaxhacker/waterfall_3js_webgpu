@@ -237,7 +237,7 @@ Use **Go to** or Ctrl+G to enter a path such as `MIDI 1 / Controls / Pan` or an 
 
 Search by setting, device, track, option or tag. The tree counts matches. A strip effect marked **Not in use** has one arrow to preview it in the mixer. It joins the chain only when you add it. Search starts with all matches. Select a folder to narrow the results or choose **All results** to see the entire list. Clear the search to return to the previous branch.
 
-**Modulation** is available even in an empty song. Open **LFO Studio** for A–D, **Sens0R · Sidechain** for the detector and input EQ, or **Octopus** for its input and connections. **Destinations** lists controls connected to that source, including connections on a bypassed app. On supported controls, A–D and SC edit the assignment, amount and range. Search across folders with terms such as `LFO C depth`, `SC pan` or `MIDI 2 volume`.
+**Modulation** is available even in an empty song. Open **LFO Studio** for A–D, **Sens0R · Sidechain** for the detector and input EQ, **Envelope Factory** for its envelopes and followers, or **Octopus** for its input and connections. **Destinations** lists controls connected to that source, including connections on a bypassed app. On supported controls, A–D and SC edit the assignment, amount and range. Search across folders with terms such as `LFO C depth`, `SC pan` or `MIDI 2 volume`.
 
 Pin a setting to **Favorites** or give it a tag. Open **Tags** to combine filters, rename or delete tags. **Recent edits** remembers 20 different settings by default. Choose 10, 20, 50 or 100, remove a row or clear the list. Personal lists stay in this browser. A missing device’s shortcuts become available when its address returns.
 
@@ -301,9 +301,9 @@ A return has already waited for the mix. A flat strip adds no delay to it. Looka
 
 A song file holds the tempo, bar count, time signature, tuning, loop range and loop mode. It keeps every pattern slot, automation, piano roll notes and their key, and channel assignments. It also holds track order and names, instrument inputs, device chains, generators, Constellation slots, mixer settings, monitoring taps, send modes, returns and sends. Controller bindings and hardware permissions stay local.
 
-Constellation effects store their strip, position, patch, power, rhythm and mix. Modulators keep their input and destinations. MIDI devices keep their channels. Instruments and modulators without a MIDI input keep their track, order and device number. LFO Studio, Sens0R and Octopus keep their routes and power independently of any track.
+Constellation effects store their strip, position, patch, power, rhythm and mix. Modulators keep their input and destinations. MIDI devices keep their channels. Instruments and modulators without a MIDI input keep their track, order and device number. LFO Studio, Sens0R, Envelope Factory and Octopus keep their routes and power independently of any track.
 
-LFO Studio, Sens0R and Octopus are apps. They keep their routes in `settings`, and a record in `devices` with `off` when their power is off. Removing a track leaves the apps alone. Only their routes to that track go with it.
+LFO Studio, Sens0R, Envelope Factory and Octopus are apps. They keep their routes in `settings`, the envelopes themselves in `envelopes`, and a record in `devices` with `off` when their power is off. Removing a track leaves the apps alone. Only their routes to that track go with it.
 
 ## Play generators from a track
 
@@ -426,7 +426,24 @@ On panels with **Notes**, choose **Internal** or a MIDI channel from **CH 1** th
 
 ### Song-wide modulation
 
-Open **LFO Studio**, **Octopus** or **Sens0R** from **Apps**, even in a song with no tracks. LFO Studio and Octopus also have toolbar shortcuts. Each app can move controls across the song. The power button in its titlebar rests all its routes and keeps every connection and amount. Use the arrows to step through presets such as **Slow tide** and **Pulse** in LFO Studio or **Blend A and B** in Octopus. Open the preset menu to save your own.
+Open **LFO Studio**, **Octopus**, **Sens0R** or **Envelope Factory** from **Apps**, even in a song with no tracks. LFO Studio and Octopus also have toolbar shortcuts. Each app can move controls across the song. The power button in its titlebar rests all its routes and keeps every connection and amount. Use the arrows to step through presets such as **Slow tide** and **Pulse** in LFO Studio or **Blend A and B** in Octopus. Open the preset menu to save your own.
+
+### Envelope Factory
+
+Four **envelopes** rise and fall each time something starts them: a beat, a bar, the notes on a MIDI channel or a follower that passes half of its travel. Four **followers** go with the level of a sound: the main mix, an audio channel or the microphone. An audio channel is read after its effects and ahead of its fader, so a muted channel can still be followed. Use **Low cut** and **High cut** to follow only the bass or only the hats.
+
+Press **Map** on a row, then click a dial in any window. The row lists every dial it moves, with both ends of its travel. Click one to change its amount, range and curve, or × to take it off. Each row keeps its color. An SC socket and Octopus offer the same eight sources under **Envelopes**. A dial takes one SC source at a time, and its LFOs go on beside it.
+
+Envelopes that a beat, a bar or notes start are the same in Play and in an export. Notes are those of the song, not keys played live. Followers listen again during an export, except to the microphone, which is silent there. WF-33 renders its voice ahead of time, so followers cannot move the dials of that voice. All sources rest while the song is stopped.
+
+```ts
+import { editRow } from '@waterfallmusic/sdk/envelope-rack'
+
+const { sequence } = project
+// The first follower hears Main. Lane 68 is its ID in `chainLanes`.
+sequence.setEnvelopes(editRow(sequence.envelopes, 68, { high: 140, release: 120 }))
+project.route({ key: 'audioMixFallsPan', bit: 16, lane: 68, amount: 0.5 })
+```
 
 ## MIDI channel chains
 

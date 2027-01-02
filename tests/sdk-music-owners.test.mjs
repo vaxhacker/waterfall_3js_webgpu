@@ -367,7 +367,7 @@ test('modulators and pattern instruments have separate positions on the same tra
   assert.equal(docs.save(), file)
 })
 
-const apps = ['lfo', 'sensor', 'octopus']
+const apps = ['lfo', 'sensor', 'envelopes', 'octopus']
 const arm = key => ({ key, low: -50, high: 50, at: 50, home: 0, curve: 1 })
 // The first two audio tracks. Without them there is nothing to link to.
 const pan = 'audioMixFallsPan', otherPan = 'audioMixFieldPan'
@@ -402,7 +402,7 @@ test('a song lists the apps that are off, and never a track or a chain entry for
   const other = desk(t)
   other.docs.load(file)
   assert.equal(other.docs.save(), file)
-  assert.deepEqual(apps.map(id => studioApp(other.p, id).bypassed), [false, true, true])
+  assert.deepEqual(apps.map(id => studioApp(other.p, id).bypassed), [false, true, false, true])
   row(headwater, 2).moveTo(0)
   assert.deepEqual(song().devices.placed.map(d => d.id), [2, 1])
   row(headwater, 2).moveTo(1)
