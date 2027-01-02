@@ -414,7 +414,10 @@ export function createInsert(
       }
       pending = fade
       fading.add(fade)
-      if (loadingClock || next.extensions.length || next.dub || order.includes('MISTBANK')) {
+      // Tape, BLKH0LE and a moving EQ band are silent until they run. An export
+      // has them running before it renders on, and keeps its timing.
+      const silent = !('startRendering' in ctx) && (next.deck || next.hole || next.eq)
+      if (loadingClock || silent || next.extensions.length || next.dub || order.includes('MISTBANK')) {
         // update() below starts the worklet. Start the history clock only
         // after it connects, even on the first asynchronous module load.
         const prepare = () => {

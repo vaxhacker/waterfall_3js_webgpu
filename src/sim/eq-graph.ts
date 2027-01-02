@@ -1041,6 +1041,8 @@ export function createEqualizer<B extends EQBus>(
   return {
     input, output, update, scope, disconnect,
     get ready() { return ready },
+    /** Only while the processor of a moving band is on its way. */
+    get starting() { return loading },
     get seconds() { return seconds },
     get processing() { return processing || !!draft },
     get observed() { return !!(solo || view.size) },
