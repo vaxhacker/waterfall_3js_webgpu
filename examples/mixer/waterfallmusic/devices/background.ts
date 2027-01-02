@@ -119,7 +119,8 @@ export class LiveKeys {
       this.next()
       let from = 0
       for (const { strikes, wanted, finish } of batch) {
-        const own = sounds.slice(from, (from += strikes.length))
+        const own = sounds.slice(from, from + strikes.length)
+        from += strikes.length
         if (wanted()) finish(own.filter(sound => sound !== undefined))
       }
     }

@@ -1168,3 +1168,20 @@ test('a quick instrument plays live without a worker', async t => {
   assert.equal(due.length, 0)
   assert.deepEqual(count, { page: 0, worker: 0 })
 })
+
+test('WF-33 on the same track goes along to the worker', async t => {
+  const { project, channel, live, sources, count, due, asked, sound } = droneDesk(t)
+  project.receive('Wf33', channel)
+  const both = renderLive(project, channel, 48, 100, 2)[0].left
+  project.receive('Wf33', 0)
+  const drone = renderLive(project, channel, 48, 100, 2)[0].left
+  assert.ok(both.some((x, i) => Math.abs(x - drone[i]) > 0.01), 'WF-33 is heard')
+  project.receive('Wf33', channel)
+  count.page = 0
+  live.press(channel, 48, 100)
+  await asked(1)
+  due.shift().reply()
+  await sound(1)
+  assert.deepEqual(sources[0].buffer.getChannelData(0), both)
+  assert.equal(count.page, 0)
+})
