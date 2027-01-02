@@ -1,6 +1,7 @@
 import { rangeKey } from '@waterfallsim/studio/ui/knob-response'
 import { css, html, nothing, type PropertyValues } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
+import { live } from 'lit/directives/live.js'
 import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
 import type { ChannelRename } from '@waterfallsim/studio/ui/channel-controls'
@@ -32,7 +33,7 @@ export function channelKnob(
   return html`<label class="knob" data-control=${k} title=${title + ' · ' + (cc === null ? 'Program change' : 'CC ' + cc) + ' · Double-click to reset'}>
     <i style=${'--turn:' + (value - 64) * 2.1 + 'deg'}></i>
     <input type="range" @keydown=${cc === null ? nothing : rangeKey} data-knob-center=${k === 'pan' ? 64 : nothing} min="0" max="127" step="1" aria-label=${label}
-      aria-valuetext=${formatted} .value=${String(value)}
+      aria-valuetext=${formatted} .value=${live(String(value))}
       @pointerdown=${(e: PointerEvent) => rotary.start(e, value)}
       @pointermove=${(e: PointerEvent) => rotary.move(e)}
       @pointerup=${(e: PointerEvent) => {
@@ -117,7 +118,10 @@ export class MusicChannelStrip extends SequencePanel {
         label: label + ' ' + midiDials[k][0].toLowerCase(),
         value: part[k],
         rotary: this.rotary,
-        change: value => sequence.setChannel(n, { [k]: value }),
+        change: value => {
+          sequence.setChannel(n, { [k]: value })
+          this.requestUpdate()
+        },
       })
     return html`<section role="group" aria-label=${label + ' strip'}>
       <div class="who">
@@ -143,7 +147,10 @@ export class MusicChannelStrip extends SequencePanel {
         step: 1,
         unit: '',
         tip: 'Volume · CC 7',
-        change: volume => sequence.setChannel(n, { volume }),
+        change: volume => {
+          sequence.setChannel(n, { volume })
+          this.requestUpdate()
+        },
       })}<b>${digits(part.volume, 3)}</b></label>
       <div class="knobs">${knob('pan')}${this.program ? knob('program') : nothing}${knob('expression')}</div>
       <div class="levels">

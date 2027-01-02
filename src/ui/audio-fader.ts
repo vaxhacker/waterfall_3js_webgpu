@@ -59,7 +59,7 @@ export class AudioFader extends LitElement {
   declare value: number
   declare saved?: number
   private readonly gestures = new SceneGesture(this)
-  private readonly hand = new DialGesture(this, this.gestures, () => this.master ? undefined : this.key)
+  private readonly hand = new DialGesture(this, this.gestures, () => this.key, () => !this.master)
 
   get key() {
     if (this.master) return 'audioLevel'

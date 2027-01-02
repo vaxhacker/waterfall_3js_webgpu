@@ -78,6 +78,9 @@ export class MidiChannelMixer extends SequencePanel {
   // Key by channel, just like the strips. Lit clears each ref on removal and
   // supplies the replacement if a new track takes the same slot.
   private readonly rows = channelNumbers.map(() => ({
+    // A reversal before paint leaves the model unchanged but the native
+    // thumb still needs reconciling. Invalidate only this channel.
+    edits: 0,
     strip: createRef<HTMLElement>(),
     meter: createRef<HTMLElement>(),
     before: createRef<HTMLElement>(),
@@ -210,6 +213,7 @@ export class MidiChannelMixer extends SequencePanel {
       value: this.sequence.channel(n)[k],
       rotary: this.rotary,
       change: v => {
+        this.rows[n - 1]!.edits++
         this.select(n, k)
         this.sequence.setChannel(n, { [k]: v })
       },
@@ -264,6 +268,7 @@ export class MidiChannelMixer extends SequencePanel {
     ]
     const inputs = [
       ...routes,
+      refs.edits,
       active,
       fx,
       program,
@@ -319,6 +324,7 @@ export class MidiChannelMixer extends SequencePanel {
           unit: '',
           tip: 'Volume · CC 7',
           change: v => {
+            refs.edits++
             this.select(n, 'volume')
             this.sequence.setChannel(n, { volume: v })
           },
