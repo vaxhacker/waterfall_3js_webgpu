@@ -203,7 +203,10 @@ function editedReceiver(input: StaticInput, sound: EditedSound) {
  * Check the complete note list and every other parameter before using it. */
 function sameSweep(a: StaticInput, b: StaticInput) {
   const centered = ({ voice, tempo, seconds, loop, notes }: StaticInput) => ({
-    tempo, seconds, loop, notes,
+    tempo,
+    seconds,
+    loop,
+    notes,
     voice: { ...voice, frame: { ...voice.frame, x: 0, y: 0 } },
   })
   return sameFields(centered(a), centered(b))
@@ -1624,16 +1627,24 @@ export class MusicTransport extends EventTarget {
         } else {
           const finish = (sound?: EditedSound) => this.renderEdit(sound && { input, sound }, channels)
           if (this.edits.render(this.project, input, finish)) {
-            const old = current.voices.find(part => part.source === 'Wf33' && part.channel === receiver.channel)
+            const old = current.voices.find(
+              part => part.source === 'Wf33' && part.channel === receiver.channel,
+            )
             const before = old && receiverInputs.get(old)
             if (
-              ready && before && this.playing && this.clock === clock &&
-              !this.bounce && !this.fitted && !channels.length &&
+              ready &&
+              before &&
+              this.playing &&
+              this.clock === clock &&
+              !this.bounce &&
+              !this.fitted &&
+              !channels.length &&
               current.revision === sequence.performanceVersion &&
-              sameSweep(before, ready.input) && sameSweep(ready.input, input)
+              sameSweep(before, ready.input) &&
+              sameSweep(ready.input, input)
             ) {
               const turn = editedReceiver(ready.input, ready.sound)
-              const voices = current.voices.map(part => part === old ? turn : part)
+              const voices = current.voices.map(part => (part === old ? turn : part))
               this.activePatch = ready.input.patch
               this.installEdit(ctx, { ...current, voices })
             }
@@ -1914,7 +1925,9 @@ export class MusicTransport extends EventTarget {
         // Prepare a static receiver on the same background path as a running
         // edit. Recheck the input at renderLap if the score changed meanwhile.
         if (
-          this.edits.available && this.project.receiver.channel && !sequence.hasPlayedBars() &&
+          this.edits.available &&
+          this.project.receiver.channel &&
+          !sequence.hasPlayedBars() &&
           sequence.laps(() => null, 0, 1).length === 1
         ) {
           const repeats = this.repeat || this.earlier + this.duration > this.span
