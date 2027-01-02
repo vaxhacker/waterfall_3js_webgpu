@@ -218,8 +218,14 @@ function chainView(id: string, { project, transport, device }: Host): () => Temp
   const { channel, settings } = device
   if (!model || !settings) return () => nothing
   const { sequence } = project
-  const now = () =>
-    transport.playing ? (sequence.patternTime(transport.position) * sequence.tempo) / 15 : -1
+  const now = () => {
+    if (!transport.playing) return -1
+    // One Wave only draws with this time. Use the same bounded display
+    // clock as the piano roll when the audio driver reports coarse blocks.
+    // Other devices can use now() for live gates and must stay on audio.
+    const at = id === 'onewave' ? (transport.displayPosition ?? transport.position) : transport.position
+    return (sequence.patternTime(at) * sequence.tempo) / 15
+  }
   const draw = preparePanel(
     model,
     // An instrument or an effect without a MIDI stage gets the final notes, even

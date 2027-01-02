@@ -1718,8 +1718,13 @@ export class MusicProject extends EventTarget {
         break
       }
     }
-    // Refresh each slot on the next forward pass, including live input.
-    if (!this.feedbackTicks[slot] || previous < slot / 4) return slot
+    // A loop can start partway through a quarter-second slot. If Play
+    // entered a little later, its first checkpoint is in the future on
+    // every wrap. Keep the earlier completed tick we are about to compute
+    // so the next lap need not integrate the whole song again at 120 Hz.
+    // Forward entry from another slot still refreshes the live input.
+    const current = this.feedbackTicks[slot]
+    if (!current || previous < slot / 4 || (seconds < previous && current.time > seconds)) return slot
   }
   /** Note receivers synthesize pitch. The other instruments retain their own
    * engine and use the selected MIDI part as a velocity gate plus CC7/10/11. */
@@ -1748,15 +1753,22 @@ export class MusicProject extends EventTarget {
         else this.offlineFeedback = s
       } else saveTick = this.playbackClock(s, seconds)
     }
+    // A cue can be later than the next loop start in this same slot.
+    // Only request the boundary across a gap in the history. Ordinary
+    // playback already has a nearby tick and should keep capturing the
+    // latest live input. The visible frame still uses the exact cursor.
+    const checkpoint: { time: number; clock?: Settings['lfoClock'] } | undefined =
+      saveTick && !this.feedbackTicks[saveTick - 1] ? { time: saveTick / 4 } : undefined
     const sampled = internal
-      ? modulationFrame(s, seconds, this.chain)
-      : modulate(s, seconds, offline ? 0 : this.chain)
+      ? modulationFrame(s, seconds, this.chain, checkpoint)
+      : modulate(s, seconds, offline ? 0 : this.chain, undefined, checkpoint)
     // Edits below must never reach the song or a shared input.
     const out = plain && sampled === s ? copyValues(s) : sampled
     // The visible phase may be between control ticks. Read only the completed
     // tick through a light frame, without copying another desk of settings.
     if (saveTick !== undefined)
-      this.feedbackTicks[saveTick] = snapshotLfo(carryFeedback(s, draftFrame(s)), seconds).lfoClock
+      this.feedbackTicks[saveTick] =
+        checkpoint?.clock ?? snapshotLfo(carryFeedback(s, draftFrame(s)), seconds).lfoClock
     this.sequence.automate(out, seconds, offline ? 0 : this.chain, s === this.feedbackInput?.copy ? song : s)
     respectSourcePower(this.settings, out)
     Object.assign(out, withoutSceneEffects)

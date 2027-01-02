@@ -48,6 +48,35 @@ function record(patch: Patch, frame: AudioFrame) {
   return trace
 }
 
+function sameCurve(a?: number[], b?: number[]) {
+  if (a === b) return true
+  if (!a || !b || a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
+  return true
+}
+
+// The displayed score and the rendered pass are independent snapshots.
+// Property order can change between them. Compare the musical values on
+// each pulse without allocating two strings or hiding an edited curve.
+function sameHit(a: Hit, b: Hit) {
+  return (
+    a.at === b.at &&
+    a.length === b.length &&
+    a.note === b.note &&
+    a.velocity === b.velocity &&
+    a.lane === b.lane &&
+    a.articulation === b.articulation &&
+    a.channelSlide === b.channelSlide &&
+    a.releaseVelocity === b.releaseVelocity &&
+    a.bend === b.bend &&
+    a.pressure === b.pressure &&
+    a.timbre === b.timbre &&
+    sameCurve(a.curves?.bend, b.curves?.bend) &&
+    sameCurve(a.curves?.pressure, b.curves?.pressure) &&
+    sameCurve(a.curves?.timbre, b.curves?.timbre)
+  )
+}
+
 function playhead(face: Face) {
   const { player, audition, patch, tempo, now } = face
   if (!player || audition?.events !== player || !now) return
@@ -69,7 +98,8 @@ function playhead(face: Face) {
   const at = run.points[lo - 1]
   if (!at || waveDials.some(({ key, value }) => (patch[key] ?? value) !== (run.patch[key] ?? value))) return
   const hit = inputNotes(face)[at.index]
-  if (!hit || JSON.stringify(hit) !== JSON.stringify(run.notes[at.index])) return
+  const rendered = run.notes[at.index]
+  if (!hit || !rendered || !sameHit(hit, rendered)) return
   return at
 }
 

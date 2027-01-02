@@ -1420,6 +1420,17 @@ test('two One Waves on a track each draw a cursor in their own recording', async
   const view = await show(true, .02)
   const heads = [...view.shadowRoot.querySelectorAll('music-one-wave')].map(panel => panel.playhead?.index)
   assert.deepEqual(heads, [0, 0])
+  // A coarse device clock can sit at one sample for several screen
+  // updates. Both mounted views should use the transport's visual clock.
+  const panels = [...view.shadowRoot.querySelectorAll('music-one-wave')]
+  let views = 0
+  Object.defineProperties(view.transport, {
+    displayPosition: { get() { views++; return 0 } },
+    position: { get() { assert.fail('One Wave must not sample the coarse clock again') } },
+  })
+  view.tick()
+  assert.equal(views, 2)
+  assert.deepEqual(panels.map(panel => panel.playhead?.index), [0, 0])
 })
 
 test('an effect panel shows the notes it plays by after Transpose joins the chain', async t => {

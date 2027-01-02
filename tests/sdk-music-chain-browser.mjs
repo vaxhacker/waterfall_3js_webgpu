@@ -554,8 +554,12 @@ async function oneWaveCursor() {
         const verify = (marker, style, key) => {
           const percentage = parseFloat(style.getPropertyValue(key))
           if (!Number.isFinite(percentage)) throw Error(key)
-          const { width } = marker.getBoundingClientRect()
-          const offset = new DOMMatrixReadOnly(getComputedStyle(marker).transform).m41
+          const { width, left, top, bottom } = marker.getBoundingClientRect()
+          const plot = marker.closest('.ow-wave, .wt-trace').getBoundingClientRect()
+          const css = getComputedStyle(marker)
+          if (css.visibility !== 'visible' || !width || left < plot.left - 2 || left > plot.right + 2 ||
+            top >= plot.bottom || bottom <= plot.top) throw Error(key + ' outside its plot')
+          const offset = new DOMMatrixReadOnly(css.transform).m41
           if (!width || Math.abs(offset - width * percentage / 100) > 1)
             throw Error(key + ' lost its place on the waveform')
           if (getComputedStyle(marker, '::before').width !== '2px') throw Error(key + ' lost its line')
