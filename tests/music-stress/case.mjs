@@ -32,7 +32,7 @@ async function play() {
 // Test-only transport diagnostics. keepRender publishes playingVersion at
 // booking time. Audio starts later, then crossfades for at most 6 ms.
 // The case deadline also bounds this phase. A worker stall must fail the row.
-export async function finishEdit(liveRack, editAtEnd) {
+export async function finishEdit(liveRack, editAtEnd, timing) {
   const { transport, sequence, project: { audio } } = window.waterfallMusic
   const { context } = audio
   const start = performance.now()
@@ -59,6 +59,11 @@ export async function finishEdit(liveRack, editAtEnd) {
         if (liveRack && !commit.firstCoverage)
           commit.firstCoverage = { now, scheduledUntil, waitMs: performance.now() - start }
         if (!liveRack || scheduledUntil > now) {
+          if (timing) {
+            const observed = performance.now()
+            commit.fromDeadlineMs = observed - timing.due
+            commit.fromLastWriteMs = observed - timing.last
+          }
           Object.assign(commit, { playing, change, now, scheduledUntil })
           break
         }
@@ -99,7 +104,7 @@ async function measure(config, rack, start, edit, finish) {
     editAtEnd = { target: sequence.performanceVersion, playing: transport.playingVersion,
       pending: transport.pending !== undefined, rendering: transport.renderingEdit,
       now: window.waterfallMusic.project.audio.context?.currentTime, change: transport.stopVoice?.change }
-    window.__stressCommit = finish(config.liveRack, editAtEnd).catch(e => ({ error: String(e) }))
+    window.__stressCommit = finish(config.liveRack, editAtEnd, gestures.timing).catch(e => ({ error: String(e) }))
   } else {
     transport.stop()
     await new Promise(resolve => setTimeout(resolve, 0))

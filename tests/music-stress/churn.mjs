@@ -154,7 +154,15 @@ export async function churn(config, rack) {
     await new Promise(resolve => setTimeout(resolve, config.settleMs))
     if (!desk.transport.playing || desk.closed) throw Error('Playback lost before edits')
   }
+  // Arm the entire stream before the first write. A long frame must
+  // delay delivery without moving the deadlines of the following bursts.
+  const cadence = config.cadenceMs
+  const origin = performance.now()
+  const deadlines = cadence && Array.from({ length: rounds }, (_, i) =>
+    new Promise(resolve => setTimeout(resolve, Math.max(0, origin + i * cadence - performance.now()))))
+  let timing
   for (let round = 0; round < rounds; round++) {
+    if (deadlines) await deadlines[round]
     if (config.debug) console.debug('music-stress burst ' + (round + 1) + ' after ' + actions + ' edits')
     const start = performance.now()
     for (let i = 0; cycle.length && i < burst; i++) {
@@ -173,20 +181,25 @@ export async function churn(config, rack) {
       byKind[kind] = (byKind[kind] ?? 0) + 1
       actions++
     }
+    if (deadlines) {
+      const due = origin + round * cadence
+      timing = { due, last: performance.now(), maxLateMs: Math.max(timing?.maxLateMs ?? 0, start - due) }
+    }
     if (cycle.length) window.__stressMeasure('burst', performance.now() - start)
     // Resume in a task after the frame, so Lit and the transport timer get
     // a turn even when all the gestures in a burst are synchronous.
-    await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, config.gapMs ?? 0)))
+    if (!deadlines) await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, config.gapMs ?? 0)))
     if (!desk.transport.playing || desk.closed) throw Error('Playback lost in round ' + (round + 1))
   }
   if (config.drainMs) {
     await new Promise(resolve => setTimeout(resolve, config.drainMs))
     if (!desk.transport.playing || desk.closed) throw Error('Playback lost after edits')
   }
+  const report = { actions, byKind, ...(timing && { timing }) }
   if (lastMidi) {
     const { channel, field, next } = lastMidi
     check(sequence.channel(channel, false)[field] === next, field + ' after edits')
-    return { actions, byKind, lastMidi }
+    report.lastMidi = lastMidi
   }
-  return { actions, byKind }
+  return report
 }

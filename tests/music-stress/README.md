@@ -111,6 +111,23 @@ measurement ends. Each defaults to zero and accepts up to 60000 ms. These
 waits count toward the case timeout and the measured window. Inspect
 `metrics.frames.max` for an isolated stall that can fall outside p95.
 
+To compare mixes at the same input rate even when a browser stalls, use
+`--cadence-ms` in place of `--gap-ms`. This schedules every burst up front.
+The following case schedules 24 writes over 500 ms.
+
+```sh
+node tests/music-stress/run.mjs --mode midi --seed 41805 --family effects \
+  --live-rack --depth 8 --viewport phone --rounds 6 --burst 4 \
+  --settle-ms 340 --cadence-ms 100 --timeout 130
+```
+
+`gestures.timing.maxLateMs` reports the worst delay starting a burst.
+`commit.fromDeadlineMs` and `commit.fromLastWriteMs` time the first observed
+completed handover from the scheduled and actual end of the gesture. They
+include the final frame, any requested drain, the fade and, on a live rack,
+the wait for coverage at the current audio sample. Leave the drain at zero
+for a latency probe. These times do not measure speaker output latency.
+
 ## Check audio progress
 
 Use `--min-clock-percent 80` to require the audio clock to advance by at

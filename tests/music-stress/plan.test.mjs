@@ -135,6 +135,8 @@ test('mixer probes require valid channels, waits and modes', () => {
   for (const args of [
     '--mode midi --channel 3', '--mode midi --midi-step unknown', '--mode audio --channel 1',
     '--midi-step pan', '--mode route --instruments 1', '--settle-ms 1.2', '--gap-ms 60001',
+    '--cadence-ms 0', '--cadence-ms 60001', '--cadence-ms 1 --gap-ms 3',
+    '--timeout 1 --cadence-ms 500 --rounds 3',
     '--timeout 1 --rounds 2 --gap-ms 450 --drain-ms 100', '--max-gap-ms 0',
   ]) assert.throws(() => plan(args.split(' ')))
 })
@@ -189,6 +191,31 @@ test('focused mixer runs isolate writes while matching MIDI and strip picks and 
     if (mode === 'midi') picks.push(...calls.midi)
     if (mode === 'audio') assert.deepEqual(calls.audio, picks)
   }
+})
+
+test('fixed cadence arms every burst up front and measures delivery stalls without waiting for frames', async () => {
+  const [item] = plan(['--mode', 'midi', '--cadence-ms', '100', '--rounds', '3', '--burst', '1']).cases
+  assert.deepEqual(plan(item.replay.split(' ').slice(2)).cases, [item])
+  const timers = []
+  const row = {}
+  let now = 10, calls = 0
+  const sequence = {
+    hasTrack: () => true, channel: () => row,
+    setChannel(_n, patch) {
+      assert.deepEqual(timers, [0, 100, 200])
+      Object.assign(row, patch)
+      if (!calls++) now += 270
+    },
+  }
+  const waterfallMusic = { shell: { isConnected: true }, transport: { playing: true }, sequence }
+  const run = runInNewContext('(' + churn + ')', {
+    window: { waterfallMusic, __stressMeasure() {} },
+    performance: { now: () => now },
+    setTimeout(resolve, ms) { timers.push(ms); resolve() },
+  })
+  const { actions, timing } = await run(item.config, { channels: [1] })
+  assert.equal(actions, 3)
+  assert.deepEqual({ ...timing }, { due: 210, last: 280, maxLateMs: 170 })
 })
 
 test('the selected channel advances one MIDI unit or repeats its volume', async () => {
@@ -276,7 +303,7 @@ test('a pending edit, active render and booked fade each defer Stop beyond the t
     () => { transport.buffering.scheduledUntil = 1.05 },
     () => { transport.buffering.scheduledUntil = 1.11 },
   ]
-  let now = 0
+  let now = 100
   const finish = runInNewContext('(' + finishEdit + ')', {
     window, performance: { now: () => now },
     setTimeout(resolve, ms) {
@@ -285,7 +312,9 @@ test('a pending edit, active render and booked fade each defer Stop beyond the t
       resolve()
     },
   })
-  const { commit } = await finish(true, { target: 17 })
+  const { commit } = await finish(true, { target: 17 }, { due: 60, last: 90 })
+  assert.equal(commit.fromDeadlineMs, 152)
+  assert.equal(commit.fromLastWriteMs, 122)
   assert.equal(commit.error, undefined)
   assert.equal(commit.waitMs, 112)
   assert.equal(commit.playing, 17)
