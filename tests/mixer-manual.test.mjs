@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { defaults, mixerGraph, mixKey, MusicProject, signalPaths } from './midi/workstation.mjs'
+import { defaults, mixerGraph, mixKey, MusicProject, savedPatch, signalPaths } from './midi/workstation.mjs'
 
 const dry = mixKey('Falls', 'Dry'), pan = mixKey('Falls', 'Pan')
 const post = { TapeA: 'post', TapeB: 'post' }
@@ -120,6 +120,29 @@ test('a loop wrap resamples the clock without stalling an unmodulated fader', t 
 
 const frame = Object.freeze({
   ...defaults, hostedChains: {}, [dry]: 0, [pan]: 0, audioMixFallsTapeA: -60, audioMixFallsTapeB: -60,
+})
+
+test('reading one edited level keeps the scene private and saved keys in catalog order', t => {
+  const p = new MusicProject()
+  t.after(() => p.close())
+  const id = p.addAudioTrack(), level = mixKey(id, 'Dry'), balance = mixKey(id, 'Pan')
+  const r = p.receiver
+  const before = r.songPatch()
+  const original = JSON.stringify(before)
+  const read = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(r), 'settings').get
+  let copies = 0
+  Object.defineProperty(r, 'settings', { configurable: true, get() { copies++; return read.call(this) } })
+  for (const [key, value] of [[balance, 20], [level, -11], [level, -9], [balance, defaults[balance]], [balance, -20]]) {
+    p.tune({ [key]: value })
+    copies = 0
+    assert.equal(p.readAuthored(key), value)
+    assert.equal(copies, 0)
+    assert.equal(JSON.stringify(r.songPatch()), JSON.stringify(savedPatch(r.authored)))
+  }
+  assert.equal(JSON.stringify(before), original)
+  for (const key of ['tempo', 'audioTempo', 'audioWf33Sound', 'audioLevel', 'audioRoot', 'audioSwing'])
+    assert.equal(p.readAuthored(key), p.settings[key])
+  assert.notEqual(r.readAuthored('routes'), r.editBase().routes)
 })
 
 test('only consecutive single hand edits on a steady running desk reach native controls early', t => {

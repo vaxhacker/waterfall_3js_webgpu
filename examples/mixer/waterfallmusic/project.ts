@@ -1518,6 +1518,11 @@ export class MusicProject extends EventTarget {
     this.cached ??= this.receiver.settings
     return this.cached
   }
+  /** A meter or bookmark only needs one authored control. Do not publish
+   * mutable objects from the receiver's private edit frame. */
+  readAuthored<K extends keyof Settings>(key: K): Settings[K] {
+    return this.receiver.readAuthored(key)
+  }
   private rested: { base: Settings; off: readonly StudioModulator[]; patch: Settings } | undefined
   /** The song without the modulation apps that are switched off. Leaving them out copies
    * about 30,000 values, so that happens once per edit and not once per update. */
