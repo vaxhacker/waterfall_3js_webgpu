@@ -143,6 +143,65 @@ test('an unavailable decoder fails the job before launching a worker', async t =
   assert.equal(opened, 0)
 })
 
+test('lanes share an inflation, keep private workers and drop failed or abandoned loads', async t => {
+  const streams = [], workers = [], errors = []
+  globals(t, {
+    window: globalThis,
+    Worker: class {
+      constructor() { workers.push(this) }
+      postMessage(data) {
+        if (data.rackTakes) this.bank = data.padTakes.length
+      }
+      terminate() {}
+    },
+    Response: class {
+      blob() {
+        const pending = Promise.withResolvers()
+        streams.push(pending)
+        return pending.promise
+      }
+    },
+  })
+  const script = embedded('music-channel-worker')
+  document.getElementById = () => script
+  const open = () => {
+    const worker = new api.BackgroundChannels()
+    worker.onFailure = e => errors.push(e.message)
+    assert.ok(worker.render([{}], () => assert.fail('unexpected reply')))
+    t.after(() => worker.close())
+    return worker
+  }
+  const tick = () => new Promise(resolve => setImmediate(resolve))
+  const [a, b, c] = [open(), open(), open()]
+  assert.equal(streams.length, 1)
+  a.close()
+  delete script.dataset.recordings
+  streams[0].resolve(new Blob(['']))
+  await tick()
+  assert.equal(workers.length, 2)
+  assert.deepEqual(workers.map(w => w.bank), [0, 0], 'metadata belongs to the script that started loading')
+  b.close()
+  c.close()
+  open()
+  await tick()
+  assert.equal(streams.length, 1)
+  assert.ok(workers[2].bank > 0, 'legacy embed retains full recordings')
+  script.textContent += ' '
+  open().close()
+  open()
+  assert.equal(streams.length, 3, 'a new Play does not wait for a cancelled load')
+  streams[1].reject(Error('retired'))
+  streams[2].reject(Error('current'))
+  await tick()
+  assert.equal(errors.length, 1)
+  assert.match(errors[0], /current/)
+  open()
+  assert.equal(streams.length, 4)
+  streams[3].resolve(new Blob(['']))
+  await tick()
+  assert.equal(workers.length, 4)
+})
+
 test('an inflating request cannot create a worker or fault a newer request after Stop', async t => {
   const streams = []
   let opened = 0

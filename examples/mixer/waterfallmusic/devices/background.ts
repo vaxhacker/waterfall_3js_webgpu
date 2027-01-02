@@ -26,10 +26,10 @@ export class BackgroundChannels extends RenderWorker<Request, Reply, RenderedPar
     // 30 seconds, as the WAV writer waits. The time includes unpacking the program and the
     // first long part on a busy computer. Nothing else renders this song when it runs out,
     // and each new Play starts a cold worker, so a short limit could refuse Play for good.
-    super('music-channel-worker', 'WaterfallMusic instruments', 30_000, (worker, element) => {
+    super('music-channel-worker', 'WaterfallMusic instruments', 30_000, (worker, _element, recordings) => {
       this.seeded = new WeakSet()
       // A host embedding an older worker still needs the complete first message.
-      this.sent = element.dataset?.recordings === 'incremental' ? new Set() : undefined
+      this.sent = recordings === 'incremental' ? new Set() : undefined
       worker.postMessage(
         this.sent
           ? { rackTakes, padTakes: [], breakTakes: [], heldTakes: [], loopTakes: [] }

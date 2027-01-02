@@ -57,6 +57,30 @@ async function unpackProgram(source: string) {
   return new Response(stream, { headers: { 'Content-Type': 'text/javascript' } }).blob()
 }
 
+// Several lanes can open the same embedded script in one turn. Share
+// only the immutable program, never the worker, URL, or its sample banks.
+const programs = new WeakMap<HTMLElement, { source: string; blob: Promise<Blob>; readers: number }>()
+function loadProgram(element: HTMLElement, source: string) {
+  let program = programs.get(element)
+  if (!program || program.source !== source) {
+    const blob = unpackProgram(source)
+    program = { source, blob, readers: 0 }
+    programs.set(element, program)
+    void blob.catch(() => {
+      if (programs.get(element) === program) programs.delete(element)
+    })
+  }
+  const shared = program
+  shared.readers++
+  return {
+    blob: shared.blob,
+    release(cancelled: boolean) {
+      // Never make a new Play wait on a stalled inflation after Stop.
+      if (!--shared.readers && cancelled && programs.get(element) === shared) programs.delete(element)
+    },
+  }
+}
+
 /** Each embedded renderer owns one worker and at most one in-flight job.
  * The transport coalesces edits. A dropped job never restarts a stopped song.
  * A handled failure consumes the job just like success. Returning false would
@@ -64,6 +88,7 @@ async function unpackProgram(source: string) {
 export abstract class RenderWorker<Input extends object, Reply, Output> {
   private worker: Worker | undefined
   private serial = 0
+  private loading: ReturnType<typeof loadProgram> | undefined
   onFailure?: (error: Error) => void
   private pending: Pending<Input, Output> | undefined
 
@@ -71,7 +96,7 @@ export abstract class RenderWorker<Input extends object, Reply, Output> {
     private readonly script: string,
     private readonly name: string,
     private readonly timeout: number,
-    private readonly initialize?: (worker: Worker, element: HTMLElement) => void,
+    private readonly initialize?: (worker: Worker, element: HTMLElement, recordings?: string) => void,
   ) {}
 
   protected abstract accept(input: Input, reply: Reply): Output
@@ -88,7 +113,7 @@ export abstract class RenderWorker<Input extends object, Reply, Output> {
   /** Attach private resources only when the target worker is ready.
    * A cancelled load must never mark an asset as sent to its replacement. */
   protected prepare?(input: Input): Input
-  private open(script: Blob, element: HTMLElement) {
+  private open(script: Blob, element: HTMLElement, recordings?: string) {
     const url = URL.createObjectURL(script)
     try {
       const worker = new Worker(url, { name: this.name })
@@ -125,7 +150,7 @@ export abstract class RenderWorker<Input extends object, Reply, Output> {
         this.pending = undefined
         request.finish(result)
       }
-      this.initialize?.(worker, element)
+      this.initialize?.(worker, element, recordings)
       return worker
     } finally {
       URL.revokeObjectURL(url)
@@ -151,16 +176,22 @@ export abstract class RenderWorker<Input extends object, Reply, Output> {
       if (!worker) {
         stage = 'load the program'
         const element = document.getElementById(this.script)
-        if (!element?.textContent) throw Error('Missing ' + this.script)
+        const source = element?.textContent
+        if (!element || !source) throw Error('Missing ' + this.script)
         if (typeof Worker === 'undefined') throw Error('Web Workers are unavailable')
-        const script =
-          element.dataset?.compression === 'gzip'
-            ? await unpackProgram(element.textContent)
-            : new Blob([element.textContent], { type: 'text/javascript' })
-        // A timeout, Stop or a replacement Play can retire an inflating job.
-        if (this.pending?.id !== id) return
+        const recordings = element.dataset?.recordings
+        let script: Blob
+        if (element.dataset?.compression === 'gzip') {
+          const load = loadProgram(element, source)
+          this.loading = load
+          script = await load.blob
+          // Stop and timeout have already released their reader.
+          if (this.pending?.id !== id) return
+          load.release(false)
+          this.loading = undefined
+        } else script = new Blob([source], { type: 'text/javascript' })
         stage = 'start the worker'
-        worker = this.open(script, element)
+        worker = this.open(script, element, recordings)
       }
       stage = 'send the request'
       if (this.prepare) input = this.prepare(input)
@@ -172,6 +203,8 @@ export abstract class RenderWorker<Input extends object, Reply, Output> {
     }
   }
   private dispose() {
+    this.loading?.release(true)
+    this.loading = undefined
     if (this.pending) clearTimeout(this.pending.timer)
     this.pending = undefined
     this.worker?.terminate()
