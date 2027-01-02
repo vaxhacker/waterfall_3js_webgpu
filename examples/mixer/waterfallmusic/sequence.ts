@@ -2060,6 +2060,15 @@ export class StepSequence extends EventTarget {
   chain(n: number): MidiChain {
     return structuredClone(this.chains[address(n)]!)
   }
+  /** A device editor owns just its patch. Do not clone the other instruments
+   * on this channel every time a titlebar or a dial reads one setting. */
+  chainPatch(n: number, id: string) {
+    const patches = this.chains[address(n)]!.patches
+    return patches && Object.hasOwn(patches, id) ? { ...patches[id]! } : undefined
+  }
+  chainValues(n: number) {
+    return { ...this.chains[address(n)]!.values }
+  }
   /** The first audible chain can need synthesis even when the outgoing mix had no PCM. */
   hasChainInstrument() {
     return this.chains.some(({ order, bypassed }, i) =>

@@ -2,6 +2,24 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { musicDesk } from './midi/desk-page.mjs'
 
+test('Light Log follows MIDI faders without cloning the entire output queue', async t => {
+  const { panel } = await import('./midi/device-panel.mjs')
+  const { project, chain, rack } = await panel(t, 1, 'chain:lightlog')
+  const s = project.sequence
+  s.editChain(1, { configure: 'lightlog', patch: { page: 1, logSource: 1, show: 2 } })
+  s.setStep(1, 1, { note: 60, velocity: 88 })
+  const copies = t.mock.method(s, 'messages')
+  for (const pan of [41, 85]) {
+    s.setChannel(1, { volume: 91, pan })
+    await chain.updateComplete
+    await rack.updateComplete
+    const text = Array.from(chain.shadowRoot.querySelectorAll('.log-row'), el => el.textContent).join(' ')
+    assert.match(text, /CC 7\s*91/)
+    assert.match(text, new RegExp('CC 10\\s*' + pan))
+  }
+  assert.equal(copies.mock.callCount(), 0)
+})
+
 test('audio strips follow a drag before the live frame without repainting their neighbours', async t => {
   const { desk: { project }, window } = musicDesk(t)
   const a = project.addAudioTrack(), b = project.addAudioTrack()
