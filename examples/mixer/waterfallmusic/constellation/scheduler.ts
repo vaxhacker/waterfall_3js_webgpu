@@ -207,7 +207,13 @@ export function readScore(
   return readGrids(score, seconds, heard, stepTime, new WeakMap())
 }
 
-function readGrids(score: Score, seconds: number, heard: number, stepTime: (at: number) => number, rows: Rows) {
+function readGrids(
+  score: Score,
+  seconds: number,
+  heard: number,
+  stepTime: (at: number) => number,
+  rows: Rows,
+) {
   const read = () => score.laps(() => gridFor(score, stepTime, rows))
   const current = score.currentLap(seconds, read)
   const upcoming = score.nextLap(read)

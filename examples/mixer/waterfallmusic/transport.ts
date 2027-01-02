@@ -1719,7 +1719,12 @@ export class MusicTransport extends EventTarget {
     const started = performance.now()
     const parts =
       checked && current && current.from === lap && !voice
-        ? { ...current, voices: checked, revision: sequence.performanceVersion, returning: new Map<number, number[]>() }
+        ? {
+            ...current,
+            voices: checked,
+            revision: sequence.performanceVersion,
+            returning: new Map<number, number[]>(),
+          }
         : this.renderFrom(lap, voice ? [voice, ...channels] : channels, prepared)
     // Firefox can expose one audio time for the whole task, even when
     // rendering the edit took seconds. Give the device a turn to publish

@@ -773,7 +773,7 @@ export function planChannelEdits(...inputs: EditInputs) {
 /** One running request owns its private score and chain snapshots. Reuse
  * them only across mix edits. A handover always starts a fresh planner. */
 export function channelEditPlanner(...inputs: EditInputs) {
-  const [song, , , liveMix] = inputs
+  const [song, , , liveMix, , retained] = inputs
   const { sequence, receiver } = song
   const notes = sequence.noteVersion
   const tuning = receiver.tuning
@@ -787,7 +787,7 @@ export function channelEditPlanner(...inputs: EditInputs) {
       sequence.noteVersion === notes &&
       song.receiver.tuning === tuning &&
       !song.receiver.channel
-    const matched: RenderedPart[] | undefined = first && valid && plans && !inputs[5] ? [] : undefined
+    const matched: RenderedPart[] | undefined = first && valid && plans && !retained ? [] : undefined
     first = false
     const result = collectEdits(inputs, valid ? plans : undefined, matched)
     return { ...result, matched: result.cached ? matched : undefined }
