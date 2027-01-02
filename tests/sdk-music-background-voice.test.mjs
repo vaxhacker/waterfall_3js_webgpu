@@ -14,6 +14,7 @@ const api = await bundle(`
   export { notebookOf, slotKey } from '@waterfallmusic/sdk/devices/types'
   export { MusicTransport, renderParts } from '@waterfallmusic/sdk/transport'
   export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
+  export { devices as rackDevices, fresh } from '@waterfallmusic/sdk/constellation/bank'
 `)
 const abyssal = api.deviceBank.get('abyssal')
 const stage = (t, synth) => workerDesk(t, api, synth)
@@ -555,6 +556,214 @@ test('a gate on another strip keeps its notes while a worker takes long', async 
   assert.ok(desk.due.length, 'the worker has not answered')
   const open = seconds => gain.at(transport.start + seconds) > 0
   assert.deepEqual([1.2, 1.28, 1.35].map(open), [false, true, false])
+})
+
+// Once the strips of the page took a new tempo at once, while Abyssal Engine played the old one
+// until its worker answered. Here all parts of a song hit each beat: the WF-33 of the page, the
+// drone of the worker, a gate, and an instrument of the rack, which is booked at most 2 s ahead.
+for (const held of [0.3, 2.3])
+  test('a new tempo waits ' + held + ' s for the worker, and then every part takes it at once', async t => {
+    const desk = stage(t, (_, { left, tempo }) => {
+      const beat = (60 / tempo) * rate
+      // Three frames wide, because a loop can wrap between two of them.
+      for (let at = 0; at < left.length; at += beat) left.fill(1, Math.round(at), Math.round(at) + 3)
+    })
+    const { s, song, ctx, transport, run } = desk
+    hat(desk)
+    for (const track of [1, 2])
+      for (const step of [1, 5, 9, 13]) s.setStep(track, step, { note: 36, velocity: 100, gate: 50 })
+    song.receive('Wf33', 1)
+    const { gain } = ctx.createGain()
+    song.instruments.connect = () => gain
+    song.receive('Field', 2)
+    let struck = []
+    const recall = now => { struck = struck.filter(at => at < now - 1e-9) }
+    t.mock.method(api.rackDevices.trailglass, 'create', () => ({
+      update() {},
+      recall,
+      trigger: (_, { time }) => struck.push(time),
+      close: () => recall(ctx.currentTime),
+    }))
+    song.setConstellation({ trailglass: { ...api.fresh('trailglass'), on: true, channel: 1 } })
+    desk.add()
+    await desk.play()
+    const { start } = transport
+    run(start + 0.55)
+    s.clock(97, 16)
+    await desk.wait(held)
+    assert.ok(desk.due.length, 'the worker has the new tempo')
+    for (const reply of desk.due.splice(0)) reply()
+    await microtasks()
+    // With both waits this is 0.3 beats before a hit, so none falls into a fade of up to 60 ms.
+    const change = ctx.currentTime - start
+    const end = change + 2.5
+    run(start + end)
+    const beats = []
+    for (let beat = 1; ; beat++) {
+      // A beat takes 0.5 s at 120 BPM.
+      const left = beat - change / 0.5
+      const at = left < 0 ? beat * 0.5 : change + (left * 60) / 97
+      if (at > end) break
+      beats.push(at)
+    }
+    const rising = (level, step) => {
+      const found = []
+      for (let at = 0.1; at < end; at += step) if (level(at) > 0.5 && !(level(at - step) > 0.5)) found.push(at)
+      return found
+    }
+    const strip = bus => {
+      const [sound] = ctx.listen(bus, start, start + end, 1)
+      return rising(at => sound[Math.round(at * rate)], 1 / rate)
+    }
+    const parts = {
+      'the WF-33': strip(song.destination(1, 'Wf33')),
+      'Abyssal Engine': strip(song.destination(channel)),
+      'the gate': rising(at => Number(gain.at(start + at) > 0), 0.001),
+      'the rack': struck.map(at => at - start).filter(at => at > 0.1 && at < end),
+    }
+    for (const [name, hits] of Object.entries(parts)) {
+      const text = name + ' hits at ' + hits.map(at => at.toFixed(3)) + ', not ' + beats.map(at => at.toFixed(3))
+      assert.equal(hits.length, beats.length, text)
+      assert.ok(hits.every((at, i) => Math.abs(at - beats[i]) < 0.003), text)
+    }
+    assert.equal(desk.count.page, 0)
+  })
+
+// The worker always answers 150 ms late, so it never has the newest tempo.
+test('a long drag of the tempo is heard before it ends, with both strips in the same one', async t => {
+  const desk = stage(t, (_, { left, tempo }) => left.fill(tempo / 1000))
+  const { s, song, ctx, transport } = desk
+  s.setStep(1, 1, { note: 36, velocity: 100 })
+  song.receive('Wf33', 1)
+  desk.add()
+  await desk.play()
+  /** The tempo of the drone, after a look at the one of the WF-33. */
+  const sounding = () => {
+    // The WF-33 tells its place in seconds, and the same beat has another place in each tempo.
+    const now = ctx.currentTime
+    const place = ctx.listen(song.destination(1, 'Wf33'), now - 1 / rate, now)[1][0]
+    const page = (transport.position * s.tempo) / place
+    const worker = desk.level() * 1000
+    assert.ok(Math.abs(page - worker) < 0.5, 'the page plays at ' + page + ', the worker at ' + worker)
+    return Math.round(worker)
+  }
+  const heard = []
+  for (let i = 0; i < 24; i++) {
+    s.clock(100 + 5 * i, 16)
+    await desk.wait(0.05)
+    if (i % 3 < 2) continue
+    heard.push(sounding())
+    assert.ok(desk.due.length, 'the worker is asked for the next one')
+    for (const reply of desk.due.splice(0)) reply()
+  }
+  // The first answer is the first tempo of the drag. Each later one is where the hand was then.
+  assert.deepEqual(heard, [120, 100, 110, 125, 140, 155, 170, 185])
+  await desk.serve()
+  desk.settle()
+  assert.equal(sounding(), 215)
+  assert.equal(desk.count.page, 0)
+})
+
+for (const [name, change, tempo, level] of [
+  ['a fader', desk => desk.turn({ v31: 80 }), 97, 0.8],
+  ['a program', desk => desk.program({ ...abyssal.presets[4].patch, v31: 60 }), 97, 0.6],
+  ['a note', ({ s }) => s.setStep(channel, 3, { note: 48, velocity: 90 }), 97, 0.5],
+  ['a note of another track', ({ s }) => s.setStep(2, 5, { note: 38, velocity: 90 }), 97, 0.5],
+  ['the number of bars', ({ s }) => s.setBars(8), 97, 0.5],
+  ['the loop', ({ transport }) => transport.setLoopRange({ start: 16, length: 16 }), 97, 0.5],
+  ['the tempo, to another one,', ({ s }) => s.clock(150, 16), 150, 0.5],
+  ['the tempo, back to the old one,', ({ s }) => s.clock(120, 16), 120, 0.5],
+])
+  test('an edit of ' + name + ' while a new tempo waits is heard, without a gap', async t => {
+    const desk = stage(t)
+    hat(desk)
+    desk.add()
+    await desk.play()
+    const { s, ctx, transport } = desk
+    const from = ctx.currentTime
+    s.clock(97, 16)
+    await desk.wait(0.1)
+    assert.ok(desk.due.length, 'the worker has the new tempo')
+    change(desk)
+    await desk.wait(0.1)
+    assert.equal(desk.level(), 0.5, 'the old sound goes on')
+    await desk.serve()
+    desk.settle()
+    assert.ok(Math.abs(desk.level() - level) < 1e-6)
+    assert.ok(desk.hear(from).every(x => x > 0.499 && x < level + 0.001), 'it goes straight to its level')
+    assert.equal(transport.tempo, tempo)
+    assert.equal(transport.missing, undefined)
+    assert.equal(transport.error, '')
+    assert.equal(desk.count.page, 0)
+  })
+
+test('a mute is heard at once while a new tempo waits', async t => {
+  const desk = stage(t)
+  hat(desk)
+  desk.add()
+  await desk.play()
+  const { s, transport } = desk
+  s.clock(97, 16)
+  await desk.wait(0.1)
+  s.setChannel(channel, { mute: true })
+  await desk.wait(0.1)
+  assert.equal(desk.level(), 0, 'silent before the worker answers')
+  await desk.serve()
+  assert.equal(desk.level(), 0, 'a late answer does not bring it back')
+  assert.equal(transport.tempo, 97)
+  s.setChannel(channel, { mute: false })
+  await desk.wait(0.1)
+  await desk.serve()
+  desk.settle()
+  assert.equal(desk.level(), 0.5)
+  assert.equal(desk.count.page, 0)
+})
+
+for (const [name, leave, place] of [
+  ['Stop', transport => transport.stop(), () => 0],
+  ['Pause', transport => transport.pause(), beat => beat],
+  // One second is 97 / 60 beats in the new tempo.
+  ['another position', transport => transport.seek(1), () => 97 / 60],
+])
+  test(name + ' while a new tempo waits goes on in that tempo', async t => {
+    const desk = stage(t)
+    hat(desk)
+    desk.add()
+    await desk.play()
+    const { s, transport } = desk
+    const beat = () => (transport.position * s.tempo) / 60
+    s.clock(97, 16)
+    await desk.wait(0.1)
+    const late = desk.due.splice(0)
+    assert.ok(late.length, 'the worker has the new tempo')
+    const before = beat()
+    // It has played 0.2 s at 120 BPM.
+    assert.ok(Math.abs(before - 0.4) < 1e-3, 'the cursor is on beat ' + before)
+    leave(transport)
+    assert.equal(transport.playing, false)
+    assert.ok(Math.abs(beat() - place(before)) < 1e-6, 'the cursor is on beat ' + beat())
+    for (const reply of late) reply()
+    await desk.play()
+    await desk.serve()
+    desk.settle()
+    assert.equal(transport.tempo, 97)
+    assert.equal(desk.level(), 0.5)
+    assert.equal(transport.missing, undefined)
+    assert.equal(desk.count.page, 0)
+  })
+
+test('a worker that fails while a new tempo waits says so and pauses', async t => {
+  const desk = stage(t)
+  desk.add()
+  await desk.play()
+  desk.s.clock(97, 16)
+  await desk.wait(0.1)
+  assert.ok(desk.due.length, 'the worker has the new tempo')
+  desk.fail()
+  await microtasks()
+  assert.notEqual(desk.transport.error, '')
+  assert.equal(desk.transport.playing, false)
+  assert.equal(desk.count.page, 0)
 })
 
 test('a fader that goes back during a fetch ends where it was', async t => {
