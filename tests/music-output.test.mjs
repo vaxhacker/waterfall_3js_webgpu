@@ -2147,7 +2147,56 @@ for (const device of ['pads', 'keys']) test('an explicit speaker retry lets the 
   } finally { input.stop() }
 })
 
-test('WF-33 plays a held key on the audio thread through stick edits and a late idle reply', async t => {
+for (const stage of ['module', 'block']) {
+  test('WF-33 requires a first rendered block and an explicit retry after a stalled ' + stage, async t => {
+    const w = world(t), keys = new w.Wf33Keys(w.project)
+    keys.setTarget('preview')
+    t.after(() => keys.stop())
+    const deadlines = new Set()
+    w.context.window.setTimeout = fn => { deadlines.add(fn); return fn }
+    w.context.window.clearTimeout = fn => deadlines.delete(fn)
+    const module = Promise.withResolvers()
+    w.page.worklet = { addModule: () => module.promise }
+    const nodes = []
+    w.context.AudioWorkletNode = class {
+      constructor() { nodes.push(this) }
+      port = { postMessage() {}, close: () => { this.closed = true } }
+      connect() {}
+      disconnect() { this.disconnected = true }
+    }
+    keys.press('note:60', 100)()
+    if (stage === 'block') module.resolve()
+    await settle()
+    const old = nodes[0]?.port.onmessage
+    const first = w.made.at(-1)
+    assert.equal(first.state, 'running')
+    assert.equal(deadlines.size, 1)
+    const [expire] = deadlines
+    expire()
+    assert.match(keys.message, stage === 'block' ? /WF-33.*did not start/ : /WF-33.*setup timed out/)
+    assert.equal(first.state, 'closed')
+    assert.equal(keys.held.size, 0)
+    assert.equal(deadlines.size, 0)
+    if (stage === 'block') assert.ok(nodes[0].closed && nodes[0].disconnected)
+    module.resolve()
+    await settle()
+    assert.equal(w.made.at(-1), first)
+    keys.press('note:61', 100)
+    await settle()
+    const [retry] = deadlines
+    old?.({ data: 0 })
+    old?.({ data: 1 })
+    expire()
+    assert.ok(deadlines.has(retry))
+    nodes.at(-1).port.onmessage({ data: 0 })
+    assert.equal(deadlines.size, 0)
+    retry()
+    assert.equal(keys.held.size, 1)
+    assert.equal(w.made.at(-1).state, 'running')
+  })
+}
+
+async function previewDesk(t) {
   const w = world(t), keys = new w.Wf33Keys(w.project)
   keys.setTarget('preview')
   t.after(() => keys.stop())
@@ -2184,8 +2233,33 @@ test('WF-33 plays a held key on the audio thread through stick edits and a late 
   }
   const release = keys.press('note:60', 100)
   await settle()
+  return { w, keys, release, node }
+}
+
+test('WF-33 bounds held worklet keys by the actual voice slots', async t => {
+  const { keys, node, release } = await previewDesk(t)
+  const ups = [release]
+  for (let i = 1; i < 512; i++) {
+    ups.push(keys.press('note:' + (48 + i % 24), 100))
+    if (i % 64 === 0) node.block()
+  }
+  assert.equal(node.processor.keys.size, 28)
+  assert.equal(node.processor.early.size, 0)
+  const current = [...node.processor.keys.keys()]
+  for (const [i, up] of ups.entries()) if (!current.includes(i + 1)) up()
+  assert.deepEqual([...node.processor.keys.keys()], current)
+  for (const id of current) ups[id - 1]()
+  for (let i = 0; i < 400 && !node.reply; i++) node.block()
+  assert.equal(node.processor.keys.size, 0)
+  assert.equal(node.reply, 512)
+})
+
+test('WF-33 plays a held key on the audio thread through stick edits and a late idle reply', async t => {
+  const { w, keys, release, node } = await previewDesk(t)
   assert.equal(w.made.at(-1).sources.length, 0)
   assert.ok(node.block().some(value => value !== 0))
+  assert.equal(node.reply, 0)
+  node.port.onmessage({ data: node.reply })
   w.project.tune({ audioWf33X: 100, audioWf33Path: 0 })
   for (let i = 0; i < 60; i++) node.block()
   assert.ok(node.processor.synth.stick[0] > 0.99)

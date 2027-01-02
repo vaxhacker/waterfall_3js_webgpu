@@ -462,11 +462,14 @@ export function wf33Kernel(
     press(note: number, hard: number) {
       const v = begin(note, hard, Number.MAX_VALUE, 0.015)
       const strike = generation[v]
-      return () => {
+      const release = () => {
         if (generation[v] !== strike) return
         left[v] = 0
         hurry[v] = Math.min(hurry[v]!, 0.35)
       }
+      // A live host can retire the stolen key without guessing the victim.
+      release.slot = v
+      return release
     },
     /** Dials glide. For another sound or a leap of Root the notes start `anew`:
      * the old ones end soon, and at their own pitch. */

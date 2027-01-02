@@ -55,7 +55,9 @@ function register(
   rows: readonly number[],
 ) {
   class Preview extends AudioWorkletProcessor {
-    private readonly keys = new Map<number, { release: () => void; until: number; up: boolean }>()
+    private readonly keys = new Map<number, { release: () => void; until: number }>()
+    private readonly owners: number[] = []
+    private readonly early = new Set<number>()
     private played = 0
     private readonly synth: Synth
     private last = 0
@@ -79,15 +81,18 @@ function register(
           this.last = data.id
           // A first tap can be over before the module loads. Count rendered
           // samples so it still has an audible attack at every device rate.
-          this.keys.set(data.id, {
-            release: this.synth.press(data.note, data.velocity),
-            until: this.played + Math.ceil(sampleRate * 0.03),
-            up: false,
-          })
+          const release = this.synth.press(data.note, data.velocity)
+          const prior = this.owners[release.slot]
+          if (prior !== undefined) {
+            this.keys.delete(prior)
+            this.early.delete(prior)
+          }
+          this.owners[release.slot] = data.id
+          this.keys.set(data.id, { release, until: this.played + Math.ceil(sampleRate * 0.03) })
         } else {
           const key = this.keys.get(data.id)
           if (!key) return
-          if (this.played < key.until) key.up = true
+          if (this.played < key.until) this.early.add(data.id)
           else {
             this.keys.delete(data.id)
             key.release()
@@ -106,11 +111,17 @@ function register(
         right[i] = right[i]! * this.gain
       }
       this.gain = this.target
+      // Strike IDs start at one. Only a rendered block proves the node is running.
+      if (!this.played) this.port.postMessage(0)
       this.played += left.length
-      for (const [id, key] of this.keys) {
-        if (!key.up || this.played < key.until) continue
-        this.keys.delete(id)
-        key.release()
+      if (this.early.size) {
+        for (const id of this.early) {
+          const key = this.keys.get(id)!
+          if (this.played < key.until) continue
+          this.early.delete(id)
+          this.keys.delete(id)
+          key.release()
+        }
       }
       if (this.last && this.synth.idle) {
         this.port.postMessage(this.last)
@@ -393,7 +404,11 @@ export class PlayerKeys extends EventTarget {
     }
     node.onprocessorerror = node.port.onmessageerror = fault
     node.port.onmessage = ({ data }: MessageEvent<number>) => {
-      if (this.runs.get(port) === run && run.last === data) this.end(port)
+      if (this.runs.get(port) !== run) return
+      if (data === 0) {
+        window.clearTimeout(run.deadline)
+        run.opening = false
+      } else if (run.last === data) this.end(port)
     }
     node.connect(run.destination)
     for (const command of run.pending) node.port.postMessage(command)
@@ -428,7 +443,16 @@ export class PlayerKeys extends EventTarget {
       const failed = () => {
         if (active()) this.failed(port, speakerFailure(ctx))
       }
-      run.deadline = window.setTimeout(failed, navigator.userActivation?.hasBeenActive === false ? 250 : 5000)
+      const timeout = () => {
+        if (!active() || !run.opening) return
+        if (!run.synth && ctx.state === 'running' && !speakerFailure(ctx))
+          this.failed(port, 'WF-33 preview processor setup timed out. Press a key to retry.')
+        else failed()
+      }
+      run.deadline = window.setTimeout(
+        timeout,
+        navigator.userActivation?.hasBeenActive === false ? 250 : 5000,
+      )
       if (!speaker) {
         ctx.addEventListener('error', failed)
         run.releaseSpeaker = onSpeakerFailure(ctx, failed)
@@ -465,9 +489,12 @@ export class PlayerKeys extends EventTarget {
         void Promise.all([output, module])
           .then(() => {
             if (!active()) return
-            this.connect(run)
             window.clearTimeout(run.deadline)
-            run.opening = false
+            run.deadline = window.setTimeout(() => {
+              if (active() && run.opening)
+                this.failed(port, 'WF-33 preview processor did not start. Press a key to retry.')
+            }, 5000)
+            this.connect(run)
           })
           .catch(cause => {
             if (active())
