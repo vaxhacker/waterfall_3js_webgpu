@@ -7,7 +7,7 @@
 // over all stages with no single slow one. Here both ears share one instruction.
 //
 // A bus holds frames of two f64, left and right. Delay lines and recordings
-// hold f32. The results are those of the TypeScript this replaced, to one step of
+// hold f32. The results are those of the TypeScript this replaced, to two steps of
 // f32. tests/sdk-music-abyssal-kernel.test.mjs keeps them there.
 //
 // The filters come in the form that a processor can overlap best. With g the tangent
@@ -717,8 +717,10 @@ struct Heads {
 
 // Lead both heads towards goal for a block. A goal too far away would take a head
 // past more than two frames at a time: a chirp, and then a screech that folds back.
-// Such a head jumps and fades over from its old place. near is the part of the way
-// that one block covers.
+// Such a head jumps and fades over from its old place. It stands still meanwhile, and
+// takes its next goal after that. So a goal that runs away is followed from place to
+// place, each at the true pitch. A head that ran after it as fast as the sound comes in
+// would hear the sound stand still. near is the part of the way that one block covers.
 shared fn steer(h: Heads, goal: pair, near: f64, n: i32) {
   let reached = max(3, min(goal, h.longest))
   let time = pick(h.time == 0, reached, h.time)
@@ -730,7 +732,9 @@ shared fn steer(h: Heads, goal: pair, near: f64, n: i32) {
   h.heard = pick(jumps, 0, h.heard)
   time = pick(jumps, reached, time)
   h.time = time
-  h.move = max(-1, min(((reached - time) * near) / float(n), 1))
+  // At 0.75 a head hears the sound two octaves down. It never gets nearer to a stop.
+  let move = max(-0.75, min(((reached - time) * near) / float(n), 0.75))
+  h.move = pick(h.heard < 1, 0, move)
 }
 // How many frames a stage may read before it writes any, at least one. That is the
 // way from the closest head to the writing one, without the frames a cubic needs.

@@ -872,6 +872,9 @@ const createHead = (): Head => ({ time: 0, move: 0, left: 0, leaving: 0, heard: 
  * would take it past more than two samples at a time, up to 75 for a whole second:
  * a chirp, and above that a screech that folds back. Such a head jumps instead and
  * fades over from its old place, as the tape does for a new Start, see fadeRead.
+ * While it fades it stays where it is, and the next goal is taken after that. A
+ * goal that runs away is so followed from place to place, each at the true pitch.
+ * A head that ran after it, as fast as the sound comes in, would hear it stand still.
  * The caller moves `time` on. `longest` is the most that the line holds. */
 function steer(h: Head, goal: number, longest: number, pull: number, share: number, rate: number, n: number) {
   const reached = clamp(goal, 3, longest)
@@ -883,7 +886,8 @@ function steer(h: Head, goal: number, longest: number, pull: number, share: numb
     h.time = reached
     h.heard = 0
   }
-  h.move = clamp(((reached - h.time) * share) / n, -1, 1)
+  // At 0.75 a head hears the sound two octaves down. It never gets nearer to a stop.
+  h.move = h.heard < 1 ? 0 : clamp(((reached - h.time) * share) / n, -0.75, 0.75)
 }
 
 /** One sample of a head that fades over from its old place. `at` is its new one. */

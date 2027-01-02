@@ -1213,6 +1213,8 @@ function createRoom(k: AbyssalKernel, p: Patch, rate: number): Stage {
 
 // The last held key wins. Releasing it uncovers a still-held key. Build
 // the list once so the sample loop never searches a score or allocates.
+// A key that goes up under a newer one changes nothing and is left out: each
+// change starts a block and reads the faders there, so a fast one would jump.
 function keyChanges(notes: readonly Hit[], step: number) {
   const order = notes
     .filter(h => h.length > 0 && h.velocity > 0 && h.at >= 0 && Number.isFinite(h.note))
@@ -1242,6 +1244,7 @@ function keyChanges(notes: readonly Hit[], step: number) {
       }
       return { at, hit: down.at(-1)?.hit }
     })
+    .filter(({ hit }, i, all) => hit !== all[i - 1]?.hit)
 }
 
 function keyPitch(h: Hit, tick: number) {
