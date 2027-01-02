@@ -56,7 +56,14 @@ function create(
     meter.value = trace
   }
   const shelf = soundShelf<Held>(ctx, address, strip)
-  const keep = ({ parts, offsets }: Page) => shelf.keep({ parts, offsets: [...offsets], strip })
+  let holding = false
+  function keep({ parts, offsets }: Page) {
+    // In a live desk nothing may come in here while another strip is played. Hold or Freeze
+    // would pin that silence, also for the song. 1e-5 is the level at which the kernel
+    // throws a silent page away when a song begins.
+    if (holding && parts.every(side => side.every(v => Math.abs(v) <= 1e-5))) return
+    shelf.keep({ parts, offsets: [...offsets], strip })
+  }
   const queue: Command[] = []
   let send = (m: Command) => {
     queue.push(m)
@@ -143,6 +150,9 @@ function create(
     },
     foldTail() {
       send({ foldTail: true })
+    },
+    holdOnly() {
+      holding = true
     },
     transportStopped() {
       send({ reset: true })

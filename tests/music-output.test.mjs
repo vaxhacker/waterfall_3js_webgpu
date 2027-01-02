@@ -1500,6 +1500,21 @@ test('a live desk plays the tape set of a song without giving up a newer take', 
   effect.close()
 })
 
+test('a live desk pins no silent page on a frozen Riffle', async t => {
+  const w = recorderStrip(t, 'rifflelive', { lock: 1 })
+  // The page is one bar. Another tempo asks for a new one.
+  await recordSong(w, 4.5, .25)
+  assert.deepEqual(w.saved(), [.25])
+  w.project.sequence.clock(130)
+  const keys = await w.openLiveMonitor(w.project), effect = w.mount()
+  effect.run(4.5, 0)
+  keys.close()
+  effect.close()
+  assert.deepEqual(w.saved(), [.25])
+  await recordSong(w, 4.5, .125)
+  assert.deepEqual(w.saved(), [.125])
+})
+
 test('a parked speaker refusal releases a held monitor even with other listeners', async t => {
   const w = world(t)
   const monitor = await w.openLiveMonitor(w.project)
