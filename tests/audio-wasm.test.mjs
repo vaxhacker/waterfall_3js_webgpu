@@ -878,7 +878,7 @@ test('a timeout stays failed until explicit retry, even if the old compile finis
   backend.compile = () => new Promise(resolve => pending.push(resolve))
   const first = host.prepareAudioKernel(key)
   assert.equal(host.prepareAudioKernel(key), first)
-  assert.equal(callbacks.at(-1)[1], 5000)
+  assert.equal(callbacks.at(-1)[1], 30_000)
   callbacks.at(-1)[0]()
   await assert.rejects(first, /timed out/)
   assert.equal(host.prepareAudioKernel(key), first)
