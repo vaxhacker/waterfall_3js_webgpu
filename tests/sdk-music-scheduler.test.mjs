@@ -2567,3 +2567,37 @@ for (const [agent, rate, measured, guard] of [
     transport.stop()
   })
 }
+
+for (const [onset, delay] of [[180, 20], [430, 20], [430, 6]]) {
+  for (const warning of [false, true]) {
+    test(`a stalled handover preserves the last outgoing attack at ${onset} plus ${delay} ms, warning ${warning}`, t => {
+      const f = fixture(t)
+      const { song, s, ctx, play, heard, deck } = f
+      deck.recalls = true
+      const hits = []
+      observe(t, f, 'facets', (_patch, frame, note) => hits.push([note, Math.round(frame.time * 1000)]))
+      s.clock(120, 16)
+      const step = onset === 180 ? 2 : 4
+      s.setStep(1, step, { note: 65, velocity: 100 })
+      s.setTrack(3, { channel: 1 })
+      s.setStep(3, step, { note: 66, velocity: 100, delayMs: delay })
+      song.setConstellation({
+        trailglass: slot('trailglass', { channel: 1 }), facets: slot('facets', { channel: 1 }),
+      })
+      const rack = play(.055, .055, 2.055)
+      rack.at(.060)
+      if (warning) rack.beforeRender()
+      s.setStep(1, step, { note: 85 })
+      s.setStep(3, step, { note: 86, delayMs: delay })
+      // The page wakes 10 ms before an attack, with handover 6 ms after it.
+      // Both voices must play the old first note and only the edited delayed
+      // note. A warning can already have booked the reversible voice.
+      ctx.currentTime = (onset - 10) / 1000
+      rack.pump((onset + 6) / 1000, true, 'handover')
+      rack.at((onset + 40) / 1000)
+      const expected = [[65, onset], [86, onset + delay]]
+      assert.deepEqual(hits, expected)
+      assert.deepEqual(heard().map(n => [n.note, Math.round(n.time * 1000)]), expected)
+    })
+  }
+}
