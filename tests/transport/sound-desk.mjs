@@ -234,9 +234,9 @@ export class Device {
 
 const quiet = ['window', 'AudioBuffer', 'OfflineAudioContext']
 /** A song on this device. The WF-33 is a test tone: its left side is one click per
- * attack, as loud as the velocity and three frames wide, because a loop can wrap
- * between two frames. Its right side says the place in the
- * pattern in seconds. */
+ * attack on its channel, as loud as the velocity and three frames wide, because a
+ * loop can wrap between two frames. Its right side says the place in the pattern in
+ * seconds. */
 export function desk(t, { MusicProject, MusicTransport, TestGates }) {
   const saved = quiet.map(key => [key, globalThis[key]])
   Object.assign(globalThis, {
@@ -260,11 +260,14 @@ export function desk(t, { MusicProject, MusicTransport, TestGates }) {
   t.mock.method(song.receiver, 'render', () => {
     const sound = new Sound({ length: Math.ceil(s.seconds * rate) })
     const [clicks, place] = sound.sides
+    // A note-on for channel 1 is 0x90, for channel 2 it is 0x91, and so on.
+    const noteOn = 0x90 + song.receiver.channel - 1
     for (const {
       bytes: [status, , velocity],
       seconds,
     } of s.messages())
-      if (status === 0x90) clicks.fill(velocity, Math.round(seconds * rate), Math.round(seconds * rate) + 3)
+      if (status === noteOn)
+        clicks.fill(velocity, Math.round(seconds * rate), Math.round(seconds * rate) + 3)
     for (let i = 0; i < place.length; i++) place[i] = i / rate
     return sound
   })

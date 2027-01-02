@@ -816,7 +816,7 @@ test('an edit is heard although Undo takes back the tempo that came after it', a
 // then there was the new note of one against the old note of the other.
 test('WF-33 keeps its old notes until the worker has the new ones of the same channel', async t => {
   const desk = stage(t, (_, { left, notes }) => left.fill(notes[0].note / 100))
-  const { s, song, ctx } = desk
+  const { s, song, ctx, transport } = desk
   const write = (note, velocity) => {
     for (const step of [1, 5, 9, 13]) s.setStep(channel, step, { note, velocity })
   }
@@ -825,19 +825,32 @@ test('WF-33 keeps its old notes until the worker has the new ones of the same ch
   desk.add()
   desk.turn({ mode: 1 })
   await desk.play()
-  /** In hundredths, the note of Abyssal Engine, and the velocity of WF-33 on top of that. */
-  const heard = from => [...new Set(desk.hear(from).map(x => Math.round(x * 100)))].sort((a, b) => a - b)
-  let from = ctx.currentTime
+  /** One more second of the strip. The level of Abyssal Engine is its note in hundredths. A hit
+   * of WF-33 adds its velocity to that, and is listed with its beat since Play. */
+  const listen = async () => {
+    const from = ctx.currentTime
+    await desk.wait(1)
+    const notes = new Set()
+    const hits = []
+    let last = 0
+    for (const [i, level] of desk.hear(from).entries()) {
+      const velocity = Math.floor(level)
+      notes.add(Math.round((level - velocity) * 100))
+      // A beat is half a second.
+      if (velocity && !last) hits.push([Math.round((from - transport.start + i / rate) * 200) / 100, velocity])
+      last = velocity
+    }
+    return { notes: [...notes], hits }
+  }
+  // Before the edit, or silence would pass for the old notes.
+  assert.deepEqual(await listen(), { notes: [36], hits: [[1, 100], [2, 100]] })
   write(48, 60)
-  // Two hits.
-  await desk.wait(1)
+  // No hit is missing while the worker is busy.
+  assert.deepEqual(await listen(), { notes: [36], hits: [[3, 100], [4, 100]] })
   assert.ok(desk.due.length, 'the worker has the new notes')
-  assert.deepEqual(heard(from), [36, 10036])
   await desk.serve()
   desk.settle()
-  from = ctx.currentTime
-  await desk.wait(1)
-  assert.deepEqual(heard(from), [48, 6048])
+  assert.deepEqual(await listen(), { notes: [48], hits: [[5, 60], [6, 60]] })
   assert.equal(desk.count.page, 0)
 })
 
