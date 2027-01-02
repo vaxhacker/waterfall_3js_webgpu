@@ -742,6 +742,7 @@ test('held notes only schedule new mix targets on the channel that moved', async
   project.sequence.setChannel(other, { pan: 22 })
   project.sequence.setChannel(other, { solo: true })
   assert.deepEqual(targets, [['pan', 1, ctx.currentTime, .003], ['gain', 0, ctx.currentTime, .003]])
+  live.stop()
 })
 
 test('notes pressed together start together, however long each of them renders', async t => {
@@ -808,6 +809,86 @@ test('a short tap goes on from the same place and rings as that note does in a s
   assert.ok(after.at(-1) === 0, 'both signs of zero are silent at the end of the fade')
   held.onended()
   ring.onended()
+  live.stop()
+})
+
+/** A track with a One Wave tone. In mode 0 it plays once, for 4 s at its root. */
+function oneWave(project, patch) {
+  const channel = project.addMidiTrack()
+  project.sequence.editChain(channel, { add: 'onewave' })
+  project.sequence.editChain(channel, { configure: 'onewave', patch })
+  project.routeAudio(channel, project.addAudioTrack())
+  return channel
+}
+
+test('a recording never repeats, and says that it goes on until it is over', t => {
+  const { project } = playable(t)
+  const channel = oneWave(project, { mode: 0 })
+  const [short, long] = [2, 8].map(seconds => renderLive(project, channel, 48, 100, seconds)[0])
+  assert.equal(short.sustain, undefined)
+  assert.equal(short.more, true)
+  assert.equal(long.sustain, undefined)
+  assert.equal(long.more, false)
+})
+
+test('a recording of four seconds plays on under a held key, and rings from there', async t => {
+  const { project, ctx, sources, live, sound } = liveDesk(t)
+  const channel = oneWave(project, { mode: 0 })
+  const up = live.press(channel, 48, 100, 0)
+  await sound(1)
+  const [first] = sources
+  assert.equal(Math.round(first.buffer.duration), 2)
+  ctx.currentTime = first.at + 1
+  await sound(2)
+  assert.equal(live.error, '')
+  assert.equal(sources.length, 2)
+  const [, second] = sources
+  const since = source => source.at - first.at
+  assert.ok(Math.abs(second.offset - since(second)) < 1e-6, 'it goes on from the same place')
+  assert.ok(first.end > second.at && first.end < second.at + .05, 'the short one fades out under it')
+  assert.equal(Math.round(second.buffer.duration), 4)
+  const { sampleRate } = second.buffer
+  assert.ok(second.buffer.getChannelData(0).subarray(3 * sampleRate).some(x => Math.abs(x) > 1e-3))
+  // The short buffer ends like this in a browser. The note must outlive it.
+  first.onended()
+  ctx.currentTime = first.at + 3
+  up()
+  await sound(3)
+  assert.equal(sources.length, 3)
+  assert.ok(Math.abs(sources[2].offset - since(sources[2])) < 1e-6, 'key-up after two seconds does not go back')
+  live.stop()
+})
+
+test('a tap on a long recording never renders more than its ring', async t => {
+  const { project, ctx, sources, live, sound } = liveDesk(t)
+  const up = live.press(oneWave(project, { mode: 0 }), 48, 100, 0)
+  await sound(1)
+  ctx.currentTime = sources[0].at + .1
+  up()
+  await sound(2)
+  // The longer render would come one second after the start.
+  await new Promise(done => setTimeout(done, 1100))
+  assert.equal(sources.length, 2)
+  assert.ok(sources.every(({ buffer }) => buffer.duration < 2.1))
+  live.stop()
+})
+
+test('a steady sound beside a longer recording keeps its ring', async t => {
+  const { project, ctx, sources, live, sound } = liveDesk(t)
+  const channel = oneWave(project, { mode: 0 }), layer = oneWave(project, { mode: 2 })
+  assert.ok(renderLive(project, layer, 48, 100, 2)[0].sustain, 'this one repeats')
+  project.sequence.setLayers(channel, [layer])
+  const up = live.press(channel, 48, 100, 0)
+  await sound(2)
+  const start = sources[0].at
+  ctx.currentTime = start + 1
+  await sound(3)
+  assert.equal(sources.length, 3, 'only the recording needs a longer one')
+  ctx.currentTime = start + 3
+  up()
+  await sound(5)
+  assert.equal(sources.length, 5)
+  for (const ring of sources.slice(3)) assert.ok(Math.abs(ring.offset - (ring.at - start)) < 1e-6)
   live.stop()
 })
 

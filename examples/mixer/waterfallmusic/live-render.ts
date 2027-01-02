@@ -9,11 +9,26 @@ import { wf33Blend, wf33Way } from '@waterfallsim/studio/scene/wf33-path'
 import { tableNames, wf33Table } from '@waterfallsim/studio/scene/wf33-tables'
 
 type Stages = { pre: Score; post: Score }
-type Voice = { channel: number; rate: number; sustain?: { start: number; end: number } } & Stereo
+type Voice = {
+  channel: number
+  rate: number
+  sustain?: { start: number; end: number }
+  /** The key is down and the sound is not over where the buffer ends. */
+  more?: boolean
+} & Stereo
+
+/** Drum pads and One Wave's one-shot play a recording to its end. */
+function playsOnce(chain: MidiChain) {
+  return chain.order.some(id => {
+    if (chain.bypassed.includes(id)) return false
+    const model = chainDevice(id)?.id
+    return model === 'legowelt' || (model === 'onewave' && chain.patches?.[id]?.mode === 0)
+  })
+}
 
 // A sustained, single gate can outlast the finite renderer. Keep its attack
 // intact and join the settled section with the device renderer's crossfade.
-// Never repeat a sequence, a drum sample or a tail fading into silence.
+// Never repeat a sequence, a recording or a tail fading into silence.
 function sustain(voice: Voice, score: Score, chain: MidiChain) {
   const { left, right, rate } = voice
   const [note] = score.notes
@@ -24,7 +39,7 @@ function sustain(voice: Voice, score: Score, chain: MidiChain) {
     (note.length * 15 * rate) / score.tempo < left.length - 1
   )
     return
-  if (chain.order.some(id => chainDevice(id)?.id === 'legowelt' && !chain.bypassed.includes(id))) return
+  if (playsOnce(chain)) return
   const end = left.length - Math.round(0.025 * rate)
   const start = Math.floor(end / 2)
   const step = Math.floor((end - start) / 8)
@@ -42,6 +57,15 @@ function sustain(voice: Voice, score: Score, chain: MidiChain) {
   const prefix = (n: number) => ({ left: left.subarray(0, n), right: right.subarray(0, n) })
   blendSeam(prefix(start), prefix(end), Math.round(0.045 * rate))
   voice.sustain = { start: start / rate, end: end / rate }
+}
+
+/** Whether a sound is still heard in the last quarter second, at more than -60 dB. Its
+ * very end is left out, as every render fades there for 8 ms. */
+function goesOn({ left, right, rate }: Voice) {
+  const end = left.length - Math.round(0.01 * rate)
+  for (let i = Math.max(0, left.length - Math.round(0.25 * rate)); i < end; i++)
+    if (Math.abs(left[i]!) > 1e-3 || Math.abs(right[i]!) > 1e-3) return true
+  return false
 }
 
 /** Beat effects such as Slipgate divide the sound they get by its bars, so they need
@@ -265,7 +289,8 @@ function playReceiver(project: MusicProject, frame: AudioFrame, bend: number, to
 /** A finite live voice per destination channel. No song edits, scheduled
  * backing notes or fallback synth. A filter or an unmapped pad may be silent.
  * `seconds` is the length of the sound and `held` how long the key was down.
- * Without `held` the key stays down and a steady sound can repeat. */
+ * Without `held` the key stays down and a steady sound can repeat. One that is
+ * neither steady nor over by then says so in `more`, and a longer render goes on. */
 export function renderLive(
   project: MusicProject,
   channel: number,
@@ -310,7 +335,10 @@ export function renderLive(
       voice.right = voice.right.slice(0, size)
     }
     if (voice && (voice.left.some(Boolean) || voice.right.some(Boolean))) {
-      if (held >= seconds) sustain(voice, score, chain)
+      if (held >= seconds) {
+        sustain(voice, score, chain)
+        voice.more = !voice.sustain && goesOn(voice)
+      }
       if (held < seconds || (whole > seconds && !voice.sustain)) ease(voice)
       voices.push(voice)
     }

@@ -42,6 +42,9 @@ const trim = (value: number, limit: number) => Math.min(limit, Math.max(-limit, 
 
 // Seconds. A held key renders this much, and a steady sound repeats in it.
 const heldLength = 2
+// A sound that is not over by then goes on in longer renders, up to this length. One
+// Wave's tones last 4 s at their root, and 16 s two octaves lower. That is 6 MB of sound.
+const longest = 16
 // After key-up a sound rings for up to this long. At 120 BPM the longest of our
 // plucked instruments needs 1.05 s to fall 40 dB.
 const ringLength = 1.5
@@ -135,9 +138,10 @@ function playPart(
   const reach = (time: number) => from + Math.max(0, time - since) * speed
   const place = (time: number) => {
     const at = reach(time)
-    return sustain && at >= sustain.end
-      ? sustain.start + ((at - sustain.start) % (sustain.end - sustain.start))
-      : at
+    if (sustain && at >= sustain.end)
+      return sustain.start + ((at - sustain.start) % (sustain.end - sustain.start))
+    // A page that stood still can be late to learn that a sound has ended.
+    return Math.min(at, buffer.duration)
   }
   source.onended = ended
   return {
@@ -509,12 +513,15 @@ class LiveInput extends EventTarget {
     const { currentTime } = this.monitor.ctx
     const [part] = voice.parts
     // Key-up can come while the note still waits. It then sounds as long as the key was down.
-    voice.up = currentTime < start ? start + voice.held! : currentTime
-    // A page that stood still can be late to learn that a sound has ended.
-    voice.place = Math.min(heldLength, part ? part.place(voice.up) : voice.up - start)
+    const up = currentTime < start ? start + voice.held! : currentTime
+    voice.up = up
+    // A steady sound repeats in its first two seconds. A longer one beside it is further on.
+    voice.place = part
+      ? Math.max(...Array.from(voice.parts, part => part.place(up)))
+      : Math.min(heldLength, up - start)
     voice.held = Math.max(shortest, voice.place)
-    voice.run = part?.reach(voice.up) ?? 0
-    for (const part of voice.parts) part.fade(voice.up + patience, fadeLength)
+    voice.run = part?.reach(up) ?? 0
+    for (const part of voice.parts) part.fade(up + patience, fadeLength)
     this.lifted.push(voice)
     this.lifting ??= window.setTimeout(this.lift, ringDelay)
   }
@@ -543,11 +550,55 @@ class LiveInput extends EventTarget {
     const part: Part = playPart(ctx, sound, destination, this.motion.get(voice.port) ?? neutral, () => {
       part.close()
       voice.parts.delete(part)
+      voice.clean.delete(part.close)
       if (!voice.parts.size && !voice.waits) voice.cancel()
     })
     voice.parts.add(part)
     voice.sounded.add(sound.channel)
     return part
+  }
+
+  /** A long recording goes on where its buffer ends. When half of the `length` in seconds
+   * is over and the key is still down, render the note twice as long and go on in that.
+   * A tap never pays for it. */
+  private prolong(voice: Voice, monitor: LiveMonitor, length: number) {
+    if (length >= longest || ![...voice.parts].some(({ sound }) => sound.more)) return
+    const { ctx } = monitor
+    const next = 2 * length
+    const longer = () => {
+      if (voice.held !== undefined) return
+      let sounds: Sound[] = []
+      const render = () => {
+        try {
+          sounds = renderLive(this.project, voice.channel, voice.pitch, voice.velocity, next)
+        } catch (error) {
+          this.fail(voice, error)
+        }
+      }
+      renderThenStart(ctx, render, at => {
+        if (voice.held !== undefined || !this.voices.has(voice)) return
+        try {
+          let joined = false
+          for (const part of [...voice.parts]) {
+            const place = part.place(at)
+            const sound = part.sound.more && sounds.find(({ channel }) => channel === part.sound.channel)
+            // An edit under the key makes another sound. This one then ends by itself.
+            if (!sound || !alike(part.sound, sound, place)) continue
+            // The old part only fades from here, and key-up must not raise it again.
+            part.fade(at, join)
+            voice.parts.delete(part)
+            voice.clean.add(part.close)
+            this.add(voice, ctx, sound, part.destination).start(at, place, true)
+            joined = true
+          }
+          if (joined) this.prolong(voice, monitor, next)
+        } catch (error) {
+          this.fail(voice, error)
+        }
+      })
+    }
+    const timer = window.setTimeout(longer, (voice.up + length / 2 - ctx.currentTime) * 1000)
+    voice.clean.add(() => clearTimeout(timer))
   }
 
   /** The seconds that each note still waits. All keys pressed while the mixer opened come
@@ -591,6 +642,7 @@ class LiveInput extends EventTarget {
           try {
             voice.up = at + (waits.get(voice) ?? 0)
             for (const part of voice.parts) part.start(voice.up)
+            this.prolong(voice, monitor, heldLength)
           } catch (error) {
             this.fail(voice, error)
           }
@@ -673,7 +725,11 @@ class LiveInput extends EventTarget {
         timely || !voice.sounded.size ? sounds.filter(({ channel }) => !voice.sounded.has(channel)) : []
       for (const part of timely ? [...voice.parts] : []) {
         const sound = sounds.find(({ channel }) => channel === part.sound.channel)
-        const joins = !!sound && alike(part.sound, sound, voice.place)
+        // Beside a longer sound a steady one has repeated. Its waves cannot match there,
+        // but its level does.
+        const { sustain } = part.sound
+        const repeated = !!sustain && voice.place > sustain.end
+        const joins = !!sound && (repeated || alike(part.sound, sound, voice.place))
         part.fade(at, joins ? join : fadeLength)
         if (joins) this.add(voice, ctx, sound, part.destination).start(at, offset, true)
       }
