@@ -86,7 +86,7 @@
   grid-template-columns: minmax(0, 262px) minmax(0, 1fr);
   gap: 4px 12px;
   margin-bottom: 4px;
-  padding: 0 8px 6px;
+  padding: 3px 8px 6px;
   border-radius: 2px;
   min-width: 0;
 }
@@ -521,11 +521,14 @@ envelope-pad { margin: 3px 3px 8px; }
 @container rack (width < 604px) {
   .pace, .wave {
     grid-auto-flow: row;
-    grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+  .pace[data-gate] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .rate, .from { grid-column: 1 / -1; }
   .stages { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .env-head { margin-inline: 12px; gap: 6px 12px; }
+  /* Both levers and the key share the first row. */
+  .aims { order: 1; flex-basis: 100%; }
   .knob flow-slider::part(socket) { height: 23px; }
 }
 @container rack (width < 340px) {
@@ -536,6 +539,7 @@ envelope-pad { margin: 3px 3px 8px; }
   .aims strong { flex-basis: 100%; }
 }
 @container rack (width < 290px) {
+  .pace[data-gate] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .env-head { margin-inline: 2px; }
   .env::before, .env::after { display: none; }
   .stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
