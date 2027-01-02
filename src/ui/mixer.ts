@@ -646,7 +646,7 @@ export class SoundMixer extends AudioPanel {
       </div>
       ${cache(this.short ? html`` : html`<section id="devices" class="editor" @focus-mix=${(e: CustomEvent<Parameter>) => { this.mapping = e.detail }} aria-label=${name+' signal chain'}>
         ${this.haptic ? html`<haptic-chain .audio=${this.audio}
-          .running=${this.audioState === 'running' && !this.paused}></haptic-chain>` : keyed(this.track,this.rack())}
+          .running=${this.audioState === 'running' && !this.paused}></haptic-chain>` : keyed(this.track, keyed(this.stripOwner?.(this.track), this.rack()))}
       </section>`)}`
   }
 }

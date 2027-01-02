@@ -462,6 +462,40 @@ test('the bank and editor agree after opposite fader moves in one turn', async t
   }
 })
 
+test('reusing a bus ends the previous track’s held rack edit without replacing it on ordinary moves', async t => {
+  const { desk: { project, desktop, shell }, window } = musicDesk(t)
+  const id = project.addAudioTrack(), owner = project.trackId(id)
+  await desktop.open('mixer')
+  const mixer = shell.shadowRoot.querySelector('sound-mixer')
+  await mixer.selectSource(id)
+  const editor = () => mixer.shadowRoot.querySelector('.editor mix-strip')
+  const original = editor()
+  assert.ok(original)
+  const pan = () => editor().shadowRoot.querySelector('audio-fader[mode=Pan]').shadowRoot.querySelector('input[type=range]')
+  const input = pan()
+  project.tune({ ['audioMix' + id + 'Dry']: -17 })
+  await shell.updateComplete
+  await mixer.updateComplete
+  assert.equal(input, pan())
+  input.setPointerCapture = () => {}
+  input.hasPointerCapture = () => false
+  const pointer = (type, clientX) => Object.assign(
+    new window.MouseEvent(type, { bubbles: true, composed: true, clientX }), { pointerId: 7, isPrimary: true },
+  )
+  input.dispatchEvent(pointer('pointerdown', 0))
+  project.removeAudioTrack(id)
+  assert.equal(project.addAudioTrack(), id)
+  assert.notEqual(project.trackId(id), owner)
+  await shell.updateComplete
+  await mixer.updateComplete
+  await editor().updateComplete
+  assert.equal(original.isConnected, false)
+  assert.notEqual(input, pan())
+  const key = 'audioMix' + id + 'Pan', before = project.settings[key]
+  window.dispatchEvent(pointer('pointerup', 50))
+  assert.equal(project.settings[key], before)
+})
+
 test('compact sends and full faders agree after a reversal and retain the other focused send', async t => {
   const { desk: { project, desktop, shell }, window } = musicDesk(t)
   const id = project.addAudioTrack()

@@ -240,7 +240,8 @@ test('a held slider owns its gesture, ignores passive refreshes and releases wit
   Object.assign(input, { min: '0', max: '100', value: '50' })
   input.dataset.response = 'slider'
   input.setPointerCapture = () => {}
-  const changes = []
+  const changes = [], inputs = []
+  input.addEventListener('input', () => inputs.push(input.valueAsNumber))
   input.addEventListener('change', () => changes.push(input.valueAsNumber))
   const send = (type, clientX, pointerId = 1, target = input) => {
     const e = new window.MouseEvent(type, { clientX, bubbles: true, cancelable: true, composed: true })
@@ -267,6 +268,7 @@ test('a held slider owns its gesture, ignores passive refreshes and releases wit
   send('pointermove', 32)
   input.value = '90'
   send('pointerup', 32)
+  assert.deepEqual(inputs, [50, 50], 'the release also tells input-only views about the restored value')
   assert.deepEqual(changes, [50])
   assert.equal(input.value, '50')
   send('pointerdown', 0)
@@ -280,6 +282,7 @@ test('a held slider owns its gesture, ignores passive refreshes and releases wit
   send('pointermove', 32)
   window.dispatchEvent(new window.Event('blur'))
   send('pointermove', 64)
+  assert.deepEqual(inputs, [50, 50, 60], 'a matching release makes no duplicate edit')
   assert.deepEqual(changes, [50, 60])
   send('pointerdown', 0)
   life.abort()
