@@ -721,7 +721,7 @@ function createSoftTone(k: AbyssalKernel, rate: number): Stage {
     const open = clamp(1 - 10 * (1 - v[20]!)) * (1 - v[21]!)
     const bass = shelf(v[22]!),
       air = shelf(v[23]!)
-    k.stages.soft(state, bus, n, glide, target, damping, 1 - open, low, high, bass, air, v[30]!, v[35]!)
+    k.stages.soft(state, bus, n, glide, target, damping, open, low, high, bass, air, v[30]!, v[35]!)
   }
 }
 
@@ -772,13 +772,37 @@ function createPan(k: AbyssalKernel, rate: number, stepSeconds: number): Stage {
   // Spin spans 256 to 2 sixteenths per revolution when following transport.
   const speed = (2 * Math.PI) / rate / (256 * stepSeconds)
   let phase = 0
+  let last = NaN
   return (v, bus, n) => {
     const advance = speed * 2 ** (7 * v[24]!)
     const depth = 0.97 * v[25]!
-    if (depth)
-      k.stages.pan(bus, n, depth, Math.sin(phase), Math.cos(phase), Math.sin(advance), Math.cos(advance))
+    const from = Number.isNaN(last) ? depth : last
+    last = depth
+    const turns = [Math.sin(phase), Math.cos(phase), Math.sin(advance), Math.cos(advance)] as const
+    if (from || depth) k.stages.pan(bus, n, from, depth, ...turns)
     phase = (phase + n * advance) % (2 * Math.PI)
   }
+}
+
+/** The fade after a jump of a delay, in seconds. */
+const jumpFade = 0.02
+
+/** Two heads that read from a pair of delay lines. They reach a new goal within
+ * `seconds`. `longest` is the most that each line holds, in frames. */
+function createHeads(
+  k: AbyssalKernel,
+  longest: number | readonly [number, number],
+  seconds: number,
+  rate: number,
+) {
+  const pull = (seconds * rate) / 3
+  return k.make('Heads', { heard: 1, longest, pull, fade: jumpFade * rate })
+}
+/** The part of the way to its goal that a head covers in a block of n frames. */
+function createPull(seconds: number, rate: number) {
+  const part = (n: number) => 1 - Math.exp(-n / ((seconds * rate) / 3))
+  const whole = part(blockSize)
+  return (n: number) => (n === blockSize ? whole : part(n))
 }
 
 /** Spin as the original has it: two delays without any dry sound. The left one
@@ -793,15 +817,13 @@ function createDelays(k: AbyssalKernel, p: Patch, rate: number): Stage {
     r = createRing(k, longestR)
   const state = k.make('Delays', { dataL: l.data, dataR: r.data, maskL: l.mask, maskR: r.mask })
   // A new time is reached within 40 ms, so a moving fader bends the pitch.
-  const slew = 1 - Math.exp(-3 / (0.04 * rate))
+  const heads = createHeads(k, [longestL, longestR], 0.04, rate)
+  const pull = createPull(0.04, rate)
   const ahead = createBus(k)
-  let running = false
   return (v, bus, n) => {
-    const goalL = clamp((v[24]! + 0.005 * v[36]!) * rate, 3, longestL)
-    const goalR = clamp(v[25]! * rate, 3, longestR)
-    if (!running) k.set('Delays', state, 'time', [goalL, goalR])
-    running = true
-    k.stages.delays(state, bus, ahead, n, goalL, goalR, slew, 1.6 * v[37]! - 0.8)
+    const goalL = (v[24]! + 0.005 * v[36]!) * rate
+    const goalR = v[25]! * rate
+    k.stages.delays(state, heads, bus, ahead, n, goalL, goalR, pull(n), 1.6 * v[37]! - 0.8)
   }
 }
 
@@ -821,15 +843,19 @@ function createRings(k: AbyssalKernel, p: Patch, rate: number): Chord {
   // Two modes share a struct. one and two are their levels left and right.
   const states = [0, 2].map(i => {
     const [a, b] = [pans[i]!, pans[i + 1]!]
-    return k.make('Modes', { cos: 1, pan: [a, b], one: [1 - a, a], two: [1 - b, b] })
+    return k.make('Modes', { pan: [a, b], one: [1 - a, a], two: [1 - b, b] })
   })
+  const ring = k.make('Ring', {})
   let pitch = 0
   // With the fader down for good, nothing of the ring can be heard.
   const unused = !motionRate(p, 26) && !p.v26
   return (v, hz, bus, n) => {
     if (unused) return
     if (pitch !== hz && hz > 0 && Number.isFinite(hz)) {
-      pitch = hz
+      // A new key bends the modes within 2 ms, like the strands. Turned at once,
+      // a loud ring has a corner there that ticks.
+      const near = pitch + (hz - pitch) * (1 - Math.exp(-n / (0.002 * rate)))
+      pitch = pitch && Math.abs(near - hz) > 1e-4 * hz ? near : hz
       const turns = ratios.map(ratio => {
         let freq = Math.min(pitch, rate * 4) * ratio
         while (freq > rate * 0.46) freq *= 0.5
@@ -837,17 +863,18 @@ function createRings(k: AbyssalKernel, p: Patch, rate: number): Chord {
       })
       for (const [i, state] of states.entries()) {
         const [a, b] = [turns[2 * i]!, turns[2 * i + 1]!]
-        k.set('Modes', state, 'cos', [Math.cos(a), Math.cos(b)])
-        k.set('Modes', state, 'sin', [Math.sin(a), Math.sin(b)])
+        k.set('Modes', state, 'cosTo', [Math.cos(a), Math.cos(b)])
+        k.set('Modes', state, 'sinTo', [Math.sin(a), Math.sin(b)])
       }
     }
+    if (!pitch) return
     // Time to fall 60 dB, per sample.
     const ringSeconds = 0.13 + 4.8 * v[27]! ** 2
     const radius = Math.exp(-6.908 / (rate * ringSeconds))
     // Keep excitation per second independent of sample rate. Feed less
     // into longer rings so sustained notes can still bloom without swamping.
-    const strike = pitch > 0 ? 90 / (rate * Math.sqrt(ringSeconds)) : 0
-    k.stages.rings(states[0]!, states[1]!, bus, n, radius, strike, v[26]!)
+    const strike = 90 / (rate * Math.sqrt(ringSeconds))
+    k.stages.rings(states[0]!, states[1]!, ring, bus, n, radius, strike, v[26]!)
   }
 }
 
@@ -927,10 +954,11 @@ function createCombs(k: AbyssalKernel, p: Patch, rate: number): Chord {
     const [l, r] = [combs[i]!, combs[i + 1]!]
     return { l, r, state: k.make('Combs', { dataL: l.data, dataR: r.data, sign: [l.sign, r.sign] }) }
   })
+  // A new pitch is reached within 10 ms.
+  const heads = pairs.map(() => createHeads(k, longest, 0.01, rate))
+  const pull = createPull(0.01, rate)
   const state = k.make('Chord', {
-    ...{ mask: combs[0]!.mask, longest },
-    // A new pitch is reached within 10 ms.
-    settle: 1 - Math.exp((-3 * blockSize) / (0.01 * rate)),
+    mask: combs[0]!.mask,
     shelf: 1 - Math.exp((-2 * Math.PI * noteHz(54)) / rate),
     shelfCut: 1 - 10 ** (-0.2 / 20),
   })
@@ -965,8 +993,7 @@ function createCombs(k: AbyssalKernel, p: Patch, rate: number): Chord {
         for (const key of ['g', 'goal', 'norm'] as const) k.set('Combs', state, key, [a[key], b[key]])
       }
     }
-    const [a, b, c] = pairs
-    k.stages.combs(a!.state, b!.state, c!.state, state, bus, ahead, n, loop, feed, wobble, v[26]!)
+    k.stages.combs(pairs[0]!.state, heads[0]!, state, bus, ahead, n, loop, feed, wobble, pull(n), v[26]!)
   }
 }
 

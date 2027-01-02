@@ -3,9 +3,6 @@
 // is the host: it lays out the memory, works out what changes once a block
 // (everything with a power, a tangent or a sine) and calls the stages in order.
 //
-//   Two ears go down in one and the same breath,
-//   thirty-two steps at a time into the depth.
-//
 // Why a kernel: a loop of 8 seconds took 220 to 500 ms in JavaScript, spread
 // over all stages with no single slow one. Here both ears share one instruction.
 //
@@ -120,7 +117,7 @@ export fn strand(s: Strand, bus: i32, n: i32, glide: f64, target: f64, goalL: f6
 }
 
 // One free oscillator. Phase and step are turns, and turns per frame.
-struct Voice { kind: i32, phase: f64, step: f64, gain: pair }
+struct Voice { kind: i32, phase: f64, step: f64, width: ramp, gain: pair }
 
 fn wrap(phase: f64) {
   return select(phase < 0, phase + 1, phase)
@@ -180,10 +177,12 @@ export fn oscillator(s: Voice, bus: i32, n: i32, sine: i32, glide: f64, target: 
     }
     if (kind == 1) {
       // Shape turns a triangle into a saw.
-      let rise = min(0.5 + 0.5 * shape, max(0.5, 1 - 2 * fastest))
-      let up = 2 / rise
-      let down = 2 / (1 - rise)
+      ramp rise = s.width to min(0.5 + 0.5 * shape, max(0.5, 1 - 2 * fastest)) over n
       do {
+        walk rise
+        let slopes = 2 / two(rise, 1 - rise)
+        let up = left(slopes)
+        let down = right(slopes)
         step += (target - step) * glide
         gain += (goal - gain) * glide
         let line = select(phase < rise, phase * up - 1, 1 - (phase - rise) * down)
@@ -196,8 +195,9 @@ export fn oscillator(s: Voice, bus: i32, n: i32, sine: i32, glide: f64, target: 
     }
     if (kind >= 2) {
       // Shape narrows both pulses.
-      let width = max(0.5 - 0.47 * shape, min(0.5, 2 * fastest))
+      ramp width = s.width to max(0.5 - 0.47 * shape, min(0.5, 2 * fastest)) over n
       do {
+        walk width
         step += (target - step) * glide
         gain += (goal - gain) * glide
         let sample = 0
@@ -307,7 +307,7 @@ fn tapeMove(h: Head, speed: f64, free: i32) {
   }
   h.phase = phase
 }
-fn tapePlay(s: Tape, h: Head, at: i32, gain: f64, speed: f64) {
+shared fn tapePlay(s: Tape, h: Head, at: i32, gain: f64, speed: f64) {
   let pace = select(s.free, abs(speed), speed)
   let phase = h.phase
   let lo = h.lo
@@ -416,37 +416,49 @@ export fn echo(s: Echo, bus: i32, n: i32) {
   s.at = place
 }
 
-struct Tone { g: f64, band: pair, low: pair, bass: pair, air: pair }
+struct Tone {
+  g: f64, band: pair, low: pair, bass: pair, air: pair,
+  damping: ramp, room: ramp, wet: ramp, bassGain: ramp, airGain: ramp, bassPole: ramp,
+  airPole: ramp, push: ramp, after: ramp, mixed: ramp
+}
 
-// The soft path: a low-pass, two shelves and a soft drive. k is the damping, wet
-// the share of the filter.
-export fn soft(s: Tone, bus: i32, n: i32, glide: f64, target: f64, k: f64, wet: f64, lowPole: f64, highPole: f64, bass: f64, air: f64, drive: f64, mixed: f64) {
+// The soft path: a low-pass, two shelves and a soft drive. damping is that of the
+// low-pass, opened the share of the sound that passes by it.
+export fn soft(s: Tone, bus: i32, n: i32, glide: f64, target: f64, damping: f64, opened: f64, lowPole: f64, highPole: f64, bassGain: f64, airGain: f64, drive: f64, mix: f64) {
+  ramp k = s.damping to damping over n
+  ramp open = s.wet to opened over n
+  ramp bass = s.bassGain to bassGain over n
+  ramp air = s.airGain to airGain over n
+  ramp push = s.push to drive over n
+  ramp mixed = s.mixed to mix over n
+  let clean = (push == 0) & (drive == 0)
+  let whole = (mixed == 1) & (mix == 1)
   let g = s.g
   if (g == 0) { g = target }
   let bandState = s.band
   let lowState = s.low
   let bassState = s.bass
   let airState = s.air
-  let push = 1 + 3 * drive
-  let knee = 5 * drive
   let at = bus
   let end = bus + n * FRAME
   do {
+    walk k, open, bass, air
     g += glide * (target - g)
     let input = pair[at]
     let band = (bandState + g * (input - lowState)) * (1 / (1 + g * (g + k)))
     let filtered = lowState + g * band
     bandState = 2 * band - bandState
     lowState = 2 * filtered - lowState
-    let x = input + (filtered - input) * wet
+    let x = input + (filtered - input) * (1 - open)
     let bottom = bassState + lowPole * (x - bassState)
     let body = airState + highPole * (x - airState)
     bassState = 2 * bottom - bassState
     airState = 2 * body - airState
     let y = x + bottom * bass + (x - body) * air
-    if (drive != 0) {
-      let driven = (y * push) / (1 + knee * abs(y))
-      if (mixed == 1) { y = driven } else { y = y + mixed * (driven - y) }
+    if (clean == 0) {
+      walk push, mixed
+      let driven = (y * (1 + 3 * push)) / (1 + 5 * push * abs(y))
+      if (whole) { y = driven } else { y = y + mixed * (driven - y) }
     }
     pair[at] = y
     at = at + FRAME
@@ -462,18 +474,26 @@ export fn soft(s: Tone, bus: i32, n: i32, glide: f64, target: f64, k: f64, wet: 
 // and two shelves. room makes space for the peak of the filter.
 const HOLD = 4
 
-export fn hard(s: Tone, bus: i32, n: i32, glide: f64, target: f64, k: f64, room: f64, wet: f64, turn: f64, push: f64, after: f64, mixed: f64, lowPole: f64, highPole: f64, bass: f64, air: f64) {
+export fn hard(s: Tone, bus: i32, n: i32, glide: f64, target: f64, damping: f64, headroom: f64, wet: f64, turn: f64, pushed: f64, made: f64, mix: f64, bassPole: f64, airPole: f64, bassGain: f64, airGain: f64) {
+  ramp k = s.damping to damping over n
+  ramp room = s.room to headroom over n
+  ramp push = s.push to pushed over n
+  ramp after = s.after to made over n
+  ramp mixed = s.mixed to mix over n
+  ramp lowPole = s.bassPole to bassPole over n
+  ramp highPole = s.airPole to airPole over n
+  ramp bass = s.bassGain to bassGain over n
+  ramp air = s.airGain to airGain over n
   let g = s.g
   if (g == 0) { g = target }
   let bandState = s.band
   let lowState = s.low
   let bassState = s.bass
   let airState = s.air
-  let moreBass = bass - 1
-  let moreAir = air - 1
   let at = bus
   let end = bus + n * FRAME
   do {
+    walk k, room, push, after, mixed, lowPole, highPole, bass, air
     g += glide * (target - g)
     let input = pair[at]
     let band = (bandState + g * (room * input - lowState)) * (1 / (1 + g * (g + k)))
@@ -486,11 +506,11 @@ export fn hard(s: Tone, bus: i32, n: i32, glide: f64, target: f64, k: f64, room:
     let driven = after * u * (1 - abs(u) / (2 * HOLD))
     let y = x + mixed * (driven - x)
     let bottom = bassState + lowPole * (y - bassState)
-    let lifted = y + moreBass * bottom
+    let lifted = y + (bass - 1) * bottom
     let body = airState + highPole * (lifted - airState)
     bassState = 2 * bottom - bassState
     airState = 2 * body - airState
-    pair[at] = lifted + moreAir * (lifted - body)
+    pair[at] = lifted + (air - 1) * (lifted - body)
     at = at + FRAME
   } while (at < end)
   s.g = g
@@ -501,12 +521,16 @@ export fn hard(s: Tone, bus: i32, n: i32, glide: f64, target: f64, k: f64, room:
 }
 
 // The slow turn between left and right. The host gives the sine and cosine of
-// where the block begins and of one frame. Each frame turns the pointer by one.
-export fn pan(bus: i32, n: i32, depth: f64, sin: f64, cos: f64, stepSin: f64, stepCos: f64) {
+// where the block begins and of one frame. Each frame turns the pointer by one. The
+// depth runs from one value to the other.
+export fn pan(bus: i32, n: i32, from: f64, to: f64, sin: f64, cos: f64, stepSin: f64, stepCos: f64) {
   let at = bus
   let end = bus + n * FRAME
   let sides = two(-1, 1)
+  let depth = from
+  let move = (to - from) / float(n)
   do {
+    depth += move
     pair[at] = pair[at] * sqrt(1 + sides * (depth * sin))
     let turned = sin * stepCos + cos * stepSin
     cos = cos * stepCos - sin * stepSin
@@ -546,16 +570,59 @@ fn linesOn(dataL: i32, dataR: i32, maskL: i32, maskR: i32, write: i32, x: pair) 
   if (r < 3) { f32[dataR + ((r + maskR + 1) << 2)] = right(x) }
 }
 
-// Two delays without any dry sound. The left one also feeds both inputs.
-struct Delays { dataL: i32, dataR: i32, maskL: i32, maskR: i32, write: i32, time: pair }
+// Two read heads, one in each line. time is how far a head is behind the writing
+// one, and move how much that grows in a frame. After a jump, left is the place it
+// came from, which moves on by leaving, and heard the share of the new place, 0 to
+// 1. pull is the time in which a head gets 63% closer to its goal. fade is how long a
+// jump takes. Both are in frames.
+struct Heads {
+  time: pair, move: pair, left: pair, leaving: pair, heard: pair, longest: pair,
+  pull: f64, fade: f64
+}
 
-export fn delays(s: Delays, bus: i32, ahead: i32, n: i32, goalL: f64, goalR: f64, slew: f64, back: f64) {
-  let goal = two(goalL, goalR)
-  let time = s.time
-  let write = s.write
-  let least = min(time, goal)
+// Lead both heads towards goal for a block. A goal too far away would take a head
+// past more than two frames at a time: a chirp, and then a screech that folds back.
+// Such a head jumps and fades over from its old place. near is the part of the way
+// that one block covers.
+shared fn steer(h: Heads, goal: pair, near: f64, n: i32) {
+  let reached = max(3, min(goal, h.longest))
+  let time = pick(h.time == 0, reached, h.time)
+  let jumps = (h.heard >= 1) & (abs(reached - time) > h.pull)
+  let fade = h.fade + float(n)
+  let leaving = max((3 - time) / fade, min(h.move, (h.longest - time) / fade))
+  h.left = pick(jumps, time, h.left)
+  h.leaving = pick(jumps, leaving, h.leaving)
+  h.heard = pick(jumps, 0, h.heard)
+  time = pick(jumps, reached, time)
+  h.time = time
+  h.move = max(-1, min(((reached - time) * near) / float(n), 1))
+}
+// How many frames a stage may read before it writes any, at least one. That is the
+// way from the closest head to the writing one, without the frames a cubic needs.
+shared fn readable(h: Heads, n: i32) {
+  let least = min(h.time, h.time + h.move * float(n))
+  let old = min(h.left, h.left + h.leaving * float(n))
+  least = pick(h.heard < 1, min(least, old), least)
   let near = int(min(left(least), right(least))) - 3
-  let most = select(near < 1, 1, near) * FRAME
+  return select(near < 1, 1, near)
+}
+fn jumpFade(t: pair) {
+  return t * t * (3 - 2 * t)
+}
+
+// Two delays without any dry sound. The left one also feeds both inputs.
+struct Delays { dataL: i32, dataR: i32, maskL: i32, maskR: i32, write: i32, back: ramp }
+
+// ahead is room for a block. All reads come first, as far as the shortest delay
+// allows. A processor can overlap those, but not the feedback that follows.
+export fn delays(s: Delays, h: Heads, bus: i32, ahead: i32, n: i32, goalL: f64, goalR: f64, share: f64, returning: f64) {
+  steer(h, two(goalL, goalR), share, n)
+  ramp back = s.back to returning over n
+  let write = s.write
+  let most = readable(h, n) * FRAME
+  let fades = any(h.heard < 1)
+  let fadeStep = 1 / h.fade
+  hold(h)
   let at = bus
   let end = bus + n * FRAME
   do {
@@ -563,13 +630,22 @@ export fn delays(s: Delays, bus: i32, ahead: i32, n: i32, goalL: f64, goalR: f64
     let way: i32 = 0
     let now = float(write)
     do {
-      time += (goal - time) * slew
-      pair[ahead + way] = lines(s.dataL, s.dataR, s.maskL, s.maskR, now - time)
+      let echo = lines(s.dataL, s.dataR, s.maskL, s.maskR, now - h.time)
+      if (fades) {
+        let old = lines(s.dataL, s.dataR, s.maskL, s.maskR, now - h.left)
+        let jumped = h.heard < 1
+        echo = pick(jumped, old + jumpFade(h.heard) * (echo - old), echo)
+        h.left = h.left + pick(jumped, h.leaving, 0)
+        h.heard = h.heard + pick(jumped, fadeStep, 0)
+      }
+      h.time = h.time + h.move
+      pair[ahead + way] = echo
       now += 1
       way = way + FRAME
     } while (way < bytes)
     way = 0
     do {
+      walk back
       let echo = pair[ahead + way]
       linesOn(s.dataL, s.dataR, s.maskL, s.maskR, write, pair[at] - back * left(echo) + WHISPER)
       write = write + 1
@@ -578,15 +654,27 @@ export fn delays(s: Delays, bus: i32, ahead: i32, n: i32, goalL: f64, goalR: f64
       at = at + FRAME
     } while (way < bytes)
   } while (at < end)
-  s.time = time
+  release(h)
   s.write = write
 }
 
-// Four damped modes, two to a pair. x and y turn by one step per frame. Weight
-// one and two are what a mode gives to the left and the right ear.
-struct Modes { cos: pair, sin: pair, pan: pair, x: pair, y: pair, one: pair, two: pair }
+// Four damped modes, two to a pair. x and y turn by one step per frame. cos and sin
+// of that step bend to cosTo and sinTo. Weight one and two are what a mode gives to
+// the left and the right ear.
+struct Modes {
+  cosTo: pair, sinTo: pair, pan: pair, one: pair, two: pair,
+  cos: ramps, sin: ramps, x: pair, y: pair
+}
+struct Ring { radius: ramp, strike: ramp, mixed: ramp }
 
-export fn rings(a: Modes, b: Modes, bus: i32, n: i32, radius: f64, strike: f64, mixed: f64) {
+export fn rings(a: Modes, b: Modes, s: Ring, bus: i32, n: i32, held: f64, struck: f64, mix: f64) {
+  ramp cosA = a.cos to a.cosTo over n
+  ramp sinA = a.sin to a.sinTo over n
+  ramp cosB = b.cos to b.cosTo over n
+  ramp sinB = b.sin to b.sinTo over n
+  ramp radius = s.radius to held over n
+  ramp strike = s.strike to struck over n
+  ramp mixed = s.mixed to mix over n
   let ax = a.x
   let ay = a.y
   let bx = b.x
@@ -594,14 +682,15 @@ export fn rings(a: Modes, b: Modes, bus: i32, n: i32, radius: f64, strike: f64, 
   let at = bus
   let end = bus + n * FRAME
   do {
+    walk cosA, sinA, cosB, sinB, radius, strike, mixed
     let dry = pair[at]
     let l = left(dry)
     let across = right(dry) - l
-    let x = radius * (ax * a.cos - ay * a.sin) + strike * (l + across * a.pan)
-    ay = radius * (ay * a.cos + ax * a.sin)
+    let x = radius * (ax * cosA - ay * sinA) + strike * (l + across * a.pan)
+    ay = radius * (ay * cosA + ax * sinA)
     ax = x
-    let z = radius * (bx * b.cos - by * b.sin) + strike * (l + across * b.pan)
-    by = radius * (by * b.cos + bx * b.sin)
+    let z = radius * (bx * cosB - by * sinB) + strike * (l + across * b.pan)
+    by = radius * (by * cosB + bx * sinB)
     bx = z
     let wet = 0 + left(x) * a.one + right(x) * a.two + left(z) * b.one + right(z) * b.two
     pair[at] = dry + mixed * (wet / (1 + 2 * abs(wet)) - 0.35 * dry)
@@ -614,31 +703,58 @@ export fn rings(a: Modes, b: Modes, bus: i32, n: i32, radius: f64, strike: f64, 
 }
 
 // Two of the six combs, one for each ear. sign is negative for a hollow comb. goal
-// and delay are in frames.
+// is the length of a comb in frames. at and before are the places that the heads
+// read from, now and before a jump.
 struct Combs {
   dataL: i32, dataR: i32, goal: pair, g: pair, norm: pair, sign: pair,
-  delay: pair, band: pair, low: pair, bass: pair
+  band: pair, low: pair, bass: pair, at: pair, before: pair
 }
-struct Chord { mask: i32, write: i32, longest: f64, settle: f64, shelf: f64, shelfCut: f64 }
+struct Chord {
+  mask: i32, write: i32, shelf: f64, shelfCut: f64, loop: ramp, feed: ramp, mixed: ramp
+}
 
-// Where a pair of combs reads from, and how far that moves in this block.
-fn combMove(s: Combs, c: Chord, wobble: f64) {
-  let goal = max(3, min(s.goal + wobble, c.longest))
-  let from = pick(s.delay != 0, s.delay, goal)
-  let to = from + (goal - from) * c.settle
-  s.delay = to
-  return from
+// Lead the heads of two combs through a block. Returns how many frames they may
+// read at once.
+shared fn combSteer(s: Combs, h: Heads, c: Chord, wobble: f64, share: f64, n: i32) {
+  steer(h, s.goal + wobble, share, n)
+  s.at = float(c.write) - h.time
+  s.before = float(c.write) - h.left
+  return readable(h, n)
 }
-// Read what comes out of two combs in the next frames. Returns where the next
-// block goes on.
-fn combRead(s: Combs, c: Chord, at: pair, step: pair, to: i32, bytes: i32) {
+// Read what comes out of two combs in the next frames.
+shared fn combRead(s: Combs, h: Heads, c: Chord, to: i32, bytes: i32) {
+  let at = s.at
+  let step = 1 - h.move
   let way: i32 = 0
-  do {
-    pair[to + way] = lines(s.dataL, s.dataR, c.mask, c.mask, at)
-    at += step
-    way = way + FRAME
-  } while (way < bytes)
-  return at
+  let jumped = h.heard < 1
+  if (any(jumped)) {
+    let before = s.before
+    let heard = h.heard
+    let fadeStep = 1 / h.fade
+    do {
+      let x = lines(s.dataL, s.dataR, c.mask, c.mask, at)
+      let old = lines(s.dataL, s.dataR, c.mask, c.mask, before)
+      pair[to + way] = pick(jumped, old + jumpFade(min(1, heard)) * (x - old), x)
+      heard += pick(jumped, fadeStep, 0)
+      before += 1 - h.leaving
+      at += step
+      way = way + FRAME
+    } while (way < bytes)
+    s.before = before
+    h.heard = heard
+  } else {
+    do {
+      pair[to + way] = lines(s.dataL, s.dataR, c.mask, c.mask, at)
+      at += step
+      way = way + FRAME
+    } while (way < bytes)
+  }
+  s.at = at
+}
+// The block is over: both places of the heads count from its end.
+fn combMove(h: Heads, n: i32) {
+  h.time = h.time + float(n) * h.move
+  h.left = h.left + float(n) * h.leaving
 }
 // One frame of two combs: soften x, which came out, and play it back into the lines.
 fn comb(s: Combs, c: Chord, write: i32, x: pair, input: pair, loop: f64, feed: f64) {
@@ -652,34 +768,36 @@ fn comb(s: Combs, c: Chord, write: i32, x: pair, input: pair, loop: f64, feed: f
   return echo
 }
 
-// ahead is room for three blocks. All reads come first, as far as the shortest comb
-// allows. A processor can overlap those, but not the feedback that follows.
-export fn combs(a: Combs, b: Combs, d: Combs, c: Chord, bus: i32, ahead: i32, n: i32, loop: f64, feed: f64, wobble: f64, mixed: f64) {
+// Three pairs of combs lie one after the other, and so do their heads. ahead is room
+// for three blocks, which are read first as in the delays.
+export fn combs(a: Combs, heads: Heads, c: Chord, bus: i32, ahead: i32, n: i32, looped: f64, fed: f64, wobble: f64, share: f64, mix: f64) {
+  let b: Combs = a + sizeof(Combs)
+  let d: Combs = a + 2 * sizeof(Combs)
+  let headsB: Heads = heads + sizeof(Heads)
+  let headsD: Heads = heads + 2 * sizeof(Heads)
+  ramp loop = c.loop to looped over n
+  ramp feed = c.feed to fed over n
+  ramp mixed = c.mixed to mix over n
   let write = c.write
-  let fromA = combMove(a, c, wobble)
-  let fromB = combMove(b, c, wobble)
-  let fromD = combMove(d, c, wobble)
-  let stepA = 1 - (a.delay - fromA) / float(n)
-  let stepB = 1 - (b.delay - fromB) / float(n)
-  let stepD = 1 - (d.delay - fromD) / float(n)
-  let atA = float(write) - fromA
-  let atB = float(write) - fromB
-  let atD = float(write) - fromD
-  let least = min(min(min(fromA, a.delay), min(fromB, b.delay)), min(fromD, d.delay))
-  let near = int(min(left(least), right(least))) - 3
-  let most = select(near < 1, 1, near) * FRAME
-  hold(a)
-  hold(b)
-  hold(d)
+  let near = combSteer(a, heads, c, wobble, share, n)
+  let nearB = combSteer(b, headsB, c, wobble, share, n)
+  let nearD = combSteer(d, headsD, c, wobble, share, n)
+  near = select(nearB < near, nearB, near)
+  near = select(nearD < near, nearD, near)
+  let most = near * FRAME
   let at = bus
   let end = bus + n * FRAME
   do {
     let bytes = select(end - at < most, end - at, most)
-    atA = combRead(a, c, atA, stepA, ahead, bytes)
-    atB = combRead(b, c, atB, stepB, ahead + 32 * FRAME, bytes)
-    atD = combRead(d, c, atD, stepD, ahead + 64 * FRAME, bytes)
+    combRead(a, heads, c, ahead, bytes)
+    combRead(b, headsB, c, ahead + 32 * FRAME, bytes)
+    combRead(d, headsD, c, ahead + 64 * FRAME, bytes)
+    hold(a)
+    hold(b)
+    hold(d)
     let from = ahead
     do {
+      walk loop, feed, mixed
       let dry = pair[at]
       let wet = 0 + comb(a, c, write, pair[from], dry, loop, feed)
       wet += comb(b, c, write, pair[from + 32 * FRAME], dry, loop, feed)
@@ -689,10 +807,13 @@ export fn combs(a: Combs, b: Combs, d: Combs, c: Chord, bus: i32, ahead: i32, n:
       from = from + FRAME
       at = at + FRAME
     } while (from < ahead + bytes)
+    release(a)
+    release(b)
+    release(d)
   } while (at < end)
-  release(a)
-  release(b)
-  release(d)
+  combMove(heads, n)
+  combMove(headsB, n)
+  combMove(headsD, n)
   c.write = write
 }
 
@@ -725,15 +846,16 @@ fn linesMove(row: Line, bytes: i32) {
 
 // The plate: two all-pass delays spread the sound into four lines, which feed one
 // another across their common axis.
-struct Plate { ab: pair, cd: pair, returnGain: f64 }
+struct Plate { ab: pair, cd: pair, returnGain: f64, feedback: ramp, mixed: ramp }
 
 // The six lines lie one after the other: two that spread, then the four.
-export fn plate(s: Plate, row: Line, bus: i32, n: i32, feedback: f64, damping: f64, glide: f64, goal: f64, mixed: f64) {
+export fn plate(s: Plate, row: Line, bus: i32, n: i32, held: f64, damping: f64, glide: f64, goal: f64, mix: f64) {
+  ramp feedback = s.feedback to held over n
+  ramp mixed = s.mixed to mix over n
   let ab = s.ab
   let cd = s.cd
   let returnGain = s.returnGain
   let scatter = two(0.65, -0.61)
-  let dry = 1 - 0.62 * mixed
   let at = bus
   let end = bus + n * FRAME
   do {
@@ -746,6 +868,7 @@ export fn plate(s: Plate, row: Line, bus: i32, n: i32, feedback: f64, damping: f
     let d = lineAt(row, 5)
     let way: i32 = 0
     do {
+      walk feedback, mixed
       let input = pair[at]
       let x = f32at[scatterL + way, scatterR + way] - scatter * input
       f32at[scatterL + way, scatterR + way] = input + scatter * x
@@ -760,7 +883,7 @@ export fn plate(s: Plate, row: Line, bus: i32, n: i32, feedback: f64, damping: f
       let wet = returnGain * mixed * 0.5
       let l = left(ab) - right(ab) + left(cd) + right(cd)
       let r = left(ab) + right(ab) - left(cd) + right(cd)
-      pair[at] = dry * input + wet * two(l, r)
+      pair[at] = (1 - 0.62 * mixed) * input + wet * two(l, r)
       way = way + 4
       at = at + FRAME
     } while (way < bytes)
@@ -776,7 +899,8 @@ export fn plate(s: Plate, row: Line, bus: i32, n: i32, feedback: f64, damping: f
 struct Room {
   dataL: i32, dataR: i32, maskL: i32, maskR: i32, write: i32,
   sway: f64, depth: f64, scatter: f64, lowPole: f64, lowGain: f64, highGain: f64,
-  time: pair, highPole: pair, bass: pair, body: pair
+  time: pair, highPole: pair, bass: pair, body: pair,
+  backL: ramp, backR: ramp, wet: ramp, dry: ramp
 }
 
 // One all-pass delay of both sides, at the addresses l and r.
@@ -788,11 +912,14 @@ fn spread(l: i32, r: i32, input: pair, scatter: f64) {
 
 // The six short delays lie one after the other: left and right, three times.
 // Both long lines are far longer than a block, so all of it is read first.
-export fn room(s: Room, row: Line, bus: i32, ahead: i32, n: i32, backL: f64, backR: f64, swayTo: f64, wet: f64, dry: f64) {
+export fn room(s: Room, row: Line, bus: i32, ahead: i32, n: i32, heldL: f64, heldR: f64, swayTo: f64, wetTo: f64, dryTo: f64) {
+  ramp backL = s.backL to heldL over n
+  ramp backR = s.backR to heldR over n
+  ramp wet = s.wet to wetTo over n
+  ramp dry = s.dry to dryTo over n
   let sway = s.sway
   let move = (swayTo - sway) / float(n)
   let write = s.write
-  let back = two(backL, backR)
   let scatter = s.scatter
   let bass = s.bass
   let body = s.body
@@ -818,9 +945,10 @@ export fn room(s: Room, row: Line, bus: i32, ahead: i32, n: i32, backL: f64, bac
     let threeR = lineAt(row, 5)
     let way: i32 = 0
     do {
+      walk backL, backR, wet, dry
       let input = pair[at]
       let from = pair[ahead + (at - bus)]
-      let x = spread(oneL + way, oneR + way, input + swap(back * from) + WHISPER, scatter)
+      let x = spread(oneL + way, oneR + way, input + swap(two(backL, backR) * from) + WHISPER, scatter)
       x = spread(twoL + way, twoR + way, x, scatter)
       x = spread(threeL + way, threeR + way, x, scatter)
       bass += s.lowPole * (x - bass)

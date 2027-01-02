@@ -11,19 +11,28 @@
 //   }
 //
 // Types: f64 is a number as in JavaScript. pair is two of them, the left and
-// the right ear. quad is four f32 that lie in a row, as they come from a line. i32 is a whole number, an address in bytes or a condition. A
-// struct is the address of its fields. A number next to a pair counts for both
-// ears. A comparison of pairs is a mask for pick().
+// the right ear. quad is four f32 that lie in a row, as they come from a line. i32
+// is a whole number, an address in bytes or a condition. A struct is the address of
+// its fields. A number next to a pair counts for both ears. A comparison of pairs is
+// a mask for pick().
 //
 // Statements: let, =, +=, if, else, do { } while (), return at the end of an fn. let
 // takes the type of its value, an f64 for a plain number. let way: i32 = 0 names it.
+// ramp x = s.x to goal over n leads a setting in a straight line through a block of n
+// frames, from where the last block left it. walk x, y moves such settings on by one
+// frame. The field has the type ramp, or ramps for a pair. The host starts it as NaN:
+// the first goal counts at once.
 // hold(s) keeps the fields of a struct in registers until release(s), which writes
 // back those that changed. Any fn that gets s in between works on them as well.
-// A plain fn is copied to where it is called. Only an export fn is a function
-// of its own. Loads and stores name their type: f64[a], pair[a], i32[a], f32[a],
+// A plain fn is copied to where it is called. A shared fn is there once and gets
+// called, which saves bytes where that is done once a block or once a frame. An
+// export fn is called by the host. Loads and stores name their type: f64[a], pair[a], i32[a], f32[a],
 // f32x2[a] for two neighbours as a pair, f32at[a, b] for a pair from two places.
+// sizeof(Name) is the size of a struct in bytes.
 
-const SIZES = { f64: 8, pair: 16, i32: 4 }
+const SIZES = { f64: 8, pair: 16, i32: 4, ramp: 8, ramps: 16 }
+/** What a ramp is when nothing leads it. */
+const RAMPS = { ramp: 'f64', ramps: 'pair' }
 const PLACES = ['f64', 'pair', 'i32', 'quad', 'f32', 'f32x2', 'f32at']
 const WASM = { f64: 'f64', pair: 'v128', i32: 'i32', quad: 'v128' }
 
@@ -72,7 +81,7 @@ export function translate(text) {
   }
   const given = word => peek() === word && !!take()
 
-  const constants = new Map(), structs = new Map(), copies = new Map(), exports = []
+  const constants = new Map(), structs = new Map(), copies = new Map(), shared = new Map(), functions = []
 
   /** The names and types between two brackets. */
   function fields(close) {
@@ -85,11 +94,12 @@ export function translate(text) {
     }
     return list
   }
-  const plain = type => (structs.has(type) ? 'i32' : type)
+  const plain = type => (structs.has(type) ? 'i32' : (RAMPS[type] ?? type))
 
-  /** Translate the body of one exported function. */
+  /** Translate one function of the module. Returns its code and what it gives back. */
   function body(params) {
     const locals = []
+    let result
     let lines = [], serial = 0
     let scope = new Map()
     const declare = (name, type) => {
@@ -221,6 +231,13 @@ export function translate(text) {
       return result
     }
 
+    function call(name, values) {
+      const { params } = shared.get(name)
+      if (values.length !== params.length) fail('wrong number of arguments')
+      if (values.some(value => value.held)) fail('release it before ' + name)
+      return `(call $${name} ${values.map((value, i) => typed(value, plain(params[i].type))).join(' ')})`
+    }
+
     function list(close) {
       const values = []
       while (!given(close)) {
@@ -247,10 +264,21 @@ export function translate(text) {
         take()
         return load(word, list(']'))
       }
+      if (word === 'sizeof') {
+        take('(')
+        const { bytes } = structs.get(take()) ?? fail('no such struct')
+        take(')')
+        return { type: 'number', value: bytes }
+      }
       if (peek() === '(') {
         take()
         const values = list(')')
         if (copies.has(word)) return copy(copies.get(word), values)
+        if (shared.has(word)) {
+          // Other code could run between here and the use of the value.
+          const { result } = shared.get(word)
+          return is(result, keep(is(result, call(word, values))))
+        }
         return (BUILT_IN[word] ?? fail('unknown function ' + word))(...values)
       }
       if (constants.has(word)) return { type: 'number', value: constants.get(word) }
@@ -339,6 +367,38 @@ export function translate(text) {
         const again = condition()
         lines = outer
         lines.push('(loop $again', ...turn, `(br_if $again ${again}))`)
+      } else if (word === 'return') {
+        const value = expression()
+        if (peek() !== '}') fail('return belongs at the end')
+        result = value.type === 'number' ? 'f64' : plain(value.type)
+        lines.push(typed(value, result))
+      } else if (word === 'ramp') {
+        const name = take()
+        take('=')
+        const known = scope.get(take())
+        take('.')
+        const key = take()
+        take('to')
+        const old = field(known, key)
+        const type = plain(old.type), unit = type === 'pair' ? 'f64x2' : 'f64'
+        const goal = keep(is(type, typed(expression(), type)))
+        take('over')
+        const count = typed(is('f64', `(f64.convert_i32_s ${typed(expression(), 'i32')})`), type)
+        const last = keep(old)
+        const from = declare(name, type)
+        const step = declare(name + '_step', type)
+        scope.get(name).step = step
+        const begun = `(${unit}.eq ${last} ${last})`
+        lines.push(
+          `(local.set ${from} (${type === 'pair' ? 'v128.bitselect' : 'select'} ${last} ${goal} ${begun}))`,
+          `(local.set ${step} (${unit}.div (${unit}.sub ${goal} (local.get ${from})) ${count}))`,
+        )
+        field(known, key, is(type, goal))
+      } else if (word === 'walk') {
+        do {
+          const { local, type, step } = scope.get(take()) ?? fail('no such ramp')
+          lines.push(`(local.set ${local} (${type === 'pair' ? 'f64x2' : 'f64'}.add (local.get ${local}) (local.get ${step ?? fail('not a ramp')})))`)
+        } while (given(','))
       } else if (word === 'hold') {
         take('(')
         const known = scope.get(take())
@@ -367,7 +427,9 @@ export function translate(text) {
         store(word, at, expression())
       } else if (peek() === '(') {
         take()
-        copy(copies.get(word) ?? fail('unknown function ' + word), list(')'))
+        const values = list(')')
+        if (shared.has(word)) lines.push(call(word, values))
+        else copy(copies.get(word) ?? fail('unknown function ' + word), values)
       } else {
         const known = scope.get(word) ?? fail('unknown name ' + word)
         const name = peek() === '.' ? (take(), take()) : undefined
@@ -390,7 +452,8 @@ export function translate(text) {
       return `(param $${name} ${WASM[plain(type)]})`
     })
     lines = block()
-    return `${head.join(' ')} ${locals.join(' ')}\n${lines.filter(Boolean).join('\n')}`
+    const gives = result ? `(result ${WASM[result]})` : ''
+    return { result, code: `${head.join(' ')} ${gives} ${locals.join(' ')}\n${lines.filter(Boolean).join('\n')}` }
   }
 
   const skip = () => {
@@ -425,21 +488,24 @@ export function translate(text) {
       take('(')
       copies.set(name, { params: fields(')'), start: next })
       skip()
-    } else if (word === 'export') {
+    } else if (word === 'export' || word === 'shared') {
       take('fn')
       const name = take()
       take('(')
       const params = fields(')')
-      exports.push({ name, count: params.length, code: `(func (export "${name}") ${body(params)})` })
+      const { result, code } = body(params)
+      if (word === 'shared') shared.set(name, { params, result })
+      const title = word === 'shared' ? '$' + name : `(export "${name}")`
+      functions.push({ name, hidden: word === 'shared', count: params.length, code: `(func ${title} ${code})` })
     } else fail('unknown word ' + word)
   }
 
   const layout = Object.fromEntries([...structs].map(([name, { fields, bytes }]) => [
-    name, { bytes, ...Object.fromEntries([...fields].map(([key, { offset, type }]) => [key, [plain(type), offset]])) },
+    name, { bytes, ...Object.fromEntries([...fields].map(([key, { offset, type }]) => [key, [RAMPS[type] ? type : plain(type), offset]])) },
   ]))
   return {
-    wat: `(module (import "env" "memory" (memory 1))\n${exports.map(f => f.code).join('\n')})`,
+    wat: `(module (import "env" "memory" (memory 1))\n${functions.map(f => f.code).join('\n')})`,
     layout,
-    functions: Object.fromEntries(exports.map(f => [f.name, f.count])),
+    functions: Object.fromEntries(functions.filter(f => !f.hidden).map(f => [f.name, f.count])),
   }
 }
