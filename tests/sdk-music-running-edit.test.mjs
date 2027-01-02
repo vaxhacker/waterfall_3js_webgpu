@@ -2016,6 +2016,43 @@ test('an edit never fades back into the last note of a strum when the widest gap
   agree(sound, struck().filter(([at]) => at < rounds * 2))
 })
 
+test('a MIDI fader sweep updates the gates without copying the static playback desk', t => {
+  const song = new api.MusicProject()
+  t.after(() => song.close())
+  const s = song.sequence
+  song.receive('Wf33', 0)
+  song.receive('Drums', 1)
+  s.setStep(1, 1, { note: 59, velocity: 88 })
+  const first = song.playbackFrame(1)
+  const sample = t.mock.method(song, 'sampleFrame')
+  let edits = 0
+  song.addEventListener('change', () => edits++)
+  for (let i = 0; i < 24; i++) {
+    s.setChannel(1, { volume: 20 + i, pan: 104 + i })
+    song.playbackFrame(1 + i * .02)
+  }
+  assert.equal(edits, 24)
+  assert.equal(sample.mock.callCount(), 0)
+  assert.ok(song.playbackFrame(1.5) === first)
+  assert.equal(song.frame(0).audioMixDrumsPan, 100)
+  s.hold([{ channel: 1, field: 'pan', value: 0 }])
+  assert.ok(song.playbackFrame(1.52) === first)
+  assert.equal(song.frame(0).audioMixDrumsPan, -100)
+  s.hold([])
+  s.setStep(1, 1, { velocity: 96 })
+  const afterNotes = song.playbackFrame(1.54)
+  assert.ok(afterNotes !== first)
+  song.tune({ audioLevel: 37 })
+  assert.equal(song.playbackFrame(1.56).audioLevel, 37)
+  const offline = song.playbackFrame(1.58, true)
+  s.setChannel(1, { pan: 64 })
+  assert.ok(song.playbackFrame(1.6, true) !== offline)
+  const live = song.playbackFrame(1.62)
+  song.chain.held = () => new Map()
+  s.setChannel(1, { pan: 65 })
+  assert.ok(song.playbackFrame(1.64) !== live)
+})
+
 test('a song that nothing moves shares one frame between updates, also with a modulation app switched off', async t => {
   // Each new frame copies about 30,000 values. With LFO Studio switched off that took 35 ms
   // an update, longer than the update lasts.
