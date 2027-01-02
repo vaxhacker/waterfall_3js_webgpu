@@ -126,6 +126,38 @@ test('Firefox hears of each move a tenth of a second ahead, and the others at on
   assert.equal(param.events[0].at, 2)
 })
 
+test('a same-block opening supersedes a queued zero on a compatibility device', t => {
+  browser(t, [])
+  for (const cancel of [true, false]) {
+    const ctx = { currentTime: 1, sampleRate: 48000, baseLatency: .01 }
+    const nodes = audioNodes(ctx), fader = wire()
+    nodes.begin()
+    nodes.initialize(fader, 1)
+    nodes.manual(fader, 0)
+    if (!cancel) fader.cancelScheduledValues = () => { throw Error('Unavailable') }
+    nodes.set(fader, 1, .009)
+    ctx.currentTime = 1.2
+    nodes.set(fader, 1)
+    assert.equal(fader.rests, 1)
+    if (cancel) assert.deepEqual(fader.events, [{ value: 1, at: 1 }])
+  }
+})
+
+test('a queued master opening cannot undo the next full frame cut', t => {
+  browser(t, [])
+  for (const manual of [true, false]) {
+    const ctx = { currentTime: 1, sampleRate: 48000, baseLatency: .01 }
+    const nodes = audioNodes(ctx), fader = wire()
+    nodes.initialize(fader, 0)
+    if (manual) nodes.manual(fader, 1, .004, 1.163)
+    else nodes.set(fader, 1, .009, 0, 1.163)
+    assert.equal(fader.events[0].at, 1.163)
+    ctx.currentTime = 1.005
+    nodes.set(fader, 0, .009, 0, 0)
+    assert.deepEqual(fader.events, [{ value: 0, at: ctx.currentTime + .1 }])
+  }
+})
+
 test('manual targets take over pending glides and keep moving during a fast drag', t => {
   browser(t, [])
   const ctx = { currentTime: 2, sampleRate: 48000, baseLatency: .008 }

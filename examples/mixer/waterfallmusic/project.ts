@@ -1421,7 +1421,9 @@ export class MusicProject extends EventTarget {
   private offlineFeedback: Settings | undefined
   private offsets: Partial<Record<Parameter, number>> = {}
   private liveFrame: Settings | undefined
-  private pendingLive: { base: Settings; changes: Settings; authored: Settings } | undefined
+  private pendingLive:
+    | { base: Settings; changes: Settings; authored: Settings; stripView?: Settings }
+    | undefined
   private handPanel: MusicProject['pendingLive']
   /** Read a single control without building a whole panel snapshot. The
    * rack needs the current tuning on every refill, including between paints.
@@ -1433,6 +1435,20 @@ export class MusicProject extends EventTarget {
     // The panel displays authored routing even when a modulator is bypassed.
     const source = key === 'routes' || key === 'octopus' ? pending.authored : pending.changes
     return source[key]
+  }
+  /** Internal read-only view for the running desk. Its strips read named
+   * values and get the full authored scene separately for edits and Undo.
+   * Copy the tick's own changes: the next manual input can reuse that
+   * delta before Lit compares the two views. Never send this to Save. */
+  get mixerReadout() {
+    const pending = this.pendingLive
+    if (!this.audio.enabled || !pending || this.manualVersion !== this.version) return this.live
+    const { base, changes, authored } = pending
+    pending.stripView ??= Object.assign(draftFrame(base), changes, {
+      routes: authored.routes,
+      octopus: authored.octopus,
+    })
+    return pending.stripView
   }
   get live() {
     if (!this.audio.enabled) return this.settings
@@ -1657,6 +1673,7 @@ export class MusicProject extends EventTarget {
       // never get a writable reference to the song between ticks.
       this.handPanel ??= this.pendingLive ?? { base: s, changes: draftFrame(s), authored: s }
       Object.assign(this.handPanel.changes, { [key]: next[key as Parameter] })
+      delete this.handPanel.stripView
       this.pendingLive = this.handPanel
       this.liveFrame = undefined
     }
