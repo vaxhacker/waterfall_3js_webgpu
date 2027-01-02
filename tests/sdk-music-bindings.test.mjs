@@ -719,7 +719,7 @@ test('a short tap goes on from the same place and rings as that note does in a s
   }
   assert.ok(sum > 0 && apart < sum / 100, 'both are one sound until the key comes up')
   assert.ok(after.subarray(.2 * sampleRate, .5 * sampleRate).some(x => Math.abs(x) > 1e-3), 'it still rings')
-  assert.equal(after.at(-1), 0, 'and has faded where it ends')
+  assert.ok(after.at(-1) === 0, 'both signs of zero are silent at the end of the fade')
   held.onended()
   ring.onended()
   live.stop()
