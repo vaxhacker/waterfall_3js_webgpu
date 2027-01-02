@@ -503,6 +503,7 @@ for (const repeated of [false, true]) test('an export hears a Three Weirs take t
       return script
     },
   }
+  song.inserts.clock(live).begin(0)
   const stage = song.inserts.order.Master[0].create(node())
   stage.update(true)
   await stage.ready
@@ -541,6 +542,8 @@ test('an export hears the take of each Three Weirs', async t => {
     currentTime: 0, sampleRate: 48000, createGain: node, createDelay: () => ({ ...node(), delayTime: {} }),
     createScriptProcessor: () => scripts[scripts.push(node()) - 1],
   }
+  // The song has played for a while, so it has come through the first device to the second.
+  song.inserts.clock(live).begin(-1)
   const stages = song.inserts.order.Master.map(place => place.create(node()))
   for (const stage of stages) stage.update(true)
   for (const [i, script] of scripts.entries()) script.onaudioprocess({

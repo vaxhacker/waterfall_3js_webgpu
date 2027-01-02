@@ -88,7 +88,8 @@ export interface Processor {
   update(patch: Patch, root: number, tempo: number, original?: Patch): void
   pulse(patch: Patch, frame: Frame): void
   /** When the song first reaches this effect while it is on, in seconds of the audio
-   * clock, for one that keeps its beginning. Infinity while it is off or no song plays. */
+   * clock, for one that records or keeps its beginning. Infinity while it is off, its
+   * strip is muted or no song plays. */
   hear?(from: number): void
   /** Withdraw every step from this time on, in seconds of the audio clock. An edit
    * then sends those that still apply. What sounds already keeps its tail. */
