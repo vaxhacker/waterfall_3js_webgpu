@@ -271,9 +271,13 @@ export async function startFour(
       signal.removeEventListener('abort', abort)
       merger.disconnect()
       for (const close of release) close()
-      if (error) return reject(error)
-      captured()
-      resolve(take(pages, peaks, lanes, written, rate, limit, signal))
+      // Async, so that an error of the caller's `captured` rejects the take.
+      const deliver = async () => {
+        captured()
+        return take(pages, peaks, lanes, written, rate, limit, signal)
+      }
+      if (error) reject(error)
+      else resolve(deliver())
     }
     const abort = () => finish(signal.reason)
     // If the device itself goes away or never answers Stop, keep the

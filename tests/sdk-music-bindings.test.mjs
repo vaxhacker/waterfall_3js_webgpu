@@ -712,7 +712,7 @@ test('notes pressed together start together, however long each of them renders',
 })
 
 test('a note that cannot start leaves the rest of its chord playing, and ending', async t => {
-  const { ctx, channel, sources, live, sound } = liveDesk(t, .04)
+  const { project, ctx, channel, sources, live, wait, sound } = liveDesk(t, .04)
   const { createBufferSource } = ctx
   let made = 0
   ctx.createBufferSource = () => {
@@ -730,7 +730,12 @@ test('a note that cannot start leaves the rest of its chord playing, and ending'
   assert.match(live.error, /no voice left/)
   for (const up of keys) up()
   assert.ok(sources.every(({ end }) => end > ctx.currentTime), 'both of them end')
+  let renders = 0
+  const { sequence } = project, { chain } = sequence
+  sequence.chain = n => { renders++; return chain.call(sequence, n) }
   live.stop()
+  await wait()
+  assert.equal(renders, 0, 'All notes off leaves no ring to render')
 })
 
 test('a short tap goes on from the same place and rings as that note does in a song', async t => {

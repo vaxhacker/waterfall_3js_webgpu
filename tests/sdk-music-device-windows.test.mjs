@@ -4945,7 +4945,7 @@ for (const stage of ['opening', 'scene', 'stop']) {
 test('Four keeps a live take when the limiter fails while that take is converted', async t => {
   const { deck, el, settle, opening, audio, project, fault, window } = await liveDesk(t)
   const converted = deferred()
-  deck.startRecording = async (...args) => ({ done: converted.promise, stop: args[6] })
+  deck.startRecording = async (...args) => ({ done: converted.promise, stop: () => args[6]?.() })
   opening.resolve()
   el('recordLive').click()
   await settle()

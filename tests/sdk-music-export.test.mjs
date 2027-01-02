@@ -1100,6 +1100,10 @@ test('Waterfall Four takes only armed live inputs, preserves Main stereo and rel
   }
 
   assert.equal(captured, 1, 'a failed take is never complete')
+  const refused = await four.startFour(song, armed, 1, abort.signal, () => {}, 0, () => { throw Error('desk closed') })
+  refused.stop()
+  await assert.rejects(refused.done, /desk closed/)
+
   const cancelled = await capture(armed)
   packet([.25, .5, -.5])
   abort.abort()

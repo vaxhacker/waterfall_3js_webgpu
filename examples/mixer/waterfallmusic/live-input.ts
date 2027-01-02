@@ -337,6 +337,10 @@ class LiveInput extends EventTarget {
     for (const voice of this.voices) if (port === undefined || voice.port === port) voice.cancel()
     // One player leaving must not cut the tails of the others.
     if (port === undefined) {
+      // Every note is silent now, and none of them has a ring to come.
+      this.lifted.length = 0
+      clearTimeout(this.lifting)
+      this.lifting = undefined
       this.motion.clear()
       this.disconnect()
     } else this.motion.delete(port)
