@@ -422,7 +422,7 @@ test('native ResizeObserver deferrals are counted without hiding thrown errors o
 test('measure the running mixer without asking the audio device for output latency', () => {
   function measure(update, final = {}) {
     const context = { currentTime: 2, audioWorklet: {} }
-    const audio = { context, get timing() { return assert.fail('unneeded latency query') } }
+    const audio = { context, state: 'running', get timing() { return assert.fail('unneeded latency query') } }
     const window = { waterfallMusic: { project: { audio }, transport: { playing: true } } }
     const stats = { totalDuration: 2, underrunEvents: 8, underrunDuration: .125 }
     update(context, stats)
@@ -439,6 +439,13 @@ test('measure the running mixer without asking the audio device for output laten
   assert.equal(sample.lossMs, 125)
   assert.equal(sample.clockMs, 1000)
   assert.equal(sample.clockPercent, 100)
+  const ongoing = measure((ctx, stats) => { ctx.playbackStats = stats }, { underrunEvents: 8 })
+  assert.deepEqual([ongoing.underruns, ongoing.lossMs], [0, 125])
+  const report = measured()
+  Object.assign(report.metrics.audio, ongoing)
+  const config = plan(['--max-underruns', '0']).cases[0].config
+  assert.throws(() => validate({ config, ...report }), /125 ms of lost audio/)
+  validate({ config: { ...config, maxUnderruns: 1 }, ...report })
   for (const final of [{ totalDuration: 4 }, { totalDuration: 2.4 }, { underrunDuration: 1.5 }]) {
     const mismatch = measure((ctx, stats) => { ctx.playbackStats = stats }, final)
     assert.equal(mismatch.rawCounters.underruns, 2)
