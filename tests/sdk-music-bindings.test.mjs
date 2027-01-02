@@ -646,6 +646,14 @@ test('a MIDI-only sender follows its receiver, including mute and Audio To Off',
   assert.match(keys.reason(), /Audio To is Off/)
 })
 
+test('an instrument that live keys cannot play is named as its track is', t => {
+  const { project, keys } = playable(t)
+  const track = project.addMidiTrack()
+  addDevice(project, track, 'studio:tekher')
+  keys.setTarget(track)
+  assert.equal(keys.reason(), 'BAD MATH does not support live keys')
+})
+
 /** One track with a plucked instrument on a mixer that already runs. The test
  * moves the audio clock. `cost` is how many seconds pass while a note renders. */
 function liveDesk(t, cost = 0) {
