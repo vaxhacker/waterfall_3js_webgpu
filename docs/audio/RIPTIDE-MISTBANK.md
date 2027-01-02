@@ -6,7 +6,7 @@ Both devices use the normal rack power switch, meter, modulation and scene contr
 
 ## RIPTIDE
 
-Use **Narrow spark** for a little edge behind the dry hit. **Parallel bite** sums the low midrange and the upper edge before clipping. Check the level after changing the filters, since both paths can add at the same frequency.
+Use **Narrow spark** for a little edge behind the dry hit. **Parallel bite** sums the low midrange, the presence and the top edge before clipping, with some of the dry hit beside it. Check the level after changing the filters, since the paths can add at the same frequency.
 
 Open the waterfall menu to compare nine paths. Letters above the drop run before Drive, letters below it run after Drive and the separate stream underneath stays clean. Each filter menu shows its shape. The clipping menu plots each curve with the current Shape setting. Choose the circuit by its symbol or name.
 
@@ -38,7 +38,7 @@ The parallel wire leaves after Flatten. It avoids the whole drive section. The g
 
 **Buildup** spreads the wet sound over time. The first wall stays in place. Use pre-delay to move that first wall and feedback to change how long the room rings. At zero, the buildup stage is bypassed.
 
-Try **Piano alcove** on a short note or **Snare gallery** on a single hit. Lock Mix at 100% to hear the room alone. Move Buildup between zero and the preset value. On a left impulse at 48 kHz, the time to half the stereo energy changes from 13 to 160 ms in Piano alcove and from 75 to 408 ms in Snare gallery. The control sets the sum of four all-pass delays, so the measured time depends on the room. For an immediate reflection try **Window seat**, **Rising shale** or **Silt after rain** with Buildup at zero.
+Try **Piano alcove** on a short note or **Snare gallery** on a single hit. Lock Mix at 100% to hear the room alone. Move Buildup between zero and the preset value. On a left impulse at 48 kHz, the time to half the stereo energy changes from 36 to 151 ms in Piano alcove and from 110 to 371 ms in Snare gallery. The control sets the sum of four all-pass delays, so the measured time depends on the room. For an immediate reflection try **Window seat**, **Rising shale** or **Silt after rain** with Buildup at zero.
 
 **Diffusion** controls how quickly separate echoes blend into a continuous sound. **Feedback** controls how long the tail lasts. **Motion** slowly moves the delay times. To hear the difference, choose **Slate chamber** on a short isolated hit. Set Motion to zero in both sections. Mute Late, then sweep Early diffusion from 0 to 100%. Bring Late back, mute Early and repeat the sweep on Late. Leave Feedback fixed during that comparison.
 
