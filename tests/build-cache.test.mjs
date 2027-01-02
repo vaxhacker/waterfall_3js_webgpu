@@ -1,13 +1,40 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
-import { dirname, join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { litStyles, stylesForEditions } from '../build/styles.mjs'
 import { startupScripts } from '../build/assets.mjs'
+import { consumerInputs } from '../build/sdk-install.mjs'
 import { buildWithExamples } from '../build/example-pages.mjs'
+import { withCommandSource } from './gpu-command-bundle.mjs'
+
+test('concurrent Music fixture requests share one successful build and can retry a failed build', async () => {
+  const script = `
+    import assert from 'node:assert/strict'
+    import { workerModule, workerSource } from './tests/gpu-command-bundle.mjs'
+    const name = 'music.mjs'
+    await assert.rejects(workerModule(name, () => { throw Error('compile failed') }), /compile failed/)
+    let builds = 0
+    const source = 'export const state = {}'
+    const compile = async () => {
+      builds++
+      return Buffer.from(source)
+    }
+    const [a, b] = await Promise.all([workerModule(name, compile), workerModule(name, compile)])
+    assert.equal(builds, 1)
+    assert.equal(a.state, b.state)
+    assert.equal(await workerSource(name, () => assert.fail('rebuilt published fixture')), source)
+  `
+  await withCommandSource(undefined, env => {
+    const child = spawnSync(process.execPath, ['--input-type=module', '--eval', script], {
+      env, encoding: 'utf8', timeout: 20000,
+    })
+    assert.equal(child.status, 0, child.stderr)
+  })
+})
 
 test('startup uses the main and first-pipelines modules even when lazy chunks share their prefixes', () => {
   const outputs = {
@@ -61,6 +88,28 @@ async function scratch(t) {
   t.after(() => rm(cwd, { recursive: true, force: true }))
   return cwd
 }
+
+test('the installed check audits the same type-only inputs and still fails on diagnostics', async t => {
+  const cwd = resolve(await scratch(t))
+  const folder = join(cwd, 'consumer')
+  const modules = join(folder, 'node_modules')
+  await mkdir(modules, { recursive: true })
+  const typescript = dirname(createRequire(import.meta.url).resolve('typescript/package.json'))
+  await symlink(typescript, join(modules, 'typescript'), 'junction')
+  await mkdir(join(cwd, 'shared'))
+  await symlink(join(cwd, 'shared'), join(modules, 'shared'), 'junction')
+  const compilerOptions = { types: [], lib: ['ES5'], module: 'ESNext', moduleResolution: 'Bundler', preserveSymlinks: true }
+  await writeFile(join(folder, 'tsconfig.json'), JSON.stringify({ compilerOptions, files: ['main.ts'] }))
+  const source = join(cwd, 'shared', 'source.ts')
+  await writeFile(source, 'export type Level = number\n')
+  await writeFile(join(folder, 'main.ts'), "import type { Level } from './node_modules/shared/source'\nexport const gain: Level = 1\n")
+  const checked = consumerInputs(folder, true)
+  assert.ok(checked.has('main.ts'))
+  assert.ok(checked.has('../shared/source.ts'))
+  assert.deepEqual(consumerInputs(folder, false), checked)
+  await writeFile(source, 'export type Level = string\n')
+  assert.throws(() => consumerInputs(folder, true), error => /TS2322/.test(error.stdout + error.stderr))
+})
 
 test('a repeat type check finds errors when an imported type changes or disappears', async t => {
   const cwd = await scratch(t)

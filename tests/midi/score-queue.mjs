@@ -1,10 +1,10 @@
 // Reference listener for score and playback timing tests. The test clock
 // stores events in memory so the rendered audio can be checked independently.
 // This fixture is never installed with the SDK or loaded by WaterfallMusic.
-import { modules } from '../music-dsp.mjs'
+import { sharedModules } from '../music-dsp.mjs'
 const {
   clock: { songTime, soundingLap, soundingLaps },
-} = await modules({ clock: 'loop-clock' })
+} = await sharedModules('score-clock.mjs', { clock: 'loop-clock' })
 
 // origin + (lap + 1) * span and (origin + lap * span) + span can differ
 // by a fraction of a sample. Classify both edges in the same window.

@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { Script } from 'node:vm'
 import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
+import { workerSource } from '../gpu-command-bundle.mjs'
 import { policy } from '../../build/sdk-check.mjs'
 
 // Draw the same Lit chain as a device window, without opening either mixer.
@@ -22,7 +23,7 @@ const directPads = {
 export async function panel(t, place, key) {
   if (!script) {
     const { targets } = policy(manifest('packages/sdk'), manifest('src'))
-    const { outputFiles } = await build({
+    const compile = async () => (await build({
       stdin: {
         resolveDir: resolve('examples/mixer'),
         contents: `import '@waterfallmusic/sdk/track-chain'
@@ -36,8 +37,8 @@ export async function panel(t, place, key) {
       alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
       plugins: [directPads], bundle: true, write: false, platform: 'browser', format: 'iife', globalName: 'desk',
       loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'empty' },
-    })
-    script = new Script(outputFiles[0].text + '\ndesk')
+    })).outputFiles[0].text
+    script = new Script(await workerSource('device-panel.js', compile) + '\ndesk')
   }
   const dom = new JSDOM('<!doctype html><main></main>', { runScripts: 'outside-only', pretendToBeVisual: true })
   const { window } = dom

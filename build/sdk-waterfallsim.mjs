@@ -7,11 +7,12 @@ import { dirname, join, relative, resolve, sep } from 'node:path'
 import { checkMusic } from '../tests/the-squirts/music-drift.mjs'
 import { buildDonut } from './sdk-donut.mjs'
 import { libraries, packExample } from './sdk-examples.mjs'
-import { install } from './sdk-install.mjs'
+import { consumerCheckFlags, consumerInputs, install } from './sdk-install.mjs'
 import { packSDK } from './sdk.mjs'
 import { examples, hostFiles, packStudio } from './sdk-studio.mjs'
 
 const keep = process.argv.includes('--keep')
+const check = process.argv.includes('--check')
 const hosted = process.argv.includes('--hosted')
 const browser = process.argv.includes('--browser')
 const { version } = JSON.parse(await readFile('package.json', 'utf8'))
@@ -44,7 +45,7 @@ try {
   await copyFile('examples/waterfallsim/tools.ts', join(folder, 'examples/tools.ts'))
   await writeFile(join(folder, 'tsconfig.json'), JSON.stringify({ compilerOptions, include: ['src', 'examples'] }, null, 2) + '\n')
   await install(folder, packages, ['lit', 'three', 'esbuild', 'typescript', '@types/three', '@webgpu/types'], {
-    version, scripts: { build: 'node build.mjs', check: 'tsc --checkers 1 --noEmit' },
+    version, scripts: { build: 'node build.mjs', check: ['tsc', ...consumerCheckFlags].join(' ') },
   })
   // Resolve the DSP in the actual consumer before publishing any Music page.
   // Keep the evidence after the temporary installation is discarded.
@@ -61,26 +62,19 @@ try {
       const base = 'node_modules/' + name + '/'
       for (const [key, spec] of Object.entries(exports)) {
         const id = name + key.slice(1)
-        const expected = realpathSync(base + (spec.import ?? spec))
+        const expected = realpathSync.native(base + (spec.import ?? spec))
         assert.equal(import.meta.resolve(id), pathToFileURL(expected).href, id)
-        if (spec.types) realpathSync(base + spec.types)
+        if (spec.types) realpathSync.native(base + spec.types)
       }
       for (const path of ['/package.json', '/src/lab.ts', '/types/history.d.ts', '/audio/eq.js'])
         assert.throws(() => import.meta.resolve(name + path), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' })
       console.log('Verified', Object.keys(exports).length, 'installed exports for', name)
     }
   `], { cwd: folder, input: JSON.stringify(packages.map(pkg=>pkg.manifest)), stdio: ['pipe', 'inherit', 'inherit'] })
-  // esbuild removes type-only imports. Check the compiler's own file list
-  // as well, including the compiler libraries, before the optional full check.
-  const tsc = join(folder, 'node_modules/typescript/bin/tsc')
-  const listed = execFileSync(process.execPath, [tsc, '--listFilesOnly'], {
-    cwd: folder, encoding: 'utf8', maxBuffer: 8 * 1024 * 1024,
-  })
-  const sourceFiles = new Set()
-  for (const line of listed.trim().split(/\r?\n/)) {
-    const file = relative(folder, await realpath(resolve(folder, line))).split(sep).join('/')
-    if (!file.startsWith('node_modules/')) sourceFiles.add(file)
-  }
+  // esbuild removes type-only imports. Audit the compiler's actual inputs
+  // before bundling, including the compiler libraries and lazy examples.
+  if (check) console.log('Type-checking the installed product and examples')
+  const sourceFiles = consumerInputs(folder, check)
   const exampleHosts = examples.flatMap(id => (libraries[id]?.hosts ?? ['main.ts'])
     .filter(file => file.endsWith('.ts')).map(file => 'examples/' + id + '/' + file))
   assert.deepEqual(sourceFiles, new Set([...hostFiles, ...exampleHosts, 'examples/tools.ts']))
@@ -90,14 +84,13 @@ try {
   if (keep) for (const page of ['duet.html', 'waterfallmusic.html', 'map.html', '4x.html', 'phosphor.html', 'cala.html'])
     await copyFile(join(folder, 'local', page), join('.cache/sdk', page))
   if (hosted || browser || keep) await checkHostedExamples(join(folder, 'local'))
-  if (keep || process.argv.includes('--check')) {
+  if (keep || check) {
     // Exercise both public Music APIs in the consumer without source aliases.
     execFileSync(process.execPath, [
       '--test', '--test-concurrency=1', 'tests/sdk-music-processors.test.mjs', 'tests/sdk-music-elements.test.mjs',
       'tests/sdk-music-one-wave.test.mjs', 'tests/sdk-music-wave-panel.test.mjs',
     ], { stdio: 'inherit', env: { ...process.env, WATERFALL_MUSIC_CONSUMER: folder } })
   }
-  if (process.argv.includes('--check')) run('check')
   if (browser) {
     const { checkStudioBrowser } = await import('../tests/sdk-browser.mjs')
     await checkStudioBrowser(folder)

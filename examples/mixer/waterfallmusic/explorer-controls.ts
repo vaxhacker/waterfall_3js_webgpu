@@ -638,7 +638,8 @@ function effectControls(
     return /EqSide[A-H]/.test(name) ? 'Side · ' + label : label
   }
   return Object.keys(patch).flatMap((name): SongControl[] => {
-    const key = keys[name]
+    // Narrow from a string to avoid comparing every Parameter with every Field.
+    const key: string | undefined = keys[name]
     if (!key || !isField(key)) return []
     const label = title(name, key)
     const write = (next: SongValue) => {

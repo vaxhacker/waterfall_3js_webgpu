@@ -61,10 +61,11 @@ export async function packStudio() {
   await mkdir(output, { recursive: true })
   const work = await mkdtemp(join(output, 'studio-'))
   try {
-    for (const file of [...files, 'build/styles.mjs', 'build/studio-audio.mjs', 'LICENSE', 'public/THIRD-PARTY-NOTICES.txt']) {
-      await mkdir(dirname(join(work, file)), { recursive: true })
-      await copyFile(join(root, file), join(work, file))
-    }
+    const staged = [...files, 'build/styles.mjs', 'build/studio-audio.mjs', 'LICENSE', 'public/THIRD-PARTY-NOTICES.txt']
+    // Thousands of exports share a few dozen directories in this fresh tree.
+    const directories = new Set(staged.map(file => dirname(join(work, file))))
+    for (const directory of directories) await mkdir(directory, { recursive: true })
+    for (const file of staged) await copyFile(join(root, file), join(work, file))
     await copyFile(join(root, 'packages/studio/README.md'), join(work, 'README.md'))
     await writeFile(join(work, 'package.json'), JSON.stringify(manifest, null, 2) + '\n')
     const [packed] = JSON.parse(execFileSync('npm',

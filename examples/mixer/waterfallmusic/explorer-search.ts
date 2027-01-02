@@ -61,7 +61,8 @@ function insertTerms(track: TrackId) {
   if (saved) return saved
   const bank = new Map<string, string[]>()
   // The strip already owns an ordered index of its insert addresses.
-  for (const key of Object.values(deviceKeys(track))) {
+  // Narrow from a string to avoid comparing every Binding with every Field.
+  for (const key of Object.values<string | undefined>(deviceKeys(track))) {
     if (!key || !isField(key)) continue
     const owner = insertOwners.get(key)
     if (!owner) continue

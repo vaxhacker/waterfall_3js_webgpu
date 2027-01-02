@@ -2,12 +2,13 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { build } from 'esbuild'
+import { workerModule } from '../gpu-command-bundle.mjs'
 import { policy } from '../../build/sdk-check.mjs'
 import { browserTest, ownElements } from './shared-process.mjs'
 
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
 const { targets } = policy(manifest('packages/sdk'), manifest('src'))
-const { outputFiles } = await build({
+const compile = async () => (await build({
   stdin: {
     contents: ['project', 'track-devices', 'programs', 'pattern-slot', 'chain-place', 'device-launcher', 'documents', 'transport', 'history']
       .map(name => "export * from '@waterfallmusic/sdk/" + name + "'")
@@ -26,11 +27,11 @@ const { outputFiles } = await build({
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
   bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements, footer: { js: '//# sourceURL=music-programs.js' }, loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'empty' },
-})
+})).outputFiles[0].contents
 export const {
   deviceBank, patchFor, padVoice, padSound, prepared, breaks, constellation, renderDevices, MusicHistory, MusicDocuments, MusicTransport, addStripDevice, addable, avenueKernel, canMoveTo, createInsert, deviceNames, devicesOn, stripDevices,
   MusicProject, catalog, trackDevices, addDevice, programSource, programsFor, stepProgram, forgetPrograms, takeOff, DevicePrograms, holdPattern,
-} = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+} = await workerModule('programs.mjs', compile)
 
 export const prefix = 'waterfallmusic.presets.v1.'
 export { memory, useStorage } from './shared-process.mjs'

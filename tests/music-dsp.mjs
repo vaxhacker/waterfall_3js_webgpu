@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { build } from 'esbuild'
+import { workerModule } from './gpu-command-bundle.mjs'
 import { policy } from '../build/sdk-check.mjs'
 
 // Source tests map Studio and Core exports back to the checkout. A package
 // check must resolve those same names inside the temporary Music host.
-export async function modules(paths, plugins = [], installed) {
+async function compile(paths, plugins, installed) {
   const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
   let alias
   if (!installed) {
@@ -24,7 +25,18 @@ export async function modules(paths, plugins = [], installed) {
     plugins, bundle: true, write: false, platform: 'node', format: 'esm',
     footer: { js: '//# sourceURL=music-dsp.js' },
   })
-  return import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+  return outputFiles[0].contents
+}
+
+// Only named checkout fixtures share output. Probes and installed packages
+// can change how the very same entry points resolve.
+export function sharedModules(name, paths) {
+  return workerModule(name, () => compile(paths, []))
+}
+
+export async function modules(paths, plugins = [], installed) {
+  const bytes = await compile(paths, plugins, installed)
+  return import('data:text/javascript;base64,' + Buffer.from(bytes).toString('base64'))
 }
 
 export const rate = 48000

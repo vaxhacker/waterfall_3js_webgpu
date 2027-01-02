@@ -1,8 +1,7 @@
-import { pathToFileURL } from 'node:url'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { build } from 'esbuild'
-import { workerBundle } from '../gpu-command-bundle.mjs'
+import { workerModule } from '../gpu-command-bundle.mjs'
 import { policy } from '../../build/sdk-check.mjs'
 import { ownElements } from './shared-process.mjs'
 
@@ -82,7 +81,6 @@ export function stemPlans(project: MusicProject, printed: readonly Bus[]) {
   loader: { '.css': 'text' },
   footer: { js: '//# sourceURL=midi-workstation.js' },
 })).outputFiles[0].contents
-const file = await workerBundle('workstation.mjs', compile)
 export const {
   musicAutomation, musicCommands, musicSongCommands, MusicHistory, studioApp, takeOff, savedPatch,
   addable, addTo, canBypass, canRemove, canShowSource, deviceReader, isSource, programSource, programsFor, stepProgram, instruments,
@@ -98,7 +96,7 @@ export const {
   indexDevices, presetFinder, synonyms, deviceStories, busAudible, canMoveTo, deviceOutput,
   channelTitle, channelHeading, stripTitle, stripHeading, players, TrackLevels, audioTrackLimit, renderSong, renderStrips, onlyStrip,
   exportPlan, stemPlans, mixWait, returnGraph, HistoryTree,
-} = await import(file ? pathToFileURL(file) : 'data:text/javascript;base64,' + Buffer.from(await compile()).toString('base64'))
+} = await workerModule('workstation.mjs', compile)
 
 /** A graph with enough Web Audio to follow a signal from a strip to Main. */
 export function mixerGraph(stripOutputs = true, sampleRate = 48000) {

@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 
 // Only the compiled source is shared. Each process evaluates it in its own
@@ -278,17 +279,42 @@ export async function loadCommands() {
   return import('data:text/javascript;base64,' + Buffer.from(contents.buffer, contents.byteOffset, contents.byteLength).toString('base64'))
 }
 
-// A shard may need neither Music fixture. Compile on first use, publishing
-// only complete files. Two workers racing to build the same source can
-// finish in either order. The runner removes both files with its folder.
+// Compile on first use. Several workers can start on the same Music fixture
+// at once. Elect one builder and publish only the finished file. If the
+// builder dies without releasing its lock, fall back to a private build.
 export async function workerBundle(name, build) {
   const folder = workerFolder()
   if (!folder) return
   const path = join(folder, name)
-  if (!existsSync(path)) {
-    const temporary = path + '.' + process.pid
-    await writeFile(temporary, await build())
-    await rename(temporary, path)
+  const lock = path + '.building'
+  for (let attempt = 0; attempt < 200; attempt++) {
+    if (existsSync(path)) return path
+    try {
+      await mkdir(lock)
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error
+      await delay(25)
+      continue
+    }
+    try {
+      if (!existsSync(path)) {
+        const temporary = path + '.' + process.pid
+        await writeFile(temporary, await build())
+        await rename(temporary, path)
+      }
+      return path
+    } finally {
+      await rm(lock, { recursive: true, force: true })
+    }
   }
-  return path
+}
+
+export async function workerModule(name, build) {
+  const file = await workerBundle(name, build)
+  return import(file ? pathToFileURL(file) : 'data:text/javascript;base64,' + Buffer.from(await build()).toString('base64'))
+}
+
+export async function workerSource(name, build) {
+  const file = await workerBundle(name, build)
+  return file ? readFile(file, 'utf8') : build()
 }
