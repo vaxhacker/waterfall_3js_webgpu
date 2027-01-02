@@ -425,7 +425,9 @@ try {
   })
 
   await check('many exports in one visit give back the memories of their effects', async () => {
-    const result = await page.evaluate(async () => {
+    // A refused memory must not spoil the page of the other checks.
+    const fresh = await open({ viewport: { width: 1440, height: 960 } })
+    const result = await fresh.evaluate(async () => {
       const p = test.song()
       // Each holds at least one WebAssembly memory of its own. A tab has room
       // for about 125, so 24 exports of six would fail without a release.
@@ -439,10 +441,32 @@ try {
         p.close()
       }
       return { peaks, frames: document.querySelectorAll('iframe').length }
-    })
+    }).finally(() => fresh.context().close())
     assert.equal(result.peaks.length, 24)
     assert.ok(result.peaks.every(peak => peak > .001), 'every file has its sound')
     assert.equal(result.frames, 0)
+  })
+
+  await check('a buffer made in a removed frame still plays', async () => {
+    // Spirit and the reverbs keep what they once made, also when an export made it.
+    const heard = await page.evaluate(async () => {
+      const frame = document.createElement('iframe')
+      document.body.append(frame)
+      const buffer = new frame.contentWindow.OfflineAudioContext(1, 128, 48000).createBuffer(1, 128, 48000)
+      buffer.getChannelData(0)[0] = .5
+      frame.remove()
+      const ctx = new OfflineAudioContext(2, 256, 48000), ears = ctx.createChannelMerger(2)
+      const source = ctx.createBufferSource(), room = ctx.createConvolver()
+      room.normalize = false
+      source.buffer = room.buffer = buffer
+      source.connect(ears, 0, 0)
+      source.connect(room).connect(ears, 0, 1)
+      ears.connect(ctx.destination)
+      source.start()
+      const sound = await ctx.startRendering()
+      return [0, 1].map(ear => test.peak(sound.getChannelData(ear)))
+    })
+    assert.ok(Math.abs(heard[0] - .5) < 1e-6 && Math.abs(heard[1] - .25) < 1e-4, String(heard))
   })
 
   await check('the twenty real bypass paths null against a shifted stereo impulse', async () => {

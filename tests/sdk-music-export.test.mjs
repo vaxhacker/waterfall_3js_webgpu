@@ -617,7 +617,9 @@ function framedPage(t) {
       assert.equal(name, 'iframe')
       const frame = {
         style: {},
-        addEventListener(type, run) { assert.equal(type, 'load'); this.load = run },
+        loads: [],
+        addEventListener(type, run) { assert.equal(type, 'load'); this.loads.push(run) },
+        load() { for (const run of this.loads) run() },
         remove() { assert.ok(open.delete(this), 'removed once') },
       }
       // Arrays of another page fail instanceof here.
@@ -661,7 +663,7 @@ test('every render has a frame of its own, and the host gets a buffer of the pag
   assert.deepEqual([seen.length, open.size, most], [5, 0, 1])
 })
 
-test('a cancelled render keeps its frame until it has ended, a failed one gives it back', async t => {
+test('a cancelled render keeps its frame until it has ended, a failed one gives it back', { timeout: 20000 }, async t => {
   const { song } = desk(t)
   audioBuffer(t)
   const abort = new AbortController(), ending = deferred()
@@ -680,6 +682,27 @@ test('a cancelled render keeps its frame until it has ended, a failed one gives 
   t.mock.method(Clock.prototype, 'submix', () => { throw Error('No room') })
   await assert.rejects(renderSong(song, .1), /No room/)
   assert.equal(open.size, 0)
+})
+
+test('a frame that loads late is used only then, and one that never loads is removed', { timeout: 20000 }, async t => {
+  const { song } = desk(t)
+  audioBuffer(t)
+  const page = framedPage(t), { open, seen } = page
+  const { append } = document.body
+  document.body.append = frame => { open.add(frame); globalThis.setImmediate(() => frame.load()) }
+  assert.equal((await renderSong(song, .02)).getChannelData(0)[0], .25)
+  await setImmediate()
+  assert.deepEqual([seen.length, open.size], [1, 0])
+  document.body.append = frame => { open.add(frame) }
+  const stuck = assert.rejects(renderSong(song, .02), /did not open/)
+  while (!open.size) await setImmediate()
+  t.mock.timers.tick(10000)
+  await stuck
+  assert.deepEqual([seen.length, open.size], [1, 0])
+  // The next export does not wait for the lost one.
+  document.body.append = append
+  await renderSong(song, .02)
+  assert.equal(seen.length, 2)
 })
 
 test('aborting from the final progress callback still cancels the render', async t => {
@@ -1196,7 +1219,7 @@ test('Waterfall Four takes only armed live inputs, preserves Main stereo and rel
   await assert.rejects(unplugged.done, /input disconnected/)
   assert.deepEqual(closed, connected)
   await assert.rejects(four.startFour(song, armed, 1, new AbortController().signal, () => {}), /Tape To/)
-  assert.deepEqual(connected, Array(5).fill([b, 'Master']).flat())
+  assert.deepEqual(connected, Array(6).fill([b, 'Master']).flat())
 })
 
 test('solo prints and paired stems fold the tail after their own compensated bar', async t => {

@@ -34,14 +34,21 @@ export class RenderPage {
     if (body) {
       const frame = document.createElement('iframe')
       const scope = () => frame.contentWindow as (Window & typeof globalThis) | null
-      // Chrome loads the empty document inside append(). Firefox replaces the
-      // first one a moment later, and a context made before that would stop.
-      const loaded = new Promise(done => frame.addEventListener('load', done, { once: true }))
+      let loaded = false
+      frame.addEventListener('load', () => { loaded = true }, { once: true })
       frame.style.display = 'none'
       this.frame = frame
       body.append(frame)
       if (scope()?.OfflineAudioContext) {
-        await loaded
+        // Chrome loads the empty document inside append(). Firefox replaces the
+        // first one a moment later, and a context made before that would stop.
+        if (!loaded) await new Promise<void>((done, fail) => {
+          const timer = setTimeout(() => fail(Error('The page for the render did not open. Try again.')), 10000)
+          frame.addEventListener('load', () => {
+            clearTimeout(timer)
+            done()
+          }, { once: true })
+        })
         return new (scope()!.OfflineAudioContext)(channels, length, rate)
       }
       this.close()

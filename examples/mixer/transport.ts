@@ -258,8 +258,11 @@ export function createClipDeck({
       await finishMovingRender(ctx)
       return wave(audio, lead)
     } finally {
-      for (const track of tracks) track.release()
-      page.close()
+      try {
+        for (const track of tracks) track.release()
+      } finally {
+        page.close()
+      }
     }
   }
 
