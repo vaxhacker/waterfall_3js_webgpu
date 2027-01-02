@@ -31,12 +31,22 @@ export function gridFor(width: number, bar: number) {
   return [0.25, 0.5, 1, 2, 4].find(fits) ?? bar
 }
 
+// The sequence copies each axis of a saved take. Compare the points directly
+// so a preview never has to serialize the two sets of curves.
+function sameLine(a?: readonly number[], b?: readonly number[]) {
+  if (a === b) return true
+  if (!a || !b || a.length !== b.length) return false
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false
+  return true
+}
+
 /** Whether two lists show the same notes. */
 export const alike = (a: readonly RollNote[], b: readonly RollNote[]) =>
   a === b ||
   (a.length === b.length &&
     a.every((n, i) => {
       const other = b[i]!
+      if (n === other) return true
       return (
         n.note === other.note &&
         n.source === other.source &&
@@ -46,9 +56,14 @@ export const alike = (a: readonly RollNote[], b: readonly RollNote[]) =>
         n.pressure === other.pressure &&
         n.timbre === other.timbre &&
         n.bend === other.bend &&
-        (n.curves === other.curves || JSON.stringify(n.curves) === JSON.stringify(other.curves)) &&
         Math.abs(n.at - other.at) < dust &&
-        Math.abs(n.length - other.length) < dust
+        Math.abs(n.length - other.length) < dust &&
+        (n.curves === other.curves ||
+          (!!n.curves &&
+            !!other.curves &&
+            sameLine(n.curves.bend, other.curves.bend) &&
+            sameLine(n.curves.pressure, other.curves.pressure) &&
+            sameLine(n.curves.timbre, other.curves.timbre)))
       )
     }))
 
@@ -64,16 +79,20 @@ function after(notes: readonly RollNote[], at: number) {
   return low
 }
 
-const points = (note: RollNote) =>
-  Object.values(note.curves ?? {}).reduce((sum, line) => sum + line.length, 0)
+const points = ({ curves }: RollNote) =>
+  (curves?.bend?.length ?? 0) + (curves?.pressure?.length ?? 0) + (curves?.timbre?.length ?? 0)
 
 /** Ends notes of this roll earlier. What bends a note keeps its pace, so the rest of that goes
  * too. A bend is spread over the time the note sounds, which swing changes. Its shape
  * can take more points, and all notes share the ones that the roll has left. */
 export function shortener(notes: readonly RollNote[], clock = straight) {
-  let room = mostPoints - notes.reduce((sum, note) => sum + points(note), 0)
+  // Most pointer previews never cut a curve. Only the first such cut
+  // needs to count the points of the entire roll.
+  let room: number | undefined
   return (note: RollNote, length: number): RollNote => {
     if (note.length === length) return note
+    if (!note.curves) return { ...note, length }
+    room ??= mostPoints - notes.reduce((sum, hit) => sum + points(hit), 0)
     const start = clock(note.at)
     const share = (clock(note.at + length) - start) / (clock(note.at + note.length) - start)
     const cut = { ...note, length, ...cutCurves(note, share, room) }
@@ -82,41 +101,65 @@ export function shortener(notes: readonly RollNote[], clock = straight) {
   }
 }
 
+interface Lane {
+  notes: RollNote[]
+  ends: number[]
+}
+
+// Check overlap using just the length. Clip bends once, in score order,
+// so notes still draw from the shared point budget in the same order.
+function until(note: RollNote, by: readonly RollNote[]) {
+  const next = by[after(by, note.at + dust)]?.at ?? Infinity
+  return note.at + note.length > next ? next - note.at : note.length
+}
+
+/** Check an untouched onset against one pitch lane. Build the index only
+ * when the drag also leaves untouched notes on this pitch. */
+function covered({ notes, ends }: Lane, at: number) {
+  if (!ends.length) {
+    // Onsets exactly dust apart can both survive a cut. Keep the furthest
+    // end so a shorter, later note cannot hide an earlier overlap.
+    let end = -Infinity
+    for (const note of notes) {
+      end = Math.max(end, note.at + until(note, notes) - dust)
+      ends.push(end)
+    }
+  }
+  let low = 0
+  let high = notes.length
+  while (low < high) {
+    const mid = (low + high) >>> 1
+    if (at > notes[mid]!.at - dust) low = mid + 1
+    else high = mid
+  }
+  return low > 0 && at < ends[low - 1]!
+}
+
 /** A key plays one note at a time. A changed note cuts off the one it lands
  * in, and takes the place of one that starts under it. Two changed notes end up
  * one after the other, and of two in one place the first stays. */
 export function settle({ notes, chosen }: Edit, clock = straight): Edit {
   const together = (a: RollNote, b: RollNote) => Math.abs(a.at - b.at) < dust
-  // How long a note is when the first of these ends it.
-  const until = (note: RollNote, by: readonly RollNote[]) => {
-    const next = by[after(by, note.at + dust)]?.at ?? Infinity
-    return note.at + note.length > next ? next - note.at : note.length
-  }
   const shorten = shortener(notes, clock)
   // The changed notes first, among themselves. Only what is left of them counts for the others.
   // A unison from another source can reach different downstream devices.
   const key = (note: RollNote) => (note.source ? note.source + '/' + note.note : note.note)
-  const front = new Map<string | number, RollNote[]>()
+  const front = new Map<string | number, Lane>()
   const first = new Set<number>()
   // Visit in original list order so the first of two simultaneous notes wins.
   // Only the temporary lanes are time-ordered. A drag never reorders the score.
   for (const i of [...chosen].sort((a, b) => a - b)) {
     const note = notes[i]!
-    const same = front.get(key(note))
-    if (!same) front.set(key(note), [note])
+    const same = front.get(key(note))?.notes
+    if (!same) front.set(key(note), { notes: [note], ends: [] })
     else {
-      const at = after(same, note.at)
+      const at = note.at >= same[same.length - 1]!.at ? same.length : after(same, note.at)
       if (at && together(same[at - 1]!, note)) continue
       if (at < same.length && together(same[at]!, note)) continue
       same.splice(at, 0, note)
     }
     first.add(i)
   }
-  for (const [note, same] of front)
-    front.set(
-      note,
-      same.map(n => ({ ...n, length: until(n, same) })),
-    )
   const kept: RollNote[] = []
   const places = new Set<number>()
   notes.forEach((note, i) => {
@@ -128,8 +171,8 @@ export function settle({ notes, chosen }: Edit, clock = straight): Edit {
     if (chosen.has(i)) {
       if (!first.has(i)) return
       places.add(kept.length)
-    } else if (over.some(n => note.at > n.at - dust && note.at < n.at + n.length - dust)) return
-    kept.push(shorten(note, until(note, over)))
+    } else if (covered(over, note.at)) return
+    kept.push(shorten(note, until(note, over.notes)))
   })
   return { notes: kept, chosen: places }
 }

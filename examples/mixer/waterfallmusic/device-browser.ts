@@ -91,6 +91,7 @@ export class MusicDeviceBrowser extends LitElement {
     ...inputs,
     at: { attribute: false },
     look: { state: true },
+    presets: { state: true },
     active: { state: true },
     program: { state: true },
     step: { state: true },
@@ -143,9 +144,12 @@ export class MusicDeviceBrowser extends LitElement {
     near: false,
     presets: new Map(),
   }
-  private presets: PresetFinder | undefined
+  declare private presets: PresetFinder | undefined
   private manualProgram = false
   private nodes: readonly TreeNode[] = []
+  private order: readonly string[] = []
+  private favorites = shelf.favorites
+  private openResults: ReadonlySet<string> | undefined
   private tags = tagList([])
   private closed = new Set<string>()
   private aim = ''
@@ -207,10 +211,12 @@ export class MusicDeviceBrowser extends LitElement {
   }
   private get open(): ReadonlySet<string> {
     if (!this.asking) return this.expanded
-    return new Set(this.nodes.map(({ id }) => id).filter(id => !this.closed.has(id)))
+    this.openResults ??= new Set(this.nodes.map(({ id }) => id).filter(id => !this.closed.has(id)))
+    return this.openResults
   }
   protected override willUpdate(changes: PropertyValues) {
-    if (changes.has('entries') || changes.has('kinds')) {
+    const catalogChanged = changes.has('entries') || changes.has('kinds')
+    if (catalogChanged) {
       const { kinds } = this
       const entries = kinds ? this.entries.filter(({ kind }) => kinds.includes(kind)) : this.entries
       this.devices = indexDevices(entries)
@@ -224,21 +230,28 @@ export class MusicDeviceBrowser extends LitElement {
     if (asked) this.closed.clear()
     if (asked) this.manualProgram = false
     const previous = this.found.presets
-    this.found = findDevices(this.devices, this.look, shelf, this.presets)
-    this.nodes = this.branches()
+    // Arrow keys, previews and track edits can change the rows' appearance
+    // without changing which devices and presets match the search.
+    const starred = this.favorites !== shelf.favorites
+    this.favorites = shelf.favorites
+    const search =
+      asked || catalogChanged || changes.has('presets') || (starred && this.look.place === 'favorites')
+    if (search) this.found = findDevices(this.devices, this.look, shelf, this.presets)
+    const hadProgram = this.manualProgram || this.program !== undefined
+    let unfold = false
     const { rows } = this.found
     // Start from the best answer, or from the first device that can be added.
     // Otherwise stay on the row.
-    const inside = rows.filter(row => [row.key, row.kind, folderPlace(row)].includes(aimed ?? ''))
+    const inside = aimed ? rows.filter(row => [row.key, row.kind, folderPlace(row)].includes(aimed)) : []
     const start = inside.find(row => !this.blocked(row.key)) ?? inside[0]
     if (start) {
       this.active = start.key
-      this.unfold(start.key)
+      unfold = true
       this.step = start.key === aimed ? 'device' : 'tree'
-    } else if (asked || !this.walk().includes(this.active) || this.outdone(rows[0]?.key)) {
+    } else if (asked || !this.listed(search || starred) || this.outdone(rows[0]?.key)) {
       const free = this.look.query.trim() ? undefined : rows.find(row => !this.blocked(row.key))
       this.active = this.led = (free ?? rows[0])?.key ?? ''
-      if (this.active) this.unfold(this.active)
+      unfold = !!this.active
     }
     // Other words can lead to the same device by another preset, or by its name.
     const key = keyOf(this.active)
@@ -249,6 +262,24 @@ export class MusicDeviceBrowser extends LitElement {
       match !== this.program &&
       (asked || (!this.program && match && !previous.has(key)))
     if (this.isConnected && (this.active !== this.aim || other)) this.settleOn(this.active)
+
+    // Build the rows after choosing the program. Its requirements can
+    // change the selected row or revert the one we just left.
+    const track =
+      changes.has('fit') || changes.has('present') || changes.has('elsewhere') || changes.has('facts')
+    const choice = changes.has('program') || (hadProgram && (changes.has('active') || changes.has('shown')))
+    if (search || starred || track || choice) this.nodes = this.branches()
+    if (search || starred) {
+      this.order = this.walk()
+      this.openResults = undefined
+    }
+    if (unfold) this.unfold(this.active)
+  }
+  private listed(changed: boolean) {
+    if (!changed) return this.order.includes(this.active)
+    if (!this.active.startsWith('favorites|')) return this.found.rows.some(row => row.key === this.active)
+    const key = keyOf(this.active)
+    return !this.asking && this.favorites.has(key) && this.devices.some(({ entry }) => entry.key === key)
   }
   /** Names of presets arrive late and can put another device first. */
   private outdone(best: string | undefined) {
@@ -274,7 +305,6 @@ export class MusicDeviceBrowser extends LitElement {
         return
       }
       this.presets = presetFinder(banks, this.devices)
-      this.requestUpdate()
     }
     // The first picture comes before that.
     this.reading = window.setTimeout(some, 2 * settle)
@@ -390,7 +420,9 @@ export class MusicDeviceBrowser extends LitElement {
       const places = new Map<string, CatalogEntry[]>()
       for (const entry of among) {
         const id = folderPlace(entry)
-        places.set(id, [...(places.get(id) ?? []), entry])
+        const group = places.get(id)
+        if (group) group.push(entry)
+        else places.set(id, [entry])
       }
       return [...places].map(([id, inside]) => {
         const { folder, kind } = inside[0]!
@@ -448,14 +480,16 @@ export class MusicDeviceBrowser extends LitElement {
   }
   private unfold(id: string) {
     const above = this.trail(id)
-    if (this.asking) for (const branch of above) this.closed.delete(branch)
-    else if (above.some(branch => !this.expanded.has(branch)))
+    if (this.asking) {
+      for (const branch of above) if (this.closed.delete(branch)) this.openResults = undefined
+    } else if (above.some(branch => !this.expanded.has(branch)))
       this.expanded = new Set([...this.expanded, ...above])
   }
   private turn(id: string, open: boolean) {
     if (this.asking) {
       if (open) this.closed.delete(id)
       else this.closed.add(id)
+      this.openResults = undefined
       this.requestUpdate()
       return
     }
@@ -471,15 +505,15 @@ export class MusicDeviceBrowser extends LitElement {
     }
     return undefined
   }
-  private readonly rowIcon = ({ id, children }: TreeNode) => {
+  private readonly rowIcon = ({ id, children, dim }: TreeNode) => {
     if (id === 'favorites') return icon('star', 14)
     if (children) return nothing
-    if (this.blocked(keyOf(id))) return factIcon('blocked', 15)
+    if (dim === 'off') return factIcon('blocked', 15)
     const fact = this.factsHere(keyOf(id))?.[0]
     return fact ? factIcon(fact, 15) : html`<svg width="15" height="15" aria-hidden="true"></svg>`
   }
   /** Read after the name, along with the reason why a row is grey. */
-  private readonly rowEnd = ({ id, children }: TreeNode) => {
+  private readonly rowEnd = ({ id, children, dim }: TreeNode) => {
     if (children) return undefined
     const key = keyOf(id)
     const preset = this.found.presets.get(key)
@@ -487,7 +521,7 @@ export class MusicDeviceBrowser extends LitElement {
     const from = this.elsewhere?.get(key)
     if (from && !this.present.has(key)) return html`<small>${from}</small>`
     const facts = this.factsHere(key)
-    return facts && !this.reach(key)
+    return facts && !dim
       ? html`<music-device-facts silent .facts=${facts.slice(0, 1)}></music-device-facts>`
       : undefined
   }
@@ -495,7 +529,7 @@ export class MusicDeviceBrowser extends LitElement {
   /** Move through the devices from the search box. */
   private readonly browse = focusedKey((event: KeyboardEvent) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return
-    const rows = this.walk()
+    const rows = this.order
     const by = { ArrowDown: 1, ArrowUp: -1, PageDown: 10, PageUp: -10 }[event.key]
     if (by) {
       const id = rows[Math.max(0, Math.min(rows.length - 1, rows.indexOf(this.active) + by))]
@@ -586,7 +620,8 @@ export class MusicDeviceBrowser extends LitElement {
   protected override render() {
     const { rows } = this.found
     const { query, tags } = this.look
-    const entry = rows.find(row => row.key === keyOf(this.active))
+    const key = keyOf(this.active)
+    const entry = rows.find(row => row.key === key)
     const count = rows.length === 1 ? '1 device' : rows.length + ' devices'
     const fit = entry && this.reach(entry.key)
     const blocked = fit?.state === 'blocked'

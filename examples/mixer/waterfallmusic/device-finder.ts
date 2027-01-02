@@ -55,22 +55,30 @@ export function indexDevices(entries: readonly CatalogEntry[]): readonly Indexed
  * missing, extra, wrong or swapped with its neighbour. Longer words may
  * hold two slips and short ones none. */
 export function nearly(typed: string, word: string) {
-  const slips = typed.length < 4 ? 0 : typed.length < 8 ? 1 : 2
+  if (word.startsWith(typed)) return true
+  if (typed.length < 4) return false
+  const slips = typed.length < 8 ? 1 : 2
+  // Each extra letter costs a slip. Only a prefix of the word needs to match.
+  if (typed.length > word.length + slips) return false
+  const width = Math.min(word.length, typed.length + slips)
   let before: number[] = []
-  let last = Array.from({ length: word.length + 1 }, (_, i) => i)
+  let last = Array.from({ length: width + 1 }, (_, i) => i)
   for (let i = 1; i <= typed.length; i++) {
     const row = [i]
-    for (let j = 1; j <= word.length; j++) {
+    let best = i
+    for (let j = 1; j <= width; j++) {
       const same = typed[i - 1] === word[j - 1]
       let cost = Math.min(last[j]! + 1, row[j - 1]! + 1, last[j - 1]! + (same ? 0 : 1))
       if (i > 1 && j > 1 && typed[i - 1] === word[j - 2] && typed[i - 2] === word[j - 1])
         cost = Math.min(cost, before[j - 2]! + 1)
       row.push(cost)
+      best = Math.min(best, cost)
     }
+    if (best > slips) return false
     before = last
     last = row
   }
-  return Math.min(...last) <= slips
+  return true
 }
 
 /** What people call things. A word or phrase here also finds these folders and
@@ -285,7 +293,7 @@ export function findDevices(
     if (!matches.length && typed.length) {
       matches = devices.filter(({ labels }) => {
         const words = labels.terms.trim().split(' ')
-        return typed.every(token => words.some(word => word.startsWith(token) || nearly(token, word)))
+        return typed.every(token => words.some(word => nearly(token, word)))
       })
       near = matches.length > 0
     }

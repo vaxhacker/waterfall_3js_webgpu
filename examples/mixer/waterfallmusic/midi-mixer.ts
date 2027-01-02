@@ -39,6 +39,13 @@ import styles from './midi-mixer.css'
 const digits = (n: number, width = 2) => String(n).padStart(width, '0')
 const name = (n: number) => 'MIDI channel ' + n
 
+interface EffectBadge {
+  output: AudioDestination
+  inserts: MusicProject['inserts']['order'] | undefined
+  order: readonly string[]
+  count: number
+}
+
 export class MidiChannelMixer extends SequencePanel {
   static override properties = {
     ...SequencePanel.properties,
@@ -77,6 +84,12 @@ export class MidiChannelMixer extends SequencePanel {
     after: createRef<HTMLElement>(),
   }))
   private latest?: ReturnType<MidiLevels['read']>
+  // A new track can reuse a channel number but needs a complete first paint.
+  private readonly painted = new WeakMap<
+    HTMLElement,
+    { input: number; output: number; active: boolean; sound: boolean }
+  >()
+  private menuInputs: readonly unknown[] = []
   /** Reads the sound of each track that has a device which needs no notes. */
   private readonly sounds = new Map<number, ReturnType<typeof audioLevel> | undefined>()
   private unsubscribe?: (() => void) | undefined
@@ -144,16 +157,22 @@ export class MidiChannelMixer extends SequencePanel {
       const sound = notes ? undefined : this.sound(n)
       // On the scale of a velocity, where 127 is full.
       const output = sound ? Math.round(127 * Math.min(1, Math.max(...sound))) : notes
-      const key = [input, output, active, !!sound].join('/')
-      if (row.dataset.reading === key) continue
-      row.dataset.reading = key
-      row.toggleAttribute('data-active', active)
-      row.style.setProperty('--in', (input * 100) / 127 + '%')
-      row.style.setProperty('--out', (output * 100) / 127 + '%')
-      row.setAttribute('aria-valuenow', String(input))
-      row.setAttribute('aria-valuetext', `In ${input}, ${sound ? 'sound' : 'out'} ${output}`)
-      before.value!.textContent = digits(input, 3)
-      after.value!.textContent = digits(output, 3)
+      const last = this.painted.get(row)
+      const changed = !last || last.input !== input || last.output !== output || last.sound !== !!sound
+      if (!changed && last.active === active) continue
+      if (last?.active !== active) row.toggleAttribute('data-active', active)
+      if (last?.input !== input) {
+        row.style.setProperty('--in', (input * 100) / 127 + '%')
+        row.setAttribute('aria-valuenow', String(input))
+        before.value!.textContent = digits(input, 3)
+      }
+      if (last?.output !== output) {
+        row.style.setProperty('--out', (output * 100) / 127 + '%')
+        after.value!.textContent = digits(output, 3)
+      }
+      if (changed) row.setAttribute('aria-valuetext', `In ${input}, ${sound ? 'sound' : 'out'} ${output}`)
+      row.dataset.reading = `${input}/${output}/${active}/${!!sound}`
+      this.painted.set(row, { input, output, active, sound: !!sound })
     }
   }
   get channel() {
@@ -196,14 +215,42 @@ export class MidiChannelMixer extends SequencePanel {
       },
     })
   }
-  private strip(n: number, bank?: ReturnType<typeof mixerRoutes>) {
+  // A fader changes neither the MIDI effects nor the rack on the output.
+  // Keep counts with the settings snapshot so a closed view never pins it.
+  private readonly badges = new WeakMap<object, Map<number, EffectBadge>>()
+  private effects(project: MusicProject, n: number, output: AudioDestination, order: readonly string[]) {
+    // A disconnected strip has no rack. Avoid reading all Studio settings for it.
+    const key = output === 'off' ? project : project.settings
+    const inserts = output === 'off' ? undefined : project.inserts.order
+    let rows = this.badges.get(key)
+    if (!rows) {
+      rows = new Map()
+      this.badges.set(key, rows)
+    }
+    const last = rows.get(n)
+    if (
+      last?.output === output &&
+      last.inserts === inserts &&
+      last.order.length === order.length &&
+      order.every((id, i) => id === last.order[i])
+    )
+      return last.count
+    const count = effectCount(project, n)
+    rows.set(n, { output, inserts, order, count })
+    return count
+  }
+  private strip(n: number, active: boolean, bank?: ReturnType<typeof mixerRoutes>) {
     const refs = this.rows[n - 1]!
     const p = this.sequence.channel(n)
     const project = this.transport?.project
-    const active = n === this.selected
     const row = project?.sequence === this.sequence ? bank?.read(n) : undefined
     const chain = row?.chain ?? this.sequence.chainLayout(n)
-    const fx = project ? effectCount(project, n) : chain.order.length
+    const output = project?.audioTo(n)
+    const fx = !project
+      ? chain.order.length
+      : row && output
+        ? this.effects(project, n, output, chain.order)
+        : effectCount(project, n)
     // A channel retains its own program even when WF-33 is elsewhere.
     // Show the requested dial without moving the receiver to this strip.
     const program = project?.receiver.channel === n || (active && this.field === 'program')
@@ -211,8 +258,8 @@ export class MidiChannelMixer extends SequencePanel {
     const routes = [
       this.sequence,
       n,
-      project?.audioTo(n),
-      ...(bank?.dependencies ?? []),
+      output,
+      this.menuInputs,
       ...attached.flatMap(({ title, bypassed }) => [title, bypassed]),
     ]
     const inputs = [
@@ -356,6 +403,11 @@ export class MidiChannelMixer extends SequencePanel {
     const n = this.selected
     const project = this.transport?.project
     const bank = project && this.channels.length ? mixerRoutes(project) : undefined
+    // Compare the shared routing inputs once. A fader drag otherwise copies and
+    // compares every channel's routing data in each strip's three Lit guards.
+    const inputs = bank?.dependencies ?? []
+    if (inputs.length !== this.menuInputs.length || inputs.some((v, i) => v !== this.menuInputs[i]))
+      this.menuInputs = inputs
     // A bypassed instrument keeps its place and its strip.
     const attached = bank
       ? bank
@@ -421,7 +473,7 @@ export class MidiChannelMixer extends SequencePanel {
           ? html`<div role="grid" aria-label="MIDI tracks"><div class="strips" role="row" style=${`--used:${this.channels.length}`}>${repeat(
               this.channels,
               i => i + '/' + project?.trackId(i),
-              i => this.strip(i, bank),
+              i => this.strip(i, i === n, bank),
             )}</div></div>`
           : project
             ? firstTrack('MIDI', () => this.addTrack(project))

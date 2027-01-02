@@ -246,9 +246,17 @@ export function tapeMotion(host: MotionHost) {
 
   // A take owns its 10 ms peaks. Reopening it can reuse them without a
   // full PCM scan. Paste, punch, overdub and undo all patch them via redraw.
-  const cachedPeaks = new WeakMap<Float32Array, Float32Array>()
-  let peaks: Float32Array[] = []
-  const rows = colors.map(() => ({
+  // Count occupied bins as we scan so an unused track stays still even in
+  // scrub mode. Editing its last sound back to silence restores that shortcut.
+  interface Trace {
+    peaks: Float32Array
+    occupied: number
+  }
+  const cachedPeaks = new WeakMap<Float32Array, Trace>()
+  let traces: Trace[] = []
+  const heads = el('heads')
+  const rows = colors.map((_, i) => ({
+    head: heads.children[i] as HTMLElement,
     at: NaN,
     color: '',
     start: -1,
@@ -263,18 +271,20 @@ export function tapeMotion(host: MotionHost) {
   const effects = el('retro')
   let litTrack = -1
   const step = RATE / 100
-  function scan(source: Float32Array, trace: Float32Array, from: number, to: number) {
+  function scan(source: Float32Array, trace: Trace, from: number, to: number) {
     const limit = Math.ceil(to / step)
     for (let i = Math.floor(from / step); i < limit; i++) {
       let high = 0
       const end = Math.min((i + 1) * step, source.length)
       for (let k = i * step; k < end; k++) high = Math.max(high, Math.abs(source[k]!))
-      trace[i] = high
+      if (trace.peaks[i]) trace.occupied--
+      if (high) trace.occupied++
+      trace.peaks[i] = high
     }
   }
   function redraw(data: Float32Array[], edits: TapeEdit[]) {
     for (const { lane, start, samples } of edits) {
-      scan(data[lane]!, peaks[lane]!, start, start + samples.length)
+      scan(data[lane]!, traces[lane]!, start, start + samples.length)
       rows[lane]!.overview = undefined
       rows[lane]!.at = NaN
     }
@@ -282,6 +292,7 @@ export function tapeMotion(host: MotionHost) {
   }
   function load(data: Float32Array[]) {
     frames = data[0]?.length ?? 0
+    heads.hidden = !frames
     duration = frames ? frames / RATE : 1
     meters.reset()
     lastHead = NaN
@@ -290,10 +301,10 @@ export function tapeMotion(host: MotionHost) {
       row.at = NaN
       row.overview = undefined
     }
-    peaks = data.map(source => {
+    traces = data.map(source => {
       const cached = cachedPeaks.get(source)
       if (cached) return cached
-      const trace = new Float32Array(Math.ceil(source.length / step))
+      const trace = { peaks: new Float32Array(Math.ceil(source.length / step)), occupied: 0 }
       scan(source, trace, 0, source.length)
       cachedPeaks.set(source, trace)
       return trace
@@ -329,8 +340,15 @@ export function tapeMotion(host: MotionHost) {
       const range = selecting && mark?.lane === i ? mark : undefined
       const start = range?.start ?? -1
       const end = range?.end ?? -1
-      if (!all && row.at === at && row.color === color && row.start === start && row.end === end) continue
+      // Full tape is stationary. Move the four delayed heads independently
+      // without repainting the peaks and the selection under them.
+      const trace = traces[i]
+      const moved = row.at !== at
+      const repaint = all || Number.isNaN(row.at) || (!selecting && moved && !!trace?.occupied)
+      if (selecting && (all || moved))
+        row.head.style.transform = `translateX(${(w * at) / (duration * 100)}px)`
       row.at = at
+      if (!repaint && row.color === color && row.start === start && row.end === end) continue
       row.color = color
       row.start = start
       row.end = end
@@ -347,21 +365,30 @@ export function tapeMotion(host: MotionHost) {
         g.fillStyle = '#ffffff20'
         g.fillRect(0, top, w, 1)
       }
-      g.fillStyle = '#223342'
+      g.fillStyle = trace && !trace.occupied ? color : '#223342'
       g.fillRect(0, y, w, 1)
-      g.fillStyle = color
-      let trace = peaks[i]
-      if (selecting && trace) {
-        if (row.overview?.length !== w) row.overview = overview(trace, w)
-        trace = row.overview
-      }
-      if (trace)
+      if (trace?.occupied) {
+        g.fillStyle = color
+        let peaks = trace.peaks
+        if (selecting) {
+          if (row.overview?.length !== w) row.overview = overview(peaks, w)
+          peaks = row.overview
+        }
+        // A single rectangle covers adjacent columns of exactly equal
+        // height, including silent passages and the gaps outside the take.
+        let from = 0
+        let height = 0
         for (let x = 0; x < w; x++) {
           const j = selecting ? x : Math.round(at + 600 * (x / w - 0.5))
-          const peak = trace[j] ?? 0
+          const peak = peaks[j] ?? 0
           const z = Math.min(h / 8 - 2, (Math.sqrt(peak) * h) / 6)
-          g.fillRect(x, y - z, 1, Math.max(1, z * 2))
+          if (z === height) continue
+          if (x > from) g.fillRect(from, y - height, x - from, Math.max(1, height * 2))
+          from = x
+          height = z
         }
+        g.fillRect(from, y - height, w - from, Math.max(1, height * 2))
+      }
       if (range && frames) {
         const left = (w * start) / frames,
           right = (w * end) / frames
@@ -371,9 +398,10 @@ export function tapeMotion(host: MotionHost) {
         g.fillRect(Math.min(w - 2, left), top, 2, h / 4)
         g.fillRect(Math.min(w - 2, right), top, 2, h / 4)
       }
-      g.fillStyle = '#fffce0'
-      if (!selecting) g.fillRect(w / 2, top, 1.5, h / 4)
-      else if (frames) g.fillRect((w * at) / (duration * 100), top, 1, h / 4)
+      if (!selecting) {
+        g.fillStyle = '#fffce0'
+        g.fillRect(w / 2, top, 1.5, h / 4)
+      }
     }
   }
   function draw(t: number, head: number, met: FourMeter) {
