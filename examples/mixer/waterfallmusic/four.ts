@@ -185,7 +185,7 @@ export class MusicFour extends HTMLElement {
   }
   // The worklet delivers the next playback position. A parked deck needs
   // frames only for gestures, layout changes or a peak marker falling away.
-  private requestPaint() {
+  requestPaint() {
     if (!this.animation && this.isConnected && !this.disposed)
       this.animation = requestAnimationFrame(this.paint)
   }

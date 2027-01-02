@@ -75,6 +75,9 @@ export const fourFace = `
   .lcd b { color: #ffc269 }
   #scrub.selecting .readhead:not(.mainhead) .jog { cursor:crosshair }
   #scrub.selecting .readhead:not(.mainhead) .jog:after { display:none }
+  #scrub.selecting .readhead:not(.mainhead) .jog { overflow:hidden }
+  .jog .cursor { display:none; position:absolute; inset:0 auto 0 0; width:1px; background:#fffce0; pointer-events:none }
+  #scrub.selecting .jog .cursor { display:block }
   canvas { display: block; width: 100%; contain: inline-size }
   #vu { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin-block:6px }
   .dialMeter { min-width:0; overflow:hidden; border-radius:3px; border:2px solid #080f15;

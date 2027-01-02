@@ -145,7 +145,11 @@ export function tapeReadHead(
         style=${'--mark:' + clamp(50 - (50 * value) / 6000, 0, 100) + '%'}
         aria-label=${name + (select ? ' selection' : ' scrub')} aria-valuemin=${select ? 0 : -6000}
         aria-valuemax=${select ? frames : 6000} aria-valuenow=${select ? (mark?.end ?? 0) : value}
-        aria-valuetext=${select ? range : delay}>${all ? html`<strong>◀ &nbsp; MASTER SCRUB &nbsp; ▶</strong>` : null}</div>
+        aria-valuetext=${select ? range : delay}>${
+          all
+            ? html`<strong>◀ &nbsp; MASTER SCRUB &nbsp; ▶</strong>`
+            : html`<span class="cursor" id=${'cursor' + i} aria-hidden="true"></span>`
+        }</div>
       <label class=${value ? 'shifted' : ''}><input type="text" inputmode="decimal" autocomplete="off" id=${'ms' + i}
         .value=${signed(value)} title=${title} aria-label=${name + ' delay in milliseconds'}><span>ms</span></label>
       <button type="button" id=${'sync' + i} aria-label=${'Reset ' + name + ' delay'} ?disabled=${!value}>Sync</button>

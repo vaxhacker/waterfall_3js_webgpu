@@ -4009,6 +4009,36 @@ test('Four sleeps when parked and scrubbing a track clears just that waveform', 
   assert.equal(deck.animation, 0)
 })
 
+test('Four moves each cursor over the waveform overview without repainting the tape', async t => {
+  const { deck, el, window, fill } = await fourDesk(t)
+  const frame = () => new Promise(done => window.requestAnimationFrame(done))
+  const canvas = el('waves')
+  let columns = 0
+  const cleared = []
+  canvas.getContext = () => ({ setTransform() {}, fillRect() { columns++ }, clearRect(...area) { cleared.push(area) } })
+  Object.defineProperty(deck, 'clientWidth', { value: 900 })
+  Object.defineProperties(canvas, { clientWidth: { value: 1000 }, clientHeight: { value: 208 } })
+  fill()
+  deck.tapeEdit('select')
+  await frame()
+  assert.ok(columns >= 4000)
+  columns = cleared.length = 0
+  const meter = { ...deck.meter, turn: deck.turn, lag: [0, 100, 200, 300, 50] }
+  for (let i = 1; i <= 20; i++) {
+    deck.receive({ ...meter, t: i / 40 })
+    await frame()
+  }
+  assert.equal(columns, 0)
+  assert.equal(cleared.length, 0)
+  for (let i = 0; i < 4; i++) assert.equal(el('cursor' + i).style.transform, 'translateX(' + (450 - 100 * i) + 'px)')
+  deck.edit([{ lane: 2, start: 42, samples: new Float32Array(80) }])
+  await frame()
+  assert.deepEqual(cleared, [[0, 104, 1000, 52]])
+  deck.tapeEdit('select')
+  await frame()
+  assert.equal(cleared.length, 5)
+})
+
 test('Four Punch reuses seconds fields, keeps focus targets and blocks unrouted tracks', async t => {
   const host = await fourDesk(t)
   const { deck, el, project, window, fill, settle } = host

@@ -25,7 +25,7 @@ interface MotionHost {
   root: ShadowRoot
   cfg: FourConfig
   bank: FourStrip[]
-  invalidate(): void
+  requestPaint(): void
   sync(): void
   wake(): void
   buttons(): void
@@ -134,11 +134,12 @@ export function tapeMotion(host: MotionHost) {
       rail,
     )
     button('syncAll').disabled = !cfg.delay.some(Boolean)
-    host.invalidate()
+    host.requestPaint()
   }
   function adjust(i: number, n: number) {
     if (!Number.isFinite(n)) return
     const v = clamp(Math.round(n * 100) / 100, -6000, 6000)
+    if (cfg.delay[i] === v) return
     cfg.delay[i] = v
     refresh()
     host.sync()
@@ -265,7 +266,7 @@ export function tapeMotion(host: MotionHost) {
       rows[lane]!.overview = undefined
       rows[lane]!.at = NaN
     }
-    host.invalidate()
+    host.requestPaint()
   }
   function load(data: Float32Array[]) {
     frames = data[0]?.length ?? 0
@@ -289,6 +290,7 @@ export function tapeMotion(host: MotionHost) {
     })
   }
   const c = el('waves') as HTMLCanvasElement
+  const cursors = rows.map((_, i) => el('cursor' + i))
   function drawWaves(head: number, met: FourMeter) {
     const w = c.clientWidth,
       h = c.clientHeight
@@ -309,8 +311,15 @@ export function tapeMotion(host: MotionHost) {
       const range = selecting && mark?.lane === i ? mark : undefined
       const start = range?.start ?? -1
       const end = range?.end ?? -1
-      if (!all && row.at === at && row.color === color && row.start === start && row.end === end) continue
+      // Select shows a stationary overview. Move just the playhead above
+      // that canvas, even when all four tracks have different delays.
+      if (selecting && (all || row.at !== at)) {
+        const x = frames ? (w * at) / (duration * 100) : -1
+        cursors[i]!.style.transform = 'translateX(' + x + 'px)'
+      }
+      const sameWave = (selecting && !Number.isNaN(row.at)) || row.at === at
       row.at = at
+      if (!all && sameWave && row.color === color && row.start === start && row.end === end) continue
       row.color = color
       row.start = start
       row.end = end
@@ -353,7 +362,6 @@ export function tapeMotion(host: MotionHost) {
       }
       g.fillStyle = '#fffce0'
       if (!selecting) g.fillRect(w / 2, top, 1.5, h / 4)
-      else if (frames) g.fillRect((w * at) / (duration * 100), top, 1, h / 4)
     }
   }
   function draw(t: number, head: number, met: FourMeter) {
