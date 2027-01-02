@@ -2095,9 +2095,9 @@ test('WF-33 plays a held key on the audio thread through stick edits and a late 
       const source = await resolveObjectURL(url).text()
       new Script(source).runInNewContext({
         sampleRate: 48000,
-        registerProcessor(name, constructor) {
+        registerProcessor(name, processor) {
           assert.equal(name, 'music-wf33-preview')
-          Processor = constructor
+          Processor = processor
         },
         AudioWorkletProcessor: class {
           port = { postMessage: data => node.reply = data }

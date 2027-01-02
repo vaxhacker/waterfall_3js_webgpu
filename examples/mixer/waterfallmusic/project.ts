@@ -1516,7 +1516,7 @@ export class MusicProject extends EventTarget {
   }
   get receiverPatch() {
     const voice = this.receiverVoice
-    if (voice) return JSON.stringify(voice)
+    return voice && JSON.stringify(voice)
   }
   get performance() {
     return Object.assign(copyValues(this.playing), this.offsets)
