@@ -799,7 +799,7 @@ export function createWorkstation(
       if (!e.persisted) close()
       else {
         transport.pause()
-        four?.stop()
+        four?.parkForCache()
         disconnect()
       }
     },

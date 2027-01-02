@@ -1,6 +1,7 @@
 import { html, nothing, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { keyed } from 'lit/directives/keyed.js'
+import { repeat } from 'lit/directives/repeat.js'
 import { outputPath } from '@waterfallsim/studio/ui/channel-status'
 import { analogKeys } from '@waterfallsim/studio/scene/analog-design'
 import { copyParkedLevels, sourceOn, sourcePower } from '@waterfallsim/studio/scene/arrival'
@@ -188,6 +189,11 @@ export class MixStrip extends SettingsPanel {
       @focusin=${() => this.route(key)}
       @dial-value=${(e: CustomEvent<number>) => this.tune({ [key]: e.detail })}></pad-dial>`
   }
+  // Keep pointer capture on the same return when a neighbour disappears.
+  // Removing the captured dial disconnects it and ends its drag.
+  private sendDials(sends: readonly StripSend[], row = false) {
+    return repeat(sends, send => send.id, send => this.sendTo(send, row))
+  }
   /** A send to any return of the host. One with a setting is edited like those above. */
   private sendTo(send: StripSend, row = false) {
     const { param } = send
@@ -210,7 +216,7 @@ export class MixStrip extends SettingsPanel {
     return html`${sends.map(send => {
       const mode = fader(send)
       return mode ? this.fader(mode, send.caption) : nothing
-    })}${dials.length ? html`<div class="more-sends">${dials.map(send => this.sendTo(send, true))}</div>` : nothing}`
+    })}${dials.length ? html`<div class="more-sends">${this.sendDials(dials, true)}</div>` : nothing}`
   }
   private sourcePower(strip: Strip, enabled: boolean) {
     this.tune(sourcePower(this.base ?? this.settings, strip, enabled, this.visit))
@@ -328,7 +334,7 @@ export class MixStrip extends SettingsPanel {
       ${this.horizontal ? html`<div class="feeds">${id==='Master'?html`<slot name="summary"></slot>`:
         info?.sends ? html`${this.fader('Pan')}${this.wideSends(info.sends)}` : (strip?feeds:returns).map(mode=>this.fader(mode))}
         ${strip && this.haptics !== false ? html`<haptic-send .bus=${strip.id}></haptic-send>` : nothing}</div>`
-        : info?.sends ? html`<div class="sends" ?data-many=${info.sends.length > 2}>${info.sends.map(send => this.sendTo(send))}
+        : info?.sends ? html`<div class="sends" ?data-many=${info.sends.length > 2}>${this.sendDials(info.sends)}
           ${strip && this.haptics !== false ? html`<haptic-send compact .bus=${strip.id}></haptic-send>` : nothing}</div>`
         : strip ? html`<div class="sends">${this.send(strip, 'TapeA')}${this.send(strip, 'TapeB')}
           ${this.haptics === false ? nothing : html`<haptic-send compact .bus=${strip.id}></haptic-send>`}</div>` : nothing}

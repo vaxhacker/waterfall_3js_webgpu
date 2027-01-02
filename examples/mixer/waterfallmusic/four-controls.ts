@@ -538,12 +538,16 @@ export function fourControls(host: FourHost) {
         host.tell('Choose an EQ with this band.')
         return
       }
-      if (!s.comp && key === 'sq') {
+      const enable = !s.comp && key === 'sq'
+      if (enable) {
         s.comp = 3
         if (active === i) detail()
       }
       const v = clamp(n, 0, 1)
-      s[key] = key === 'mf' ? Math.round(min * (max / min) ** v) : Number((min + v * (max - min)).toFixed(2))
+      const next =
+        key === 'mf' ? Math.round(min * (max / min) ** v) : Number((min + v * (max - min)).toFixed(2))
+      if (!enable && s[key] === next) return
+      s[key] = next
       knob.style.setProperty('--turn', v * 280 - 140 + 'deg')
       knob.ariaValueNow = String(s[key])
       const output =
