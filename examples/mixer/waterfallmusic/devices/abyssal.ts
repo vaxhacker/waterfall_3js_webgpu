@@ -1191,15 +1191,7 @@ const headPull = (seconds: number, rate: number) => (seconds * rate) / 3
  * a screech that folds back. Such a head jumps instead and fades over from its old
  * place, as the tape does for a new Start, see fadeRead. The caller moves `time` on.
  * `longest` is the most that the line holds. */
-function steer(
-  h: Head,
-  goal: number,
-  longest: number,
-  pull: number,
-  share: number,
-  rate: number,
-  n: number,
-) {
+function steer(h: Head, goal: number, longest: number, pull: number, share: number, rate: number, n: number) {
   const reached = clamp(goal, 3, longest)
   if (!h.time) h.time = reached
   if (h.heard >= 1 && Math.abs(reached - h.time) > pull) {
@@ -1290,11 +1282,13 @@ function createRings(p: Patch, rate: number) {
     cos: createSlide(),
     sin: createSlide(),
   }))
-  const chordL = new Float64Array(blockSize),
+  const fedL = new Float64Array(blockSize),
+    fedR = new Float64Array(blockSize),
+    chordL = new Float64Array(blockSize),
     chordR = new Float64Array(blockSize)
-  const holding = createSlide(),
-    striking = createSlide(),
+  const striking = createSlide(),
     mixing = createSlide()
+  let radius = 0
   let pitch = 0
   // With the fader down for good, nothing of the ring can be heard.
   const unused = !motionRate(p, 26) && !p.v26
@@ -1307,20 +1301,27 @@ function createRings(p: Patch, rate: number) {
       pitch = pitch && Math.abs(near - hz) > 1e-4 * hz ? near : hz
     }
     if (!pitch) return
+    // Time to fall 60 dB, per sample.
+    const ringSeconds = 0.13 + 4.8 * v[27]! ** 2
+    const held = Math.exp(-6.908 / (rate * ringSeconds))
     for (const mode of modes) {
-      if (mode.hz === pitch && !mode.cos.step && !mode.sin.step) continue
+      if (mode.hz === pitch && radius === held && !mode.cos.step && !mode.sin.step) continue
       mode.hz = pitch
       let freq = Math.min(pitch, rate * 4) * mode.ratio
       while (freq > rate * 0.46) freq *= 0.5
-      slide(mode.cos, Math.cos(radians * freq), n)
-      slide(mode.sin, Math.sin(radians * freq), n)
+      slide(mode.cos, held * Math.cos(radians * freq), n)
+      slide(mode.sin, held * Math.sin(radians * freq), n)
     }
-    // Time to fall 60 dB, per sample.
-    const ringSeconds = 0.13 + 4.8 * v[27]! ** 2
-    slide(holding, Math.exp(-6.908 / (rate * ringSeconds)), n)
+    radius = held
     // Keep excitation per second independent of sample rate. Feed less
     // into longer rings so sustained notes can still bloom without swamping.
     slide(striking, 90 / (rate * Math.sqrt(ringSeconds)), n)
+    let strike = striking.from
+    for (let j = 0; j < n; j++) {
+      strike += striking.step
+      fedL[j] = strike * left[j]!
+      fedR[j] = strike * right[j]!
+    }
     chordL.fill(0)
     chordR.fill(0)
     for (const mode of modes) {
@@ -1328,17 +1329,14 @@ function createRings(p: Patch, rate: number) {
       let { x, y } = mode
       let cos = mode.cos.from,
         sin = mode.sin.from
-      let radius = holding.from,
-        strike = striking.from
+      const { step: cosStep } = mode.cos,
+        { step: sinStep } = mode.sin
       for (let j = 0; j < n; j++) {
-        radius += holding.step
-        strike += striking.step
-        cos += mode.cos.step
-        sin += mode.sin.step
-        const l = left[j]!
-        const input = l + (right[j]! - l) * pan
-        const turned = radius * (x * cos - y * sin) + strike * input
-        y = radius * (y * cos + x * sin)
+        cos += cosStep
+        sin += sinStep
+        const l = fedL[j]!
+        const turned = x * cos - y * sin + (l + (fedR[j]! - l) * pan)
+        y = y * cos + x * sin
         x = turned
         chordL[j] = chordL[j]! + x * (1 - pan)
         chordR[j] = chordR[j]! + x * pan
