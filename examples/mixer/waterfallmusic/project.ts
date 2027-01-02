@@ -1753,15 +1753,22 @@ export class MusicProject extends EventTarget {
         else this.offlineFeedback = s
       } else saveTick = this.playbackClock(s, seconds)
     }
+    // A cue can be later than the next loop start in this same slot.
+    // Only request the boundary across a gap in the history. Ordinary
+    // playback already has a nearby tick and should keep capturing the
+    // latest live input. The visible frame still uses the exact cursor.
+    const checkpoint: { time: number; clock?: Settings['lfoClock'] } | undefined =
+      saveTick && !this.feedbackTicks[saveTick - 1] ? { time: saveTick / 4 } : undefined
     const sampled = internal
-      ? modulationFrame(s, seconds, this.chain)
-      : modulate(s, seconds, offline ? 0 : this.chain)
+      ? modulationFrame(s, seconds, this.chain, checkpoint)
+      : modulate(s, seconds, offline ? 0 : this.chain, undefined, checkpoint)
     // Edits below must never reach the song or a shared input.
     const out = plain && sampled === s ? copyValues(s) : sampled
     // The visible phase may be between control ticks. Read only the completed
     // tick through a light frame, without copying another desk of settings.
     if (saveTick !== undefined)
-      this.feedbackTicks[saveTick] = snapshotLfo(carryFeedback(s, draftFrame(s)), seconds).lfoClock
+      this.feedbackTicks[saveTick] =
+        checkpoint?.clock ?? snapshotLfo(carryFeedback(s, draftFrame(s)), seconds).lfoClock
     this.sequence.automate(out, seconds, offline ? 0 : this.chain, s === this.feedbackInput?.copy ? song : s)
     respectSourcePower(this.settings, out)
     Object.assign(out, withoutSceneEffects)
