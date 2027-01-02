@@ -1,8 +1,8 @@
 // Loaded only in the benchmark worklet. The release build uses FourEngine.sends.
 import { makeBank, makeConfig } from '@waterfallmusic/sdk/four-model'
 
-function install(deck, program) {
-  const { memory, mix } = new WebAssembly.Instance(program).exports
+function install(deck, program, fused, check) {
+  const { memory, mix, mixSteady } = new WebAssembly.Instance(program).exports
   const state = new Float64Array(memory.buffer, 7168, 24)
   const planes = Array.from({ length: 14 }, (_, i) => new Float32Array(memory.buffer, i * 512, 128))
   const share = -Math.expm1(-1 / (.002 * 48000))
@@ -18,7 +18,7 @@ function install(deck, program) {
       }
     }
   }
-  let calls = 0
+  let calls = 0, steady = 0
   deck.sends = function () {
     if (this.tr[0].x[0] !== planes[0]) throw Error('Tape load missed its rebind')
     for (let i = 0; i < 4; i++) this.tr[i].run()
@@ -28,7 +28,12 @@ function install(deck, program) {
       state[p + 2] = s.middle
       state[p + 4] = s.target
     }
-    mix(share)
+    if (fused) {
+      const used = mixSteady(share)
+      if (check && used !== Number(glides.every(g => g.value === g.target && g.middle === g.target)))
+        throw Error('Wrong SIMD branch at block ' + calls)
+      steady += used
+    } else mix(share)
     for (let j = 0; j < 8; j++) {
       const s = glides[j], p = (j >> 1) * 6 + (j & 1)
       // Glide.next returns a settled target without writing either state.
@@ -42,7 +47,7 @@ function install(deck, program) {
     calls++
   }
   bind()
-  return { bind, count: () => calls }
+  return { bind, count: () => calls, steady: () => steady }
 }
 
 // Record both ears before the return effects or limiter can hide any
@@ -73,7 +78,7 @@ export function registerBenchmark(TapeProcessor) {
   class Experiment extends TapeProcessor {
     constructor(options) {
       super(options)
-      const { vintage, blocks, check, program, sound, changes } = options.processorOptions
+      const { vintage, blocks, check, program, sound, changes, fused, steady } = options.processorOptions
       this.blocks = blocks
       this.index = 0
       this.signal = [0, 0]
@@ -81,8 +86,18 @@ export function registerBenchmark(TapeProcessor) {
       this.changes = changes
       const deck = this.tape
       if (!deck) throw Error('Missing real Four engine')
-      deck.command({ data: sound, bank: makeBank(vintage), cfg: makeConfig(), run: true })
-      if (program) this.kernel = install(deck, program)
+      const bank = makeBank(vintage)
+      // Preserve the original sends even if the strip bank later changes.
+      // The same mute, fader and pan edits still occur at the same blocks.
+      if (!check && steady) {
+        for (const change of changes) if (change?.strip) {
+          const { index, settings } = change.strip
+          settings.a = bank[index].a
+          settings.b = bank[index].b
+        }
+      }
+      deck.command({ data: sound, bank, cfg: makeConfig(), run: true })
+      if (program) this.kernel = install(deck, program, fused, check)
       if (check) this.trace = observe(deck, blocks)
       this.times = !check && typeof globalThis.performance?.now === 'function' ? new Float64Array(blocks) : null
     }
@@ -105,10 +120,14 @@ export function registerBenchmark(TapeProcessor) {
           if (!Object.is(g.value, 0) || !Object.is(g.middle, 0) || !Object.is(g.target, -0))
             throw Error('Glide lost its signed zero')
         }
+        // One send crosses the snap threshold partway through this block.
+        if (i === 4) deck.tr[0].a.move(1.4e-7)
         if (i === 5) {
           // At a reversal the outer value alone can equal the target.
-          deck.tr[0].a.middle = .25
-          deck.tr[0].a.move(0)
+          const g = deck.tr[0].a
+          if (g.value !== 1.4e-7 || g.middle !== g.value) throw Error('Missing mid-block snap')
+          g.jump(0)
+          g.middle = .25
         }
       }
       const alive = super.process(inputs, outputs)
@@ -136,6 +155,7 @@ export function registerBenchmark(TapeProcessor) {
         if (this.trace && !this.trace.full()) throw Error('Missing dry or send samples')
         this.port.postMessage({
           done: true, frames: currentFrame + 128 - this.startFrame, calls: this.kernel?.count() ?? 0,
+          steady: this.kernel?.steady() ?? 0,
           sums: this.trace?.sums, glides: this.trace?.glides, times: this.times, signal: this.signal,
         })
       }
