@@ -1007,6 +1007,77 @@ test('Music Constellation facets finishes the note under one that is taken back'
   }
 })
 
+test('Facets recalls future attacks without changing an earlier release, tuning or held key', () => {
+  function automation(duration, extra, chord) {
+    const { ctx, nodes, advance } = graph()
+    const unit = devices.facets.create(ctx, ctx.createGain())
+    const patch = { ...fresh('facets').patch, gate: 50, R0: 50, S0: 70 }
+    const play = (time, note, length, p = patch, root = 110) =>
+      unit.trigger(p, { step: 2, time, seconds: .125, root }, note, 110, length)
+    play(.125, 48, duration)
+    if (chord) {
+      play(.29, 57, .31)
+      play(.29, 62, .12)
+    }
+    if (extra) {
+      play(.5, 73, .12, { ...patch, transpose: 8, S0: 8 }, 135)
+      play(.75, 77, .12)
+      advance(.245)
+      unit.recall(.5)
+      unit.recall(.5)
+    }
+    const lanes = nodes.flatMap(n => [n.gain, n.frequency, n.offset, n.detune, n.pan].filter(x => x?.events.length))
+    return { until: unit.lastSound(), lanes: lanes.map(x => x.events) }
+  }
+  // Exactly at the cut, inside its 3 ms lead, still held, and underneath a chord.
+  for (const [duration, chord] of [[.25, false], [.249, false], [.72, false], [.72, true]]) {
+    const expected = automation(duration, false, chord)
+    const actual = automation(duration, true, chord)
+    assert.equal(actual.until, expected.until)
+    assert.equal(actual.lanes.length, expected.lanes.length)
+    expected.lanes.forEach((events, i) => {
+      assert.equal(actual.lanes[i].length, events.length)
+      events.forEach((event, j) => assert.deepEqual(actual.lanes[i][j], event))
+    })
+  }
+})
+
+test('Facets can retract an attack during its fade without a jump or a stuck tail', () => {
+  for (const replace of [false, true]) {
+    const { ctx, nodes, advance } = graph()
+    const unit = devices.facets.create(ctx, ctx.createGain())
+    const patch = { ...fresh('facets').patch, gate: 50, R0: 50, A0: 10, D0: 20, S0: 90 }
+    const press = (time, note, duration) =>
+      unit.trigger(patch, { step: 2, time, seconds: .125, root: 110 }, note, 127, duration)
+    press(.125, 48, .4)
+    press(.5, 73, .12)
+    const { gain } = nodes.find(n => n.kind === 'Gain' && n.gain.events.some(e => e.ramp))
+    const now = .4985
+    const level = gain.at(now)
+    assert.ok(level > .1 && level < .8)
+    advance(now)
+    unit.recall(.5)
+    if (replace) press(.5, 74, .12)
+    assert.ok(Math.abs(gain.at(now) - level) < 1e-6)
+    assert.ok(gain.at(.53) > .5)
+    assert.ok(Math.abs(gain.at(1)) < 1e-6)
+  }
+})
+
+test('Facets keeps the earlier attack when a delayed key was queued first', () => {
+  function voice(order) {
+    const { ctx, nodes } = graph()
+    const unit = devices.facets.create(ctx, ctx.createGain())
+    for (const [time, note] of order)
+      unit.trigger(fresh('facets').patch, { step: 2, time, seconds: .125, root: 110 }, note, 110, .2)
+    unit.recall(.45)
+    const { frequency } = nodes.find(n => n.kind === 'Oscillator')
+    return [frequency.at(.41), frequency.at(.51), unit.lastSound()]
+  }
+  const first = [.125, 48], middle = [.4, 54], last = [.5, 69]
+  assert.deepEqual(voice([first, last, middle]), voice([first, middle]))
+})
+
 test('Music Constellation gives every key its own pitch', () => {
   const pitch = { confluence: n => n.playbackRate, notemotelbox: n => n.playbackRate, floodbell: n => n.frequency }
   for (const [id, read] of Object.entries(pitch)) for (const root of [55, 110]) {

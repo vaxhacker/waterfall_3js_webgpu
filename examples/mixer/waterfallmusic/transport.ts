@@ -844,13 +844,15 @@ export class MusicTransport extends EventTarget {
     this.gates?.beforeRender()
     this.reserveRack()
   }
-  private readonly reserveRack = () => {
-    if (!this.rack) return
+  private get rendersAudio() {
+    if (!this.rack) return false
     const { receiver, sequence } = this.project
     // A rack-only edit does not render PCM. Leave its regular queue alone
     // instead of sending future attacks and taking them back.
-    if (this.rendered?.voices.length || receiver.channel || sequence.hasChainInstrument())
-      this.rack.beforeRender()
+    return !!this.rendered?.voices.length || !!receiver.channel || sequence.hasChainInstrument()
+  }
+  private readonly reserveRack = () => {
+    if (this.rendersAudio) this.rack?.beforeRender()
   }
   private renderFrom(lap: number, ready: RenderedPart[] = [], cached = false) {
     const { sequence } = this.project
@@ -1489,6 +1491,9 @@ export class MusicTransport extends EventTarget {
       if (this.unplaced) this.unplaced.again = true
       return
     }
+    // The gesture and worker setup can stall the page before renderFrom
+    // gets to warn the rack. Cover this gap once per batch of score edits.
+    if (notes && context && this.rendersAudio) this.rack?.beforeEdit()
     // Keep the booked page until its replacement is ready. The planner
     // can collect notes earlier on a responsive output. A fader sweep
     // still gets two ticks and the handover keeps its full audio lead.
