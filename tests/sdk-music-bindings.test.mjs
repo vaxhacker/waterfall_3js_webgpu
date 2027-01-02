@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { getEventListeners } from 'node:events'
 import { test } from 'node:test'
-import { addDevice, createMusicControllers, liveInput, MusicProject, MusicScript, MusicTransport, padOutput, renderLive, songHistory, StepSequence } from './midi/workstation.mjs'
+import { addDevice, createMusicControllers, liveInput, MusicProject, MusicScript, MusicTransport, padOutput, PianoKeys, renderLive, songHistory, StepSequence } from './midi/workstation.mjs'
 
 const key = 'waterfallmusic.bindings.v1'
 const sceneKey = 'waterfallsim.bindings.v2'
@@ -810,6 +810,34 @@ test('a short tap goes on from the same place and rings as that note does in a s
   held.onended()
   ring.onended()
   live.stop()
+})
+
+test('an on-screen key that is disabled under a pointer comes up, and the pointer plays again', t => {
+  const { project, controls, keys } = playable(t)
+  const channel = project.addMidiTrack()
+  addDevice(project, channel, 'chain:glassfin')
+  project.routeAudio(channel, project.addAudioTrack())
+  assert.equal(keys.reason(), '')
+  let down = 0, up = 0
+  keys.press = () => { down++; return () => { up++ } }
+  const piano = Object.assign(new PianoKeys(), { controls, view: { disabled: false, keyboard: true } })
+  const press = () => {
+    const { strings, values } = piano.pad('note:60', 'A', [link('note:60')])
+    const start = values[strings.findIndex(text => text.endsWith('@pointerdown='))]
+    start({ button: 0, pointerId: 1, currentTarget: { setPointerCapture() {} } })
+    piano.willUpdate()
+    return [down, up]
+  }
+  assert.deepEqual(press(), [1, 0], 'a redraw leaves a held key alone')
+  // No pointerup follows, as in Firefox.
+  project.sequence.setChannel(channel, { mute: true })
+  piano.willUpdate()
+  assert.deepEqual([down, up], [1, 1])
+  project.sequence.setChannel(channel, { mute: false })
+  assert.deepEqual(press(), [2, 1])
+  piano.view = { disabled: true, keyboard: true }
+  piano.willUpdate()
+  assert.deepEqual([down, up], [2, 2])
 })
 
 /** A track with a One Wave tone. In mode 0 it plays once, for 4 s at its root. */

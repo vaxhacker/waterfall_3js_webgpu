@@ -93,6 +93,25 @@ export class PianoKeys extends LitElement {
     this.touches.delete(id)
   }
 
+  /** The shared preview follows the first player still using that layout.
+   * Select a numbered pad to see or change a different player's octave. */
+  private get port(): PlayerPort | undefined {
+    const { devices, keys } = this.controls
+    const { keyboard, midi, port } = this.view
+    if (midi) return `midi:${midi}`
+    if (keyboard) return
+    return (
+      port ??
+      [...devices.ports.connected.keys()].find(i => !devices.book.slots.has(i) && keys?.sharesTarget(i))
+    )
+  }
+
+  /** A button that is disabled while it is held gets no pointerup in Firefox, and no
+   * keyup anywhere. Its note would hang and the same pointer could not play again. */
+  protected override willUpdate() {
+    if (this.touches.size && (this.view.disabled || this.controls.keys?.reason(this.port))) this.cancel()
+  }
+
   private pad(id: string, label: string, links: readonly Route[], port?: PlayerPort) {
     const keys = this.controls.keys
     if (!keys) return nothing
@@ -194,14 +213,7 @@ export class PianoKeys extends LitElement {
     const { keys, devices, mapKeys, freeKeys } = this.controls
     if (!keys) return nothing
     const { disabled, keyboard, buttons, midi } = this.view
-    // The shared preview follows the first player still using that layout.
-    // Select a numbered pad to see or change a different player's octave.
-    const port: PlayerPort | undefined = midi
-      ? `midi:${midi}`
-      : keyboard
-        ? undefined
-        : (this.view.port ??
-          [...devices.ports.connected.keys()].find(i => !devices.book.slots.has(i) && keys.sharesTarget(i)))
+    const { port } = this
     const entries = Object.entries(devices.program(this.view.port).routes).filter(
       ([id, links]) => /^(pad|raw):/.test(id) && links.some(l => isNote(l.target) && l.amount),
     )
