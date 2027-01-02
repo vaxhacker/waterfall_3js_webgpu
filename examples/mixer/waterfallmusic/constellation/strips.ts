@@ -224,6 +224,7 @@ function mount(
   let amount = -1,
     wetAmount = -1,
     feeding = false,
+    wetFrom = 0,
     audible = true
   let ready: Promise<void> | undefined
   let pending: Promise<void> | undefined
@@ -239,9 +240,11 @@ function mount(
     const slot = read()
     const on = !!(open && slot?.on)
     const now = ctx.currentTime
-    const start = on && !feeding ? now + frames / ctx.sampleRate : now
     if (amount < 0 || !now) feed.gain.value = Number(on)
     else if (on !== feeding) {
+      // A mix edit or a module load can retarget both gains before the
+      // first wet sample arrives. Keep that opening time until bypass.
+      wetFrom = on ? now + frames / ctx.sampleRate : 0
       // Fading both input and output together would dip at unity. Wait
       // eight time constants before resting the input (wet below -69 dB).
       feed.gain.cancelScheduledValues(now)
@@ -249,6 +252,7 @@ function mount(
       else feed.gain.setTargetAtTime(0, now + 8 * glide, glide)
     }
     feeding = on
+    const start = Math.max(now, wetFrom)
     const mix = on ? slot!.level / 100 : 0
     const active = loaded && !failure ? mix : 0
     if (mix !== amount) set(dry.gain, audible ? 1 - mix : 0, start)
@@ -457,7 +461,10 @@ function mount(
         unit.inputResumed()
         if (clock.tempo) replayPulses()
       }
-      set(dry.gain, audible ? 1 - amount : 0)
+      if (pass && wetFrom > ctx.currentTime) {
+        set(dry.gain, 1)
+        dry.gain.setTargetAtTime(1 - amount, wetFrom, glide)
+      } else set(dry.gain, audible ? 1 - amount : 0)
     },
     silence() {
       update(false)
