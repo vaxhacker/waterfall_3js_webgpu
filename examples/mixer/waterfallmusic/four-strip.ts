@@ -39,6 +39,9 @@ const steady = [0, 0, 0, 0, 0]
 class Equalizer implements Circuit {
   private bands: number[][] | undefined
   private goal: number[][] = []
+  // Scratch belongs to this socket. A sweep can be redirected on every
+  // block, so neither the increments nor the current bands need new rows.
+  private readonly steps = Array.from({ length: 3 }, () => steady.slice())
   /** Frames until the bands reach the goal. */
   private left = 0
   private readonly z = Array.from({ length: 6 }, (): [number, number] => [0, 0])
@@ -52,15 +55,20 @@ class Equalizer implements Circuit {
   run(left: Float32Array, right: Float32Array) {
     const { goal } = this
     const bands = this.bands ?? goal
-    const steps = this.left
-      ? bands.map((band, i) => band.map((x, k) => (goal[i]![k]! - x) / this.left))
-      : undefined
+    if (this.left) {
+      for (let i = 0; i < bands.length; i++) {
+        const from = bands[i]!,
+          to = goal[i]!,
+          step = this.steps[i]!
+        for (let k = 0; k < from.length; k++) step[k] = (to[k]! - from[k]!) / this.left
+      }
+    }
     for (let side = 0; side < 2; side++) {
       const samples = side ? right : left
       // Each channel keeps its own state across blocks and frequency sweeps.
       for (let band = 0; band < bands.length; band++) {
         let [g, k, high, mid, low] = bands[band] as [number, number, number, number, number]
-        const step = steps?.[band] ?? steady
+        const step = this.left ? this.steps[band]! : steady
         const state = this.z[side * 3 + band]!
         let [u, w] = state
         for (let n = 0; n < BLOCK; n++) {
@@ -82,7 +90,15 @@ class Equalizer implements Circuit {
       }
     }
     if (this.left) this.left -= BLOCK
-    this.bands = this.left ? bands.map((band, i) => band.map((x, k) => x + BLOCK * steps![i]![k]!)) : goal
+    // Both ears start at the same coefficients. Advance them only after
+    // both have run. The current rows are the previous, retired goal.
+    if (this.left) {
+      for (let i = 0; i < bands.length; i++) {
+        const row = bands[i]!,
+          step = this.steps[i]!
+        for (let k = 0; k < row.length; k++) row[k] = row[k]! + BLOCK * step[k]!
+      }
+    } else this.bands = goal
   }
 }
 
@@ -313,6 +329,9 @@ export class Mods {
 
   process(c: FourConfig, x: Stereo) {
     const boost = c.mods && c.od ? 10 ** (c.grind / 20) : 1
+    // The last fraction of the release can round back to itself forever.
+    // Land at unity so a bypassed drive stops saturating both ears.
+    if (boost === 1 && Math.abs(this.gain - 1) < 1e-12) this.gain = 1
     const filter = c.mods && c.ladder
     const length = clamp(Math.round((RATE * c.repeat) / 1000), 1, memory)
     const rewind = c.mods && c.rep && this.filled >= length

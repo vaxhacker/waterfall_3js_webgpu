@@ -11,6 +11,8 @@ const { outputFiles } = await build({
     contents: `
     export * from '@waterfallsim/studio/ui/knob-response'
     export { KnobPreferences } from '@waterfallmusic/sdk/knob-settings'
+    export { fourControls } from '@waterfallmusic/sdk/four-controls'
+    export { makeBank, makeConfig } from '@waterfallmusic/sdk/four-model'
   `,
   },
   bundle: true,
@@ -54,6 +56,26 @@ function desk(t) {
   api.bindKnobs(root, settings, life.signal)
   return { ...api, window, settings, input, life }
 }
+
+test('Four sends only changed shelf values while a pointer crosses its graph', t => {
+  const { window, fourControls, makeBank, makeConfig } = desk(t)
+  const root = window.document.createElement('div').attachShadow({ mode: 'open' })
+  root.innerHTML = '<details id="channel"></details><div id="retro"></div><canvas id="graph"></canvas>'
+  const canvas = root.getElementById('graph')
+  canvas.setPointerCapture = () => {}
+  canvas.getBoundingClientRect = () => ({ x: 0, y: 0, width: 600, height: 300 })
+  const bank = makeBank(false), sent = []
+  Object.assign(bank[6], { eq: 1, lf: 100, lo: 0 })
+  fourControls({ root, bank, cfg: makeConfig(), invalidate() {}, tell() {}, push(i) { sent.push([i, bank[i].lo]) } })
+  const at = (clientX, clientY) => ({ pointerId: 4, button: 0, clientX, clientY, preventDefault() {} })
+  canvas.onpointerdown(at(140, 150))
+  for (let i = 0; i < 100; i++) canvas.onpointermove(at(140 + i, 150))
+  assert.deepEqual(sent, [])
+  canvas.onpointermove(at(250, 120))
+  canvas.onpointermove(at(280, 120.1))
+  canvas.onpointermove(at(300, 150))
+  assert.deepEqual(sent, [[6, 3], [6, 0]])
+})
 
 test('a new desk keeps original handling until chosen, independent of projects and other desks', t => {
   const { settings, input, life, knobTurn, KnobPreferences } = desk(t)
@@ -230,6 +252,13 @@ test('a held slider owns its gesture, ignores passive refreshes and releases wit
   send('pointerup', 0)
   assert.deepEqual(changes, [])
   assert.equal(input.value, '40')
+  input.value = '50'
+  send('pointerdown', 0)
+  send('pointermove', 1)
+  input.value = '40'
+  send('pointerup', 1)
+  assert.equal(input.value, '40', 'a move smaller than one step cannot undo a refresh')
+  assert.deepEqual(changes, [])
   send('pointerdown', 0)
   send('pointerdown', 0, 2)
   send('pointermove', 160, 2)
