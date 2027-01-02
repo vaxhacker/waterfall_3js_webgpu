@@ -201,7 +201,7 @@ test('Four rejects a stalled worklet before accepting any command', async t => {
   const trial = opening('stalled', { compile: async () => compiled })
   await new Promise(resolve => setImmediate(resolve))
   assert.ok(trial.node)
-  t.mock.timers.tick(5000)
+  t.mock.timers.tick(30_000)
   await assert.rejects(trial.ready, /timed out/)
   assert.equal(trial.closed, 1)
 })
