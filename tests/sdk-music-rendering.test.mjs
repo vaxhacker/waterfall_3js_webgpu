@@ -3203,6 +3203,22 @@ test('Loop Tavern keeps the audible CC speed while Drive moves before and after 
   }
 })
 
+test('Glacier Mill keeps a held key up to its scheduled steal on a tempo restart', () => {
+  const own = solo('glaciermill', even)
+  for (let n = 48; n < 56; n++) own.press(.02, n, 100, 1)
+  own.advance(.1)
+  const before = new Set([48,49,50,51,52,53,54,55])
+  assert.deepEqual(own.unit.heldKeys(), before)
+  own.press(.16, 90, 100, 1)
+  assert.deepEqual(own.unit.heldKeys(), before)
+  own.unit.recall(.11)
+  assert.deepEqual(own.unit.heldKeys(), before)
+  own.press(.16, 90, 100, 1)
+  own.advance(.16)
+  assert.deepEqual(own.unit.heldKeys(), new Set([49,50,51,52,53,54,55,90]))
+  own.unit.close()
+})
+
 test('a Mangrove export hears its first pulse and edits before the next render block', async t => {
   for (const loaded of [false, true]) {
     const { ctx } = graph(true)

@@ -169,8 +169,13 @@ export function voicePool<V extends Voice>(ctx: BaseAudioContext, limit: number,
   return {
     voices,
     remove,
-    /** Those that still sound at a moment and have not given way. */
-    playing,
+    /** A queued replacement owns a slot, but the displaced voice still
+     * sounds until that replacement begins. */
+    playing(time: number) {
+      return [...voices].filter(
+        v => v.at <= time && v.end > time + slack && (yielded.get(v) ?? Infinity) > time,
+      )
+    },
     add(voice: V, panel = false) {
       if (panel) manual.add(voice)
       voices.add(voice)

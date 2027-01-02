@@ -2882,3 +2882,69 @@ for (const rate of [44100, 48000, 96000]) {
     near(notes[1].duration, 1)
   })
 }
+
+for (const slip of [0, .024]) {
+  test('a replacement tempo clock keeps the remaining sustain after ' + slip + ' s of setup', async t => {
+    sustain(t)
+    const { song, s, deck, ctx, heard, until, start, transport } = live(t)
+    s.clock(120, 16)
+    s.setStep(1, 1, { ...long, note: 60 })
+    s.setStep(1, 5, { ...long, note: 62 })
+    song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
+    await start()
+    until(455)
+    deck.name = 'new'
+    let once = true
+    song.update = () => {
+      if (once) { once = false; ctx.currentTime += slip }
+    }
+    s.clock(150, 16)
+    near(ctx.currentTime, .455 + slip)
+    for (let now = ctx.currentTime; now < .65; now += .016) {
+      ctx.currentTime = now
+      transport.rack.pump(now)
+    }
+    const after = heard().filter(n => n.deck === 'new')
+    assert.deepEqual(after.map(n => n.note), [60, 62])
+    near(after[0].time, .455 + slip)
+    near(after[0].duration, .48 - slip)
+    near(after[1].time, .535)
+    near(after[1].duration, .8)
+  })
+}
+
+test('a score recall keeps the voice limit of a pending Trail Glass panel strike', t => {
+  const { ctx, players, node } = fixture(t, 'trailglass')
+  const glass = createTrailGlass(ctx, node())
+  t.after(() => glass.close())
+  const patch = { ...slot('trailglass').patch, limit1: 1, solo: 1, duration1: 6 }
+  glass.update(patch, 165, 120)
+  glass.noteOn(patch, patch.key1, 100, { step: 0, time: 0, seconds: .125, root: 165 })
+  ctx.currentTime = .1
+  glass.update({ ...patch, ...strikeKey(patch, patch.key1) }, 165, 120)
+  assert.equal(players.length, 2)
+  const cut = players[0].ends
+  assert.ok(Math.abs(cut - .119) < 1e-8)
+  glass.recall(.1)
+  assert.equal(players[0].ends, cut)
+  assert.equal(players[1].stopped, undefined)
+})
+
+test('a Trail Glass panel strike fits between the sounding note and a booked attack', t => {
+  const { ctx, players, node } = fixture(t, 'trailglass')
+  const glass = createTrailGlass(ctx, node())
+  t.after(() => glass.close())
+  const patch = { ...slot('trailglass').patch, limit1: 1, solo: 1, duration1: 6 }
+  glass.update(patch, 165, 120)
+  for (const time of [0, .3]) glass.noteOn(patch, patch.key1, 100, { step: 0, time, seconds: .125, root: 165 })
+  ctx.currentTime = .1
+  glass.update({ ...patch, ...strikeKey(patch, patch.key1) }, 165, 120)
+  const [old, booked, panel] = players
+  near(old.ends, .119)
+  near(panel.ends, .314)
+  near(booked.ends, 1.05)
+  glass.recall(.1)
+  near(old.ends, .119)
+  near(panel.ends, .855)
+  near(booked.stopped, .1)
+})

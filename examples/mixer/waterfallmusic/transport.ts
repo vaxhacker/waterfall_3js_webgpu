@@ -2137,7 +2137,9 @@ export class MusicTransport extends EventTarget {
       loop,
       undefined,
       this.planner,
-      opening,
+      // Both Play and a clock replacement have retired the previous rack.
+      // Recover held keys if the desk took time to open on this clock.
+      true,
     )
   }
   togglePlayback = () => {
