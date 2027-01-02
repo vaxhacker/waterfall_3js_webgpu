@@ -22,7 +22,7 @@ import landscape from './samples/mono-lake.inline.webp'
 import styles from './styles/px24.css'
 import column from './styles/column-face.css'
 
-const plateStyle = `--landscape:url("${landscape}")`
+export const plateStyle = `--landscape:url("${landscape}")`
 const labels = ['A', 'B']
 const rates = beatScale(divisions.map(n => 1 / n))
 const quick: Parameter[] = ['audioRoar', 'audioSpray', 'audioToneFallsHigh', 'audioMixFallsTapeA', 'audioRoom', 'audioWidth',

@@ -68,6 +68,7 @@ import {
 import { checkedRange, type StepRange } from '@waterfallmusic/sdk/loop-clock'
 import { impliedSignature, type BeatUnit } from '@waterfallmusic/sdk/time-signature'
 import type { SongKey } from '@waterfallmusic/sdk/scales'
+import type { Px19Program } from '@waterfallmusic/sdk/px19'
 import { highestA, lowestA } from '@waterfallsim/studio/scene/concert-pitch'
 import { readAppPatch } from '@waterfallsim/studio/scene/config'
 import { musicInputs, type InputId } from '@waterfallmusic/sdk/gates'
@@ -121,6 +122,8 @@ export interface MusicSong {
   devices?: DeviceList
   /** The song-wide modulation apps that are switched off. */
   bypassedApps: readonly StudioModulator[]
+  /** The song's own parameter sequencer, omitted at its default. */
+  px19?: Px19Program
   /** What returns A to D hold beyond the settings. A song with plain A and B has no such field. */
   returns?: ReturnLanes
   /** The key of the piano roll. Absent when it is off. */
@@ -167,6 +170,7 @@ const optional = [
   'constellation',
   'copies',
   'devices',
+  'px19',
   'returns',
   'key',
   'loopRange',
@@ -465,6 +469,12 @@ function readSong(text: string) {
   song.trackLayout = readTrackLayout(song.trackLayout)
   if (!fields(song, [...needed, ...optional.filter(key => Object.hasOwn(song, key))]))
     throw TypeError('Unexpected or missing song fields.')
+  if (song.px19 !== undefined) {
+    sequence.setPx19(song.px19)
+    const program = sequence.px19()
+    if (program.on && !program.mappings.length) throw TypeError('Unexpected default PX19 program.')
+    song.px19 = program
+  }
   const layout = song.mixer
   if (layout !== undefined) {
     if (
@@ -530,6 +540,7 @@ function readSong(text: string) {
     if (bank !== undefined) {
       if (!bank || !Array.isArray(bank.other) || bank.other.length > 16)
         throw RangeError('Invalid pattern bank.')
+      if (bank.lite) sequence.setLite(n, bank.lite)
       sequence.launch(n, bank.playing)
       sequence.setTrackDelay(n, bank.delayMs)
       sequence.setNotePattern(n, bank.playing, {
@@ -551,7 +562,7 @@ function readSong(text: string) {
     !same(checked.channels, song.channels) ||
     !same(checked.tracks, song.tracks)
   )
-    throw TypeError('Incomplete or unexpected MIDI or PX-24XXL fields.')
+    throw TypeError('Incomplete or unexpected MIDI or PX19Lite fields.')
   if (song.submix !== undefined) {
     song.submix = checkedSubmix(song.submix)
     if (!Object.keys(song.submix).length) throw TypeError('Expected nonempty audio routes.')
@@ -594,7 +605,7 @@ function summary(
   const cells = (n: number) =>
     sequence
       .steps(n)
-      .slice(0, sequence.length)
+      .slice(0, sequence.lite(n)?.length ?? sequence.length)
       .filter(({ velocity, shift = 0, bar = 1 }) => velocity > 0 && shift % bar < bars).length
   for (const n of channelNumbers) {
     const index = sequence.primary(n) - 1
@@ -609,7 +620,7 @@ function summary(
         count += take.notes.filter(note => note.velocity > 0 && note.at < sequence.length * bars).length
       }
       if (
-        !feed &&
+        (!feed || sequence.lite(n)) &&
         (!take || sequence.overlays(n)) &&
         sequence.sourceStages(n, source).some(s => s.id === 'px' && !s.bypass)
       )
@@ -821,6 +832,7 @@ export class MusicDocuments extends EventTarget {
     const settings = receiver.songPatch()
     if (history) delete settings.audioLevel
     const returns = this.project.returnLanes
+    const px19 = sequence.px19()
     // History keeps these two with the rest of the desk, in editState().
     const noOutput = history ? [] : this.project.noOutput
     const arrivals = history ? {} : this.project.arrivals
@@ -833,6 +845,7 @@ export class MusicDocuments extends EventTarget {
       ...(Object.keys(submix).length ? { submix } : {}),
       ...(devices ? { devices } : {}),
       bypassedApps,
+      ...(!px19.on || px19.mappings.length ? { px19 } : {}),
       ...(Object.keys(copies).length ? { copies } : {}),
       ...(Object.keys(constellation).length ? { constellation } : {}),
       ...(Object.keys(stripFeeds).length ? { stripFeeds } : {}),
@@ -919,7 +932,10 @@ export class MusicDocuments extends EventTarget {
                 if (project.channel(bus) !== channel) project.receive(bus, channel)
               }
               if (scoreChanged) project.restoreScore(sequence)
-              else project.sequence.releaseHolds()
+              else {
+                project.sequence.setPx19(sequence.px19())
+                project.sequence.releaseHolds()
+              }
               // Swing is a setting of the studio, but it moves every note.
               if (swing && !scoreChanged) project.sequence.timingChanged()
               // The key only helps to draw, so it alone never plans the notes again.

@@ -571,7 +571,7 @@ export class MusicTrackChain extends SequencePanel {
       if (bank === 'px' && implicit) return
       const replacement = pianoRoll && !overlay
       if (replacement && (bank === 'px' || drawn.includes(id))) return
-      if (feed && !replacement && bank === 'px') return
+      if (feed && !replacement && bank === 'px' && !sequence.lite(lane)) return
       if (placed || overlay) return this.tapAfter(sourceKey(lane, id || bank))
       const next = devices[index + 1]
       // Steps and a generator beside them play as one part. A take or a

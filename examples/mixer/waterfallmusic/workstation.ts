@@ -16,6 +16,7 @@ import { MusicDocuments, documentsApp } from '@waterfallmusic/sdk/documents'
 import { MusicHistory } from '@waterfallmusic/sdk/history'
 import { historyApp, historyKeys } from '@waterfallmusic/sdk/history-window'
 import { historyInput } from '@waterfallmusic/sdk/history-input'
+import '@waterfallmusic/sdk/px19-panel'
 import { deviceControls } from '@waterfallmusic/sdk/explorer-controls'
 import {
   ExplorerJumps,
@@ -439,6 +440,14 @@ export function createWorkstation(
   desktop.install(
     documentsApp(documents),
     historyApp(history),
+    {
+      id: 'px19',
+      title: 'PX19',
+      description: 'Sequence instrument, effect and mixer parameters',
+      icon: 'sliders',
+      width: 920,
+      view: () => html`<music-px19 .project=${project} .transport=${transport}></music-px19>`,
+    },
     explorerApp(project, visitExplorer, comparison, () => controls.devices, explorer),
     {
       id: 'four',

@@ -186,6 +186,8 @@ export class Wf33Receiver extends EventTarget {
   constructor(
     readonly sequence: StepSequence & {
       readonly hasAutomation?: boolean
+      readonly hasPx19Voice?: boolean
+      automatePx19?(out: Settings, seconds: number, base: Settings): void
       automate?(out: Settings, seconds: number, input: ChainSignal, base: Settings): void
     },
     private input = 1,
@@ -332,6 +334,7 @@ export class Wf33Receiver extends EventTarget {
   staticVoice(scene = this.settings) {
     if (
       this.sequence.hasAutomation ||
+      this.sequence.hasPx19Voice ||
       scene.px24?.on ||
       scene.octopus?.mix ||
       scene.octopus?.targets.length ||
@@ -433,8 +436,10 @@ export class Wf33Receiver extends EventTarget {
           }
           analysis.readPCM(s, read(a), read(b), (i - skip) / rate, stride / rate, detector, bands)
         }
-        const live = modulate(s, time, sc)
+        const sampled = modulate(s, time, sc)
+        const live = sampled === s ? draftFrame(s) : sampled
         score.automate?.(live, time, sc, s)
+        if (score.hasPx19Voice) score.automatePx19?.(live, time, s)
         respectSourcePower(s, live)
         const current = frame(live)
         synth.update(current, current.sound !== last.sound)

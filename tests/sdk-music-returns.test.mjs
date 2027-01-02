@@ -599,8 +599,8 @@ test('the automation of a removed PX neither holds a strip nor opens a send in a
   const lane = key => ({ key, low: -60, high: 0, glide: 0, length: 24, muted: false, values: Array(24).fill(50) })
   // PX has two automation lanes.
   const automate = (track, ...keys) => s.setPattern(track, { ...s.pattern(track), on: true, lanes: keys.map(lane) })
-  addDevice(p, first, 'px')
-  addDevice(p, second, 'px')
+  p.sequence.setGenerator(first, { active: null, patches: {}, px: true })
+  p.sequence.setGenerator(second, { active: null, patches: {}, px: true })
   automate(first, mixKey(free, 'Dry'), mixKey(a, 'TapeA'))
   // Automation of its own on another track, which has nothing to do with these.
   s.setPattern(second, { ...s.pattern(second), on: true })
