@@ -1946,46 +1946,50 @@ export class MusicTransport extends EventTarget {
           await ready
           if (ticket !== this.ticket) return
         }
-        let waited = false
+        // These renderers own separate workers. Start both before waiting
+        // for either and publish only after checking the shared Play ticket.
+        const repeats = this.repeat || this.earlier + this.duration > this.span
+        const retained: RenderedPart[] = []
+        let channels: Promise<RenderedPart[]> | undefined
+        let receiver: Promise<EditedSound | undefined> | undefined
+        let input: StaticInput | undefined
         if (this.channels.available && !sequence.hasPlayedBars()) {
-          const jobs = channelJobs(
-            this.project,
-            this.repeat || this.earlier + this.duration > this.span,
-            initial,
-          )
+          const jobs = channelJobs(this.project, repeats, initial, retained)
           if (jobs.length) {
-            waited = true
             audio.playbackWindow(undefined)
-            initial = await new Promise<RenderedPart[]>(resolve => {
+            channels = new Promise(resolve => {
               if (!this.channels.render(jobs, resolve, () => resolve([]))) resolve([])
             })
             if (ticket !== this.ticket) return
           }
         }
-        // Prepare a static receiver on the same background path as a running
-        // edit. Recheck the input at renderLap if the score changed meanwhile.
         if (
           this.edits.available &&
           this.project.receiver.channel &&
           !sequence.hasPlayedBars() &&
           sequence.laps(() => null, 0, 1).length === 1
         ) {
-          const repeats = this.repeat || this.earlier + this.duration > this.span
-          const input = receiverInput(this.project, repeats, sequence.midiSchedule())
-          if (input && !cachedReceiver(initial, input.voice.channel, input)) {
-            // Even a cancelled render can outlive a speaker or take change.
-            waited = true
-            const sound = await new Promise<EditedSound | undefined>(resolve => {
-              const cancelled = () => resolve(undefined)
-              if (!this.edits.render(this.project, input, resolve, cancelled)) cancelled()
-            })
-            if (ticket !== this.ticket) return
-            if (sound) {
-              initial = [...initial.filter(voice => voice.source !== 'Wf33'), editedReceiver(input, sound)]
+          const request = receiverInput(this.project, repeats, sequence.midiSchedule())
+          if (request) {
+            const prior = cachedReceiver(initial, request.voice.channel, request)
+            if (prior) retained.push(prior)
+            else {
+              input = request
+              receiver = new Promise(resolve => {
+                const cancelled = () => resolve(undefined)
+                if (!this.edits.render(this.project, request, resolve, cancelled)) cancelled()
+              })
             }
           }
         }
-        if (loadedEQ || ready || waited || prepared || this.prepareRecording) {
+        initial = retained
+        if (channels || receiver) {
+          const [voices, sound] = await Promise.all([channels, receiver])
+          if (ticket !== this.ticket) return
+          if (voices) initial.push(...voices)
+          if (input && sound) initial.push(editedReceiver(input, sound))
+        }
+        if (loadedEQ || ready || channels || receiver || prepared || this.prepareRecording) {
           // The recorder alone can delay Play. While any load finishes the
           // speaker, selected take or moving bands may change again.
           while (ticket === this.ticket) {

@@ -125,6 +125,46 @@ test('first Play prepares a static WF-33 on the worker and ignores a stopped job
   assert.equal(transport.rendered, undefined)
 })
 
+for (const first of ['receiver', 'instrument', 'stop', 'failure']) {
+  test('Play submits independent workers together and waits for both, first ' + first, async t => {
+    const { song, s, transport } = desk(t, api)
+    s.clock(120, 4)
+    s.setStep(1, 1, { note: 60, velocity: 80 })
+    s.editChain(2, { add: 'legowelt' })
+    s.setStep(2, 1, { note: 36, velocity: 110 })
+    const jobs = install(t, true)
+    const started = transport.play()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(jobs.length, 2)
+    const channel = jobs.find(job => job.request.jobs)
+    const receiver = jobs.find(job => job.request.part)
+    if (first === 'stop' || first === 'failure') {
+      if (first === 'stop') transport.stop()
+      else channel.worker.onerror({ preventDefault() {} })
+      await started
+      assert.ok(jobs.every(job => job.worker.closed))
+      receiver.clicks()
+      channel.voices()
+      assert.equal(transport.playing, false)
+      assert.equal(transport.rendered, undefined)
+      if (first === 'failure') assert.ok(transport.error)
+    } else {
+      if (first === 'receiver') receiver.clicks()
+      else channel.voices()
+      await new Promise(resolve => setImmediate(resolve))
+      assert.equal(transport.playing, false)
+      assert.equal(transport.rendered, undefined)
+      if (first === 'receiver') channel.voices()
+      else receiver.clicks()
+      await started
+      assert.ok(transport.playing, transport.error)
+      assert.equal(transport.rendered.voices.length, 2)
+      assert.equal(dry(transport.rendered).getChannelData(0)[0], 80)
+    }
+    assert.equal(song.receiver.render.mock.callCount(), 0)
+  })
+}
+
 test('a delayed stick sweep can sound mid-drag but cannot publish an older score', async t => {
   const { song, transport, s, jobs, run, refill } = await playing(t)
   const initial = dry(transport.rendered)

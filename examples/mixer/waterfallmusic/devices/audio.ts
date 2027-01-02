@@ -713,8 +713,13 @@ const panelHistory = new Set([
 
 /** Independent live changes only. Chosen bars, multiple scores and
  * receiver effects keep their existing render with its complete history. */
-export function channelJobs(song: MusicProject, loop: boolean, previous: readonly RenderedPart[]) {
-  return planChannelEdits(song, loop, previous).jobs
+export function channelJobs(
+  song: MusicProject,
+  loop: boolean,
+  previous: readonly RenderedPart[],
+  retained?: RenderedPart[],
+) {
+  return planChannelEdits(song, loop, previous, undefined, undefined, retained).jobs
 }
 
 // A completed worker reply can still leave other channels to synthesize.
@@ -725,6 +730,7 @@ export function planChannelEdits(
   previous: readonly RenderedPart[],
   liveMix?: readonly RenderedPart[],
   repeating?: readonly RenderedPart[],
+  retained?: RenderedPart[],
 ) {
   const { sequence, receiver } = song
   let cached = !receiver.channel
@@ -765,10 +771,20 @@ export function planChannelEdits(
     }
     const plan = planChannel(song, channel, chain, processors, [score], loop, false)
     const signature = identity(plan)
-    if (reuse(candidates, channel, signature)) continue
+    const match = reuse(candidates, channel, signature)
+    if (match && !retained) continue
+    // During a Play replan, count still-valid channels against the same
+    // transfer budget. Never retain removed voices or superseded versions.
+    const output = (jobs.length + (retained?.length ?? 0) + 1) * bytes
+    if (output > roomForRenders) {
+      cached = false
+      break
+    }
+    if (match) {
+      retained?.push(match)
+      continue
+    }
     cached = false
-    const output = (jobs.length + 1) * bytes
-    if (output > roomForRenders) break
     const job: ChannelJob = { ...plan, signature }
     // The original local render owns the instrument PCM. Seed only the
     // selected worker, by copy. Never detach a live desk's sample buffers.

@@ -759,6 +759,28 @@ test('a late worker result after a new clock or Stop cannot start another player
   assert.equal(transport.rendered, undefined)
 })
 
+test('a Play replan keeps unchanged channels while adding an instrument', async t => {
+  const { song, s, transport, workers, verify } = backgroundDesk(t, false)
+  song.receive('Wf33', 0)
+  const render = t.mock.method(api.deviceBank.get('legowelt'), 'render')
+  const started = transport.play()
+  await settle()
+  s.editChain(3, { add: 'glassfin' })
+  s.setStep(3, 1, { note: 64, velocity: 100 })
+  transport.pingPong = true
+  workers[0].complete()
+  await settle()
+  const count = render.mock.callCount()
+  assert.ok(count > 0)
+  assert.deepEqual(workers[0].jobs[0].jobs.map(job => job.channel), [3])
+  workers[0].complete()
+  await started
+  assert.ok(transport.playing, transport.error)
+  assert.equal(render.mock.callCount(), count)
+  verify(2)
+  verify(3)
+})
+
 test('a stopped Play releases the first pending channel job and ignores its reply', async t => {
   const { workers, transport } = backgroundDesk(t, false)
   const started = transport.play()
