@@ -381,6 +381,15 @@ export function effectPrograms(effect: RackEffect): readonly EffectProgram[] {
 }
 
 /** How an effect starts on a clean strip. The Equalizer has other bands on Master. */
-export function freshEffect(effect: RackEffect, track: TrackId = channelIds[0]!): Values {
-  return readEffect({ ...defaults, ...addEffect(defaults, track, effect) }, track, effect)
+export function freshEffect(effect: RackEffect, track: TrackId = channelIds[0]!, model?: string): Values {
+  return readEffect({ ...defaults, ...addEffect(defaults, track, effect, model) }, track, effect)
+}
+
+/** A reinsert can restore parked dials. A second copy starts fresh. Use the
+ * destination's settings for that decision, never those of the preview rack. */
+export function previewVintage(settings: Settings, track: TrackId | undefined, model?: string): Values {
+  if (!track) return freshEffect('EQ+', undefined, model)
+  const patch = addEffect(settings, track, 'EQ+', model)
+  if (!patch) return freshEffect('EQ+', track, model)
+  return readEffect({ ...settings, ...patch }, track, 'EQ+')
 }

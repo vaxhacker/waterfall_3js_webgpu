@@ -425,10 +425,59 @@ async function highContrast() {
   await shot('forced-colors')
 }
 
+async function equalizers() {
+  for (const [width, height] of [[1440, 960], [360, 780]]) {
+    const { tab, picker, show, shot, add, item } = await open(width, height, width < 600)
+    const circuits = picker.locator('.eq-options select')
+    await show('Tracking Four')
+    if (width < 600) await item('EQ+').tap()
+    await circuits.waitFor()
+    assert.equal(await circuits.inputValue(), 'strip:EQ+:console')
+    if (width < 600) await picker.getByRole('button', { name: 'Devices', exact: true }).tap()
+    await show('EQ')
+    await item('Equalizer').waitFor()
+    await item('EQ+').waitFor()
+    assert.equal(await picker.locator('footer .count').textContent(), '2 devices')
+    await shot('eq')
+    if (width < 600) await item('Equalizer').tap()
+    await picker.getByRole('heading', { name: 'Equalizer', exact: true }).waitFor()
+    assert.equal(await circuits.count(), 0)
+    await shot('eq-eight-band')
+    if (width < 600) await picker.getByRole('button', { name: 'Devices', exact: true }).tap()
+    await item('EQ+').click()
+    await circuits.waitFor()
+    assert.equal(await circuits.locator('option').count(), 15)
+    await shot('eq-plus')
+    await circuits.selectOption('strip:EQ+:console')
+    await picker.getByRole('heading', { name: 'EQ+ · Tracking Four' }).waitFor()
+    await shot('eq-tracking')
+    await circuits.selectOption('strip:EQ+:programEx')
+    await picker.getByRole('heading', { name: 'EQ+ · Spillway EX' }).waitFor()
+    const example = picker.getByRole('button', { name: 'Load example', exact: true })
+    await example.waitFor()
+    await shot('eq-spillway')
+    await example.click()
+    await picker.getByRole('button', { name: 'Use model defaults' }).waitFor()
+    await shot('eq-example')
+    await add.click()
+    const patch = await tab.evaluate(() => {
+      const { project } = window.waterfallMusic
+      return window.trackDevices(project, 1).find(d => d.entry.key === 'strip:EQ+')?.settings.read()
+    })
+    assert.equal(patch.model, 'programEx')
+    assert.equal(patch.lift, 7)
+    assert.equal(patch.dip, 5)
+    await tab.locator('vintage-panel:visible').first().waitFor()
+    await tab.waitForTimeout(400)
+    await shot('eq-track')
+    await tab.context().close()
+  }
+}
+
 const only = process.env.CHECKS?.split(',')
 let failed = 0
 try {
-  for (const check of [presets, greyed, emptyTrack, pictures, keyboard, phones, highContrast]) {
+  for (const check of [equalizers, presets, greyed, emptyTrack, pictures, keyboard, phones, highContrast]) {
     if (only && !only.includes(check.name)) continue
     try {
       await check()

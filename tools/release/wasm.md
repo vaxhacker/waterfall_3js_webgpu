@@ -23,6 +23,7 @@ The inventory checks import and export names, function arity and fixed scratch p
 | tools/peak-wasm/generate.mjs | examples/mixer/waterfallmusic/four-engine.ts. Four calls run on stereo samples ahead of the linked true-peak limiter. | One fixed page per detector. Before committing gain, check both peak arrays for complete, finite writes at least as large as the driven pair. |
 | tools/tape-wasm/kernel.wat | examples/mixer/waterfallmusic/devices/tape.ts. Decode one embedded mono take at a time. | Ten fixed pages. Check input and output bounds before decoding. |
 | tools/tube-wasm/generate.mjs | examples/mixer/waterfallmusic/guitar/tubes.ts. Amp calls cascade or triode, Pedal calls triode, for blocks of any length. | One 64 KiB page for all devices. The host puts a circuit in before each block and takes its state out after it. |
+| tools/vintage-wasm/kernel.wat | src/audio/vintage-block.ts. EQ+ can use process on clean four-section stereo cascades, up to 128 frames per call. | One fixed page per processor. Current and incoming plans hold separate histories. Check the scalar reference on both sides of every crossfade. The circuit, matrix and other section counts use the existing processor. |
 | tools/warp-wasm/kernel.wat | examples/mixer/waterfallmusic/devices/warp-simd.ts. One Wave and Drumwelt call score through the same Warp reader. | One private 64 KiB page. Consume results synchronously before reusing the scratch. |
 
 Run `node --test tests/sdk-music-export-files.test.mjs` for WAV parity and worker recovery.
@@ -40,6 +41,8 @@ The production strips require their compiled module at construction. Direct nume
 Both strips share the existing Fourier loader. Only the immutable program crosses the worklet boundary. It is separate from preset data and subsequent control messages. The Music tail keeps eight independent feedback paths in fixed memory. Buildup uses four stereo delay rings. The phaser stores its six stereo states in a separate page. Check the memory maps in `tools/audio-wasm/kernels.wat` alongside `src/audio/mistbank-room.ts` and `src/sim/space-echo.ts` when changing the layouts.
 
 ## Measuring Equalizer
+
+Run `node tools/vintage-wasm/bench.mjs` to check the EQ+ stereo cascade in the generated worklet. The script counts actual SIMD calls, checks PCM on curve switches and compares 48 kHz medians for clean sections, edits and the existing 2× and 4× circuits. The latter are controls for the unaccelerated path.
 
 Run `node tools/audio-wasm/bench-eq.mjs` with the release modules. A run that withholds a required module is a failure test. Compare PCM checksums before comparing medians. To measure another revision, run the same script by absolute path from the other checkout. It measures the generated processor with stereo blocks of 128 samples at 48 kHz in Node. The spectral case measures the spectral processor alone. Graph creation, rendering of other devices, browser scheduling, metering and speakers are outside the timer.
 

@@ -34,7 +34,7 @@ export function analogStage(nodes: ReturnType<typeof audioNodes>, id: TrackId, s
   function update(s: Partial<AnalogState> & { vintageEQ?: VintageRack }) {
     const eq = s.vintageEQ?.[id]
     const changed = !sameVintage(last, eq)
-    if (changed || (eq?.on && !vintage?.ready)) {
+    if (changed || (eq?.on && (!vintage?.ready || vintage.unavailable))) {
       if (eq?.on) {
         if (!vintage) {
           vintage = vintageInsert(output)
@@ -43,8 +43,7 @@ export function analogStage(nodes: ReturnType<typeof audioNodes>, id: TrackId, s
           sink = vintage.input
           end.connect(sink)
         }
-        // A failed worklet clears ready. Reuse the coefficients while the
-        // strip's failure latch waits for the next scene to allow a retry.
+        // Reuse the coefficients while the strip holds the failure for this scene.
         if (changed || !frame) frame = { plan: vintagePlan(eq, ctx.sampleRate), loudness: 1 }
         vintage.update(frame, true)
       } else vintage?.silence()
@@ -107,6 +106,7 @@ export function analogStage(nodes: ReturnType<typeof audioNodes>, id: TrackId, s
   return {
     output, update,
     get ready() { return vintage?.ready },
+    get starting() { return vintage?.starting },
     get processing() { return active || !!vintage?.processing },
     get unavailable() { return !!vintage?.unavailable },
     get lost() { return !!vintage?.lost },
