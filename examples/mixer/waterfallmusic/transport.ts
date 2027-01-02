@@ -1523,15 +1523,16 @@ export class MusicTransport extends EventTarget {
           jobs.length === 1 &&
           jobs[0]!.channel === turn.channel &&
           !ready &&
-          !this.bounce &&
           sequence.turningSince(turn.channel, current.revision)
         ) {
           // Its first sound can still be missing when the dial already moves.
           const others = current.voices.filter(p => p.source !== 'Synth' || p.channel !== turn.channel)
           unpack([turn])
           const missing = new Set([...current.missing].filter(channel => channel !== turn.channel))
-          const preview = { ...current, voices: [...others, turn], missing, risen: this.risen() }
-          if (this.repeat && this.fitted) prepareTrips(preview, this.loopRange, false)
+          const voices = [...others, turn]
+          const returning = new Map<number, number[]>()
+          const preview = { ...current, voices, missing, returning, risen: this.risen() }
+          if (this.repeat) prepareTrips(preview, this.loopRange, this.bounce)
           this.installEdit(ctx, preview)
         }
         this.silence()

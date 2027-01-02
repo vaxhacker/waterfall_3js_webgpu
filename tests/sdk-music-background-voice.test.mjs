@@ -292,6 +292,26 @@ for (const [name, lane, settings = {}, bars = 4] of [
     assert.equal(desk.count.page, 0)
   })
 
+// The way back needs a cut of its own for each sound that comes.
+test('a long drag is heard before it ends with Ping-Pong, over the turn of the range', async t => {
+  const desk = stage(t)
+  const { transport, run } = desk
+  desk.add()
+  transport.pingPong = true
+  transport.setLoopRange({ start: 0, length: 16 })
+  await desk.play()
+  // The range turns at 2 s, and the hand moves for 1.2 s.
+  run(transport.start + 1.5)
+  const from = desk.ctx.currentTime
+  const heard = await drag(desk, i => desk.turn({ v31: 51 + i }))
+  assert.ok(heard.size > 4, 'levels ' + [...heard])
+  await desk.serve()
+  desk.settle()
+  assert.equal(Math.round(desk.level() * 100), 74)
+  assert.ok(desk.hear(from).every(x => x > 0.4), 'without a gap')
+  assert.equal(desk.count.page, 0)
+})
+
 test('a drag right after a program is heard before it ends, and the program before it is not', async t => {
   const desk = stage(t)
   desk.add()
