@@ -7,13 +7,20 @@ import { FourAudio } from '@waterfallmusic/sdk/four-audio'
 import { html, render } from 'lit'
 import type { MusicLcdRange } from '@waterfallmusic/sdk/lcd-range'
 import { listenKeys, mixerSync, tapeMonitor } from '@waterfallmusic/sdk/four-output'
-import { startFour, fourRoutes, onFourRoutes, type FourInput } from '@waterfallmusic/sdk/four-routing'
+import {
+  prepareFour,
+  startFour,
+  fourRoutes,
+  onFourRoutes,
+  type FourInput,
+} from '@waterfallmusic/sdk/four-routing'
 import { tapeTransport } from '@waterfallmusic/sdk/tape-panel'
 import { tapeMotion } from '@waterfallmusic/sdk/four-motion'
 import {
   RATE,
   makeBank,
   makeConfig,
+  tapePeaks,
   liveTapeEdit,
   longerTape,
   paste,
@@ -184,7 +191,7 @@ export class MusicFour extends HTMLElement {
   }
   // The worklet delivers the next playback position. A parked deck needs
   // frames only for gestures, layout changes or a peak marker falling away.
-  private requestPaint() {
+  requestPaint() {
     if (!this.animation && this.isConnected && !this.disposed)
       this.animation = requestAnimationFrame(this.paint)
   }
@@ -224,13 +231,16 @@ export class MusicFour extends HTMLElement {
         : 'Choose Tape To in Audio Mixer',
       field,
     )
+    if (!this.pending && !this.armed.size && !this.tape.data.length)
+      this.el('captureState').textContent = this.inputs.some(Boolean) ? 'Arm a track below' : ''
     this.buttons()
   }
   private arm(i: number) {
     const bus = this.inputs[i]
     if (!bus || this.pending) return
     if (!this.armed.delete(bus)) this.armed.set(bus, bus === 'Master' ? 1 : i + 1)
-    this.el('captureState').textContent = ''
+    this.el('captureState').textContent =
+      !this.armed.size && !this.tape.data.length ? 'Arm a track below' : ''
     this.buttons()
   }
   private recordKeys() {
@@ -252,8 +262,6 @@ export class MusicFour extends HTMLElement {
     record.textContent = busy ? 'Stop' : 'Record'
     record.title = busy ? 'End the take' : 'Record the armed inputs from the tape head'
     this.button('cancelCapture').hidden = !busy
-    if (!busy && !this.armed.size && !this.tape.data.length)
-      this.el('captureState').textContent = this.inputs.some(Boolean) ? 'Arm a track below' : ''
   }
   // Keep following the mixer while the cassette window is closed. Only
   // dispose ends the deck's subscription to the project-wide latch.
@@ -366,7 +374,11 @@ export class MusicFour extends HTMLElement {
         this.stop()
         this.tape.data = this.tape.shorter
         this.tape.shorter = undefined
-        if (this.mark && this.mark.end > this.tape.data[0]!.length) this.mark = undefined
+        if (!this.tape.data.length) {
+          this.mark = undefined
+          this.selecting = false
+          this.tape.head = 0
+        } else if (this.mark && this.mark.end > this.tape.data[0]!.length) this.mark = undefined
         this.tape.head = Math.min(this.tape.head, Math.max(0, this.duration - 1 / RATE))
         this.reloadAudio()
       } else if (this.tape.undo.length) this.edit(this.tape.undo, true)
@@ -381,7 +393,7 @@ export class MusicFour extends HTMLElement {
     tape.panBefore = undefined
     tape.shorter = undefined
     tape.undo = previous
-    this.motion.redraw(tape.data, edits)
+    this.motion.redraw(edits)
     this.audio?.send({ edits })
     this.buttons()
   }
@@ -448,7 +460,7 @@ export class MusicFour extends HTMLElement {
     if (m.turn !== this.turn || !this.tape.data.length) return
     if ('end' in m) {
       this.playing = false
-      this.tape.head = this.duration - 1 / RATE
+      this.tape.head = m.t
       this.controls.clearRepeat()
       this.buttons()
       return
@@ -532,6 +544,12 @@ export class MusicFour extends HTMLElement {
   stop() {
     this.setRunning(false, false)
   }
+  parkForCache() {
+    // Never let a later Play after browser Back commit an old record request.
+    if (this.recorder) this.recorder.stop()
+    else this.pending?.abort()
+    this.stop()
+  }
   private setRunning(run: boolean, rewind: boolean) {
     const turn = ++this.turn
     this.playing = run
@@ -592,6 +610,21 @@ export class MusicFour extends HTMLElement {
     const transport = this.transport
     let starting = false
     return new Promise<void>((resolve, reject) => {
+      const release = () => {
+        transport.removeEventListener('change', change)
+        signal.removeEventListener('abort', change)
+        if (transport.prepareRecording === prepare) delete transport.prepareRecording
+      }
+      const prepare = async (ctx: AudioContext) => {
+        try {
+          await prepareFour(ctx, signal)
+        } catch (error) {
+          // A same-turn Rewind can already be preparing a different output.
+          if (ctx !== this.project.audio.context || signal.aborted) return
+          release()
+          reject(error)
+        }
+      }
       const change = () => {
         if (!transport.playing && !signal.aborted) {
           // Starting can be cancelled before the first playing event. Never
@@ -608,12 +641,12 @@ export class MusicFour extends HTMLElement {
             return
           }
         }
-        transport.removeEventListener('change', change)
-        signal.removeEventListener('abort', change)
+        release()
         if (signal.aborted) reject(signal.reason)
         else if (!transport.playing) reject(Error(transport.error))
         else resolve()
       }
+      transport.prepareRecording = prepare
       transport.addEventListener('change', change)
       signal.addEventListener('abort', change)
       change()
@@ -644,10 +677,12 @@ export class MusicFour extends HTMLElement {
     }
     const status = this.el('captureState')
     const length = tape.data[0]?.length ?? 0
-    const head = Math.round(tape.head * RATE)
-    const start = mark?.start ?? (head >= length - 1 ? length : Math.max(0, head))
-    const end = mark && mark.end > start ? mark.end : mode === 'take' ? 120 * RATE : length
-    if (end <= start) {
+    const position = () => {
+      const head = Math.round(tape.head * RATE)
+      return mark?.start ?? (head >= length - 1 ? length : Math.max(0, head))
+    }
+    const end = mark && mark.end > mark.start ? mark.end : mode === 'take' ? 120 * RATE : length
+    if (end <= position()) {
       status.textContent = 'End of tape · rewind to record'
       return
     }
@@ -662,14 +697,29 @@ export class MusicFour extends HTMLElement {
         await this.waitForPlay(controller)
       }
       signal.throwIfAborted()
+      // A free-running cassette can move while waiting for mixer Play.
+      // Only a marked edit stays pinned to the position chosen earlier.
+      const start = position()
+      if (end <= start) {
+        status.textContent = 'End of tape · rewind to record'
+        return
+      }
       status.textContent = 'Recording · 0.0 s'
       let last = 0
-      const input = await this.startRecording(this.project, routes, (end - start) / RATE, signal, elapsed => {
+      const progress = (elapsed: number) => {
         const tenth = Math.floor(elapsed * 10)
         if (tenth === last || signal.aborted) return
         last = tenth
         status.textContent = 'Recording · ' + (tenth / 10).toFixed(1) + ' s'
-      })
+      }
+      const input = await this.startRecording(
+        this.project,
+        routes,
+        (end - start) / RATE,
+        signal,
+        progress,
+        this.transport.playbackStart,
+      )
       this.recorder = input
       const data = await input.done
       signal.throwIfAborted()
@@ -677,7 +727,15 @@ export class MusicFour extends HTMLElement {
       const lanes = mark
         ? [mark.lane]
         : [...routes].flatMap(([bus, lane]) => (bus === 'Master' ? [0, 1] : [lane - 1]))
-      if (!frames || !lanes.some(lane => data[lane]!.some(x => Math.abs(x) > 1e-7))) {
+      // Max preserves NaN and infinity. Check every armed lane before
+      // changing the cassette, its pan settings or the previous Undo.
+      let signalPeak = 0
+      for (const lane of lanes) {
+        const trace = tapePeaks(data[lane]!)
+        for (let i = 0; i < trace.length; i++) signalPeak = Math.max(signalPeak, trace[i]!)
+      }
+      if (!Number.isFinite(signalPeak)) throw Error('Invalid input sample · tape unchanged')
+      if (!frames || signalPeak <= 1e-7) {
         status.textContent = 'No signal · tape unchanged'
         return
       }
@@ -685,8 +743,9 @@ export class MusicFour extends HTMLElement {
       const expanded = size > length
       const target = !length ? data : !expanded ? tape.data : longerTape(tape.data, size)
       const stereo = routes.has('Master') && !mark && mode === 'take'
-      const panBefore =
-        stereo && length ? tape.banks.map(bank => ({ left: bank[0]!.pan, right: bank[1]!.pan })) : undefined
+      const panBefore = stereo
+        ? tape.banks.map(bank => ({ left: bank[0]!.pan, right: bank[1]!.pan }))
+        : undefined
       if (stereo) {
         for (const bank of tape.banks) {
           bank[0]!.pan = -1
@@ -699,6 +758,7 @@ export class MusicFour extends HTMLElement {
         }
       }
       if (!length) {
+        tape.shorter = tape.data
         tape.data = target
         tape.head = 0
         this.reloadAudio()

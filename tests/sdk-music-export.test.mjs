@@ -815,7 +815,7 @@ test('Four counts silent quanta across page boundaries and commits only once aft
   four.routeFour(song, b, 1)
   const previous = globalThis.AudioWorkletNode
   t.after(() => { if (previous) globalThis.AudioWorkletNode = previous; else delete globalThis.AudioWorkletNode })
-  let Processor, worklet, stop, stops = 0, attached = 0
+  let Processor, worklet, stop, stops = 0, attached = 0, currentFrame = 0
   Object.assign(ctx, {
     state: 'running', sampleRate: 48000,
     addEventListener() {}, removeEventListener() {},
@@ -825,6 +825,7 @@ test('Four counts silent quanta across page boundaries and commits only once aft
       async addModule(url) {
         runInNewContext(await resolveObjectURL(url).text(), {
           AudioWorkletProcessor: class { port = {} },
+          get currentFrame() { return currentFrame },
           registerProcessor(name, implementation) { Processor = implementation },
         })
       },
@@ -862,6 +863,18 @@ test('Four counts silent quanta across page boundaries and commits only once aft
     assert.equal(worklet.process([[]]), false)
     assert.ok((await silent.done).every(lane => lane.length === size && lane.every(x => !x)))
   }
+  // The first punch is shorter than the silent lead. Keep the first
+  // attack at its exact device frame, with no padding or loss at the end.
+  const cue = 2640
+  const first = await four.startFour(song, four.fourRoutes(song), 960 / 48000,
+    new AbortController().signal, () => {}, cue / 48000)
+  for (currentFrame = 0; currentFrame < cue + 960; currentFrame += 256) {
+    const lane = Float32Array.from({ length: 256 }, (_, i) => currentFrame + i - cue + 1)
+    worklet.process([[lane]])
+  }
+  const punched = await first.done
+  assert.deepEqual(punched[2], Float32Array.from({ length: 960 }, (_, i) => i + 1))
+  assert.ok(punched[0].every(x => x === 0))
   const partial = await record(48000)
   worklet.process([[new Float32Array(256).fill(.125)]])
   partial.stop()

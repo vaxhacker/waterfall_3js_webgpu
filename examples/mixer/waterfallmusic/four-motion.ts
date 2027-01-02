@@ -5,6 +5,7 @@ import { signed, tapeReadHead } from '@waterfallmusic/sdk/tape-edits'
 import { gesture } from '@waterfallmusic/sdk/four-controls'
 import {
   RATE,
+  tapePeaks,
   clamp,
   db,
   parts,
@@ -24,7 +25,7 @@ interface MotionHost {
   root: ShadowRoot
   cfg: FourConfig
   bank: FourStrip[]
-  invalidate(): void
+  requestPaint(): void
   sync(): void
   wake(): void
   buttons(): void
@@ -133,11 +134,12 @@ export function tapeMotion(host: MotionHost) {
       rail,
     )
     button('syncAll').disabled = !cfg.delay.some(Boolean)
-    host.invalidate()
+    host.requestPaint()
   }
   function adjust(i: number, n: number) {
     if (!Number.isFinite(n)) return
     const v = clamp(Math.round(n * 100) / 100, -6000, 6000)
+    if (cfg.delay[i] === v) return
     cfg.delay[i] = v
     refresh()
     host.sync()
@@ -244,16 +246,9 @@ export function tapeMotion(host: MotionHost) {
     host.tell('All four tracks in sync.')
   }
 
-  // A take owns its 10 ms peaks. Reopening it can reuse them without a
-  // full PCM scan. Paste, punch, overdub and undo all patch them via redraw.
-  // Count occupied bins as we scan so an unused track stays still even in
-  // scrub mode. Editing its last sound back to silence restores that shortcut.
-  interface Trace {
-    peaks: Float32Array
-    occupied: number
-  }
-  const cachedPeaks = new WeakMap<Float32Array, Trace>()
-  let traces: Trace[] = []
+  // Recording and editing keep the shared peaks current. Check for an
+  // empty lane only on load or edit, never as the tape scrolls.
+  let traces: { peaks: Float32Array; occupied: boolean }[] = []
   const heads = el('heads')
   const rows = colors.map((_, i) => ({
     head: heads.children[i] as HTMLElement,
@@ -270,25 +265,14 @@ export function tapeMotion(host: MotionHost) {
   const meters = stereoMeters(el)
   const effects = el('retro')
   let litTrack = -1
-  const step = RATE / 100
-  function scan(source: Float32Array, trace: Trace, from: number, to: number) {
-    const limit = Math.ceil(to / step)
-    for (let i = Math.floor(from / step); i < limit; i++) {
-      let high = 0
-      const end = Math.min((i + 1) * step, source.length)
-      for (let k = i * step; k < end; k++) high = Math.max(high, Math.abs(source[k]!))
-      if (trace.peaks[i]) trace.occupied--
-      if (high) trace.occupied++
-      trace.peaks[i] = high
-    }
-  }
-  function redraw(data: Float32Array[], edits: TapeEdit[]) {
-    for (const { lane, start, samples } of edits) {
-      scan(data[lane]!, traces[lane]!, start, start + samples.length)
+  function redraw(edits: TapeEdit[]) {
+    for (const { lane } of edits) {
+      const trace = traces[lane]!
+      trace.occupied = trace.peaks.some(Boolean)
       rows[lane]!.overview = undefined
       rows[lane]!.at = NaN
     }
-    host.invalidate()
+    host.requestPaint()
   }
   function load(data: Float32Array[]) {
     frames = data[0]?.length ?? 0
@@ -302,12 +286,8 @@ export function tapeMotion(host: MotionHost) {
       row.overview = undefined
     }
     traces = data.map(source => {
-      const cached = cachedPeaks.get(source)
-      if (cached) return cached
-      const trace = { peaks: new Float32Array(Math.ceil(source.length / step)), occupied: 0 }
-      scan(source, trace, 0, source.length)
-      cachedPeaks.set(source, trace)
-      return trace
+      const peaks = tapePeaks(source)
+      return { peaks, occupied: peaks.some(Boolean) }
     })
     refresh()
   }

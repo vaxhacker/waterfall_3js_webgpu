@@ -23,7 +23,7 @@ const { outputFiles } = await build({
   target: 'es2022',
 })
 const {
-  stereoMeters, writeTape, previousTape, overdub, paste, punch, FourEngine, renderFour, Strip, studioStock, warmStock,
+  stereoMeters, tapePeaks, appendPeaks, writeTape, previousTape, overdub, paste, punch, FourEngine, renderFour, Strip, studioStock, warmStock,
   makeBank, makeConfig, RATE, BLOCK, Mods, fourPeakModule,
   mixerBuses, fourRoutes, routeFour, fourOccupant, onFourRoutes, liveTapeEdit, longerTape,
 } = await import(
@@ -813,6 +813,37 @@ test('Four can park and resume while the last delayed track is still playing', (
   block()
   assert.ok(engine.t > parked)
   assert.ok(!messages.some(m => m.end))
+})
+
+test('Four reports the beginning when a moving reel crosses zero backwards', () => {
+  const messages = []
+  const { engine, cfg, block } = setup(messages)
+  engine.command({ cfg: { ...cfg, hand: -1 }, seek: 0 })
+  engine.motor = -1
+  block()
+  assert.equal(messages.find(m => m.end)?.t, 0)
+})
+
+test('Four shares peaks across page boundaries and rescans only touched bins on edits', () => {
+  const source = new Float32Array(2053)
+  source[959] = .125
+  source[1023] = -.75
+  source[1024] = .25
+  source[2052] = .5
+  const trace = new Float32Array(5)
+  for (let from = 0; from < source.length; from += 1024) {
+    const page = source.slice(from, from + 1024)
+    appendPeaks(trace, page, from, page.length)
+  }
+  const peaks = tapePeaks(source, trace)
+  assert.deepEqual([...peaks], [0, .125, .75, 0, .5])
+  writeTape([source], [{ lane: 0, start: 959, samples: new Float32Array(65) }])
+  assert.equal(tapePeaks(source), peaks)
+  assert.deepEqual([...peaks], [0, 0, .25, 0, .5])
+  const extended = longerTape([source], 3200)
+  writeTape(extended, [{ lane: 0, start: source.length, samples: Float32Array.of(.125) }])
+  assert.deepEqual(tapePeaks(extended[0]), tapePeaks(extended[0].slice()))
+  assert.deepEqual([...peaks], [0, 0, .25, 0, .5], 'the shorter tape remains ready for Undo')
 })
 
 test('Four plays the last delayed samples before reporting the end', () => {
