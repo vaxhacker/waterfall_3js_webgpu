@@ -4311,16 +4311,60 @@ test('Four waits for the mixer cue and takes the current free-running position',
   await settle()
   assert.equal(typeof clock.prepareRecording, 'function')
   deck.tape.head = .6
+  // The tape is moving at half speed. It rolls another 27.5 ms during
+  // the 55 ms between the mixer announcing Play and sending the pulse.
+  deck.meter.v = .5
+  const context = Object.getOwnPropertyDescriptor(project.audio, 'context')
+  Object.defineProperty(project.audio, 'context', { configurable: true, value: { currentTime: 3 } })
   clock.playbackStart = 3.055
   clock.playing = true
-  clock.dispatchEvent(new window.Event('change'))
-  await settle()
+  try {
+    clock.dispatchEvent(new window.Event('change'))
+    await settle()
+  } finally {
+    if (context) Object.defineProperty(project.audio, 'context', context)
+    else delete project.audio.context
+  }
   el('stop').click()
   await settle()
   assert.equal(cue, clock.playbackStart)
   assert.equal(clock.prepareRecording, undefined)
   assert.equal(deck.tape.data[0][7200], .25)
+  assert.equal(deck.tape.data[0][30119], .25)
   assert.equal(deck.tape.data[0][31200], .75)
+  assert.equal(deck.tape.data[0][34560], .75)
+  assert.equal(deck.tape.data[0][34920], .25)
+})
+
+test('Four cancels a cold input on synced Stop before the recorder is ready', async t => {
+  const host = await fourDesk(t)
+  const { deck, project, el, window, fill, settle } = host
+  const bus = project.addAudioTrack()
+  const { choose } = await tapeInputs(host)
+  fill()
+  await choose(bus, 1)
+  const clock = Object.assign(new window.EventTarget(), { starting: false, playing: true })
+  deck.transport = clock
+  deck.start = async () => true
+  el('link').click()
+  el('arm0').click()
+  const gate = deferred()
+  deck.startRecording = async (_project, _routes, _seconds, signal) => {
+    await gate.promise
+    signal.throwIfAborted()
+    return { done: Promise.resolve(Array.from({ length: 4 }, () => new Float32Array(4800).fill(.9))) }
+  }
+  el('capture').click()
+  const loading = deck.pending
+  assert.ok(loading && !deck.recorder)
+  clock.playing = false
+  clock.dispatchEvent(new window.Event('change'))
+  gate.resolve()
+  await settle()
+  assert.equal(loading.signal.aborted, true)
+  assert.equal(deck.pending, undefined)
+  assert.equal(deck.tape.data[0][2400], .25)
+  assert.match(el('captureState').textContent, /Cancelled/)
 })
 
 test('Four cancels a waiting take when the page is cached', async t => {
