@@ -655,3 +655,41 @@ test('Opal finishes a feedback fade when shift returns within one render block',
     assert.deepEqual(a, b)
   }
 })
+
+test('Opal eases back to live input after manual and automatic latch release', () => {
+  for (const hz of [32000, 44100, 48000, 88200, 96000]) for (const auto of [false, true]) {
+    const k = opal.opalKernel(hz, fft.fourier, opal.opalBoard())
+    const period = Math.round(.04 * hz)
+    const p = { ...defaults(opal.device), notes: 0, division: 0, millis: 40, feedback: 0,
+      walk: 0, glide: 0, trigger: 0, latch: 0, threshold: -20 }
+    const x = new Float32Array(9 * period).fill(.2), a = x.slice(), b = x.slice()
+    x.fill(-.2, 2 * period)
+    const hold = auto ? { ...p, trigger: 1 } : { ...p, latch: 1 }
+    for (const [start, end, patch] of [[0, period, p], [period, 3 * period, hold], [3 * period, x.length, auto ? hold : p]]) {
+      k.configure(patch, 440, 120)
+      const input = x.subarray(start, end)
+      k.process(input, input, a.subarray(start, end), b.subarray(start, end), start / hz)
+    }
+    const edge = (auto ? 7 : 4) * period
+    let jump = 0
+    for (let i = edge; i < edge + period; i++) jump = Math.max(jump, Math.abs(a[i] - a[i - 1]))
+    assert.ok(Math.abs(a[edge - 1] - .166) < .0001)
+    assert.ok(jump < .005, [hz, auto, jump].join(' '))
+    assert.ok(Math.abs(a[edge + period] + .166) < .0001)
+    assert.deepEqual(a, b)
+  }
+})
+
+test('Opal releases the four-repeat latch without playing a fifth attack', () => {
+  const hz = 48000, period = Math.round(hz * .04)
+  const k = opal.opalKernel(hz, fft.fourier, opal.opalBoard())
+  const p = { ...defaults(opal.device), notes: 0, division: 0, millis: 40, feedback: 0,
+    walk: 0, glide: 0, trigger: 1, latch: 0, threshold: -20 }
+  const x = new Float32Array(8 * period), a = x.slice(), b = x.slice()
+  x[0] = .5
+  k.configure(p, 440, 120)
+  k.process(x, x, a, b, 0)
+  for (let i = 1; i <= 5; i++) assert.ok(a[i * period] > .4)
+  assert.ok(a.subarray(5 * period + 1).every(x => x === 0))
+  assert.deepEqual(a, b)
+})

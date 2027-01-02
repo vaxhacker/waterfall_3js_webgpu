@@ -291,6 +291,8 @@ export function opalKernel(
     feedbackStep = 0,
     feedbackLeft = 0
   let held = 0,
+    releaseFrom = 0,
+    releaseLeft = 0,
     pointer = 0,
     recording = false,
     repeats = 0
@@ -450,7 +452,7 @@ export function opalKernel(
   }
   function clear() {
     head = cursor = slot = draws = 0
-    detected = held = envelope = 0
+    detected = held = releaseLeft = envelope = 0
     armed = true
     source.fill(0)
     previous.fill(0)
@@ -467,7 +469,18 @@ export function opalKernel(
       v.repeat.reset()
     }
   }
+  function releaseLatch() {
+    if (!held) return
+    // Ease from the last sample heard. Reading the loop head again
+    // would play a fifth attack after the four automatic repeats.
+    if (!recording || held - pointer < splice) {
+      releaseFrom = loop[(pointer || held) - 1]!
+      releaseLeft = transition
+    }
+    held = 0
+  }
   function capture() {
+    releaseLeft = 0
     held = period
     recording = true
     repeats = pointer = 0
@@ -485,7 +498,9 @@ export function opalKernel(
         capture()
       }
     }
-    if (!held) return sample
+    if (!held) {
+      return releaseLeft ? sample + (releaseFrom - sample) * (releaseLeft-- / transition) : sample
+    }
     let value = recording ? sample : loop[pointer]!
     if (recording) {
       if (held - pointer < splice) value += (loop[pointer]! - value) * (1 - (held - pointer) / splice)
@@ -494,7 +509,7 @@ export function opalKernel(
     if (++pointer === held) {
       pointer = 0
       if (recording) recording = false
-      else if (!p.latch && (p.trigger === 1 ? ++repeats >= 4 : envelope < threshold * 0.5)) held = 0
+      else if (!p.latch && (p.trigger === 1 ? ++repeats >= 4 : envelope < threshold * 0.5)) releaseLatch()
     }
     return value
   }
@@ -563,7 +578,8 @@ export function opalKernel(
     if (p.latch) {
       if (reset || !patch?.latch) capture()
     } else if (!p.trigger || patch?.latch || p.trigger !== patch?.trigger) {
-      held = envelope = 0
+      releaseLatch()
+      envelope = 0
       armed = true
     }
     if (!p.correct) detected = 0
