@@ -2342,3 +2342,27 @@ test('replacing a kept take before the cue waits for the new recording', async t
   await playing
   assert.ok(w.transport.playing && w.from(w.ctx).length)
 })
+
+test('a speaker chosen during cancelled WF-33 preparation still gets the first note', async t => {
+  const w = world(t)
+  w.pulse()
+  w.project.sequence.setStep(1, 1, { note: 36, velocity: 96, gate: 100 })
+  let cancel, connect
+  const { edits } = w.transport
+  Object.defineProperty(edits, 'available', { value: true })
+  edits.render = (_song, _input, _ready, cancelled) => {
+    cancel = cancelled
+    return true
+  }
+  const playing = w.transport.play()
+  await settle()
+  assert.equal(typeof cancel, 'function')
+  w.page.gate = new Promise(done => { connect = done })
+  w.musicOutput.set({ speaker: headphones })
+  cancel()
+  await settle()
+  assert.deepEqual([w.transport.starting, w.from(w.ctx)], [true, []])
+  connect()
+  await playing
+  assert.deepEqual([...new Set(w.from(w.ctx))], ['headphones'])
+})
