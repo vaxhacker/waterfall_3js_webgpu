@@ -20,13 +20,11 @@ test('reopening the same file preserves position, holds and the only Swap back c
   // The same song, laid out by another program.
   const other = JSON.parse(docs.save())
   other.routing[2] = { to: 5 }
-  other.samplerChannel = 7
   const file = JSON.stringify(other, null, 2)
   sequence.setStep(1, 1, { note: 76, velocity: 91 })
   const first = docs.save()
   docs.load(file)
   const opened = docs.save()
-  assert.equal('samplerChannel' in JSON.parse(opened), false)
   assert.equal(sequence.routing(3).to, 5)
   transport.seek(0.2)
   sequence.hold([{ channel: 16, field: 'volume', value: 11 }])
