@@ -65,11 +65,11 @@ export function sameSides(left: Float32Array, right: Float32Array) {
 
 // Partial overlap can erase a later input block. Check the entire phrase
 // as well as calls from streaming hosts that supply their own slices.
-function cabinetMonoOutput(a: Float32Array, b: Float32Array) {
+function monoOutput(effect: RigEffect, a: Float32Array, b: Float32Array) {
   if (a.buffer !== b.buffer) return false
   if (a.byteOffset === b.byteOffset && a.byteLength === b.byteLength) return true
   if (a.byteOffset < b.byteOffset + b.byteLength && b.byteOffset < a.byteOffset + a.byteLength)
-    throw new RangeError('Overlapping Cabinet channels')
+    throw new RangeError('Overlapping ' + effect + ' channels')
   return false
 }
 
@@ -77,10 +77,10 @@ function cabinetMonoOutput(a: Float32Array, b: Float32Array) {
  * in host frames. Process that many final zero frames to recover the end
  * of a finite phrase. Use renderEffect for an already aligned buffer.
  * Set twins only if the entire signal is identical on both sides.
- * Cabinet accepts disjoint outputs or views of the same mono frames made
+ * All three effects accept disjoint outputs or views of the same mono frames made
  * from one buffer object. Keep stereo ranges disjoint across calls too.
  * Use beginPhrase to reject partial overlap before slicing a whole buffer.
- * A mono destination gets the mean of both ears after the wet/dry mix. */
+ * A mono Cabinet destination gets the mean after the wet/dry mix. */
 export function createProcessor(
   effect: RigEffect,
   patch: Record<string, number>,
@@ -183,7 +183,7 @@ export function createProcessor(
   function process(a: Float32Array, b: Float32Array) {
     if (a.length !== b.length) throw new RangeError('Mismatched channel lengths')
     if (!left || !right) return
-    const monoOut = cab && cabinetMonoOutput(a, b)
+    const monoOut = monoOutput(effect, a, b) && cab
     for (let at = 0; at < a.length; at += capacity) {
       const n = Math.min(capacity, a.length - at)
       left.up(a, at, n)
@@ -239,7 +239,7 @@ export function createProcessor(
  * needed, then finish once before exposing any of the result. */
 export function beginPhrase(effect: RigEffect, patch: Record<string, number>, frame: StereoFrame) {
   const { left, right } = frame
-  if (effect === 'Cabinet' && !dryStage(effect, patch)) cabinetMonoOutput(left, right)
+  if (!dryStage(effect, patch)) monoOutput(effect, left, right)
   const { process, latency } = createProcessor(effect, patch, frame.rate, sameSides(left, right))
   const size = left.length
   if (!latency || !size) return { process }

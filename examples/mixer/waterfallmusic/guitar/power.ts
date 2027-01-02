@@ -101,6 +101,9 @@ export function powerPair(rate: number, family: number, tube: number) {
     return ia * h * Math.sqrt(h)
   }
   function tick(drive: number, loadCurrent: number) {
+    // Direct SDK callers supply the previous speaker current. Reject a
+    // damaged value before it can persist in the supply reservoir.
+    if (!Number.isFinite(Math.fround(drive)) || !Number.isFinite(Math.fround(loadCurrent))) return 0
     // Equal and opposite phase-inverter signals. Conduction at the positive
     // grid limits further swing. Either side can enter cutoff independently.
     const input = Math.abs(drive) * 0.82 * bias

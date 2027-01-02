@@ -207,3 +207,35 @@ test('every tone stack stays bounded at both ends of each potentiometer', () => 
     }
   }
 })
+
+test('Standard output tubes reject damaged drive or load without changing supply history', () => {
+  for (const family of families) {
+    const make = () => powerPair(internal, family, (family + 1) % 4)
+    const actual = make(), reference = make()
+    const probe = () => {
+      for (let i = 0; i < 256; i++) {
+        const x = sine(i, 1900), load = sine(i, 125) / 8
+        assert.equal(actual.tick(x, load), reference.tick(x, load))
+      }
+    }
+    probe()
+    for (const bad of [NaN, Infinity, -Infinity, Number.MAX_VALUE]) {
+      assert.equal(actual.tick(0.25, bad), 0)
+      probe()
+      assert.equal(actual.tick(bad, 0.01), 0)
+      probe()
+    }
+  }
+})
+
+test('an invalid transformer sample leaves magnetization and winding history intact', () => {
+  for (const family of families) {
+    const make = () => outputIron(internal, family, 0.8)
+    const actual = make(), reference = make()
+    for (const bad of [NaN, Infinity, -Infinity, Number.MAX_VALUE]) {
+      for (let i = 0; i < 256; i++) assert.equal(actual.tick(sine(i, 97)), reference.tick(sine(i, 97)))
+      assert.equal(actual.tick(bad), 0)
+      for (let i = 0; i < 128; i++) assert.equal(actual.tick(0), reference.tick(0))
+    }
+  }
+})

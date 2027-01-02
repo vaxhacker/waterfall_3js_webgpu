@@ -35,7 +35,7 @@ async function bundle(plugins = []) {
       contents: `
         export { ampStage } from '@waterfallmusic/sdk/guitar/amp'
         export { rigFilter } from '@waterfallmusic/sdk/guitar/filter'
-        export { createProcessor, readPatch, renderEffect } from '@waterfallmusic/sdk/guitar/kernel'
+        export { beginPhrase, createProcessor, readPatch, renderEffect } from '@waterfallmusic/sdk/guitar/kernel'
         export { cascade } from '@waterfallmusic/sdk/guitar/preamp'
         export { rigPrograms } from '@waterfallmusic/sdk/guitar/design'
         export { triode } from '@waterfallmusic/sdk/guitar/triode'
@@ -475,4 +475,32 @@ test('triode current reuse matches a fresh Newton evaluation on each sample', ()
   const expected = run(1)
   assert.ok(expected.every(ear => ear.every(Number.isFinite) && ear.some(x => x !== 0)))
   for (const size of [127, 128, 3968, 3969, 4301]) assert.deepEqual(run(size), expected)
+})
+
+test('Amp and Pedal refuse partial overlap before a whole phrase or a streaming block', () => {
+  for (const effect of ['Amp', 'Pedal']) {
+    const patch = effect === 'Amp' ? { audioAmpMono: 0, audioAmpQuality: 2 } : { audioPedalValve: 1 }
+    const make = () => simd.createProcessor(effect, patch, 48000)
+    const actual = make(), reference = make()
+    const signal = () => Float32Array.from({ length: 514 }, (_, i) => 0.4 * Math.sin(i * 0.18))
+    const next = () => {
+      const a = signal(), b = a.slice()
+      actual.process(a.subarray(0, 257), a.subarray(257))
+      reference.process(b.subarray(0, 257), b.subarray(257))
+      assert.deepEqual(a, b)
+    }
+    next()
+    for (const [a, b] of [[0, 1], [1, 0], [0, 256], [256, 0]]) {
+      const source = signal(), saved = source.slice()
+      const left = source.subarray(a, a + 257), right = source.subarray(b, b + 257)
+      assert.throws(() => actual.process(left, right), /Overlapping/)
+      assert.throws(() => simd.beginPhrase(effect, patch, { left, right, rate: 48000, loop: true }), /Overlapping/)
+      assert.deepEqual(source, saved)
+      next()
+    }
+    const mono = signal(), copy = mono.slice()
+    simd.renderEffect(effect, patch, { left: mono, right: mono.subarray(0), rate: 48000 })
+    simd.renderEffect(effect, patch, { left: copy, right: copy.slice(), rate: 48000 })
+    assert.deepEqual(mono, copy)
+  }
 })

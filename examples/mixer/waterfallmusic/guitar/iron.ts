@@ -49,6 +49,8 @@ export function outputIron(rate: number, family: number, amount: number) {
     return memory + (db - distance * memory) / Math.max(distance, 0.22 + 0.5 * distance)
   }
   function tick(x: number) {
+    // A malformed SDK sample must not write NaN into the flux or winding.
+    if (!Number.isFinite(Math.fround(x))) return 0
     // Midpoint integration of core EMF. Only changing flux induces output,
     // so the core can retain remanence in silence without emitting DC.
     const drive = divider * x
