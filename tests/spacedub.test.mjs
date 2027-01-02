@@ -503,6 +503,10 @@ test('Phaser sweeps on eight clock steps, preserves stereo and respects cut and 
   assert.equal(m.echoTime(250, 0, 90, 7), 2000)
   assert.equal(m.echoTime(250, 1, 120, 7), 1000)
   assert.equal(m.echoTime(250, 1, 60, 7), 2000)
+  // Songs go down to 30 BPM. Three quarter notes do not fit on the tape there.
+  assert.equal(m.echoTime(250, 1, 30, 7), 4000)
+  assert.equal(m.echoTime(250, 4, 30), 1500)
+  assert.deepEqual([30, 40, 48].map(tempo => m.echoTime(250, 5, tempo)), [1500, 1500, 1250])
   const input = Float32Array.from({ length: 128 }, (_, i) => .14 * Math.sin(i * .12))
   function pair(changes) {
     const unit = worklet(m.dubSource, { ...frame, ...changes })
