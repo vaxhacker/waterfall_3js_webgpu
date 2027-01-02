@@ -165,9 +165,13 @@ function callbacks(ctx, time) {
   }
 }
 
+// This simulator drives these three streaming instruments one buffer at a time.
+// Keep the Fourier devices on their real worklets.
+const buffered = new Set(['foreverfalls', 'sluicebox', 'looptavern'])
 for (const [id, device] of Object.entries(api.constellationDevices)) {
   test(`Audio chaos • rack ${id} takes edits during playback and closes • seed ${seed}`, async t => {
     const ctx = context()
+    if (buffered.has(id)) ctx.bufferedInstruments = true
     if (spectral.has(id)) t.after(spectralContext(ctx))
     const unit = device.create?.(ctx, ctx.createGain())
     const base = api.constellationDefaults(device)
@@ -206,6 +210,7 @@ for (const [id, device] of Object.entries(api.constellationDevices)) {
     try {
       assert.ok(unit || device.modulate)
       await unit?.ready
+      if (buffered.has(id)) assert.equal(ctx.scripts.length, 1, 'missing instrument callback')
       if (spectral.has(id)) assert.equal(ctx.scripts.length, 1, 'missing Fourier worklet')
       reference('reference')
       for (const patch of changes(device, base, `rack/${id}`)) play(patch)
