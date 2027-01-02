@@ -8,6 +8,7 @@ const release = 1.5
 
 export type ReceiverInput = {
   patch: string
+  voice?: NonNullable<MusicProject['receiverVoice']>
   tempo: number
   seconds: number
   loop: boolean
@@ -204,7 +205,7 @@ export class EditRenderer extends RenderWorker<DryVoice, EditedSound, EditedSoun
     if (!valid(sound.left) || !valid(sound.right)) throw RangeError('Invalid WF-33 render')
     return sound
   }
-  render(song: MusicProject, input: ReceiverInput, finish: Finish) {
+  render(song: MusicProject, input: ReceiverInput, finish: Finish, cancelled?: () => void) {
     const { notes: part, seconds, tempo } = input
     // Bound the transfer to about 24 MiB, including the live release.
     // The receiver handles silence, timed expression and chased notes locally.
@@ -220,10 +221,10 @@ export class EditRenderer extends RenderWorker<DryVoice, EditedSound, EditedSoun
       part.notes.some(note => note.age)
     )
       return false
-    const scene = song.performance
-    const frame = { ...wf33Frame(scene), root: (song.receiver.tuning * scene.audioRoot) / 110 }
-    const level = scene.audioWf33 / 100
+    const voice = input.voice ?? song.receiverVoice
+    if (!voice) return false
+    const { frame, level } = voice
     const length = Math.ceil(((seconds + release) * rate) / block) * block
-    return this.send({ length, frame, level, tempo, part }, finish)
+    return this.send({ length, frame, level, tempo, part }, finish, cancelled)
   }
 }

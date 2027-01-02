@@ -123,8 +123,8 @@ function runsOn(pass: Float32Array) {
 const halfWave = Math.round(rate * 0.025)
 /** Settle the sound of WF-33. An attack that follows silence is
  * no fault of the loop, so it loses no more than the level heard just before. */
-function settleReceiver(pass: Float32Array) {
-  if (runsOn(pass)) return
+export function settleReceiver(pass: Float32Array) {
+  if (pass.length <= 2 * fade || runsOn(pass)) return
   let cut = 0
   for (const x of pass.subarray(-halfWave)) cut = Math.max(cut, Math.abs(x))
   settle(pass, cut)

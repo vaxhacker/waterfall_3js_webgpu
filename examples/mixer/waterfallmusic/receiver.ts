@@ -329,7 +329,7 @@ export class Wf33Receiver extends EventTarget {
   }
   /** A stable identity for an unmodulated patch. Conservatively refresh
    * dynamic sounds since a route can depend on any other Studio control. */
-  staticPatch(scene = this.settings) {
+  staticVoice(scene = this.settings) {
     if (
       this.sequence.hasAutomation ||
       scene.px24?.on ||
@@ -338,7 +338,15 @@ export class Wf33Receiver extends EventTarget {
       Object.keys(scene.routes).some(key => key === 'audioRoot' || key.startsWith('audioWf33'))
     )
       return
-    return JSON.stringify([this.input, this.concert, scene.audioWf33, scene.audioRoot, wf33Frame(scene)])
+    return {
+      channel: this.input,
+      level: scene.audioWf33 / 100,
+      frame: { ...wf33Frame(scene), root: (this.concert * scene.audioRoot) / 110 },
+    }
+  }
+  staticPatch(scene = this.settings) {
+    const voice = this.staticVoice(scene)
+    if (voice) return JSON.stringify([this.input, this.concert, scene.audioWf33, scene.audioRoot, wf33Frame(scene)])
   }
   /** `tail` is how many seconds of release to keep after the pattern. */
   render(sidechain?: AudioBuffer, scene = this.settings, beforeMixer = false, tail = 1.5) {
@@ -401,7 +409,7 @@ export class Wf33Receiver extends EventTarget {
     const gain = (volume * (expressionChanges ? 127 : expression)) / (127 * 127)
     const placed = midiPan(pan)
     let level = s.audioWf33 / 100
-    const routed = this.staticPatch(s) === undefined
+    const routed = this.staticVoice(s) === undefined
     const stride = 800
     let place = 0
     // Blocks count from the start of the song, as they do in Play.

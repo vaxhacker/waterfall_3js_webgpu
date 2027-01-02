@@ -1509,10 +1509,14 @@ export class MusicProject extends EventTarget {
   }
   /** Checking whether a receiver changed reads only its sound and routing.
    * Never flatten the whole desk just to compare two playback patches. */
-  get receiverPatch() {
+  get receiverVoice() {
     const base = this.playing
     const scene = Object.keys(this.offsets).length ? Object.assign(draftFrame(base), this.offsets) : base
-    return this.receiver.staticPatch(scene)
+    return this.receiver.staticVoice(scene)
+  }
+  get receiverPatch() {
+    const voice = this.receiverVoice
+    if (voice) return JSON.stringify(voice)
   }
   get performance() {
     return Object.assign(copyValues(this.playing), this.offsets)
