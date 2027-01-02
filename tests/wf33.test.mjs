@@ -450,3 +450,31 @@ test('live WF-33 unisons release independently and a stolen key can never releas
   play(rate)
   assert.equal(synth.idle, true)
 })
+
+test('a sounding voice fades through a steal, and high MIDI notes leave the filter finite', () => {
+  const make = root => m.wf33Kernel(rate, m.wf33Shape, m.wf33Rows(), { ...m.wf33Frame(base), root },
+    m.tableNames.map(m.wf33Table), m.wf33Way, m.wf33Blend)
+  const play = (synth, frames) => {
+    const left = new Float32Array(frames), right = new Float32Array(frames)
+    synth.process(left, right)
+    return [left, right]
+  }
+  const before = make(440), after = make(440)
+  for (const synth of [before, after]) {
+    for (let i = 0; i < 28; i++) synth.press(i - 20, i ? 0.01 : 1)
+    play(synth, 4096)
+  }
+  after.press(3, 0)
+  const reference = play(before, 128), replaced = play(after, 128)
+  for (const side of [0, 1]) {
+    assert.ok(Math.abs(reference[side][0] - replaced[side][0]) < 0.002)
+    assert.ok(replaced[side].some((sample, i) => Math.abs(sample - reference[side][i]) > 0.005))
+  }
+  const high = make(1440)
+  high.press(127 - 69, 1)
+  high.press(60 - 69, 1)
+  for (const samples of play(high, 4096)) {
+    assert.ok(samples.every(Number.isFinite))
+    assert.ok(peak(samples) > 0)
+  }
+})

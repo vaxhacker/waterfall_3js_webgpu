@@ -125,6 +125,11 @@ export function wf33Kernel(
 
   // Output
   const dry = [new Float64Array(chunk), new Float64Array(chunk)] as const
+  // A stolen voice finishes a short fade in the same dry mix. The storage
+  // is shared by all steals in a chord and never grows with the note count.
+  const fadeChunks = Math.ceil(0.004 / seconds)
+  const stolen = [new Float64Array(fadeChunks * chunk), new Float64Array(fadeChunks * chunk)] as const
+  let remaining = 0
   const low = new Float64Array(4)
   const lineSize = 2 ** Math.ceil(Math.log2(rate * 0.03))
   const mask = lineSize - 1
@@ -148,15 +153,34 @@ export function wf33Kernel(
     let least = Infinity
     for (let v = 0; v < voices; v++) {
       if (!on[v]) return v
-      if (left[v]! < least) {
+      if (left[v]! < least || (left[v] === least && age[v]! > age[best]!)) {
         least = left[v]!
         best = v
       }
     }
     return best
   }
+  function fadeVoice(v: number) {
+    if (!age[v]) return
+    const length = stolen[0].length
+    for (let offset = 0; offset < length; offset += chunk) {
+      dry[0].fill(0)
+      dry[1].fill(0)
+      for (let corner = 0; corner < 4; corner++) play(v, corner, pitch[v]!)
+      age[v] = age[v]! + seconds
+      left[v] = left[v]! - seconds
+      for (let n = 0; n < chunk; n++) {
+        const i = offset + n
+        const gain = 1 - (i + 1) / length
+        stolen[0][i] = stolen[0][i]! + dry[0][n]! * gain
+        stolen[1][i] = stolen[1][i]! + dry[1][n]! * gain
+      }
+    }
+    remaining = length
+  }
   function begin(note: number, hard: number, length: number, quick: number) {
     const v = slot()
+    if (on[v]) fadeVoice(v)
     generation[v] = generation[v]! + 1
     on[v] = 1
     step[v] = note
@@ -213,12 +237,15 @@ export function wf33Kernel(
     else level[i] = sustain + (level[i]! - sustain) * Math.exp((-3 * seconds) / decay)
 
     const from = heard[i]!
-    const to = level[i]! * velocity[v]! * loud * gains[corner]!
-    heard[i] = to
     const note = hz * 2 ** octave
+    // A high MIDI key can put an octave-up element beyond even the
+    // sample rate. Ease it out before either ear reaches the limit.
+    const audible = Math.max(0, Math.min(1, (1 - note * spread / highest) / 0.04))
+    const to = level[i]! * velocity[v]! * loud * gains[corner]! * audible
+    heard[i] = to
     const strength = (to - from) / chunk
     const ratio = elements[at + 7]!
-    if (from < 1e-5 && to < 1e-5) {
+    if (note * spread >= 0.5 * rate || (from < 1e-5 && to < 1e-5)) {
       // Silent, but its waves keep time.
       // Keep each ear's detune too. Otherwise the stereo beat freezes
       // whenever a path holds the opposite edge of the square.
@@ -316,6 +343,15 @@ export function wf33Kernel(
     const [lineL, lineR] = line
     dryL.fill(0)
     dryR.fill(0)
+    if (remaining) {
+      for (let ear = 0; ear < 2; ear++) {
+        const tail = stolen[ear as 0 | 1]
+        for (let n = 0; n < chunk; n++) dry[ear as 0 | 1][n] = tail[n]!
+        tail.copyWithin(0, chunk)
+        tail.fill(0, tail.length - chunk)
+      }
+      remaining -= chunk
+    }
     root += (frame.root - root) * smooth
     bright += (frame.bright - bright) * smooth
     chorus += (frame.chorus - chorus) * smooth
@@ -404,6 +440,8 @@ export function wf33Kernel(
       }
       for (let start = 0; start < outL.length; start += chunk) render(outL, outR, start)
     },
+    /** Change the path speed without resetting its position. */
+    speed(rounds: number) { pace = rounds },
     /** Where the path is, and how many rounds it makes in a second. */
     time(at: number, rounds: number) {
       phase = at

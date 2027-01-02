@@ -110,6 +110,54 @@ test('the isolated worker and the local WF-33 produce identical stereo samples a
   }
 })
 
+test('first Play prepares a static WF-33 on the worker and ignores a stopped job', async t => {
+  const { song, s, transport } = desk(t, api)
+  s.setStep(1, 1, { note: 60, velocity: 90 })
+  const jobs = install(t)
+  const start = transport.play()
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(jobs.length, 1)
+  assert.equal(song.receiver.render.mock.callCount(), 0)
+  transport.stop()
+  jobs[0].clicks()
+  await start
+  assert.equal(transport.playing, false)
+  assert.equal(transport.rendered, undefined)
+})
+
+test('a delayed stick sweep can sound mid-drag but cannot publish an older score', async t => {
+  const { song, transport, s, jobs, run, refill } = await playing(t)
+  const initial = dry(transport.rendered)
+  song.tune({ audioWf33X: 20 })
+  run(0.18)
+  song.tune({ audioWf33X: 80 })
+  jobs[0].clicks()
+  assert.notEqual(dry(transport.rendered), initial)
+  assert.equal(jobs[1].request.frame.x, 0.8)
+  assert.equal(refill.mock.callCount(), 1)
+  s.setStep(1, 1, { velocity: 95 })
+  jobs[1].clicks()
+  assert.equal(refill.mock.callCount(), 1)
+  assert.equal(jobs[2].request.part.notes[0].velocity, 95)
+  jobs[2].clicks()
+  assert.equal(transport.rendered.revision, s.performanceVersion)
+})
+
+test('a dry WF-33 loop joins at the pattern boundary and keeps its release samples', t => {
+  const { song, s } = desk(t, api)
+  song.receiver.render.mock.restore()
+  s.clock(120, 4)
+  s.setStep(1, 4, { note: 60, velocity: 120, gate: 100 })
+  const clean = dry(api.renderParts(song, false))
+  const joined = dry(api.renderParts(song, true))
+  const end = Math.round(s.seconds * rate)
+  for (const side of [0, 1]) {
+    const before = clean.getChannelData(side), after = joined.getChannelData(side)
+    assert.ok(Math.abs(after[end - 1] - after[0]) < 1e-6)
+    assert.deepEqual(after.subarray(end), before.subarray(end))
+  }
+})
+
 async function playing(t) {
   const state = desk(t, api)
   const { s, transport, run } = state

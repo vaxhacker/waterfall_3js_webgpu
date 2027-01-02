@@ -9,6 +9,7 @@ import {
   renderDevices,
   renderLaps,
   sameAudio,
+  settleReceiver,
   type Lap,
   type RenderedPart,
 } from '@waterfallmusic/sdk/devices/audio'
@@ -195,7 +196,8 @@ function renderSynth(song: MusicProject, ring: boolean) {
 }
 // Only the transport supplies previous parts. Store the inputs on those
 // parts, never on public renders, and let them go when playback moves on.
-const receiverInputs = new WeakMap<RenderedPart, ReceiverInput>()
+type StaticInput = ReceiverInput & { voice: NonNullable<ReceiverInput['voice']> }
+const receiverInputs = new WeakMap<RenderedPart, StaticInput>()
 
 /** Inserts, prior laps, selected bars and dynamic patches can all
  * change the sound even when the delivered MIDI stays the same. */
@@ -203,7 +205,7 @@ function receiverInput(
   song: MusicProject,
   loop: boolean,
   schedule: ReturnType<MusicProject['sequence']['midiSchedule']>,
-): ReceiverInput | undefined {
+): StaticInput | undefined {
   const { sequence, receiver } = song
   const { channel } = receiver
   if (
@@ -215,15 +217,47 @@ function receiverInput(
     sequence.songTime(0)
   )
     return
-  const patch = song.receiverPatch
-  if (patch === undefined) return
+  const voice = song.receiverVoice
+  if (!voice) return
+  const patch = JSON.stringify(voice)
   const { tempo, seconds } = sequence
-  return { patch, tempo, seconds, loop, notes: decodePart(channel, schedule.channel(channel)) }
+  return { patch, voice, tempo, seconds, loop, notes: decodePart(channel, schedule.channel(channel)) }
 }
 function cachedReceiver(previous: readonly RenderedPart[], channel: number, input: ReceiverInput) {
   const old = previous.find(p => p.source === 'Wf33' && p.channel === channel)
   const prior = old && receiverInputs.get(old)
   return prior && sameFields(prior, input) ? old : undefined
+}
+
+/** The release after the pattern is for a file. The repeating player
+ * jumps at the pattern boundary, so join the audible samples there. */
+function receiverPart(channel: number, buffer: AudioBuffer, seconds: number, loop: boolean) {
+  if (loop) {
+    const end = Math.round(seconds * buffer.sampleRate)
+    if (end < buffer.length) {
+      for (const side of [0, 1]) settleReceiver(buffer.getChannelData(side).subarray(0, end))
+    }
+  }
+  return { source: 'Wf33' as const, channel, buffer }
+}
+
+function editedReceiver(input: StaticInput, sound: EditedSound) {
+  const part = receiverPart(input.voice.channel, editBuffer(sound), input.seconds, input.loop)
+  receiverInputs.set(part, input)
+  return part
+}
+
+/** Only a continuous stick move can audition an intermediate result.
+ * Check the complete note list and every other parameter before using it. */
+function sameSweep(a: StaticInput, b: StaticInput) {
+  const centered = ({ voice, tempo, seconds, loop, notes }: StaticInput) => ({
+    tempo,
+    seconds,
+    loop,
+    notes,
+    voice: { ...voice, frame: { ...voice.frame, x: 0, y: 0 } },
+  })
+  return sameFields(centered(a), centered(b))
 }
 
 /** Render the instruments before reading the start clock. An expensive
@@ -242,7 +276,7 @@ function renderLap(
     const input = previous && !lap && !ring ? receiverInput(song, loop, schedule) : undefined
     const old = input && previous && cachedReceiver(previous, channel, input)
     if (old) return renderDevices(song, song, [old], loop, lap, previous)
-    const part: RenderedPart = { source: 'Wf33', channel, buffer: renderSynth(song, ring) }
+    const part = receiverPart(channel, renderSynth(song, ring), song.sequence.seconds, loop && !ring && !lap)
     if (input) receiverInputs.set(part, input)
     rendered.push(part)
   }
@@ -1511,13 +1545,13 @@ export class MusicTransport extends EventTarget {
     this.pending = undefined
     this.renderEdit()
   }
-  private renderEdit(ready?: { input: ReceiverInput; sound: EditedSound }, channels: RenderedPart[] = []) {
+  private renderEdit(ready?: { input: StaticInput; sound: EditedSound }, channels: RenderedPart[] = []) {
     // A worker handover can still render other instruments locally.
     // A failed voice must retire the old score on either path.
     this.liveRender(() => this.renderLatest(ready, channels))
   }
   private renderLatest(
-    ready: { input: ReceiverInput; sound: EditedSound } | undefined,
+    ready: { input: StaticInput; sound: EditedSound } | undefined,
     channels: RenderedPart[],
   ) {
     const { sequence, audio, receiver } = this.project
@@ -1637,11 +1671,33 @@ export class MusicTransport extends EventTarget {
         // Re-read the live score on completion. While the worker was busy
         // only the latest gesture matters, and an undo can reuse the old voice.
         if (ready && sameFields(ready.input, input)) {
-          voice = { source: 'Wf33', channel: receiver.channel, buffer: editBuffer(ready.sound) }
-          receiverInputs.set(voice, input)
+          voice = editedReceiver(input, ready.sound)
         } else {
           const finish = (sound?: EditedSound) => this.renderEdit(sound && { input, sound }, channels)
-          if (this.edits.render(this.project, input, finish)) return
+          if (this.edits.render(this.project, input, finish)) {
+            const old = current.voices.find(
+              part => part.source === 'Wf33' && part.channel === receiver.channel,
+            )
+            const before = old && receiverInputs.get(old)
+            if (
+              ready &&
+              before &&
+              this.playing &&
+              this.clock === clock &&
+              !this.bounce &&
+              !this.fitted &&
+              !channels.length &&
+              current.revision === sequence.performanceVersion &&
+              sameSweep(before, ready.input) &&
+              sameSweep(ready.input, input)
+            ) {
+              const turn = editedReceiver(ready.input, ready.sound)
+              const voices = current.voices.map(part => (part === old ? turn : part))
+              this.activePatch = ready.input.patch
+              this.installEdit(ctx, { ...current, voices })
+            }
+            return
+          }
         }
       }
     }
@@ -1909,6 +1965,28 @@ export class MusicTransport extends EventTarget {
               if (!this.channels.render(jobs, resolve, () => resolve([]))) resolve([])
             })
             if (ticket !== this.ticket) return
+          }
+        }
+        // Prepare a static receiver on the same background path as a running
+        // edit. Recheck the input at renderLap if the score changed meanwhile.
+        if (
+          this.edits.available &&
+          this.project.receiver.channel &&
+          !sequence.hasPlayedBars() &&
+          sequence.laps(() => null, 0, 1).length === 1
+        ) {
+          const repeats = this.repeat || this.earlier + this.duration > this.span
+          const input = receiverInput(this.project, repeats, sequence.midiSchedule())
+          if (input && !cachedReceiver(initial, input.voice.channel, input)) {
+            const sound = await new Promise<EditedSound | undefined>(resolve => {
+              const cancelled = () => resolve(undefined)
+              if (!this.edits.render(this.project, input, resolve, cancelled)) cancelled()
+            })
+            if (ticket !== this.ticket) return
+            if (sound) {
+              waited = true
+              initial = [...initial.filter(voice => voice.source !== 'Wf33'), editedReceiver(input, sound)]
+            }
           }
         }
         if (loadedEQ || ready || waited || prepared !== this.prepareRecording) {
