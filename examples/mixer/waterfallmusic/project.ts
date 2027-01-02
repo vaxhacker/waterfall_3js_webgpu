@@ -1718,8 +1718,13 @@ export class MusicProject extends EventTarget {
         break
       }
     }
-    // Refresh each slot on the next forward pass, including live input.
-    if (!this.feedbackTicks[slot] || previous < slot / 4) return slot
+    // A loop can start partway through a quarter-second slot. If Play
+    // entered a little later, its first checkpoint is in the future on
+    // every wrap. Keep the earlier completed tick we are about to compute
+    // so the next lap need not integrate the whole song again at 120 Hz.
+    // Forward entry from another slot still refreshes the live input.
+    const current = this.feedbackTicks[slot]
+    if (!current || previous < slot / 4 || (seconds < previous && current.time > seconds)) return slot
   }
   /** Note receivers synthesize pitch. The other instruments retain their own
    * engine and use the selected MIDI part as a velocity gate plus CC7/10/11. */
