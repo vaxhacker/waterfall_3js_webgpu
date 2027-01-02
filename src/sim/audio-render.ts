@@ -33,13 +33,20 @@ export class RenderPage {
     const body = typeof document === 'undefined' ? undefined : document.body
     if (body) {
       const frame = document.createElement('iframe')
-      const scope = () => frame.contentWindow as (Window & typeof globalThis) | null
+      const context = () => {
+        try {
+          return (frame.contentWindow as (Window & typeof globalThis) | null)?.OfflineAudioContext
+        } catch {
+          // In a sandboxed host the frame has an origin of its own, and reading it throws.
+          return undefined
+        }
+      }
       let loaded = false
       frame.addEventListener('load', () => { loaded = true }, { once: true })
       frame.style.display = 'none'
       this.frame = frame
       body.append(frame)
-      if (scope()?.OfflineAudioContext) {
+      if (context()) {
         // Chrome loads the empty document inside append(). Firefox replaces the
         // first one a moment later, and a context made before that would stop.
         if (!loaded) await new Promise<void>((done, fail) => {
@@ -49,11 +56,12 @@ export class RenderPage {
             done()
           }, { once: true })
         })
-        return new (scope()!.OfflineAudioContext)(channels, length, rate)
+        return new (context()!)(channels, length, rate)
       }
       this.close()
     }
-    // SDK hosts without a browser page bring a context of their own.
+    // SDK hosts without a browser page bring a context of their own, and a
+    // sandboxed page renders in itself.
     return new OfflineAudioContext(channels, length, rate)
   }
 
