@@ -658,8 +658,7 @@ export class MusicTransport extends EventTarget {
   private readonly reserveRack = () => {
     if (this.rendersAudio) this.rack?.beforeRender()
   }
-  /** Without `workers` the page renders everything itself, and nothing is missing. */
-  private renderFrom(lap: number, ready: RenderedPart[] = [], cached = false, workers = true) {
+  private renderFrom(lap: number, ready: RenderedPart[] = [], cached = false) {
     const { sequence } = this.project
     const end = this.earlier + this.duration
     const to = this.repeat ? Infinity : Math.ceil(end / sequence.seconds - 1e-9) - 1
@@ -670,10 +669,9 @@ export class MusicTransport extends EventTarget {
     const previous = this.rendered?.voices ?? []
     const passes = this.rendered?.singles
     // A host without workers, such as a script, has only this thread.
-    const background: Background | undefined =
-      workers && this.channels.available
-        ? { replies: ready, kept: [], jobs: [], newer: [], shows: new Map() }
-        : undefined
+    const background: Background | undefined = this.channels.available
+      ? { replies: ready, kept: [], jobs: [], newer: [], shows: new Map() }
+      : undefined
 
     const parts = prepareParts(
       this.project,
@@ -1117,14 +1115,7 @@ export class MusicTransport extends EventTarget {
     this.earlier = this.rounds * sequence.seconds
     this.openingLap = jumping ? 0 : Math.min(this.openingLap, sequence.lapNumber(this.earlier + offset))
     this.activePatch = this.receiverPatch()
-    let parts = this.liveRender(() => this.renderFrom(this.openingLap))
-    // Everything changes to the new clock at once. A strip that waited for a worker would play
-    // the old tempo beside the others, so the page renders it. Alone it can wait.
-    const beside = this.gated || Object.values(project.constellation).some(slot => slot?.on)
-    if (parts?.missing.size && (beside || parts.voices.length)) {
-      const { voices } = parts
-      parts = this.liveRender(() => this.renderFrom(this.openingLap, voices, true, false))
-    }
+    const parts = this.liveRender(() => this.renderFrom(this.openingLap))
     if (!parts) {
       // The rounds above already belong to the new clock, so the pause read its place from
       // a mix of both. Stay on the beat that was playing, for Play and for Shift+Space.
