@@ -1,4 +1,4 @@
-import { audioKernelFailure } from '@waterfallsim/sdk/audio/kernel'
+import { audioKernelFailure, audioStartLimit } from '@waterfallsim/sdk/audio/kernel'
 import { fourierNode, hostFourier, prepareFourier } from '@waterfallsim/sdk/audio/fourier'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { fourier, roomHead, roomName, roomSlice, roomSource, separate } from '@waterfallsim/studio/audio/reverb-processor'
@@ -96,7 +96,7 @@ export function roomTail(ctx: BaseAudioContext, { slices, spectra }: Parts, stop
     clearTimeout(timer)
     // As long as a program may take to compile. A busy page answers late.
     if (offline || ctx.state === 'running')
-      timer = setTimeout(() => stopped(Error('Room processor did not acknowledge spectra')), 30_000)
+      timer = setTimeout(() => stopped(Error('Room processor did not acknowledge spectra')), audioStartLimit)
   }
   function settle() {
     if (!offline) ctx.removeEventListener?.('statechange', watch)

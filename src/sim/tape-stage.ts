@@ -1,4 +1,4 @@
-import { audioProcessorFailure, kernelNode } from '@waterfallsim/sdk/audio/kernel'
+import { audioProcessorFailure, audioStartLimit, kernelNode } from '@waterfallsim/sdk/audio/kernel'
 import { prepareCassette } from '@waterfallsim/studio/audio/cassette-block'
 import { failRender, listenWorklet, renderEnd } from '@waterfallsim/sdk/audio/render'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
@@ -107,7 +107,7 @@ export function tapeStage(source: AudioNode, target: AudioNode, id: TapeId,
     let timer: ReturnType<typeof setTimeout> | undefined
     // The page can be busy for seconds while WaterfallSim starts. Wait as long as its program may take.
     const deadline = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(Error('Tape startup timed out.')), 30_000)
+      timer = setTimeout(() => reject(Error('Tape startup timed out.')), audioStartLimit)
       cancel = () => reject(Error('Tape retired.'))
     })
     try {
