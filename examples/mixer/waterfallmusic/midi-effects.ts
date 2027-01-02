@@ -431,7 +431,7 @@ export const chainWraps = (chain: MidiChain) =>
 /** The notes that reach each device of a chain, at the pitch and length that the devices
  * before it made of them. A file of selected bars also needs their controller history. */
 export type SourceStages = ReadonlyMap<string, (score: Score) => Score>
-type MidiModulation = (id: string, seconds: number) => Patch
+export type MidiModulation = (id: string, seconds: number) => Patch
 export function chainInputs(
   chain: MidiChain,
   song: Score,
