@@ -11,8 +11,10 @@
 import { blendOf, sameAudio, type RenderedPart } from '@waterfallmusic/sdk/devices/audio'
 import {
   crossLevels,
+  hearTakes,
   likeness,
   lingerTakes,
+  loadTake,
   loopTakes,
   playTake,
   RoundTrips,
@@ -75,9 +77,11 @@ const stripOf = ({ source, channel }: RenderedPart) => source + '/' + channel
  * from 0 for two sounds that have nothing in common to 1 for the same one. */
 type Swap = { at: number; seconds: number; alike: number }
 
+/** One step of a gain: where it is at that time, and whether a line leads there. */
+type Step = { at: number; to: number; line: boolean }
 /** A gain of straight lines that knows its level at any time, also later on. */
 class Envelope {
-  private steps: { at: number; to: number; line: boolean }[] = []
+  private steps: Step[] = []
   constructor(
     private readonly gain: AudioParam,
     private readonly rest: number,
@@ -95,44 +99,47 @@ class Envelope {
     }
     return level
   }
-  /** Keep to the plan up to `at`, and go on along these levels, evenly spaced. */
+  private book({ at, to, line }: Step) {
+    if (line) this.gain.linearRampToValueAtTime(to, at)
+    else this.gain.setValueAtTime(to, at)
+  }
+  /** Keep to the plan up to `at`, and go on along these levels, evenly spaced. Until then
+   * the function that comes back can still undo this. */
   private follow(at: number, seconds: number, levels: readonly number[]) {
-    const { gain } = this
+    const { gain, steps: planned } = this
     const level = this.level(at)
-    const line = !!this.steps.find(step => step.at > at)?.line
+    const end = { at, to: level, line: !!planned.find(step => step.at > at)?.line }
     // End the line that is on its way first, and only then drop the rest. The device
     // plays on meanwhile, and would jump back to the start of that line. Drop it from the
     // next frame on, as an engine that counts in frames would take this end with it.
-    if (line) gain.linearRampToValueAtTime(level, at)
-    else gain.setValueAtTime(level, at)
-    gain.cancelScheduledValues(at + 1 / rate)
-    this.steps = [...this.steps.filter(step => step.at <= at), { at, to: level, line }]
-    for (const [i, to] of levels.entries()) {
-      const time = at + ((i + 1) / levels.length) * seconds
-      if (seconds) gain.linearRampToValueAtTime(to, time)
-      else gain.setValueAtTime(to, time)
-      this.steps.push({ at: time, to, line: !!seconds })
+    const drop = () => gain.cancelScheduledValues(at + 1 / rate)
+    this.book(end)
+    drop()
+    const fade = levels.map((to, i) => ({
+      at: at + ((i + 1) / levels.length) * seconds,
+      to,
+      line: !!seconds,
+    }))
+    for (const step of fade) this.book(step)
+    this.steps = [...planned.filter(step => step.at <= at), end, ...fade]
+    return () => {
+      drop()
+      // A cut has its step at the very time that stays. The last one there counts.
+      gain.setValueAtTime(level, at)
+      for (const step of planned) if (step.at > at) this.book(step)
+      this.steps = planned
     }
   }
   raise({ at, seconds, alike }: Swap) {
-    this.follow(
-      at,
-      seconds,
-      ramps(alike < 1).map(up => crossLevels(up, alike)[0]),
-    )
+    const levels = ramps(alike < 1).map(up => crossLevels(up, alike)[0])
+    this.follow(at, seconds, levels)
   }
   /** What is planned already goes on under this fade. */
   lower({ at, seconds, alike }: Swap) {
     if (!seconds) return this.follow(at, 0, [0])
     const curved = alike < 1 || this.steps.some(step => step.at > at)
     const levels = ramps(curved).map(up => this.level(at + up * seconds) * crossLevels(up, alike)[1])
-    this.follow(at, seconds, levels)
-  }
-  /** Back to full level, without any fade to come. */
-  reset(now: number) {
-    this.steps = []
-    this.gain.cancelScheduledValues(now)
-    this.gain.setValueAtTime(1, now)
+    return this.follow(at, seconds, levels)
   }
 }
 /** The ends of the lines that make up a fade. Lines and no curve, which a later edit could
@@ -158,6 +165,10 @@ function timelineFor(
   const repeat = { from, to: from + score.seconds }
   return { buffer, returning, repeat, blend: blendFor(song, part), risen: risen.has(channel) }
 }
+/** Where the notes of a part open the way back of Ping-Pong, see `Timeline.returning`. An
+ * instrument that runs without keys plays all of it, whatever notes its channel has. */
+const opensOf = ({ song, returning }: SongParts, { source, channel }: RenderedPart) =>
+  source === 'Synth' && song.sequence.runsFree(channel) ? undefined : returning.get(channel)
 /** Cut the range out of each sound, before the time at which it has to play is chosen. */
 export function prepareTrips(parts: SongParts, range: StepRange, bounce: boolean) {
   const { returning, voices, score, from } = parts
@@ -194,7 +205,7 @@ export function prepareTrips(parts: SongParts, range: StepRange, bounce: boolean
     }
     if (keyed) returning.set(channel, opens)
   }
-  for (const part of voices) trips.get(timelineFor(parts, part, returning.get(part.channel)), range, tick)
+  for (const part of voices) trips.get(timelineFor(parts, part, opensOf(parts, part)), range, tick)
 }
 
 /** What a chain of takes plays at a time. */
@@ -210,13 +221,12 @@ function readTake(takes: readonly LoopTake[], time: number) {
   return { buffer, loop, frame: Math.round(now * rate), risen }
 }
 type Heard = NonNullable<ReturnType<typeof readTake>>
-const sidesOf = (buffer: AudioBuffer) => [buffer.getChannelData(0), buffer.getChannelData(1)]
 
 interface Start {
   /** The earliest time at which it can begin. */
   booked: number
-  /** It comes up in a fade. */
-  rises: boolean
+  /** Another player sounds on the desk, so it can have to come up in a fade. */
+  joins: boolean
   /** Let the desk ring past the stop, for a file that repeats. */
   ring?: boolean | undefined
   /** The file ends in the middle of a pass, where notes have no release of their own. */
@@ -238,11 +248,9 @@ export class Player {
   private readonly timeline: Timeline
   private readonly score: SongParts['score']
   private readonly song: MusicProject
-  private readonly rise: Envelope | undefined
   private readonly fall: Envelope
   private readonly entry: GainNode
   private readonly inlet: GainNode
-  private readonly first: AudioBufferSourceNode
   private readonly output: ReturnType<typeof routedOutput>
   private readonly cut: boolean
   private readonly settled: boolean
@@ -250,12 +258,14 @@ export class Player {
   private readonly standsIn: boolean
   /** It goes round in the end of a sound that has no more, and only until that comes. */
   private lingers = false
-  private readonly sources: { voice: AudioBufferSourceNode; until?: number | undefined }[] = []
   private takes: readonly LoopTake[] = []
+  /** What is ready to start, and what has been started. */
+  private readonly loaded: { voice: AudioBufferSourceNode; take: LoopTake }[] = []
+  private readonly sources: { voice: AudioBufferSourceNode; until?: number | undefined }[] = []
   private begins = Infinity
   private ends = Infinity
   /** A hand-over that is booked and can still be taken back. */
-  private leaving: Swap | undefined
+  private leaving: { end: number; undo: () => void } | undefined
   private retiring: Set<Player> | undefined
 
   constructor(
@@ -264,7 +274,7 @@ export class Player {
     parts: SongParts,
     readonly part: RenderedPart,
     private readonly clock: PlaybackClock,
-    { booked, rises, ring, cut = false, settled = false, standIn }: Start,
+    { booked, joins, ring, cut = false, settled = false, standIn }: Start,
     private readonly returning?: readonly number[],
   ) {
     const { end, loop } = clock
@@ -282,9 +292,8 @@ export class Player {
     const gate = ctx.createGain()
     // A queued recall can be revoked while an edit is still fading in.
     // Its mute must never cancel the ramp or jump the new player to unity.
-    this.entry = rises ? ctx.createGain() : gate
+    this.entry = joins ? ctx.createGain() : gate
     if (this.entry !== gate) this.entry.connect(gate)
-    this.rise = rises ? new Envelope(this.entry.gain, 0) : undefined
     this.fall = new Envelope(gate.gain, 1)
     this.inlet = this.entry
     // A ringing pass has no quiet end of its own.
@@ -296,11 +305,7 @@ export class Player {
       this.inlet.gain.setValueAtTime(1, from)
       this.inlet.gain.linearRampToValueAtTime(0, cut ? end + declick : end)
     }
-    this.first = ctx.createBufferSource()
     this.output = routedOutput(gate, this.target())
-  }
-  get rises() {
-    return !!this.rise
   }
   private target() {
     const bus = this.song.destination(this.part.channel)
@@ -343,13 +348,14 @@ export class Player {
   reads(time: number) {
     return readTake(this.takes, time)
   }
-  private plan(when: number): readonly LoopTake[] {
+  /** The next frames of both sides from this time on. */
+  hears(time: number, frames: number) {
+    return hearTakes(this.takes, time, frames)
+  }
+  private plan(at: number): readonly LoopTake[] {
     const { clock, score, timeline } = this
     const { buffer, blend, risen } = timeline
-    if (clock.loop?.jumps) return loopTakes(timeline, clock, sixteenth(score), when, trips)
-    // A device batch can land during node setup. Web Audio clamps a
-    // past start time but leaves its offset behind the MIDI clock.
-    const at = Math.max(when, this.ctx.currentTime)
+    if (clock.loop?.jumps) return loopTakes(timeline, clock, sixteenth(score), at, trips)
     const { from, to } = timeline.repeat!
     const run = at - lapOrigin(clock, score)
     const lap = Math.max(0, score.lapNumber(run) - this.from)
@@ -362,30 +368,40 @@ export class Player {
     this.lingers = true
     return lingerTakes({ buffer, blend: this.timeline.blend }, at, place, end)
   }
-  /** Cut what it needs for a range ahead of time. */
-  prepare(at: number) {
-    if (this.clock.loop?.jumps) this.plan(at)
-  }
-  /** `heard` is for a stand-in whose song has another length now. It goes on from there. */
-  begin(when: number, heard?: Heard) {
-    const { ctx, clock, inlet, sources } = this
+  /** Get ready to play from this time on. To cut a range and to hand over the samples takes
+   * time, so do it before the clock is read. `begin` can then be later than this.
+   * `heard` is for a stand-in whose song has another length now. It goes on from there. */
+  load(at: number, heard?: Heard) {
     const { buffer, loop } = heard ?? {}
     if (heard && buffer && loop) {
       const place = heard.frame / rate
       const only = this.timeline.blend && !loop.from
-      this.takes = only
-        ? this.linger(buffer, when, place, loop.to)
-        : [{ buffer, at: when, offset: place, loop }]
+      this.takes = only ? this.linger(buffer, at, place, loop.to) : [{ buffer, at, offset: place, loop }]
       this.lingers = true
-    } else this.takes = this.plan(when)
-    this.begins = when
+    } else this.takes = this.plan(at)
+    for (const take of this.takes) {
+      const voice = this.ctx.createBufferSource()
+      voice.connect(this.inlet)
+      loadTake(voice, take)
+      this.loaded.push({ voice, take })
+    }
+  }
+  /** Start, and come up in this fade if it has a length. */
+  begin(swap: Swap) {
+    const { clock, sources } = this
+    if (swap.seconds) new Envelope(this.entry.gain, 0).raise(swap)
+    this.begins = swap.at
     const end = this.cut ? clock.end + declick : clock.end
-    for (const [i, take] of this.takes.entries()) {
-      const voice = i ? ctx.createBufferSource() : this.first
-      voice.connect(inlet)
-      playTake(voice, take, ctx)
-      if (Number.isFinite(end) && (take.until ?? Infinity) > end) voice.stop(end)
-      sources.push({ voice, until: take.until })
+    for (const { voice, take } of this.loaded.splice(0)) {
+      const { until } = take
+      // A late start can be past the first of them.
+      if (until !== undefined && until <= swap.at) {
+        voice.disconnect()
+        continue
+      }
+      playTake(voice, take, swap.at)
+      sources.push({ voice, until })
+      if (Number.isFinite(end) && (until ?? Infinity) > end) voice.stop(end)
     }
   }
   /** The release after the end of a file that repeats. */
@@ -396,10 +412,8 @@ export class Player {
     voice.start(this.clock.end)
     this.sources.push({ voice })
   }
-  raise(swap: Swap) {
-    this.rise?.raise(swap)
-  }
   private endAt(end: number, retiring?: Set<Player>) {
+    this.leaving = undefined
     this.ends = Math.min(this.ends, end)
     // A later stop replaces the earlier one. An edit may shorten
     // the lead or seam but must never extend it under the next take.
@@ -411,28 +425,27 @@ export class Player {
     // The last one sounds the longest.
     this.sources.at(-1)!.voice.onended = () => this.drop()
   }
-  /** Make room for another player, or for none. It stays in `retiring` until its fade is over. */
-  leave({ at, seconds, alike }: Swap, retiring: Set<Player>) {
-    if (this.ends <= at) return
-    // One that has not begun must not begin under the fade.
+  /** Fade out for another player. One that has not begun must not begin under the fade. */
+  private lower({ at, seconds, alike }: Swap) {
     const end = at > this.begins ? Math.min(this.ends, this.clock.end, at + seconds) : at
-    if (end > at) this.fall.lower({ at, seconds: end - at, alike })
-    this.endAt(end, retiring)
+    return { end, undo: this.fall.lower({ at, seconds: Math.max(0, end - at), alike }) }
+  }
+  /** Make room for another player, or for none. It stays in `retiring` until its fade is over. */
+  leave(swap: Swap, retiring: Set<Player>) {
+    if (this.ends > swap.at) this.endAt(this.lower(swap).end, retiring)
   }
   /** Leave at a booked time, unless `stay` takes that back. Nothing stops yet. */
   yield(swap: Swap) {
-    this.leaving = swap
-    this.fall.lower(swap)
+    if (this.ends > swap.at) this.leaving = this.lower(swap)
   }
+  /** Go on after all, with any fade that was planned before. */
   stay() {
-    if (!this.leaving) return
+    this.leaving?.undo()
     this.leaving = undefined
-    this.fall.reset(this.ctx.currentTime)
   }
-  /** The booked time has come. */
+  /** The booked time has come. One that was to be silent by then goes on with its own fade. */
   turn(now: number, retiring: Set<Player>) {
-    const { at, seconds } = this.leaving ?? { at: now, seconds: 0 }
-    this.endAt(Math.max(now, at + seconds), retiring)
+    if (this.leaving || !this.retiring) this.endAt(Math.max(now, this.leaving?.end ?? now), retiring)
   }
   /** End here, with nothing left on the strip. */
   close() {
@@ -444,7 +457,7 @@ export class Player {
     this.output.close()
     this.inlet.disconnect()
     this.entry.disconnect()
-    for (const { voice } of this.sources) {
+    for (const { voice } of [...this.loaded, ...this.sources]) {
       voice.onended = null
       voice.disconnect()
     }
@@ -496,21 +509,24 @@ export class Players {
     before?.detach()
   }
   /** Leave to `next` at its time. */
-  book(next: Players) {
+  book(next: Players, retiring: ReadonlySet<Player>) {
     for (const player of this.routes)
       if (!next.holds(player)) player.yield(next.swaps.get(player.strip) ?? next.exit)
+    // One that an edit just before that time still fades out goes too, or it would add up
+    // with the new one. It has no successor of its own, so it never stops in one step.
+    for (const player of retiring) {
+      const swap = next.swaps.get(player.strip)
+      if (swap) player.yield({ ...swap, seconds: Math.max(swap.seconds, crossing) })
+    }
   }
   /** Go on after all. */
-  unbook() {
-    for (const player of this.routes) player.stay()
+  unbook(retiring: ReadonlySet<Player>) {
+    for (const player of [...retiring, ...this.routes]) player.stay()
   }
   /** The time of `next` has come. */
   turn(next: Players, now: number, retiring: Set<Player>) {
     next.adopt(this)
-    // What an edit just before that time still fades out has to go as well.
-    const exit = { at: now + soon, seconds: crossing, alike: 1 }
-    for (const player of [...retiring]) if (next.swaps.has(player.strip)) player.leave(exit, retiring)
-    for (const player of this.routes) player.turn(now, retiring)
+    for (const player of [...retiring, ...this.routes]) player.turn(now, retiring)
     this.detach()
   }
   /** Fade these out now. That needs no new sound, so it waits for none. */
@@ -537,20 +553,16 @@ export class Players {
   }
 }
 
-/** How a new player and the one before it change places. Listen to both: a fader that moved
- * a little needs just the time to hide the join. */
-function swapFor(player: Player, blend: number, at: number, cross: number, before?: Players): Swap {
-  const quick = { at, seconds: cross, alike: 1 }
-  if (!blend) return quick
+/** How a drone and the sound before it change places, if that takes longer than to hide the
+ * join. Listen to both: a fader that moved a little needs no more than that. */
+function blendInto(player: Player, seconds: number, at: number, before?: Players) {
   const old = [...(before?.routes ?? [])].findLast(({ strip }) => strip === player.strip)
+  const frames = Math.round(seconds * rate)
   // A player that begins in silence rises as slowly as one that replaces another.
-  if (!old) return { at, seconds: blend, alike: 0 }
-  const [a, b] = [old.reads(at), player.reads(at)]
-  const frames = Math.round(blend * rate)
-  const alike = a && b ? likeness(sidesOf(a.buffer), a.frame, sidesOf(b.buffer), b.frame, frames) : 0
+  const alike = old ? likeness(old.hears(at, frames), player.hears(at, frames)) : 0
   // Small moves are at 0.99, another root, mode or program is below 0.3. From
   // 0.5 up a straight line loses at most 1.2 dB on the way.
-  return alike < 0.5 ? { at, seconds: blend, alike: Math.max(0, alike) } : quick
+  return alike < 0.5 ? { seconds, alike: Math.max(0, alike) } : undefined
 }
 
 /** Start the parts of a render. The caller lets the players before them leave, see `Players`. */
@@ -570,7 +582,7 @@ export function startParts(
     change?: number
     /** Seconds to cross from the running players to these. */
     cross?: number
-    /** Where to change places instead, if building the players took too long for `change`. */
+    /** Where to change places instead, if it took too long for `change` to get ready. */
     later?: (ready: number) => { at: number; cross: number }
     fade?: boolean
     ring?: boolean
@@ -578,53 +590,53 @@ export function startParts(
   } = {},
 ) {
   const { running, before = running, later, ring, settled, change = ctx.currentTime } = options
-  const { song, score, voices, returning, missing = none } = parts
+  const { song, score, voices, missing = none } = parts
   const { loop, end } = clock
   const booked = Math.max(start, change)
   const fades = !!options.fade || (!!running && change > start)
+  const joins = fades || !!before
   const cut = ring && score.patternTime(end - lapOrigin(clock, score)) > 1e-6
-  const fresh: { player: Player; blend: number; old: Player | undefined }[] = []
+  const fresh: { player: Player; drone: boolean; slow?: ReturnType<typeof blendInto> }[] = []
   const keep: Player[] = []
   let players: Players | undefined
   try {
-    const build = (part: RenderedPart, standIn?: Player) => {
-      const blend = blendFor(song, part)
-      const rises = fades || (!!before && blend > 0)
-      const opens = loop?.bounce ? returning.get(part.channel) : undefined
-      const begin = { booked, rises, ring, cut, settled, standIn }
+    const load = (part: RenderedPart, standIn?: Player) => {
+      const opens = loop?.bounce ? opensOf(parts, part) : undefined
+      const begin = { booked, joins, ring, cut, settled, standIn }
       const player = new Player(mix, ctx, parts, part, clock, begin, opens)
-      fresh.push({ player, blend, old: standIn })
-      return player
+      const blend = joins ? blendFor(song, part) : 0
+      const one: (typeof fresh)[number] = { player, drone: blend > 0 }
+      fresh.push(one)
+      player.load(booked, standIn?.fits(score.seconds) ? undefined : standIn?.reads(booked))
+      if (blend) one.slow = blendInto(player, blend, booked, before)
     }
     // An edit changes a few receivers, or only a panel. The others play on.
     for (const part of voices) {
-      const opens = loop?.bounce ? returning.get(part.channel) : undefined
+      const opens = loop?.bounce ? opensOf(parts, part) : undefined
       const same = [...(running?.routes ?? [])].find(player => player.plays(part, opens, clock, parts))
       if (same) keep.push(same)
-      else build(part)
+      else load(part)
     }
     for (const old of before?.routes ?? [])
-      if (isMissing(old.part, missing) && !old.goesOn(clock, score.seconds))
-        build(old.part, old).prepare(booked)
-    // A fade that lies in the past is a cut, and building the players takes time. So they
-    // are all built by now, and begin together at one moment that is still to come.
-    const ready = ctx.currentTime + soon
+      if (isMissing(old.part, missing) && !old.goesOn(clock, score.seconds)) load(old.part, old)
+    // A start or a fade that lies in the past is a cut, and everything up to here takes time.
+    // So the clock is read only now. If it is past the booked time, all of the players begin
+    // and leave together at the next moment that is still to come.
+    const now = ctx.currentTime
+    const ready = now + soon
+    const late = booked < (fades ? ready : now)
     const planned = { at: booked, cross: options.cross ?? crossing }
-    const late = booked < ready
-    const { at, cross } = late && fades && later ? later(ready) : { ...planned, at: late ? ready : booked }
-    players = new Players(song, missing, fades ? at : change, {
-      at: fades ? at : booked,
-      seconds: fades ? cross : 0,
-      alike: 1,
-    })
-    for (const { player, blend, old } of fresh) {
-      // Without a fade a late player need not wait for one.
-      const when = player.rises ? at : booked
-      player.begin(when, old?.fits(score.seconds) ? undefined : old?.reads(when))
-      const swap = player.rises
-        ? swapFor(player, blend, when, cross, before)
-        : { at: booked, seconds: 0, alike: 1 }
-      player.raise(swap)
+    const { at, cross } = !late
+      ? planned
+      : fades && later
+        ? later(ready)
+        : { ...planned, at: joins ? ready : now }
+    const smooth = fades || (joins && late)
+    const exit = { at, seconds: smooth ? cross : 0, alike: 1 }
+    players = new Players(song, missing, smooth ? at : change, exit)
+    for (const { player, drone, slow } of fresh) {
+      const swap = { ...exit, ...(drone && { seconds: cross }), ...slow }
+      player.begin(swap)
       players.add(player, swap)
       if (ring && !cut) for (const tail of parts.tails) if (stripOf(tail) === player.strip) player.ring(tail)
     }

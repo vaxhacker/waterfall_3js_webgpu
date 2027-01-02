@@ -616,7 +616,7 @@ export class MusicTransport extends EventTarget {
     if (!booked || (booked.outgoing && !loop)) return
     booked.players.close()
     this.upcoming = undefined
-    this.stopVoice?.unbook()
+    this.stopVoice?.unbook(this.retiring)
     return booked
   }
   /** An unpatched WF-33 cannot hear mixer automation. Other instruments
@@ -776,8 +776,9 @@ export class MusicTransport extends EventTarget {
     const { audio } = this.project
     const before = this.stopVoice
     const players = startParts(audio, audio.context!, parts, at, this.clock!, { before, booked: true })
-    before?.book(players)
-    this.upcoming = { at, parts, players, outgoing }
+    before?.book(players, this.retiring)
+    // It took longer than that to get ready, if they begin later.
+    this.upcoming = { at: Math.max(at, players.change), parts, players, outgoing }
     this.fetch(parts)
   }
   /** The next start of a bar on the audio clock. Where the song jumps a bar
@@ -1044,8 +1045,9 @@ export class MusicTransport extends EventTarget {
     const outgoing = { ...this.clock, loop: loop?.copy(), pass: this.pass }
     this.updateClock(at)
     this.takeOver(this.rendered!, at, outgoing)
-    this.refill(ctx, at)
-    this.pass = this.passAt(at)
+    const change = this.upcoming!.at
+    this.refill(ctx, change)
+    this.pass = this.passAt(change)
   }
   /** The old notes are already on their way. Leave them alone up to
    * the instant at which the replacement audio starts. */

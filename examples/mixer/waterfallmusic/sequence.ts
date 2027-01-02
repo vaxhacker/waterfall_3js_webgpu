@@ -2214,6 +2214,11 @@ export class StepSequence extends EventTarget {
     const device = chainDevice(id)
     return device?.continuous?.(this.chains[address(n)]!.patches?.[id] ?? defaultsFor(device)) ?? false
   }
+  /** Whether this channel sounds without any notes. */
+  runsFree(n: number) {
+    const { order, bypassed } = this.chains[address(n)]!
+    return order.some(id => !bypassed.includes(id) && this.runsWithoutKeys(n, id))
+  }
   setChain(n: number, chain: MidiChain) {
     const i = address(n)
     const previous = this.chains[i]!
