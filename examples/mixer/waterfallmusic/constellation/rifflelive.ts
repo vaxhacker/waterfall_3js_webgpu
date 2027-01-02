@@ -1,7 +1,7 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { atRate, type HeldSound, soundShelf } from '@waterfallsim/studio/scene/held-sound'
 import type { Module, Patch } from '@waterfallmusic/sdk/constellation/types'
-import type { StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
+import { processorStopped, type StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
 import {
   captureKernel,
   type Command,
@@ -92,6 +92,7 @@ function create(
           // plan and all cues already scheduled belong to construction.
           processorOptions: { offline, initial: queue.splice(0) },
         })
+        processor.onprocessorerror = () => processorStopped(ctx, device.title)
         node = processor
         processor.port.onmessage = ({ data }: MessageEvent<Trace | { held: Page }>) => {
           if ('held' in data) shelf.keep({ ...data.held, strip })

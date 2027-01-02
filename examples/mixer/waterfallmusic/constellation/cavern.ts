@@ -2,6 +2,7 @@ import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { streamOutput } from '@waterfallmusic/sdk/constellation/fourotters'
 import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import { processorStopped } from '@waterfallmusic/sdk/constellation/voices'
 
 export const surfaces = ['Air', 'Oak', 'Bronze', 'Quartz']
 export const sockets = ['a1', 'a2', 'b1', 'b2', 'c1', 'c2']
@@ -490,6 +491,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     ready = load(ctx).then(() => {
       if (closed) return
       const node = new AudioWorkletNode(ctx, 'wf-cavern', { outputChannelCount: [2] })
+      node.onprocessorerror = () => processorStopped(ctx, device.title)
       live = node
       attach(node, event => node.port.postMessage(event))
     })

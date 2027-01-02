@@ -1,6 +1,7 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import { processorStopped } from '@waterfallmusic/sdk/constellation/voices'
 
 export const species = ['Coral', 'Lime', 'Tide', 'Orchid']
 export const pages = ['Roots', 'Soil', 'Grain', 'FX', 'DNA', 'Tides']
@@ -581,6 +582,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     ready = install(ctx).then(() => {
       if (closed) return
       const processor = new AudioWorkletNode(ctx, 'wf-mangrove', { outputChannelCount: [2] })
+      processor.onprocessorerror = () => processorStopped(ctx, device.title)
       attach(processor, message => processor.port.postMessage(message))
     })
   return {

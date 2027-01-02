@@ -1,5 +1,6 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import { processorStopped } from '@waterfallmusic/sdk/constellation/voices'
 
 export const center = 32
 export const last = 2 * center
@@ -269,6 +270,7 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
     ready = install(context).then(() => {
       if (closed) return
       const live = new AudioWorkletNode(context, 'wf-bentreed', { outputChannelCount: [2] })
+      live.onprocessorerror = () => processorStopped(context, device.title)
       send = curve => live.port.postMessage(curve)
       if (previous) send(previous)
       input.connect(live).connect(blockDC)

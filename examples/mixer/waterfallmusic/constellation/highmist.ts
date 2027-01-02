@@ -1,6 +1,7 @@
 import { streamOutput } from '@waterfallmusic/sdk/constellation/fourotters'
 import { matchedShifter } from '@waterfallmusic/sdk/constellation/opalfall'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import { processorStopped } from '@waterfallmusic/sdk/constellation/voices'
 import { type MasterSection, masterCoefficients, masterResponse } from '@waterfallsim/sdk/audio/mastering'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { peakReader } from '@waterfallsim/sdk/audio/nodes'
@@ -450,6 +451,7 @@ export function create(
       node = live
       live.onprocessorerror = () => {
         unavailable = true
+        processorStopped(ctx, device.title)
       }
       live.port.onmessage = ({ data: parts }: MessageEvent<Float32Array[]>) => shelf.keep({ parts })
       attach(live, message => live.port.postMessage(message))

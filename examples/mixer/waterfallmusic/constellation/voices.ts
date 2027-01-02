@@ -120,6 +120,13 @@ export function processorPort(ctx: BaseAudioContext, node: AudioWorkletNode, dev
   }
 }
 
+/** For an effect whose processor crashed. It leaves only silence behind. An export then fails
+ * instead of losing that sound, and a live desk shows the cause. */
+export function processorStopped(ctx: BaseAudioContext, device: string) {
+  if ('startRendering' in ctx) failRender(ctx, device)
+  else if (ctx.state !== 'closed') audioProcessorFailure(device, 'processor stopped')
+}
+
 /** One note of a channel while it sounds or waits to sound. */
 export interface Voice {
   /** When its key goes down, in seconds. */

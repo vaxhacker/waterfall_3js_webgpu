@@ -2,7 +2,7 @@ import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { atRate, recordingChanged } from '@waterfallsim/studio/scene/held-sound'
 import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Frame, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
-import type { StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
+import { processorStopped, type StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
 
 export const reels = [1, 2, 3] as const
 export const controls = [
@@ -884,6 +884,7 @@ export function create(
         channelCount: 2,
         channelCountMode: 'explicit',
       })
+      node.onprocessorerror = () => processorStopped(ctx, device.title)
       node.port.onmessage = ({ data }: MessageEvent<Reply>) => {
         if ('readings' in data) readings = data.readings
         else if ('reel' in data) keep(data.reel, data.take)

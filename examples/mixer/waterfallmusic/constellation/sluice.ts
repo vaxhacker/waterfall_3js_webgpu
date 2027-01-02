@@ -2,6 +2,7 @@ import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { atRate, soundShelf } from '@waterfallsim/studio/scene/held-sound'
 import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import { processorStopped } from '@waterfallmusic/sdk/constellation/voices'
 
 export const lanes = ['Roll', 'Drive', 'Decay', 'Cutoff', 'Tremolo', 'Resonator', 'Level']
 export const memories = ['A', 'B', 'C', 'D']
@@ -377,6 +378,7 @@ function create(ctx: BaseAudioContext, output: AudioNode, strip?: string, addres
     ready = install(ctx).then(() => {
       if (closed) return
       const node = new AudioWorkletNode(ctx, 'wf-sluice', { outputChannelCount: [2] })
+      node.onprocessorerror = () => processorStopped(ctx, device.title)
       live = node
       node.port.onmessage = ({ data: parts }: MessageEvent<Float32Array[]>) => shelf.keep({ parts })
       cue = c => node.port.postMessage(c)
