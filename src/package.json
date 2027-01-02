@@ -737,6 +737,7 @@
     "./scene/lens": "./sim/lens.ts",
     "./scene/lens-profiles": "./sim/lens-profiles.ts",
     "./scene/letters": "./sim/letters.ts",
+    "./scene/lfo-sources": "./sim/lfo-sources.ts",
     "./scene/library-choices": "./sim/library-choices.ts",
     "./scene/library-search": "./sim/library-search.ts",
     "./scene/life": "./sim/life.ts",

@@ -66,6 +66,7 @@ import { debrisForms, debrisLimit, type DebrisForm } from '@waterfallsim/studio/
 import { MAX_BODIES, STEP, solidDensity, type Body, type Simulation } from '@waterfallsim/studio/scene/dynamics'
 import { draftFrame } from '@waterfallsim/studio/scene/frames'
 import { sceneChoices } from '@waterfallsim/studio/scene/core-settings'
+import { firstChannels, routeBits } from '@waterfallsim/studio/scene/lfo-sources'
 import { channels, motionDefaults, controls, defaults, earlierWiring, liquids, presets, preset, presetView, settingNames, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 
 // Wild draws once per eligible choice in this order. Keep it independent of
@@ -83,6 +84,18 @@ const choices = {
   shapeB: sceneChoices.shapeB,
   shapeC: sceneChoices.shapeC,
   shapeD: sceneChoices.shapeD,
+  shapeE: sceneChoices.shapeE,
+  shapeF: sceneChoices.shapeF,
+  shapeG: sceneChoices.shapeG,
+  shapeH: sceneChoices.shapeH,
+  fmFromA: sceneChoices.fmFromA,
+  fmFromB: sceneChoices.fmFromB,
+  fmFromC: sceneChoices.fmFromC,
+  fmFromD: sceneChoices.fmFromD,
+  fmFromE: sceneChoices.fmFromE,
+  fmFromF: sceneChoices.fmFromF,
+  fmFromG: sceneChoices.fmFromG,
+  fmFromH: sceneChoices.fmFromH,
   theme: sceneChoices.theme,
   planetType: sceneChoices.planetType,
   moonType: sceneChoices.moonType,
@@ -526,8 +539,9 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
       const clock = record(value)
       const vector = (field: string, lo: number, hi: number) => {
         const data = clock[field]
-        if (!Array.isArray(data) || data.length !== channels.length) throw Error('Invalid LFO clock')
-        return data.map((x) => number(x, lo, hi))
+        // A scene shared while there were four LFOs has four numbers here.
+        if (!Array.isArray(data) || (data.length !== channels.length && data.length !== firstChannels.length)) throw Error('Invalid LFO clock')
+        return channels.map((_, i) => i < data.length ? number(data[i], lo, hi) : 0)
       }
       result[key] = {
         time: number(clock.time, 0),
@@ -549,7 +563,7 @@ function validateFields(o: Record<string, unknown>, keys: readonly string[]): Pa
         if (!Object.hasOwn(controls, name) || !assignable(name as Parameter))
           throw Error('Invalid route destination')
         for (const [bit, amount] of Object.entries(record(bits))) {
-          if (!['1', '2', '4', '8', '16'].includes(bit)) throw Error('Invalid route input')
+          if (!routeBits.some(known => String(known) === bit)) throw Error('Invalid route input')
           if (key === 'routeAmounts') number(amount, -1, 1)
           else checkRange(name as Parameter, Number(bit), record(amount))
         }

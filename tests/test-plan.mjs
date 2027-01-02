@@ -161,7 +161,7 @@ const weights = new Map([
   [8, ['sound-output', 'stacks', 'cataract', 'macros', 'simulation', 'crossfader', 'multiband', 'script-things', 'photo', 'bedrock']],
   [6, ['pelt', 'runner', 'ice-cone', 'rock-pile', 'layer-clocks', 'tours', 'random', 'deer-monitor', 'drivers', 'script-prompt', 'waterfall-script']],
   [4, ['documentation', 'scene-switch', 'scene-effects', 'living-score', 'water-light', 'device-budget', 'hemp',
-    'orrery-clock', 'manchester', 'lfo-phase', 'redwoods', 'spheres', 'scene-search', 'scene-script', 'tree-roots']],
+    'orrery-clock', 'manchester', 'lfo-phase', 'lfo-eight', 'redwoods', 'spheres', 'scene-search', 'scene-script', 'tree-roots']],
 ].flatMap(([weight, names]) => names.map(name => [name + '.test.mjs', weight])))
 const cost = file => weights.get(file.split('/').at(-1)) ?? 1
 const weight = job => job.files.reduce((total, file) => total + cost(file), 0)

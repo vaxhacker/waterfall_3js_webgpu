@@ -1,11 +1,10 @@
 import { opposite, type Crossfader, type Side } from '@waterfallsim/studio/scene/crossfader'
 import { macroKeys } from '@waterfallsim/studio/scene/macro-dials'
 import { macros } from '@waterfallsim/studio/scene/macros'
-import { channels, presetView, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { channelOf, routeBits } from '@waterfallsim/studio/scene/lfo-sources'
+import { presetView, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import type { SlideOptions, Transition } from '@waterfallsim/studio/scene/slides'
 import { cueView, sceneIndex, type Tour } from '@waterfallsim/studio/scene/tours'
-
-const sidechain = 1 << channels.length
 
 /** Macros move by themselves only when something is routed to them. */
 const macroTargets = (s: Settings, key: Parameter) =>
@@ -30,15 +29,15 @@ function canFlash(s: Settings, differs: Differs = () => false) {
 // reversed arm. Compare to the saved setting, including for signed inputs.
 function activeRoute(s: Settings, key: Parameter, differs: Differs) {
   const mask = s.routes[key] ?? 0
-  return [...channels, undefined].some((channel, i) => {
-    const bit = 1 << i
+  return routeBits.some((bit) => {
     if (!(mask & bit) || s.routeAmounts[key]?.[bit] === 0) return false
     const range = s.routeRanges[key]?.[bit]
     // A constant range can sit exactly on the saved input. As the input
     // blends toward a different value, the arm pivots there and the same
     // absolute range pulls it away from that new pivot.
     if (range) return range.min !== s[key] || range.max !== s[key] || (key !== 'lightning' && differs(key, s[key]))
-    if (bit === sidechain || !channel) return true
+    const channel = channelOf(bit)
+    if (!channel) return true
     // An oscillator at zero depth is silent unless something raises that too.
     const depth = `depth${channel}` as const
     return s[depth] !== 0 || differs(depth, 0) || !!s.routes[depth] || macroTargets(s, depth).length > 0

@@ -60,7 +60,7 @@ You also need an agent that uses WebMCP. To try the tools without one, use Chrom
 | `read_history` `go_to_step` | See the changes of this session and go back to any of them |
 | `read_events` | Read the [Event Viewer](EVENTS.md) to find out what went wrong |
 
-`automate_setting` takes one of the four LFOs that nothing else uses. If all are in use, it says what each one moves, and the agent can share one. To follow music, you have to connect a microphone, tab or file in **Input** first. An agent can open the window but not choose for you.
+`automate_setting` takes one of the eight LFOs that nothing else uses. If all are in use, it says what each one moves, and the agent can share one. To follow music, you have to connect a microphone, tab or file in **Input** first. An agent can open the window but not choose for you.
 
 When **Input** is set to **Water**, its four lanes are named `water_input`, `water_crest`, `water_impact` and `water_spray`. These lanes follow the selected input. For an independent scene sensor, use its name and set `hits` to true for a trigger or leave it off for a continuous level.
 

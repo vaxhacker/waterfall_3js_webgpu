@@ -3,6 +3,7 @@ import { type HostKey, Router, shapes } from '@waterfallsim/studio/controls/bind
 import { batchLimit, sourceId } from '@waterfallsim/studio/controls/profiles'
 import { lowestA, highestA } from '@waterfallsim/studio/scene/concert-pitch'
 import { musicInputs, type InputId } from '@waterfallmusic/sdk/gates'
+import { sourceBit, sourceNames } from '@waterfallsim/studio/scene/lfo-sources'
 import { divisions, target } from '@waterfallsim/studio/scene/px24'
 import { routeDestination } from '@waterfallsim/studio/scene/route-units'
 import type { Parameter, RouteRange } from '@waterfallsim/studio/scene/settings'
@@ -349,7 +350,6 @@ export function musicSongCommands(
     steps: sequence.steps(n),
     pattern: sequence.pattern(n),
   })
-  const sources = ['A', 'B', 'C', 'D', 'SC']
   const inputs = () =>
     musicInputs.map(({ id, name }) => ({
       id,
@@ -619,8 +619,8 @@ export function musicSongCommands(
           items: page.items.map(key => ({
             key,
             ...routeDestination(key),
-            sources: sources.map((source, index) => {
-              const bit = 1 << index
+            sources: sourceNames.map(source => {
+              const bit = sourceBit(source)
               return {
                 source,
                 enabled: !!((s.routes[key] ?? 0) & bit),
@@ -639,7 +639,7 @@ export function musicSongCommands(
       'Route an LFO or SC to a key from get_modulation. Omit @studio. Depth is signed. Set range in destination units, or clearRange for ordinary depth. Disconnecting retains settings.',
       {
         key: text,
-        source: pick(sources),
+        source: pick(sourceNames),
         enabled: flag,
         amount: number(-1, 1),
         clearRange: flag,
@@ -660,7 +660,7 @@ export function musicSongCommands(
       ['key', 'source', 'enabled'],
       args => {
         const key = parameter(args.key)
-        const bit = 1 << sources.indexOf(String(args.source))
+        const bit = sourceBit(String(args.source))
         if (args.amount !== undefined || args.range || args.clearRange) {
           if (!args.enabled || (args.range && args.clearRange))
             throw Error('Enable the route and choose at most one of range or clearRange.')

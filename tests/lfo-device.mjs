@@ -64,7 +64,7 @@ export async function checkLfoStudio(page) {
     const layout = async () => rack.evaluate(el => {
       const root = el.shadowRoot
       const patch = root.querySelector('lfo-patch').shadowRoot
-      const items = [el, ...root.querySelectorAll('.voice, .stages, .rate, .env, .env-head, header, .readout, .knob'),
+      const items = [el, ...root.querySelectorAll('.voice, .wave, .from, .others, .stages, .rate, .env, .env-head, header, .readout, .knob'),
         ...patch.querySelectorAll('.rail, .route, .values, .jacks, .patch')]
       return {
         overflow: items.filter(node => node.clientWidth + 1 < node.scrollWidth)
@@ -73,7 +73,7 @@ export async function checkLfoStudio(page) {
       }
     })
     const bounds = await layout()
-    assert.ok(bounds.height <= 620, JSON.stringify(bounds))
+    assert.ok(bounds.height <= 780, JSON.stringify(bounds))
     assert.deepEqual(bounds.overflow, [])
     await shell.screenshot({ path: '.cache/lfo-desktop.png' })
 
@@ -260,6 +260,33 @@ export async function checkLfoStudio(page) {
     const output = await rack.locator('.readout span').allTextContents()
     assert.deepEqual(output.map(parseFloat), expected.map(value => Number(value.toFixed(1))))
 
+    // The other four are small screens. One click brings their strips up.
+    await button('Edit LFO F').click()
+    assert.deepEqual(await rack.locator('[data-voice]').evaluateAll(all => all.map(node => node.dataset.voice)), [...'EFGH'])
+    assert.equal(await button('Edit LFO F wave').getAttribute('aria-pressed'), 'true')
+    // A letter starts FM at 25 % and the same letter stops it.
+    const plain = await voice('F').locator('.scope .trace').getAttribute('d')
+    await button('LFO F · FM from C').click()
+    assert.deepEqual([await state('fmFromF'), await state('fmF')], ['C', 25])
+    assert.notEqual(await voice('F').locator('.scope .trace').getAttribute('d'), plain)
+    await button('LFO F · FM from C').click()
+    assert.deepEqual([await state('fmFromF'), await state('fmF')], ['C', 0])
+    await slider('Fold').press('End')
+    await slider('Squish').press('Home')
+    assert.deepEqual([await state('foldF'), await state('squishF')], [100, -100])
+    await shell.screenshot({ path: '.cache/lfo-wave.png' })
+    await slider('Fold').press('Home')
+    // The arrow under a dial turns A–D to E–H. It lights for a hidden cable.
+    await button('LFO E–H · Squish').click()
+    await button('LFO G · Squish').click()
+    assert.equal((await state('routes')).squishF, 128)
+    await button('LFO A–D · Squish').click()
+    assert.ok(await button('LFO E–H · Squish').evaluate(el => el.hasAttribute('data-lit')))
+    await button('LFO E–H · Squish').click()
+    await button('LFO G · Squish').click()
+    await button('Disconnect').click()
+    await button('Edit LFO A').click()
+
     for (const width of [810, 660, 500, 390, 320, 278]) {
       await page.setViewportSize({ width, height: 760 })
       await shell.evaluate(el => {
@@ -383,7 +410,7 @@ export async function checkLfoStudio(page) {
     await rack.getByRole('button', { name: /Go to Mist density · LFO B/ }).waitFor()
     assert.deepEqual(await rack.evaluate(el => el.firstRows), ['Go to Mist density · LFO B +100%'])
     assert.equal(await rack.locator('.route').count(), 1)
-    console.log('LFO Studio · four scopes, knobs, ADSR, pinning, routing, clock and narrow layouts passed')
+    console.log('LFO Studio · eight LFOs, FM, Fold, Squish, scopes, knobs, ADSR, pinning, routing, clock and narrow layouts passed')
   } finally {
     await shell.evaluate(el => el.remove())
     await page.setViewportSize(viewport)

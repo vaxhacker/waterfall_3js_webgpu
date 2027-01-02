@@ -2,6 +2,7 @@
 // selection and folds. All parameter edits go to the playing project.
 
 import { type Devices } from '@waterfallsim/studio/controls/devices'
+import { lfoMask, lfosIn } from '@waterfallsim/studio/scene/lfo-sources'
 import type { Parameter } from '@waterfallsim/studio/scene/settings'
 import type { SettingRow } from '@waterfallsim/studio/ui/setting-row'
 import { ref, type Ref } from 'lit/directives/ref.js'
@@ -578,7 +579,7 @@ export class MusicExplorer extends LitElement {
     const text = controlText(field)
     return html`${this.comparison.changed.has(id) ? mark('Changed', '●') : nothing}
       ${this.library.has(id) ? mark('Favorite', icon('pin', 11)) : nothing}
-      ${mask && mask & 15 ? mark('Moved by LFO ' + [...'ABCD'].filter((_, i) => mask & (1 << i)).join(', '), icon('math', 12)) : nothing}
+      ${mask && mask & lfoMask ? mark('Moved by LFO ' + lfosIn(mask).join(', '), icon('math', 12)) : nothing}
       ${mask && mask & 16 ? mark('Moved by sidechain', icon('sound', 12)) : nothing}
       <span style="display:inline-block;overflow:hidden;text-overflow:ellipsis;max-width:8ch;vertical-align:middle;white-space:nowrap"
         title=${text}>${text}</span>`

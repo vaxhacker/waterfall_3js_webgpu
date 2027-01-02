@@ -1,4 +1,5 @@
 import { scriptCommands, type AppCommand } from '@waterfallsim/sdk/automation'
+import { sourceBit, sourceNames } from '@waterfallsim/studio/scene/lfo-sources'
 import { setConnection } from '@waterfallsim/studio/scene/routing'
 import { wf33Sounds } from '@waterfallsim/studio/scene/wf33-design'
 import { lowestA, highestA } from '@waterfallsim/studio/scene/concert-pitch'
@@ -186,7 +187,7 @@ export class MusicScript {
       if (head === 'receive') return names(mixerBuses.map(bus => bus.id))
     }
     if (args.length === 1) {
-      if (head === 'route') return names(['A', 'B', 'C', 'D', 'SC'])
+      if (head === 'route') return names(sourceNames)
       if (head === 'help' && this.operation(literal(args[0]))) return this.fields(literal(args[0])) ?? []
     }
     return []
@@ -333,9 +334,8 @@ export class MusicScript {
           case 'route': {
             arity(2, 3)
             const key = text(x) as Parameter
-            const index = ['A', 'B', 'C', 'D', 'SC'].indexOf(text(y))
-            if (!named.has(key) || index < 0) throw Error('Expected a music control and A, B, C, D or SC')
-            const bit = 1 << index
+            const bit = sourceBit(text(y))
+            if (!named.has(key) || !bit) throw Error('Expected a music control and A to H or SC')
             if (args.length === 3) {
               if (typeof z !== 'boolean') throw Error('Expected a connection switch')
               spend(3000)

@@ -1,12 +1,11 @@
+import { lfoBit, sidechainBit } from '@waterfallsim/studio/scene/lfo-sources'
 import { sceneSensors } from '@waterfallsim/studio/scene/scene-detectors'
 import { sensorLabel } from '@waterfallsim/studio/scene/scene-signals'
 import { channels, controls, type ChainLane, type Channel, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import { frequency } from '@waterfallsim/studio/scene/modulation'
 import type { AgentHost } from '@waterfallsim/studio/automation/host'
 
-/** The bit of the sidechain in a route. The four LFOs have the ones below. */
-export const chainBit = 16
-export const bitOf = (id: Channel) => 1 << channels.indexOf(id)
+export { lfoBit as bitOf, sidechainBit as chainBit }
 
 // Input lanes change meaning when the user selects the waterfall pickup.
 export const pickup = ['water_input', 'water_crest', 'water_impact', 'water_spray']
@@ -36,7 +35,7 @@ export function automationOf(settings: Settings, key: string, input?: string) {
   if (!Object.hasOwn(controls, key)) return []
   const target = key as Parameter
   const mask = settings.routes[target] ?? 0
-  const sources = [...channels.map((id) => ({ bit: bitOf(id), id })), { bit: chainBit, id: undefined }]
+  const sources = [...channels.map((id) => ({ bit: lfoBit(id), id })), { bit: sidechainBit, id: undefined }]
   return sources.filter(({ bit }) => mask & bit).map(({ bit, id }) => {
     const range = settings.routeRanges[target]?.[bit]
     const amount = settings.routeAmounts[target]?.[bit] ?? 1
@@ -58,8 +57,8 @@ export function automationOf(settings: Settings, key: string, input?: string) {
  * tell how loud it is around them. Macros and LFOs pass that on to others. */
 export const hears = ({ settings, input }: Pick<AgentHost, 'settings' | 'input'>) =>
   !!input && input !== 'Water' && input !== 'Mix' &&
-  (Object.keys(settings.routes) as Parameter[]).some((key) => ((settings.routes[key] ?? 0) & chainBit) && (settings.chainLanes[key] ?? 0) <= 3)
+  (Object.keys(settings.routes) as Parameter[]).some((key) => ((settings.routes[key] ?? 0) & sidechainBit) && (settings.chainLanes[key] ?? 0) <= 3)
 export const listening = 'The scene follows a microphone or other audio, so this could tell how loud it is around the person. stop_automation ends that.'
 /** The settings that an LFO moves. */
 export const movedBy = (settings: Settings, id: Channel) =>
-  (Object.keys(settings.routes) as Parameter[]).filter((key) => (settings.routes[key] ?? 0) & bitOf(id))
+  (Object.keys(settings.routes) as Parameter[]).filter((key) => (settings.routes[key] ?? 0) & lfoBit(id))

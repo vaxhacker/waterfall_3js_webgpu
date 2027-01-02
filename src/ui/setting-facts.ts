@@ -1,7 +1,8 @@
 import { macroKeys, type MacroKey } from '@waterfallsim/studio/scene/macro-dials'
 import { macros } from '@waterfallsim/studio/scene/macros'
 import { pictureBlocked } from '@waterfallsim/studio/scene/octopus'
-import { channels, frequency, type Channel } from '@waterfallsim/studio/scene/modulation'
+import { lfoBit, lfosIn } from '@waterfallsim/studio/scene/lfo-sources'
+import { frequency, type Channel } from '@waterfallsim/studio/scene/modulation'
 import { defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import { settingLabel } from '@waterfallsim/studio/ui/catalog'
 import type { Field } from '@waterfallsim/studio/ui/fields'
@@ -21,7 +22,7 @@ export type Mover = { readonly name: string; readonly detail: string } & (
 const sidechain = 16
 const connected = (s: Settings, key: Parameter) => {
   const mask = s.routes[key] ?? 0
-  return [...channels.filter((_, i) => mask & (1 << i)).map((id) => `LFO ${id}`), ...(mask & sidechain ? ['Sidechain'] : [])]
+  return [...lfosIn(mask).map((id) => `LFO ${id}`), ...(mask & sidechain ? ['Sidechain'] : [])]
 }
 
 function link(s: Settings, key: Parameter, bit: number) {
@@ -40,9 +41,8 @@ export function moversOf(s: Settings, field: Field): readonly Mover[] {
       found.push({ kind: 'px24', name: 'PX-24 · ' + 'AB'[i],
         detail: lane.length + ' steps · ' + display(key, lane.low) + ' to ' + display(key, lane.high) })
   })
-  for (const [i, channel] of channels.entries()) {
-    const bit = 1 << i
-    if (!(mask & bit)) continue
+  for (const channel of lfosIn(mask)) {
+    const bit = lfoBit(channel)
     const rate = Number(frequency(s, channel).toPrecision(2))
     found.push({ kind: 'lfo', bit, channel, name: `LFO ${channel}`, detail: `${s[`shape${channel}`]}, ${rate} Hz · ${link(s, key, bit)}` })
   }

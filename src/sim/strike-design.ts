@@ -4,7 +4,7 @@ import { defineDials } from '@waterfallsim/sdk/parameters/dials'
 // connections and chosen notes but never a latched edge or a queue of hits.
 export const strikeHigh = 3
 export const strikeLow = 1
-const edge = `Map A–D or SC. One attack as the signal rises to ${strikeHigh}%. Return to ${strikeLow}% to rearm. SC also catches fresh peaks after a clear dip. Hold a socket for options.`
+const edge = `Map A–H or SC. One attack as the signal rises to ${strikeHigh}%. Return to ${strikeLow}% to rearm. SC also catches fresh peaks after a clear dip. Hold a socket for options.`
 export const strikes = defineDials({
   audioDidgeridooStrike: [
     0, 'Didgeridoo accent strike', 0, 100, 0.1, '%',

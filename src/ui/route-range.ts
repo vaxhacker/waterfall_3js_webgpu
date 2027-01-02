@@ -11,7 +11,7 @@ import styles from './styles/route-range.css'
 
 const rangeHelp = 'Connect the source to a chosen span. At full amount, this mapping sets the value. Reduce amount to blend with the original.'
 
-/** Inline mapping editor shared by the detector, A–D, clock and equation sliders. */
+/** Inline mapping editor shared by the detector, A–H, clock and equation sliders. */
 export class RouteRangeEditor extends LitElement {
   static override properties = {
     param: {},

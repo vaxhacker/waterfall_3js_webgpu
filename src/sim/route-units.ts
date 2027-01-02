@@ -1,3 +1,4 @@
+import { routeBits } from '@waterfallsim/studio/scene/lfo-sources'
 import { controls, type Parameter } from '@waterfallsim/studio/scene/settings'
 
 // Each route maps a dimensionless source to the destination's own units.
@@ -11,7 +12,7 @@ export function routeDestination(key: Parameter) {
 }
 
 export function routeUnits(key: Parameter, bit: number): RouteUnits {
-  if (![1, 2, 4, 8, 16].includes(bit)) throw Error('Invalid route input')
+  if (!routeBits.includes(bit)) throw Error('Invalid route input')
   return { source: bit === 16 ? 'envelope' : 'bipolar', unit: routeDestination(key).unit }
 }
 

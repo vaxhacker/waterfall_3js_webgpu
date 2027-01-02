@@ -173,7 +173,8 @@ export function withoutEffects(settings: Settings): Settings {
   }
 }
 
-const receiverStart: Settings = { ...defaults, audioWf33: 64, depthA: 35, depthB: 35, depthC: 35, depthD: 35 }
+const receiverStart: Settings = { ...defaults, audioWf33: 64, depthA: 35, depthB: 35, depthC: 35, depthD: 35,
+  depthE: 35, depthF: 35, depthG: 35, depthH: 35 }
 /** What an empty song starts on. The simulator's own defaults swing its
  * sequencer, follow the water and move less. */
 export const songStart: Settings = { ...receiverStart, audioSwing: 0, audioResponse: 0 }

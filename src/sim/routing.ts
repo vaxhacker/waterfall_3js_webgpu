@@ -1,10 +1,11 @@
 import { checkRouteUnits, routeDestination, type RouteUnits } from '@waterfallsim/studio/scene/route-units'
+import { routeBits } from '@waterfallsim/studio/scene/lfo-sources'
 import { assignable } from '@waterfallsim/studio/scene/destinations'
 import { editMapping, type MappingEdit, type Wiring } from '@waterfallsim/studio/scene/modulation'
 import { firstSceneLane, isPictureLane, pictureTarget, scoreSource, sensorIndex } from '@waterfallsim/studio/scene/scene-signals'
 import { controls, type Parameter } from '@waterfallsim/studio/scene/settings'
 
-// The destination owns four independent oscillator weights and one SC lane.
+// The destination owns an independent weight for each LFO and one SC lane.
 // A disabled route retains its last settings. No source-side copy to resync.
 export function sidechainConnection(s: Wiring, key: Parameter) {
   return { key, lane: s.chainLanes[key] ?? 0 as const, amount: s.routeAmounts[key]?.[16] ?? 1, range: s.routeRanges[key]?.[16] }
@@ -12,7 +13,7 @@ export function sidechainConnection(s: Wiring, key: Parameter) {
 
 function checkRoute(key: Parameter, bit: number) {
   if (!Object.hasOwn(controls, key) || !assignable(key)) throw Error('Invalid route destination')
-  if (![1, 2, 4, 8, 16].includes(bit)) throw Error('Invalid route input')
+  if (!routeBits.includes(bit)) throw Error('Invalid route input')
 }
 
 // Live edits and saved scenes use the same checks. Zero means Combined

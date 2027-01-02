@@ -5,7 +5,7 @@ import { anySolo, busAudible, mixerBuses, mixKey } from '@waterfallsim/studio/sc
 import { hasTaps, tapKey, tapNumbers } from '@waterfallsim/studio/scene/multitap-design'
 import { hostEnabled } from '@waterfallsim/studio/scene/processor-routing'
 import { isPictureLane, isTrigger, pictureTarget, sensorIndex } from '@waterfallsim/studio/scene/scene-detectors'
-import { channels } from '@waterfallsim/studio/scene/setting-options'
+import { channels, lfoBit } from '@waterfallsim/studio/scene/lfo-sources'
 import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 import { contributing } from '@waterfallsim/studio/scene/signal-mix'
 import { echoHeads } from '@waterfallsim/studio/scene/space-design'
@@ -59,7 +59,7 @@ function patchCords(s: Settings, start: Settings) {
     const allowed = !isPictureLane(lane) || (pictureTarget(key) && (direct || arms.some(t => pictureTarget(t.key))))
     if (s.sceneDepth && sensorIndex(lane) >= 0 && !isTrigger(lane) && allowed && fresh(16)) sensors.add(lane)
     for (const [i, id] of channels.entries()) {
-      if (s[`sync${id}`] && s[`depth${id}`] && fresh(1 << i)) clocks.add(i)
+      if (s[`sync${id}`] && s[`depth${id}`] && fresh(lfoBit(id))) clocks.add(i)
     }
   }
   // The signal mixer holds up to three sensors or LFOs and drives every arm.

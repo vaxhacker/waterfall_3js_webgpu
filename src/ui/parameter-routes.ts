@@ -1,7 +1,8 @@
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { html, LitElement, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
-import { assignable, channels, type Channel } from '@waterfallsim/studio/scene/modulation'
+import { channelOf, firstChannels, laterChannels, lfoBit, lfosIn } from '@waterfallsim/studio/scene/lfo-sources'
+import { assignable, type Channel } from '@waterfallsim/studio/scene/modulation'
 import '@waterfallsim/studio/ui/route-amount'
 import '@waterfallsim/studio/ui/sidechain-fields'
 import type { SidechainFields, SidechainValue } from '@waterfallsim/studio/ui/sidechain-fields'
@@ -26,7 +27,21 @@ export const lfoColors: Record<Channel, string> = {
   B: '#ffb471',
   C: '#c9a4ff',
   D: '#ffe675',
+  E: '#86b9ff',
+  F: '#a9e56f',
+  G: '#ff8d78',
+  H: '#dfe7ee',
 }
+
+/** Nine sources do not fit under a small dial. A row shows four LFOs and the
+ * sidechain, and a narrow key turns it to the other four. */
+const halves: readonly (readonly Channel[])[] = [firstChannels, laterChannels]
+const banks = halves.map(ids => ({
+  name: ids[0] + '–' + ids.at(-1),
+  sockets: ids.map(id => ({ id, bit: lfoBit(id) })),
+  mask: ids.reduce((mask, id) => mask | lfoBit(id), 0),
+}))
+const bankWith = (mask: number) => banks.findIndex(bank => bank.mask & mask)
 
 export function routeSockets(s: Settings, key: Parameter, label: string, scene?: object, compact = false, pin: unknown = nothing) {
   return html`<parameter-routes .compact=${compact} .scene=${scene} .param=${key} .label=${label} .sources=${s}
@@ -59,6 +74,7 @@ export class ParameterRoutes extends LitElement {
     ranges: { attribute: false },
     sources: { attribute: false },
     editing: { state: true },
+    turned: { state: true },
   }
   declare mask: number
   declare scene?: object | undefined
@@ -67,6 +83,8 @@ export class ParameterRoutes extends LitElement {
   declare label: string | undefined
   declare compact: boolean
   declare mapping: boolean
+  /** Which four LFOs the row shows, 0 or 1. */
+  protected declare turned: number
   declare amounts?: Partial<Record<number, number>>
   declare ranges?: Partial<Record<number, RouteRange>>
   declare sources?: Settings
@@ -116,6 +134,9 @@ export class ParameterRoutes extends LitElement {
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     this.rested = this.rests
+    // Open on the four that hold a connection. After that the player turns it.
+    if (!this.hasUpdated || changed.has('param') || changed.has('scene'))
+      this.turned = Math.max(0, bankWith(this.mask))
     // Lit can reuse this slider for another LFO channel or EQ band.
     // Close the previous destination's editor before displaying the new one.
     if (changed.get('param') || (this.hasUpdated && changed.has('scene'))) {
@@ -159,6 +180,11 @@ export class ParameterRoutes extends LitElement {
         delete this.opening
         if (!this.mapping || this.scene !== scene || this.param !== param || ((mask & bit) && !(this.mask & bit))) return
       }
+    }
+    const turned = bankWith(bit)
+    if (turned >= 0 && turned !== this.turned) {
+      this.turned = turned
+      await this.updateComplete
     }
     const target = this.renderRoot.querySelector<HTMLElement>(`[data-bit="${bit}"]`)
     if (!target || !controlAvailable(target)) return
@@ -322,13 +348,27 @@ export class ParameterRoutes extends LitElement {
       }}
     >${channel ?? 'SC'}</button>`
   }
+  /** The LFOs of this bank. A source in the other one lights the key. */
+  protected get bank() { return banks[this.turned]!.sockets }
+  protected lfoButtons(label: string) {
+    const other = banks[1 - this.turned]!, [hidden] = lfosIn(this.mask & other.mask)
+    return html`${this.bank.map(({ id, bit }) => this.routeButton(label, bit, id))}
+      <button type="button" class="turn" part="turn" ?data-lit=${!!hidden}
+        style=${hidden ? '--signal:' + lfoColors[hidden] : nothing}
+        aria-label=${'LFO ' + other.name + ' · ' + label} data-tip=${'LFO ' + other.name}
+        @click=${() => {
+          this.retireSocket()
+          this.editing = 0
+          this.turned = 1 - this.turned
+        }}>${this.turned ? '‹' : '›'}</button>`
+  }
   protected amountEditor(label: string) {
     const editor = this.editor
     if (!editor) return nothing
     const { key, bit } = editor
     const active = () => this.editor === editor && this.editing === bit && this.current(editor)
     const sc = bit === 16
-    const channel = sc ? undefined : channels[Math.log2(bit)]
+    const channel = channelOf(bit)
     const name = sc ? 'SC' : 'LFO ' + channel
     const base = this.chain?.base?.() ?? this.sources ?? defaults
     const amount = this.amounts?.[bit] ?? 1
@@ -377,14 +417,14 @@ export class ParameterRoutes extends LitElement {
     </div>`)
   }
   protected mapButton(label: string) {
-    const mapped = [...channels, 'Sidechain'].filter((_, i) => this.mask & (1 << i)).join(', ')
+    const mapped = [...lfosIn(this.mask), ...(this.mask & 16 ? ['Sidechain'] : [])].join(', ')
     return html`<button
       class=${mapped ? 'map active' : 'map'}
       aria-label=${'Map LFO · ' + label}
       aria-expanded=${!!this.mapping}
       aria-description=${
         (mapped ? 'Mapped to ' + mapped + '. ' : '') +
-        'Choose A–D for an oscillator. Drag a connected letter for amount or click to edit. SC shows the source, amount and range here.'
+        'Choose A–H for an oscillator. Drag a connected letter for amount or click to edit. SC shows the source, amount and range here.'
       }
       @click=${() => {
         this.mapping = !this.mapping
@@ -406,7 +446,7 @@ export class ParameterRoutes extends LitElement {
     return html`<div part="sockets" ?data-unused=${!this.mask && !this.editing && !this.mapping}
       class="channels ${inline ? 'letters' : this.compact ? 'routing' : ''}" aria-label=${'Modulation · ' + label} role="group">
       ${!inline && this.compact ? 'LFO' : nothing}
-      ${channels.map((letter, i) => this.routeButton(label, 1 << i, letter))}
+      ${this.lfoButtons(label)}
       ${this.routeButton(label, 16)}
     </div>`
   }

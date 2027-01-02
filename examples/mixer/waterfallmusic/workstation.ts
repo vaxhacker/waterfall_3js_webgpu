@@ -363,7 +363,7 @@ export function createWorkstation(
                 if (arm !== -1) return octopusControl(view, '/arm' + (arm + 1) + '#', 'destination', current)
               }
             }
-            const route = app === 'lfo' && address?.match(/\/([ABCD])\/destinations#/)
+            const route = app === 'lfo' && address?.match(/\/([A-H])\/destinations#/)
             if (field && route) {
               if (await revealPatch(view, route[1]!, field, current)) return true
               if (!current()) return

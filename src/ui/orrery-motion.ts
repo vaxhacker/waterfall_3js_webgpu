@@ -1,7 +1,7 @@
 import { draftFrame } from '@waterfallsim/studio/scene/frames'
 import { macroKeys, type SceneMacro } from '@waterfallsim/studio/scene/macro-dials'
 import { routedMacros } from '@waterfallsim/studio/scene/macros'
-import { channels } from '@waterfallsim/studio/scene/modulation'
+import { lfoBit, lfoMask, lfosIn, sidechainBit } from '@waterfallsim/studio/scene/lfo-sources'
 import { pictureBlocked, readsPicture } from '@waterfallsim/studio/scene/octopus'
 import { pictureTarget } from '@waterfallsim/studio/scene/scene-detectors'
 import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
@@ -43,7 +43,7 @@ function called(s: Settings, id: Body, key: Parameter) {
 
 function sourcesOf(s: Settings, key: Parameter) {
   const mask = s.routes[key] ?? 0
-  return readsPicture(s, key) && !pictureTarget(key) ? mask & 15 : mask
+  return readsPicture(s, key) && !pictureTarget(key) ? mask & lfoMask : mask
 }
 
 /** Find everything that moves one reading of a body and can be let go. */
@@ -65,9 +65,9 @@ export function motionOf(s: Settings, id: Body, of: Place, seconds: number): Mot
   if (carried) Object.assign(release, { [speed]: 0, [bearings[id]]: Number(now.toFixed(3)) })
 
   const routes = Object.entries(s.routes) as [Parameter, number][], mapped = routes.filter(([key, mask]) => mask && reaches(key))
-  const direct = mapped.reduce((bits, [, mask]) => bits | mask, 0), letters = channels.filter((_, i) => direct & 1 << i)
+  const direct = mapped.reduce((bits, [, mask]) => bits | mask, 0), letters = lfosIn(direct)
   if (letters.length) by.push(`LFO ${letters.join('+')}`)
-  if (direct & 16) by.push('Sidechain')
+  if (direct & sidechainBit) by.push('Sidechain')
   if (direct) release.routes = Object.fromEntries(routes.filter(route => !mapped.includes(route)))
 
   const keys = new Set(mapped.map(([key]) => key))
@@ -95,10 +95,10 @@ export function motionOf(s: Settings, id: Body, of: Place, seconds: number): Mot
   // The lamp follows the input. Stop detaches only the arms reaching
   // this reading, leaving that input available to every other arm.
   const input = mix ? mix.bypass ? 0 : mix.sources.reduce((mask, { lane }) =>
-    mask | (typeof lane === 'number' || lane === 'Manual' ? 16 : 1 << channels.indexOf(lane)), 0) : sourcesOf(s, source)
+    mask | (typeof lane === 'number' || lane === 'Manual' ? sidechainBit : lfoBit(lane)), 0) : sourcesOf(s, source)
   if (targets.length && (input || viaMacro)) {
     const kept = targets.filter(({ key }) => {
-      const mask = viaMacro | (pictureBlocked(s, key) ? input & 15 : input)
+      const mask = viaMacro | (pictureBlocked(s, key) ? input & lfoMask : input)
       if (!mask || (!keys.has(key) && !reaches(key))) return true
       sources |= mask
       keys.add(key)

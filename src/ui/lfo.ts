@@ -1,13 +1,14 @@
 import { html, svg, nothing, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { keyed } from 'lit/directives/keyed.js'
-import { channels, controls, lfoDials, type Channel, type LfoKey, type Settings } from '@waterfallsim/studio/scene/settings'
+import { channels, firstChannels, laterChannels } from '@waterfallsim/studio/scene/lfo-sources'
+import { controls, lfoDials, waveDials, type Channel, type LfoKey, type Settings } from '@waterfallsim/studio/scene/settings'
 import { advice } from '@waterfallsim/studio/ui/advice'
 import { type Field, lfoColors, SettingsPanel } from '@waterfallsim/studio/ui/fields'
 import { waveformChoices } from '@waterfallsim/studio/ui/waveform-choices'
 import '@waterfallsim/studio/ui/face-picker'
 import { clockRatio, dialNumber } from '@waterfallsim/studio/ui/setting-step'
-import { scope, envelopeScreen } from '@waterfallsim/studio/ui/lfo-scope'
+import { scope, envelopeScreen, thumbnail } from '@waterfallsim/studio/ui/lfo-scope'
 import '@waterfallsim/studio/ui/lfo-patch'
 import { revealSetting } from '@waterfallsim/studio/ui/reveal'
 import { TitledFace } from '@waterfallsim/studio/ui/titled-face'
@@ -18,8 +19,15 @@ import screens from './styles/lfo-scope.css'
 const dials = Object.keys(lfoDials) as (keyof typeof lfoDials)[]
 const stages = ['attack', 'decay', 'sustain', 'hold', 'release'] as const
 
-/** All four oscillators share the simulation's signal clock. The view never
- * ticks that clock, starts audio or samples the feedback network itself. */
+/** What a letter sets FM to when it was off. A quarter of a cycle each way is
+ * easy to see and hear, and the wave stays recognizable. */
+const firstFm = 25
+
+/** All eight oscillators share the simulation's signal clock. The view never
+ * ticks that clock, starts audio or samples the feedback network itself.
+ *
+ * Four strips fit side by side, so the window shows the four that the chosen
+ * LFO belongs to. The other four are small screens above them. */
 export class LfoRack extends SettingsPanel {
   static override properties = {
     time: { type: Number },
@@ -137,14 +145,18 @@ export class LfoRack extends SettingsPanel {
       ${this.pin(key, name)}
     </header>`
   }
+  /** The four strips on show, and the four that wait above them. */
+  private get banks(): readonly (readonly Channel[])[] {
+    return channels.indexOf(this.channel) < 4 ? [firstChannels, laterChannels] : [laterChannels, firstChannels]
+  }
   private print(id: Channel) {
     // Screen-printed linework follows the aperture around each shaft.
     const lines = Array.from({ length: 9 }, (_, i) => {
       const j = i * 4
-      switch (id) {
-        case 'A': return `M0 ${12+j}Q28 ${-11+j} 50 ${31+j}T100 ${18+j}`
-        case 'B': return `M0 ${8+j}L26 ${26+j}L64 ${6+j}L100 ${34+j}`
-        case 'C': return `M0 ${63-j} H${12+j} V${8+i*2} H${60-j/3} L100 ${62-j}`
+      switch (channels.indexOf(id) % 4) {
+        case 0: return `M0 ${12+j}Q28 ${-11+j} 50 ${31+j}T100 ${18+j}`
+        case 1: return `M0 ${8+j}L26 ${26+j}L64 ${6+j}L100 ${34+j}`
+        case 2: return `M0 ${63-j} H${12+j} V${8+i*2} H${60-j/3} L100 ${62-j}`
         default: return `M0 ${6+j} A${50+i*2} ${60+i*4} 0 0 1 78 ${10+j*1.5} L100 80`
       }
     }).join('')
@@ -152,18 +164,31 @@ export class LfoRack extends SettingsPanel {
       <path d=${lines}/><path d=${lines} transform="translate(200,0) scale(-1,1)"/>
     </svg>`
   }
-  private screen(id: Channel, time: number) {
+  /** Everything that one LFO's own wave depends on, apart from the time. */
+  private signal(id: Channel) {
+    const s = this.live ?? this.settings
+    const i = channels.indexOf(id)
+    return [s.lfoClock.cycles[i], s.lfoClock.triggers[i],
+      s[`shape${id}`], s[`sync${id}`], s[`envelope${id}`], s[`loop${id}`],
+      ...dials.map(dial => s[`${dial}${id}`])]
+  }
+  private screen(id: Channel, time: number, small = false) {
     // A mixer edit can replace both frames, including the clock arrays.
     // Only resample a scope when its own signal or display has changed.
     const s = this.live ?? this.settings
-    const clock = s.lfoClock
-    const i = channels.indexOf(id)
     const still = this.motion.matches
+    const from = s[`fmFrom${id}`]
     return guard([
-      id, time, still, clock.time, clock.cycles[i], clock.triggers[i], s.tempo,
-      s[`shape${id}`], s[`sync${id}`], s[`envelope${id}`], s[`loop${id}`],
-      ...dials.map(dial => s[`${dial}${id}`]),
-    ], () => scope(s, id, time, still))
+      id, time, still, s.lfoClock.time, s.tempo, ...this.signal(id),
+      ...(s[`fm${id}`] ? [from, ...this.signal(from)] : []),
+    ], () => small ? thumbnail(s, id, time) : scope(s, id, time, still))
+  }
+  /** An LFO of the other four. Choosing it brings all four of them up. */
+  private other(id: Channel, time: number) {
+    return html`<button style=${'--signal:' + lfoColors[id]} aria-label=${'Edit LFO ' + id}
+      @click=${() => { this.channel = id }}>
+      <b>${id}</b><span>${this.settings[`shape${id}`]}</span>${this.screen(id, time, true)}
+    </button>`
   }
   private voice(id: Channel, time: number) {
     const sync = this.settings[`sync${id}`]
@@ -192,6 +217,36 @@ export class LfoRack extends SettingsPanel {
       </div>
     </section>`
   }
+  /** One key for each strip on show, to choose the LFO that a section edits. */
+  private letters(section: 'envelope' | 'wave', help: string) {
+    return this.banks[0]!.map(letter => html`<button
+      style=${'--signal:' + lfoColors[letter]} aria-pressed=${letter === this.channel}
+      aria-label=${'Edit LFO ' + letter + ' ' + section}
+      aria-description=${help}
+      @click=${() => { this.channel = letter }}>${letter}</button>`)
+  }
+  /** What bends the wave: another LFO on its speed, folds and a lean. */
+  private wave() {
+    const id = this.channel
+    const { settings } = this
+    const fm = `fm${id}` as const, source = `fmFrom${id}` as const
+    const name = 'LFO ' + id + ' · FM from'
+    const on = !!settings[fm] || !!settings.routes[fm]
+    return html`<section class="wave" aria-label=${'LFO ' + id + ' wave'} style=${'--signal:' + lfoColors[id]}>
+      <div class="bank"><strong>Wave</strong>${this.letters('wave', 'Select this oscillator to bend its wave.')}</div>
+      <div class="from" role="group" aria-label=${name}>
+        <strong>FM from${this.pin(source, name)}</strong>
+        ${channels.filter(letter => letter !== id).map(letter => {
+          const chosen = letter === settings[source]
+          return html`<button style=${'--signal:' + lfoColors[letter]}
+            data-setting=${chosen ? source : nothing} data-tip=${advice[source]}
+            aria-label=${name + ' ' + letter} aria-pressed=${on && chosen}
+            @click=${() => this.tune(on && chosen ? { [fm]: 0 } : { [source]: letter, [fm]: settings[fm] || firstFm })}>${letter}</button>`
+        })}
+      </div>
+      ${waveDials.map(dial => this.knob(`${dial}${id}`))}
+    </section>`
+  }
   private trigger() {
     const clock = this.settings.lfoClock
     const triggers = [...clock.triggers]
@@ -204,11 +259,7 @@ export class LfoRack extends SettingsPanel {
       <div class="env-head">
         <div class="bank">
           <strong>Envelope</strong>
-          ${channels.map(letter => html`<button
-            style=${'--signal:' + lfoColors[letter]} aria-pressed=${letter === id}
-            aria-label=${'Edit LFO ' + letter + ' envelope'}
-            aria-description="Select this envelope for editing. The oscillator keeps its current settings."
-            @click=${() => { this.channel = letter }}>${letter}</button>`)}
+          ${this.letters('envelope', 'Select this envelope for editing. The oscillator keeps its current settings.')}
         </div>
         ${envelopeScreen(this.live ?? this.settings, id, time, this.motion.matches)}
         <div class="gates">${this.switch(`loop${id}`, 'Loop envelope', 'Loop')}
@@ -224,7 +275,11 @@ export class LfoRack extends SettingsPanel {
   protected override render() {
     const time = this.now
     return html`<div class="chassis">
-      <div class="bank-row">${channels.map(id => this.voice(id, time))}</div>
+      <div class="others" role="group" aria-label="Other LFOs">
+        ${this.banks[1]!.map(id => this.other(id, time))}
+      </div>
+      <div class="bank-row">${this.banks[0]!.map(id => keyed(id, this.voice(id, time)))}</div>
+      ${this.wave()}
       <lfo-patch .settings=${this.settings}>
         <section class="clock" aria-label="LFO clock">${this.titled.on ? this.settings.tempo + ' BPM' : this.knob('tempo')}</section>
         ${this.envelope(time)}

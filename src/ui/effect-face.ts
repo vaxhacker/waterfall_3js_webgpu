@@ -2,6 +2,7 @@ import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import type { RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import { deckFields, deviceKeys, eqFields, glueFields, isReturn, reverbFields, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { channels } from '@waterfallsim/studio/scene/lfo-sources'
 import { converterKeys } from '@waterfallsim/studio/scene/converter-design'
 import { holeFields } from '@waterfallsim/studio/scene/blkhole-design'
 import { isSpace, spaceFields } from '@waterfallsim/studio/scene/space-design'
@@ -97,7 +98,7 @@ export function effectFace(track: TrackId, device: RackEffect, view: EffectFace)
   return guard([
     track, device, enabled, rate, paused, pins, folded, visit,
     source.routes, source.routeAmounts, source.routeRanges, source.chainLanes,
-    source.depthA, source.depthB, source.depthC, source.depthD, source.chainDepth, source.sceneDepth,
+    ...channels.map(id => source[`depth${id}`]), source.chainDepth, source.sceneDepth,
     ...(device === 'EQ' ? [stripName, peers?.map(peer => peer.name).join(), ...linkDependencies(base, equalizerAddress('audio', track).members)] : []),
     device === 'Glue' && s.senseFalls,
     (device === 'Reverb' || device === 'SPACEDUB' || device === 'TURBULENCE' || device === 'FUMAR0LE' || device === 'MISTBANK') && s.audioTempo,

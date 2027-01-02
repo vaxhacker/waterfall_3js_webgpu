@@ -8,7 +8,7 @@ import key from './styles/switch.css'
 import styles from './styles/dial-switch.css'
 
 /** An on/off setting that takes one dial's place in a row of dials. It has the
- * grid, the five sockets and the amount editor of a rotary flow-slider, so the
+ * grid, the sockets and the amount editor of a rotary flow-slider, so the
  * name, the sockets and a pin in the slot line up with the dials beside it.
  * The name and the switch are one key.
  *

@@ -86,6 +86,20 @@
   gap: 1px;
   min-width: 0;
 }
+/* Turns the row to the other four LFOs. Narrow, so five sockets keep their size. */
+.channels .turn {
+  flex: 0 1 14px;
+  width: 14px;
+  border: 0;
+  background: none;
+  color: var(--desk-mid, #abc0c3);
+  font-size: 15px;
+}
+.channels .turn:hover { color: #fff; }
+.channels .turn[data-lit] { color: var(--signal); text-shadow: 0 0 6px var(--signal); }
+@media (pointer: coarse) {
+  .channels .turn { flex-basis: 24px; width: 24px; }
+}
 /* Keep the final socket available until focus leaves it after disconnecting. */
 .channels[data-unused]:not(:focus-within) {
   display: var(--rack-context, var(--unused-routes, flex));

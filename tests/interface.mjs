@@ -1213,13 +1213,18 @@ const settings = bench(async (page) => {
           syncB: true,
           syncC: true,
           syncD: true,
+          ...Object.fromEntries([...'EFGH'].flatMap(id => [['envelope' + id, true], ['sync' + id, true]])),
         }
         await view.updateComplete
-        for (const button of rack.shadowRoot.querySelectorAll('.bank button')) {
+        for (const id of 'ABCDEFGH') {
+          // The small screens bring up the other four strips.
+          if (id === 'E') rack.shadowRoot.querySelector('.others button').click()
+          await rack.updateComplete
+          const button = rack.shadowRoot.querySelector(`button[aria-label="Edit LFO ${id} envelope"]`)
           button.click()
           await collect(view.shadowRoot)
-          if (button.getAttribute('aria-pressed') !== 'true' || !rack.shadowRoot.querySelector('.env svg'))
-            issues.push('LFO ' + rack.channel)
+          if (rack.channel !== id || button.getAttribute('aria-pressed') !== 'true' || !rack.shadowRoot.querySelector('.env svg'))
+            issues.push('LFO ' + id)
           const chance = 'chance' + rack.channel
           if (!await rack.reveal(chance)) issues.push('LFO jump to ' + chance)
           await collect(rack.shadowRoot)

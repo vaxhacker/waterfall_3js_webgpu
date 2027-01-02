@@ -2,6 +2,7 @@ import { analogKeys, analogModels } from '@waterfallsim/studio/scene/analog-desi
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { show, sourceText, type Spend, type Value } from '@waterfallsim/studio/ui/script-data'
 import { mixerBuses, mixKey } from '@waterfallsim/studio/scene/mixer'
+import { lfoBit } from '@waterfallsim/studio/scene/lfo-sources'
 import { assignable, channels, fittingScale, type Channel, type Wiring } from '@waterfallsim/studio/scene/modulation'
 import { editRoute } from '@waterfallsim/studio/scene/routing'
 import { once } from '@waterfallsim/studio/scene/once'
@@ -146,7 +147,7 @@ function moves(bit: number, scene: Settings, few = 12) {
 }
 const source = (name: string, title: string, bit: number, depth: Source['depth']): Source =>
   ({ name, title, bit, depth, also: '', parts: new Map(), about: (scene) => `${title} moves ${moves(bit, scene, 4)}` })
-const lfoSource = (id: Channel) => source(id.toLowerCase(), `LFO ${id}`, 1 << channels.indexOf(id), (bench) => Number(bench.read(`depth${id}`)))
+const lfoSource = (id: Channel) => source(id.toLowerCase(), `LFO ${id}`, lfoBit(id), (bench) => Number(bench.read(`depth${id}`)))
 const allSources: readonly Source[] = [...channels.map(lfoSource),
   source('sidechain', 'The sidechain', 16, (bench, key) => depthFor(bench.scene(), bench.scene().chainLanes[key] ?? 0))]
 
@@ -257,7 +258,7 @@ const connections = (from: Source): Part => ({
 const bay = {
   noun: 'source',
   example: 'connect("a", "mist", -40)',
-  note: 'LFO a to d or the sidechain moves a setting. connect() lists all, disconnect() ends one',
+  note: 'LFO a to h or the sidechain moves a setting. connect() lists all, disconnect() ends one',
   all: () => allSources,
 }
 const unplug = { ...bay, example: 'disconnect("a", "mist")', note: "The source no longer moves this setting. disconnect('a') unplugs everything from A" }
@@ -307,7 +308,7 @@ function disconnect([who = null, what, ...more]: readonly Value[], bench: Bench)
   return null
 }
 
-export const lfoParts = ['rate', 'depth', 'phase', 'division', 'shape', 'sync', 'envelope', 'attack', 'decay', 'sustain', 'hold', 'release', 'loop'] as const
+export const lfoParts = ['rate', 'depth', 'phase', 'division', 'shape', 'sync', 'envelope', 'attack', 'decay', 'sustain', 'hold', 'release', 'loop', 'fm', 'fmFrom', 'fold', 'squish'] as const
 function lfo(id: Channel): One {
   const from = lfoSource(id)
   return {
@@ -352,7 +353,7 @@ export const things: Readonly<Record<string, Thing>> = {
   lfo: {
     noun: 'LFO',
     example: 'lfo("a", { rate: 2, depth: 40 })',
-    note: 'Set up an LFO, a to d. lfo() lists them',
+    note: 'Set up an LFO, a to h. lfo() lists them',
     all: once(() => channels.map(lfo)),
   },
   connect: { ...bay, use: connect },
@@ -436,7 +437,7 @@ export function shownThing(kind: string, name: string): Shown | undefined {
   return thing && named(thing, name)?.shown
 }
 /** The settings an LFO moves, in a few words. */
-export const movedByLfo = (id: Channel, scene: Settings) => moves(1 << channels.indexOf(id), scene, 4)
+export const movedByLfo = (id: Channel, scene: Settings) => moves(lfoBit(id), scene, 4)
 
 function change(thing: Thing, one: One, given: readonly Value[], bench: Bench): Value {
   const wanted: { word: string; part: Part; value: Value }[] = []

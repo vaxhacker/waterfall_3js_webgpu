@@ -237,7 +237,7 @@ Use **Go to** or Ctrl+G to enter a path such as `MIDI 1 / Controls / Pan` or an 
 
 Search by setting, device, track, option or tag. The tree counts matches. A strip effect marked **Not in use** has one arrow to preview it in the mixer. It joins the chain only when you add it. Search starts with all matches. Select a folder to narrow the results or choose **All results** to see the entire list. Clear the search to return to the previous branch.
 
-**Modulation** is available even in an empty song. Open **LFO Studio** for A–D, **Sens0R · Sidechain** for the detector and input EQ, or **Octopus** for its input and connections. **Destinations** lists controls connected to that source, including connections on a bypassed app. On supported controls, A–D and SC edit the assignment, amount and range. Search across folders with terms such as `LFO C depth`, `SC pan` or `MIDI 2 volume`.
+**Modulation** is available even in an empty song. Open **LFO Studio** for A–H, **Sens0R · Sidechain** for the detector and input EQ, or **Octopus** for its input and connections. **Destinations** lists controls connected to that source, including connections on a bypassed app. On supported controls, A–H and SC edit the assignment, amount and range. Search across folders with terms such as `LFO C depth`, `SC pan` or `MIDI 2 volume`.
 
 Pin a setting to **Favorites** or give it a tag. Open **Tags** to combine filters, rename or delete tags. **Recent edits** remembers 20 different settings by default. Choose 10, 20, 50 or 100, remove a row or clear the list. Personal lists stay in this browser. A missing device’s shortcuts become available when its address returns.
 
@@ -497,7 +497,7 @@ Press Map A, then touch a compatible instrument dial.
 Click the destination name to search instead. Mapping keeps the dial value and its existing
 routes. Escape or a track change cancels an unfinished assignment.
 
-Use A–D or SC beside the destination to edit its shared modulation. Check Layer to
+Use A–H or SC beside the destination to edit its shared modulation. Check Layer to
 apply those connections to the step values on this lane. Leave it clear to play
 the original steps. Other tracks keep their own assignments and Layer switches.
 If two tracks write the same dial, the higher enabled track wins.

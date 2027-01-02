@@ -5,7 +5,7 @@ import { html, nothing, svg, type PropertyValues } from 'lit'
 import type { VideoFeed } from '@waterfallsim/studio/graphics/video-monitor'
 import type { CameraRig } from '@waterfallsim/studio/scene/camera'
 import { EditLinks } from '@waterfallsim/studio/scene/edit-links'
-import { channels } from '@waterfallsim/studio/scene/modulation'
+import { lfosIn } from '@waterfallsim/studio/scene/lfo-sources'
 import { matchCurrentSky, wrapDegrees } from '@waterfallsim/studio/scene/orrery'
 import { placeInSky, turnTo } from '@waterfallsim/studio/scene/orrery-plan'
 import { exactValue } from '@waterfallsim/studio/scene/recipe'
@@ -62,7 +62,7 @@ const readings: Readonly<Record<Reading, readonly [title: string, note: string]>
 }
 /** The light the first mapped source has all over the app. */
 const lamp = (motion: Motion | undefined) => {
-  const letter = channels.find((_, i) => (motion?.sources ?? 0) & 1 << i)
+  const [letter] = lfosIn(motion?.sources ?? 0)
   return letter ? lfoColors[letter] : motion?.sources ? '#fa91bc' : 'var(--signal)'
 }
 const isReading = (used: Used | undefined): used is Reading => used === 'azimuth' || used === 'altitude' || used === 'time'

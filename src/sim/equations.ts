@@ -784,7 +784,7 @@ export function equations(
     lfo('LFO ' + id, s[`sync${id}`] ? 'tempo / (60 · beats)' : 'rate', frequency(s, id), 'Hz')
     lfo(
       'Range offset ' + id,
-      s[`shape${id}`] + '(f t + φ / 360) · depth',
+      s[`shape${id}`] + `(f t + φ / 360${s[`fm${id}`] ? ' + FM' : ''}) · depth`,
       oscillator(s, id, signalTime) * s[`depth${id}`],
       '%',
     )

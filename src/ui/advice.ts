@@ -98,6 +98,10 @@ const lfoHelp = {
   sustain: 'Percentage of depth retained after decay.',
   hold: 'How long to stay at the sustain level.',
   release: 'Time to fade from the sustain level to zero.',
+  fm: 'Let another LFO speed this one up and slow it down. At zero it keeps its own pace.',
+  fmFrom: 'Choose the LFO that bends the speed of this one.',
+  fold: 'Push the wave past its peaks and fold it back, for extra bumps in each cycle. Square waves have no peaks to fold.',
+  squish: 'Lean the wave. Right rises slowly and drops fast, left the other way round. It sets the width of a square.',
 }
 const oscillators = Object.fromEntries(
   channels.flatMap((id) => Object.entries(lfoHelp).map(([key, text]) => [key + id, `LFO ${id} · ${text}`])),
@@ -242,7 +246,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...oscillators,
   avenue: 'Set the Waterfall Avenue mastering chain on a strip or the shared Master.',
   px24: 'Draw two looping patterns for sound, picture or both.',
-  lfoClock: 'Playhead and envelope trigger times for the four oscillators.',
+  lfoClock: 'Playhead and envelope trigger times for the eight oscillators.',
   hdr: 'Use extended display range on compatible hardware. PNG saves in standard range.',
   fire: 'Light the hearth and enable heating a stick. Shelter is a separate choice.',
   inverted: 'Rotate the view and pointer controls by 180 degrees.',

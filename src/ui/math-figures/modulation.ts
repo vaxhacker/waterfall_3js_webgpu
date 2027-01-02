@@ -2,16 +2,18 @@ import { channels, frequency, lfoEnvelope, oscillator } from '@waterfallsim/stud
 import { plotInk, type Point } from '@waterfallsim/studio/ui/plot-pen'
 import { show, steps, type MathFigure, type MathFrame } from '@waterfallsim/studio/ui/math-figures/frame'
 
+// E to H need four more colors than a figure normally has.
+const colors = [...plotInk.series, '#a878e8', '#d9619b', '#7f9f2c', '#8fa3ad']
 const offset = ({ s }: MathFrame, id: (typeof channels)[number], t: number) => oscillator(s, id, t) * s[`depth${id}`]
 
 const scope: MathFigure = {
-  id: 'scope', name: 'The four LFOs', lead: true, height: 224,
+  id: 'scope', name: 'The eight LFOs', lead: true, height: 400,
   note: () => 'Three seconds back, three ahead. Each fills its lane.',
   draw(pen, frame) {
     const { s, signal } = frame, left = 34, right = pen.width - 62, high = (pen.height - 18) / channels.length
     const span = 6, now = (left + right) / 2
     channels.forEach((id, i) => {
-      const color = plotInk.series[i]!, middle = 6 + high * (i + 0.5), scale = (high / 2 - 5) / Math.max(1, Math.abs(s[`depth${id}`]))
+      const color = colors[i]!, middle = 6 + high * (i + 0.5), scale = (high / 2 - 5) / Math.max(1, Math.abs(s[`depth${id}`]))
       const y = (x: number) => middle - offset(frame, id, signal + ((x - now) / (right - left)) * span) * scale
       pen.line([{ x: left, y: middle }, { x: right, y: middle }], plotInk.grid, 1)
       const count = 220, points = steps(count + 1).map((j): Point => { const x = left + ((right - left) * j) / count; return { x, y: y(x) } })
@@ -29,17 +31,18 @@ const scope: MathFigure = {
   },
 }
 const dials: MathFigure = {
-  id: 'dials', name: 'Where each one is in its cycle', height: 104,
+  id: 'dials', name: 'Where each one is in its cycle', height: 208,
   note: () => 'Each ring fills with the strength of its envelope',
   draw(pen, { s, signal }) {
-    const clock = s.lfoClock, radius = Math.min(32, pen.width / 8 - 8)
+    // Two rows of four, each half the height of the figure.
+    const clock = s.lfoClock, row = pen.height / 2, radius = Math.min(32, pen.width / 8 - 8)
     channels.forEach((id, i) => {
-      const center = { x: (pen.width * (i + 0.5)) / 4, y: pen.height / 2 - 6 }, color = plotInk.series[i]!
+      const center = { x: (pen.width * (i % 4 + 0.5)) / 4, y: row * (Math.floor(i / 4) + 0.5) - 6 }, color = colors[i]!
       const turn = 2 * Math.PI * (clock.cycles[i]! + (signal - clock.time) * frequency(s, id) + s[`phase${id}`] / 360) - Math.PI / 2
       pen.ring(center, radius, plotInk.axis, 3)
       pen.ring(center, radius, color, 3, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * lfoEnvelope(s, id, signal))
       pen.arrow(center, { x: center.x + (radius - 6) * Math.cos(turn), y: center.y + (radius - 6) * Math.sin(turn) }, color)
-      pen.text(id, { x: center.x, y: pen.height - 9 }, plotInk.text, 'center')
+      pen.text(id, { x: center.x, y: center.y + row / 2 - 3 }, plotInk.text, 'center')
     })
   },
 }

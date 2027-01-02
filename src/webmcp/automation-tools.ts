@@ -25,7 +25,7 @@ const others = (settings: Settings, id: Channel, key: Parameter) => movedBy(sett
 function freeChannel(settings: Settings, key: Parameter) {
   const free = channels.filter((id) => !others(settings, id, key).length && !dialsOf(id).includes(key))
   const id = free.find((id) => (settings.routes[key] ?? 0) & bitOf(id)) ?? free[0]
-  if (!id) throw Error(`All four LFOs are in use: ${channels.map((id) => `${id} moves ${movedBy(settings, id).join(', ')}`).join('. ')}. Name one as source to share it, or end one with stop_automation.`)
+  if (!id) throw Error(`All eight LFOs are in use: ${channels.map((id) => `${id} moves ${movedBy(settings, id).join(', ')}`).join('. ')}. Name one as source to share it, or end one with stop_automation.`)
   return id
 }
 /** No route to it from anything, so that the new one is all that moves it. */
@@ -59,7 +59,8 @@ function automate(host: AgentHost, args: Record<string, unknown>) {
   const shared = id ? others(settings, id, key) : []
   const wave: Partial<Settings> = !id ? {} : {
     // One that nothing uses can still hold the leftovers of an earlier use.
-    ...(shared.length ? {} : { [`depth${id}`]: 100, [`envelope${id}`]: false, [`shape${id}`]: 'Sine', [`sync${id}`]: false, [`rate${id}`]: 0.1 }),
+    ...(shared.length ? {} : { [`depth${id}`]: 100, [`envelope${id}`]: false, [`shape${id}`]: 'Sine', [`sync${id}`]: false, [`rate${id}`]: 0.1,
+      [`fm${id}`]: 0, [`fold${id}`]: 0, [`squish${id}`]: 0 }),
     ...(shape ? { [`shape${id}`]: shape } : {}),
     ...(seconds === undefined ? {} : { [`rate${id}`]: Math.min(12, 1 / seconds), [`sync${id}`]: false }),
   }
@@ -102,7 +103,7 @@ export const automationTools: readonly AgentTool[] = [
       unit: { type: 'string', description: 'Expected unit of both endpoints from find_settings. Use dB for gain and dBFS for digital levels. A mismatch rejects the edit.' },
       from: { type: 'number', description: 'The value at the low point of the wave, or when the source is quiet.' },
       to: { type: 'number', description: 'The value at the high point of the wave, or when the source is loudest. It can be below from.' },
-      source: { type: 'string', enum: sources, description: 'A to D are LFOs. crest to pigment follow the scene. music to treble use audio input. water_* uses the selected Water input.' },
+      source: { type: 'string', enum: sources, description: 'A to H are LFOs. crest to pigment follow the scene. music to treble use audio input. water_* uses the selected Water input.' },
       seconds: { type: 'number', minimum: 0.1, maximum: 100, description: 'Time for one full wave of the LFO, there and back. 10 if it was free.' },
       shape: { type: 'string', enum: shapes, description: 'The wave of the LFO. Hold jumps to random values, Smooth random wanders.' },
       hits: { type: 'boolean', description: 'For scene and picture sources, send a pulse on a fresh hit or threshold crossing and let it fade.' },

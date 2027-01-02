@@ -1,4 +1,5 @@
 import type { WorksReadout } from '@waterfallsim/studio/scene/headworks'
+import { channels, lfoBit, lfoBits, lfosIn } from '@waterfallsim/studio/scene/lfo-sources'
 import { blendFractions, blendNames } from '@waterfallsim/studio/scene/liquid-mix'
 import { macroKeys } from '@waterfallsim/studio/scene/macro-dials'
 import { macros } from '@waterfallsim/studio/scene/macros'
@@ -35,7 +36,6 @@ const added = (count: (s: Settings, live: Readings) => number): Measure =>
   (now, start, live) => count(now, live) - count(start, live)
 
 const sidechain = 16
-const everySource = 31
 const masks = (s: Settings) => Object.values(s.routes).map((mask) => mask ?? 0)
 const apart = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180)
 
@@ -66,7 +66,7 @@ function stereoPairs(now: Settings, start: Settings, { sound }: Readings) {
     left.pan === -width && channels.some(right => right.pan === width && right.dry === left.dry))).length
 }
 
-const lfos = [['A', 1], ['B', 2], ['C', 4], ['D', 8]] as const
+const lfos = channels.map((id) => [id, lfoBit(id)] as const)
 type Lfo = (typeof lfos)[number]
 const amountOf = (s: Settings, key: Parameter, bit: number) => (s.routes[key] ?? 0) & bit ? s.routeAmounts[key]?.[bit] ?? 1 : 0
 const routed = (s: Settings) => Object.keys(s.routes) as Parameter[]
@@ -108,7 +108,9 @@ function crossRhythm(s: Settings) {
 }
 /** How many times over one oscillator bends the rate of the next. */
 function clockChain(s: Settings) {
-  const from = (at: Lfo, seen: readonly Lfo[]): number => Math.max(0, ...lfos
+  // The goal is a chain of four. Stopping there keeps the search short, even if
+  // every one of the eight is wired to all the others.
+  const from = (at: Lfo, seen: readonly Lfo[]): number => seen.length === 4 ? 0 : Math.max(0, ...lfos
     .filter((next) => !seen.includes(next) && !s[`sync${next[0]}`] && s[`depth${at[0]}`] > 0 && amountOf(s, `rate${next[0]}`, at[1]))
     .map((next) => 1 + from(next, [...seen, next])))
   return Math.max(...lfos.map((one) => from(one, [one])))
@@ -290,9 +292,9 @@ export const crafts = {
   stereoPairs,
   listeners: added((s, { input }) => input ? masks(s).filter((mask) => mask & sidechain).length : 0),
   routes: added((s) => masks(s).filter(Boolean).length),
-  /** What the least busy of the four oscillators moves. */
-  oscillators: added((s) => Math.min(...[1, 2, 4, 8].map((bit) => masks(s).filter((mask) => mask & bit).length))),
-  stacked: added((s) => masks(s).filter((mask) => (mask & everySource) === everySource).length),
+  /** What the least busy of the four busiest oscillators moves. */
+  oscillators: added((s) => lfoBits.map((bit) => masks(s).filter((mask) => mask & bit).length).sort((a, b) => b - a)[3]!),
+  stacked: added((s) => masks(s).filter((mask) => mask & sidechain && lfosIn(mask).length >= 4).length),
   macros(now, start) {
     // Without a map of its own, a scene has automatic macros.
     if (!now.macroMap.length) return 0

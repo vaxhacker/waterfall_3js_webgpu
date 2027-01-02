@@ -32,6 +32,41 @@
   gap: 2px;
   margin-bottom: 4px;
 }
+/* The four LFOs that have no strip at the moment. */
+.others {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  margin-bottom: 2px;
+}
+.others button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 3px 7px;
+  min-width: 0;
+  border: 0;
+  border-radius: 2px;
+  color: #cdd6d6;
+  font: 11px/1.1 var(--type);
+  text-align: left;
+  background: var(--rail);
+  box-shadow: var(--edge);
+  cursor: pointer;
+}
+.others button:hover { filter: brightness(1.25); }
+.others b { color: var(--signal); font: 1000 17px/1 var(--type); }
+.others span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.others svg {
+  width: 100%;
+  height: 26px;
+  color: var(--signal);
+  background: #06090e;
+  border-radius: 3px;
+  box-shadow: inset 0 1px 3px #000;
+}
 .voice {
   --ink: #161b1e;
   --plate: color-mix(in srgb, var(--signal) 72%, #edece4);
@@ -270,7 +305,7 @@ header face-picker {
   box-shadow: 0 0 5px var(--signal);
 }
 .lever button:hover i { filter: brightness(1.28); }
-.clock, .env {
+.clock, .env, .wave {
   position: relative;
   min-width: 0;
   background: var(--rail);
@@ -281,6 +316,27 @@ header face-picker {
   --rim-ink: #c1c3bd;
   --ink: #f1f0e9;
   color: var(--ink);
+}
+.wave {
+  display: grid;
+  grid-template-columns: auto auto repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: 4px 14px;
+  margin-bottom: 4px;
+  padding: 6px 13px;
+  --knob: 42px;
+}
+.from {
+  display: grid;
+  grid-template-columns: repeat(7, 24px);
+  gap: 4px;
+}
+.from strong {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 12px;
 }
 .clock {
   display: grid;
@@ -316,11 +372,11 @@ header face-picker {
 .stages flow-slider::part(label) {
   font-size: 10px;
 }
-.clock button.pin, .env button.pin {
+:is(.clock, .env, .wave) button.pin {
   color: #aeb9bc;
   width: 19px;
 }
-.clock button.pin[aria-pressed=true], .env button.pin[aria-pressed=true] {
+:is(.clock, .env, .wave) button.pin[aria-pressed=true] {
   color: var(--signal);
 }
 .bank {
@@ -328,14 +384,14 @@ header face-picker {
   grid-template-columns: repeat(4, 24px);
   gap: 4px;
 }
-.bank strong {
-  grid-column: 1 / -1;
+.bank strong { grid-column: 1 / -1; }
+.bank strong, .from strong {
   text-align: center;
   font: 750 11px/1.1 var(--type);
   letter-spacing: .11em;
   text-transform: uppercase;
 }
-.bank button, .trigger {
+.bank button, .from button:not(.pin), .trigger {
   border: 1px solid #070b0d;
   height: 26px;
   border-radius: 4px;
@@ -344,12 +400,12 @@ header face-picker {
   background: linear-gradient(#30373c, #131619);
   box-shadow: inset 0 1px #ffffff40, 0 1px #fff3;
 }
-.bank button[aria-pressed=true] {
+.bank button[aria-pressed=true], .from button:not(.pin)[aria-pressed=true] {
   color: #111519;
   background: var(--signal);
   box-shadow: inset 0 2px 3px #0003, 0 1px #fff3;
 }
-.bank button:hover, .trigger:hover {
+.bank button:hover, .from button:not(.pin):hover, .trigger:hover {
   border-color: var(--signal);
 }
 .envelope-screen {
@@ -395,7 +451,7 @@ header face-picker {
 @media (forced-colors: active) {
   .knob flow-slider::part(knob) { background: none; }
   .knob flow-slider::part(wheel) { visibility: hidden; }
-  .lever button[aria-pressed=true], .bank button[aria-pressed=true] { outline: 2px solid Highlight; }
+  :is(.lever, .bank, .from) button[aria-pressed=true] { outline: 2px solid Highlight; }
 }
 .voice:nth-child(even) {
   --ink: #f5f1de;
@@ -447,6 +503,9 @@ header face-picker {
   .bank-row {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .others { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wave { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-inline: 8px; }
+  .wave > .from { grid-column: 2 / -1; justify-self: end; }
   .rate { grid-template-columns: 1fr 128px 1fr; }
   .scope svg { height: 74px; }
   .clock { --knob: 76px; }
@@ -498,6 +557,8 @@ header face-picker {
   .knob flow-slider::part(socket) { height: 23px; }
 }
 @container rack (width < 452px) {
+  .wave { column-gap: 6px; }
+  .wave > :is(.bank, .from) { grid-column: 1 / -1; justify-self: center; }
   .clock { --knob: 70px; padding-inline: 4px; }
   .stages { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
@@ -509,6 +570,8 @@ header face-picker {
   .monitor .choose { font-size: 11px; padding-inline: 5px; gap: 4px; }
 }
 @container rack (width < 290px) {
+  .others span { display: none; }
+  .others button { grid-template-columns: auto minmax(0, 1fr); }
   .env-head { margin-inline: 0; gap: 2px; }
   .env-head .bank { grid-template-columns: repeat(4, 22px); gap: 3px; }
   .env-head .gates { gap: 1px; }

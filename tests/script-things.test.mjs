@@ -144,7 +144,7 @@ test('what does not fit is explained, and nothing changes', () => {
   for (const [line, why] of [
     ['lfo("a", { rate: 2, depth: 900 })', /depthA takes 0 to 100%\. Nothing changed\.$/], ['channel("drone", { dry: 20 })', /drone :dry takes -60 to 6 dB\. Nothing changed\.$/], ['channel("drone", { level: 2 })', /There is no :level here\. drone has :dry, :pan/],
     ['lfo("a", { shape: "Plaid" })', /shapeA takes "Sine"/], ['lfo("a", { sync: 3 })', /syncA takes true or false/],
-    ['lfo("x")', /There is no LFO x\. There are .*d\./], ['channel("bass", { dry: 2 })', /There is no channel bass\. channel\(\) lists them/],
+    ['lfo("x")', /There is no LFO x\. There are .*h\./], ['channel("bass", { dry: 2 })', /There is no channel bass\. channel\(\) lists them/],
     ['lfo(":rate", 2)', /Say which LFO first/], ['lfo("a", 2)', /options object/], ['lfo("a", false)', /options object/], ['lfo("a", { speed: 2 })', /There is no :speed here.*:rate/],
     ['lfo("a", ":rate", 2, ":depth")', /:depth needs a value/], ['lfo("a", ":rate", ":over", 4)', /:rate needs a value/], ['lfo("a", { over: 4 })', /Say what should move/],
     ['lfo("a", { rate: 2, over: 900 })', /up to 600/], ['lfo("a", { rate: 2, over: "x" })', /up to 600/], ['lfo("a", { shape: "Saw", over: 3 })', /:shape can’t move gradually\. Leave out :over/], ['channel("drone", { mute: true, over: 3 })', /:mute can’t move gradually/],

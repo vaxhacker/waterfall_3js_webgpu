@@ -1,4 +1,5 @@
 import { defineDials } from '@waterfallsim/sdk/parameters/dials'
+import { lfoBit, lfoMask, sidechainBit } from '@waterfallsim/studio/scene/lfo-sources'
 import { isPictureLane, pictureTarget } from '@waterfallsim/studio/scene/scene-detectors'
 import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 
@@ -65,7 +66,9 @@ export function useMacroBanks(resolve: typeof bankFor) {
   bankFor = resolve
 }
 
-export function bankMoves(s: Settings, matches: (key: Parameter) => boolean, mask = 31, resolve = bankFor) {
+const anySource = lfoMask | sidechainBit
+
+export function bankMoves(s: Settings, matches: (key: Parameter) => boolean, mask = anySource, resolve = bankFor) {
   // Audio-only patches can omit the scene routing tables. A direct arm
   // still works without a macro bank, and never needs a recipe lookup.
   const { routes, octopus } = s
@@ -75,7 +78,7 @@ export function bankMoves(s: Settings, matches: (key: Parameter) => boolean, mas
   if (downstream) {
     const { source, targets, mix } = octopus
     if (mix && !mix.bypass && mix.sources.some(({ lane }) => {
-      const bit = typeof lane === 'number' || lane === 'Manual' ? 16 : 1 << ('ABCD'.indexOf(lane))
+      const bit = typeof lane === 'number' || lane === 'Manual' ? sidechainBit : lfoBit(lane)
       return (bit & mask) && (typeof lane !== 'number' || !isPictureLane(lane) ||
         targets.some(({ key }) => pictureTarget(key) && matches(key)))
     })) return true
@@ -91,4 +94,4 @@ export function bankMoves(s: Settings, matches: (key: Parameter) => boolean, mas
 
 /** Whether a setting moves by itself, directly or through a macro or arm. */
 export const routedDial = (s: Settings, wanted: Parameter, resolve = bankFor) =>
-  !!s.routes?.[wanted] || bankMoves(s, key => key === wanted, 31, resolve)
+  !!s.routes?.[wanted] || bankMoves(s, key => key === wanted, anySource, resolve)

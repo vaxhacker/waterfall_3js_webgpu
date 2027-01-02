@@ -916,11 +916,11 @@ test('LFO shapes, tempo sync, fan-out, summed routes, detaching and clamp', () =
   }
   for (const key of ['bogus', 'shapeB', 'basin', 'loopD'])
     assert.throws(() => validateSettings({ ...s, routes: { [key]: 2 } }))
-  for (const mask of [0, -1, 32, 1.5, '3', NaN])
+  for (const mask of [0, -1, 512, 1.5, '3', NaN])
     assert.throws(() => validateSettings({ ...s, routes: { flow: mask } }))
 })
-test('four LFOs share targets and nested rate, phase and depth routes stay bounded and repeatable', () => {
-  assert.deepEqual(channels, ['A', 'B', 'C', 'D'])
+test('LFOs share targets and nested rate, phase and depth routes stay bounded and repeatable', () => {
+  assert.deepEqual(channels, [...'ABCDEFGH'])
   const all = validateSettings({
     ...s,
     flow: 12,

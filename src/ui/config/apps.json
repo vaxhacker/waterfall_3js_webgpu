@@ -682,15 +682,15 @@
     "lore": "The lens case still smells of leather and wet stone."
   },
   "lfo": {
-    "words": "oscillator low frequency eurorack designer modular patch modulation envelope adsr waveform mappings tempo sync automation automate wobble random animate",
+    "words": "oscillator low frequency eurorack designer modular patch modulation envelope adsr waveform mappings tempo sync automation automate wobble random animate fm fold squish",
     "glyph": "M2 12c3-13 7-13 10 0s7 13 10 0M2 3h5m10 18h5M4 16v5h5M15 3h5v5",
     "tags": [
       "modulation",
       "motion",
       "rhythm"
     ],
-    "use": "Shape four oscillators and their envelopes to move assigned controls over time.",
-    "lore": "Four clocks on the same wall. None of them agree."
+    "use": "Shape eight oscillators and their envelopes to move assigned controls over time.",
+    "lore": "Eight clocks on the same wall. None of them agree."
   },
   "lightwriter": {
     "words": "lightwriter neon laser ribbon spline path spark drawing",

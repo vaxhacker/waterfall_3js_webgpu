@@ -13,6 +13,7 @@ import { riverFlow } from '@waterfallsim/studio/scene/environment'
 import { sceneFlashes } from '@waterfallsim/studio/scene/flashes'
 import { worldEditions, worldFinishes } from '@waterfallsim/studio/scene/vr-world'
 import { category, note } from '@waterfallsim/studio/scene/gallery'
+import { channels } from '@waterfallsim/studio/scene/lfo-sources'
 import { angleOfView } from '@waterfallsim/studio/scene/lens'
 import { presetView, presets, type Settings } from '@waterfallsim/studio/scene/settings'
 
@@ -328,7 +329,7 @@ export function settingTags(s: Settings, labels: readonly string[] = []) {
   if (s.autoSkip) add('skipping stones', s.skipPattern)
   if (s.pourLocked) add('pour', s.nozzle)
   if (Object.keys(s.routes).length) add('lfo', 'modulation')
-  if (Object.keys(s.routes).length && (s.syncA || s.syncB || s.syncC || s.syncD))
+  if (Object.keys(s.routes).length && channels.some(id => s[`sync${id}`]))
     add('tempo sync', `${s.tempo} bpm`, `${s.tempo}bpm`)
   if (Object.values(s.routes).some((mask) => mask & 16)) add('sidechain', 'audio reactive')
   if (s.audioPad || s.audioGrains || s.audioCarrier) add('ambient', 'soundscape')

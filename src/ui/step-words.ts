@@ -1,6 +1,6 @@
 import { opens, type Origin, type Step, type StepKind, type Visit } from '@waterfallsim/studio/scene/edit-history'
 import { isMacro } from '@waterfallsim/studio/scene/macro-dials'
-import { channels } from '@waterfallsim/studio/scene/modulation'
+import { channelOf, routeBits } from '@waterfallsim/studio/scene/lfo-sources'
 import { structureChanges } from '@waterfallsim/studio/scene/scene-changes'
 import { defaults, presets, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import { settingLabel } from '@waterfallsim/studio/ui/catalog'
@@ -35,8 +35,8 @@ const leading: readonly Field[] = ['theme', 'liquid', 'path', 'region', 'look']
 function connections(side: Step['after'], key: Parameter) {
   if (!side.routes) return ''
   const mask = side.routes[key] ?? 0
-  const names = [...channels.map((id) => `LFO ${id}`), 'Sidechain'].flatMap((name, i) => {
-    const bit = 1 << i, amount = side.routeAmounts && (side.routeAmounts[key]?.[bit] ?? 1)
+  const names = routeBits.flatMap((bit) => {
+    const id = channelOf(bit), name = id ? `LFO ${id}` : 'Sidechain', amount = side.routeAmounts && (side.routeAmounts[key]?.[bit] ?? 1)
     return mask & bit ? [amount === undefined ? name : `${name} ${Number((amount * 100).toPrecision(3))}%`] : []
   })
   return names.join(', ') || 'Not connected'

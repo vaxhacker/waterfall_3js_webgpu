@@ -1,6 +1,7 @@
 import { drumKeys } from '@waterfallsim/studio/scene/break-score'
 import { infinity } from '@waterfallsim/studio/scene/infinity-design'
 import { agateKeys } from '@waterfallsim/studio/scene/rhythm'
+import { lfoMask } from '@waterfallsim/studio/scene/lfo-sources'
 import { sceneMask } from '@waterfallsim/studio/scene/scene-signals'
 import { channels, lfoDials } from '@waterfallsim/studio/scene/settings'
 import { tekher } from '@waterfallsim/studio/scene/tekher-design'
@@ -18,11 +19,11 @@ export const rhythmApps = [
     keys: [
       'tempo',
       ...channels.flatMap((id) =>
-        ['shape', 'envelope', 'loop', 'sync', ...Object.keys(lfoDials)].map((key) => key + id),
+        ['shape', 'envelope', 'loop', 'sync', 'fmFrom', ...Object.keys(lfoDials)].map((key) => key + id),
       ),
     ],
     needs: ['live', 'running', 'readTime'],
-    active: (s) => (Object.values(s.routes).some((mask) => (mask ?? 0) & 15) ? 'LFO routing' : ''),
+    active: (s) => (Object.values(s.routes).some((mask) => (mask ?? 0) & lfoMask) ? 'LFO routing' : ''),
   }),
   defineApp({
     id: 'octopus',

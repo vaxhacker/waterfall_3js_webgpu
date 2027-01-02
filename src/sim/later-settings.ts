@@ -19,6 +19,7 @@ import { voicingBank, buildupBank, cassetteBank, studioAdditions, towToneBank } 
 import { mixerDefaults } from '@waterfallsim/studio/scene/mixer'
 import { sceneryDefaults } from '@waterfallsim/studio/scene/scenery'
 import { irDials } from '@waterfallsim/studio/scene/reverb-design'
+import { laterOscillators } from '@waterfallsim/studio/scene/core-settings'
 import { beatDevil } from '@waterfallsim/studio/scene/beat-devil-design'
 import { mood } from '@waterfallsim/studio/scene/mood-design'
 import { scriptureRhythm } from '@waterfallsim/studio/scene/scripture-design'
@@ -91,6 +92,7 @@ export const laterDefaults = {
   ...Object.fromEntries(Object.entries({ ...audioDefaults, ...insertDefaults }).filter(([k]) => hardwareField(k))),
   audioTekherLoop: '', audioTekherLength: 16, audioTekherMemory: 0,
   chanceA: 50, chanceB: 50, chanceC: 50, chanceD: 50,
+  ...laterOscillators,
   ...beatDevil.defaults,
   audioReturnEchoLoopTone: 0,
   vintageEQ: null,

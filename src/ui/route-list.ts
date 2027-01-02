@@ -2,14 +2,15 @@ import { appLinks } from '@waterfallsim/studio/ui/events'
 import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
-import { channels, destination } from '@waterfallsim/studio/scene/modulation'
+import { channels, lfoBit } from '@waterfallsim/studio/scene/lfo-sources'
+import { destination } from '@waterfallsim/studio/scene/modulation'
 import { isMacro, macroKeys } from '@waterfallsim/studio/scene/macro-dials'
 import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import { emit, lfoColors } from '@waterfallsim/studio/ui/fields'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import routeStyles from './styles/route-list.css'
 
-const oscillators = channels.map((name, i) => ({ name, bit: 1 << i, color: lfoColors[name] }))
+const oscillators = channels.map((name) => ({ name, bit: lfoBit(name), color: lfoColors[name] }))
 const sidechain = [{ name: 'Sidechain', bit: 16, color: '#fa91bc' }]
 
 /** List each active connection once, including parameters driven by several sources. */

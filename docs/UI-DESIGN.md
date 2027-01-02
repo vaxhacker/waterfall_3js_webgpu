@@ -126,7 +126,7 @@ Keep [selection and painting](../src/ui/step-values.ts) distinct from the moving
 
 ## Make mapping familiar everywhere
 
-Use the [shared parameter routes](../src/ui/parameter-routes.ts). Show the base value, active source, range and live reading separately. Keep A–D and SC in the same order. Five full touch sockets need 236 px with 4 px gaps. On a narrow dial, show a visible assignment summary and a Map key that reveals the full row across the group. Keep the source and target visible while editing the range.
+Use the [shared parameter routes](../src/ui/parameter-routes.ts). Show the base value, active source, range and live reading separately. Keep A–D and SC in the same order. The arrow between them turns the four letters to E–H and back, and lights up for a connection in the hidden four. Five full touch sockets need 236 px with 4 px gaps. On a narrow dial, show a visible assignment summary and a Map key that reveals the full row across the group. Keep the source and target visible while editing the range.
 
 Offer direct mapping and destination search over the same route. A quick Source choice should never create a second mapping workflow. Use the same interaction for LFOs, sidechains, Sens0R and Octopus where applicable. Preserve their different signal types. A visual event reaches audio only through an explicit [Sens0R connection](audio/SENSOR.md).
 

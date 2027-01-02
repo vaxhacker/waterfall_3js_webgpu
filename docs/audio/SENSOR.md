@@ -67,7 +67,7 @@ Press **Map Wind level** again and click **Mist density**. Give Spray and Mist d
 | **Base → Live** | The value you set and the current result after all modulation and limits. An LFO can still move the dial when the sidechain is quiet. |
 | **×** | Remove just that connection. **Undo** restores it. |
 
-Each dial has room for one sidechain and four LFOs. If you map over another sidechain, **Replace** keeps the amount and range. **Cancel** leaves it alone.
+Each dial has room for one sidechain and eight LFOs. If you map over another sidechain, **Replace** keeps the amount and range. **Cancel** leaves it alone.
 
 Open **Envelope** on a connection to change how fast the response rises and falls. For the full set of scene controls, expand **Level and trigger settings** below the matrix on Signals or Synesthesia. Scene and picture levels share attack and release. Their triggers share threshold, retrigger delay and decay. Input has its own timing. Patterns follow their sequencers. To change how much one dial moves, use the amount on its row.
 

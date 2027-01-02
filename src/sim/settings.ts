@@ -12,7 +12,7 @@ import { scored, scoreWiring, sensorScores } from '@waterfallsim/studio/scene/co
 import { performances } from '@waterfallsim/studio/scene/collections'
 import { originalSuspension } from '@waterfallsim/studio/scene/suspended'
 import scenes from './config/scenes.json'
-import { core, initial, initialLiquid, initialOscillators, sceneChoices } from '@waterfallsim/studio/scene/core-settings'
+import { core, initial, initialLiquid, initialOscillators, laterOscillators, sceneChoices } from '@waterfallsim/studio/scene/core-settings'
 import { sanctuaryOpening } from '@waterfallsim/studio/scene/studio-materials'
 import { addChainRoutes, naturalFalls } from '@waterfallsim/studio/scene/sidechain-presets'
 import { flyby, habitat, hearth, soundBeds } from '@waterfallsim/studio/scene/scene-sounds'
@@ -164,9 +164,14 @@ import {
 } from '@waterfallsim/studio/scene/setting-options'
 export * from '@waterfallsim/studio/scene/setting-options'
 export { authoredSettings, copySettings, draftFrame, isFrame, keepBlend, materializeFrame } from '@waterfallsim/studio/scene/frames'
-const { chanceA, chanceB, chanceC, chanceD, ...lfoControls } = Object.fromEntries(
+type LaterLfoKey = Extract<LfoKey, keyof typeof laterOscillators>
+const lfoTable = Object.entries(Object.fromEntries(
   channels.flatMap((id) => Object.entries(lfoDials).map(([key, dial]) => [key + id, dial])),
-) as Record<LfoKey, (typeof lfoDials)[keyof typeof lfoDials]>
+) as Record<LfoKey, (typeof lfoDials)[keyof typeof lfoDials]>)
+const isLaterLfo = ([key]: readonly [string, unknown]) => Object.hasOwn(laterOscillators, key)
+const { chanceA, chanceB, chanceC, chanceD, ...lfoControls } = Object.fromEntries(
+  lfoTable.filter((entry) => !isLaterLfo(entry)),
+) as Record<Exclude<LfoKey, LaterLfoKey>, (typeof lfoDials)[keyof typeof lfoDials]>
 import { skipDefaults, skipControls, type skipPatterns } from '@waterfallsim/studio/scene/skipping'
 import type { StoneColor, StoneShape } from '@waterfallsim/studio/scene/stone'
 // Keep the positions of surviving dials. The two new Choir controls
@@ -257,6 +262,12 @@ const micResponseBank = {
   controls: { audioFieldRigResponse: micResponseControl },
   defaults: { audioFieldRigResponse },
 }
+// E to H and the wave dials came after 1.32. They follow everything it had, so
+// no older setting moves in a link or a file.
+const laterLfoBank = {
+  controls: Object.fromEntries(lfoTable.filter(isLaterLfo)) as Record<LaterLfoKey, (typeof lfoDials)[keyof typeof lfoDials]>,
+  defaults: laterOscillators,
+}
 const afterCliffs = settingGroups.indexOf(cliffSurfaceSettings) + 1
 const audioTable = { ...audio, ...insertDefaults }, dialTable = { ...dials, ...insertControls }
 const movingBank = {
@@ -292,7 +303,8 @@ const storedGroups = [
   micResponseBank,
   cassetteBank,
   voicingBank,
-  // Future groups must leave the 1.32 room addresses in place.
+  laterLfoBank,
+  // Future groups must leave the addresses of 1.32 and the LFOs in place.
   ...settingGroups.slice(afterCliffs),
 ]
 const audioGroups = withStudioEffects(storedGroups, studioDefaults, {
@@ -314,7 +326,7 @@ function orderedGroups<P extends 'controls' | 'defaults', T extends object, U ex
       return { ...group.defaults, octopus: emptyOctopus, explorerFolders: emptyFolders }
     return group[part]
   })
-  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders }) & T & typeof pipe & U & (typeof storedVintage)[P] & (typeof stereoizer)[P] & (typeof limiterExtension)[P] & (typeof colony)[P] & (typeof studio123)[P] & (typeof machineBank)[P] & (typeof sensorBank)[P] & (typeof avenueBank)[P] & (typeof stereoRoomBank)[P] & (typeof micResponseBank)[P]
+  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders }) & T & typeof pipe & U & (typeof storedVintage)[P] & (typeof stereoizer)[P] & (typeof limiterExtension)[P] & (typeof colony)[P] & (typeof studio123)[P] & (typeof machineBank)[P] & (typeof sensorBank)[P] & (typeof avenueBank)[P] & (typeof stereoRoomBank)[P] & (typeof micResponseBank)[P] & (typeof laterLfoBank)[P]
 }
 // The Sun columns dial belongs with the light controls in the UI. Its saved
 // position follows all 1.16 settings, including every Leaky Pipe insert.
@@ -662,7 +674,9 @@ export type RouteRange = {
 export type ChainLane = 1 | 2 | 3 | SceneLane | GrainLane | DrumLane
 export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Parameter> & GradeSettings & VintageBanks &
   Record<`shape${Channel}`, (typeof shapes)[number]> &
-  Record<`${'sync' | 'loop' | 'envelope'}${Channel}`, boolean> & {
+  Record<`${'sync' | 'loop' | 'envelope'}${Channel}`, boolean> &
+  /** The LFO that pushes this one. Its own letter bends it with its own wave. */
+  Record<`fmFrom${Channel}`, Channel> & {
     avenue: import('@waterfallsim/studio/scene/avenue').AvenueRack | null
     px24: Pattern | null
     // An explicit stop of routed Falls. Older zero-based automation can still play.

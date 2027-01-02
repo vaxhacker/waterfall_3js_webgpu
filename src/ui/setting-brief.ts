@@ -1,5 +1,5 @@
 import { html, nothing, type PropertyDeclarations } from 'lit'
-import { channels } from '@waterfallsim/studio/scene/modulation'
+import { lfosIn } from '@waterfallsim/studio/scene/lfo-sources'
 import type { Parameter } from '@waterfallsim/studio/scene/settings'
 import type { Field } from '@waterfallsim/studio/ui/fields'
 import { controlStyles } from '@waterfallsim/studio/ui/control-styles'
@@ -48,7 +48,7 @@ export class SettingBrief extends FeedReader {
   }
   protected override render() {
     const { changed, pinned, mask, text } = this
-    const lfos = channels.filter((_, i) => mask & (1 << i))
+    const lfos = lfosIn(mask)
     const marks = [
       ...(changed ? [['changed', html`<i></i>`] as const] : []),
       ...(pinned ? [['pinned', icon('pin', 11)] as const] : []),

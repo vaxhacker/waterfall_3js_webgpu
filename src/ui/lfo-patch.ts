@@ -1,6 +1,7 @@
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { channels, type Parameter } from '@waterfallsim/studio/scene/settings'
+import { channels, lfoBit, lfoMask } from '@waterfallsim/studio/scene/lfo-sources'
+import type { Parameter } from '@waterfallsim/studio/scene/settings'
 import { lfoColors, SettingsPanel } from '@waterfallsim/studio/ui/fields'
 import { display, percent, targetLabel } from '@waterfallsim/studio/ui/input-routing'
 import { jumpTo } from '@waterfallsim/studio/ui/setting-place'
@@ -19,10 +20,10 @@ export class LfoPatch extends SettingsPanel {
         <strong>Destinations</strong>
         ${guard([s.routes, s.routeRanges, s.routeAmounts, s.macroMap], () => {
           const keys = Object.keys(s.routes) as Parameter[]
-          if (!keys.some(k => s.routes[k]! & 15))
-            return html`<p>Choose A–D beside a control to connect it. Drag the letter to adjust its amount.</p>`
-          return html`<div class="list">${channels.map((id, i) => {
-            const bit = 1 << i
+          if (!keys.some(k => s.routes[k]! & lfoMask))
+            return html`<p>Choose A–H beside a control to connect it. Drag the letter to adjust its amount.</p>`
+          return html`<div class="list">${channels.map(id => {
+            const bit = lfoBit(id)
             return keys.filter(key => s.routes[key]! & bit).map(key => {
               const range = s.routeRanges[key]?.[bit]
               const label = targetLabel(s, key)

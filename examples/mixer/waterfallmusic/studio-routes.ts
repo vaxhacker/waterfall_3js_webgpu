@@ -1,4 +1,5 @@
 // The three song-wide modulation apps, their factory programs and playback masks.
+import { lfoMask, sidechainBit } from '@waterfallsim/studio/scene/lfo-sources'
 import { emptyOctopus } from '@waterfallsim/studio/scene/octopus-design'
 import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 import { emptyMix, mixSource, type MixLane, type SignalMix } from '@waterfallsim/studio/scene/signal-mix'
@@ -7,11 +8,8 @@ export const studioModulators = ['lfo', 'sensor', 'octopus'] as const
 export type StudioModulator = (typeof studioModulators)[number]
 export const studioKey = (id: string) => `studio:${id}`
 
-// Bits 0–3 select A–D. Bit 4 selects the detector.
-const lfos = 15
-const sensor = 16
-const inputs: Record<StudioModulator, number> = { lfo: lfos, sensor, octopus: 0 }
-const inputOf = (lane: MixLane) => (lane === 'Manual' ? 0 : typeof lane === 'number' ? sensor : lfos)
+const inputs: Record<StudioModulator, number> = { lfo: lfoMask, sensor: sidechainBit, octopus: 0 }
+const inputOf = (lane: MixLane) => (lane === 'Manual' ? 0 : typeof lane === 'number' ? sidechainBit : lfoMask)
 
 // Sens0R already has a Studio bank. The other two have only a default.
 export function modulationPrograms(id: string): { name: string; patch: Partial<Settings> }[] {

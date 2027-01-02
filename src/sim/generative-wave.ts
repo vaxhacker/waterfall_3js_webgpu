@@ -70,3 +70,25 @@ export function pathValue(shape: Path, id: Channel, phase: number) {
   if (shape === 'Logistic map') return a
   return a + (path[(i + 1) & mask]! - a) * (t - i)
 }
+
+/** Gives one half of every cycle more time than the other. `amount` runs from
+ * −100 to 100. The middle of the cycle then lies between 5 % and 95 % of its
+ * length, so even the short half keeps a twentieth and never becomes a jump.
+ * At 75 a triangle climbs for 84 % of the cycle and falls in the rest. */
+export function squished(phase: number, amount: number) {
+  if (!amount) return phase
+  const whole = Math.floor(phase), f = phase - whole
+  const middle = .5 + .0045 * amount
+  return whole + (f < middle ? f / (2 * middle) : 1 - (1 - f) / (2 * (1 - middle)))
+}
+
+/** Raises a level of −1 to 1 up to four times, and turns what goes past
+ * either end back inside. `amount` runs from 0 to 100. At 100 a sine climbs to
+ * 4 in place of 1, and that comes out as 0 → 1 → −1 → 0. */
+export function folded(level: number, amount: number) {
+  if (!amount) return level
+  const raised = level * (1 + .03 * amount)
+  // Reflecting at both ends is a triangle wave with a period of four levels.
+  const turn = (raised + 1) / 4
+  return 1 - 4 * Math.abs(turn - Math.floor(turn) - .5)
+}

@@ -82,6 +82,8 @@ import { veil } from '@waterfallsim/studio/scene/veil'
 import { sandDefaults } from '@waterfallsim/studio/scene/sand'
 import { whirlDefaults } from '@waterfallsim/studio/scene/whirlpool'
 import { rippleDefaults } from '@waterfallsim/studio/scene/ripples'
+import { laterOscillators } from '@waterfallsim/studio/scene/core-settings'
+import { firstChannels, lfoMask, sidechainBit } from '@waterfallsim/studio/scene/lfo-sources'
 import { isMacro, macroKeys } from '@waterfallsim/studio/scene/macro-dials'
 import { chainDefaults } from '@waterfallsim/studio/scene/sidechain-design'
 import { skipDefaults } from '@waterfallsim/studio/scene/skipping'
@@ -115,7 +117,7 @@ const audio = ['audioTekherLoop' as const, 'fallsOff' as const, 'stoppedVoices' 
 const input = keys(chainDefaults)
 const tips = ['tipDelay', 'tipWidth', 'tipOpacity', 'tipSize'] as const
 const lfo = channels.flatMap((id) =>
-  [...keys(lfoDials), 'sync', 'shape', 'envelope', 'loop'].map((k) => (k + id) as keyof Settings),
+  [...keys(lfoDials), 'sync', 'shape', 'envelope', 'loop', 'fmFrom'].map((k) => (k + id) as keyof Settings),
 )
 
 // Group by what the artist sees. Only the explicit opt-ins below can change
@@ -1119,7 +1121,9 @@ function animate(s: Settings, mode: Shuffle['motion'], pick: Pick, strength: num
   if (mode === 'Off') return
   const pulse = mode === 'Pulse'
   s.tempo = pick(pulse ? [84, 100, 112, 128, 140] : [60, 72, 90])
-  channels.forEach((id, i) => {
+  // A seed rolls the first four. One more roll here would change every scene
+  // that people have shared by its seed.
+  firstChannels.forEach((id, i) => {
     s[`sync${id}`] = true
     s[`division${id}`] = (pulse ? [1, 4, 3, 16] : [8, 12, 16, 24])[i]!
     s[`phase${id}`] = pick([0, 90, 180, 270])
@@ -1165,7 +1169,7 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
   if (wild) {
     for (const key of keys(choices))
       if (!isGradeKey(key) && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(altarDefaults, key) &&
-        !unshuffled.has(key))
+        !unshuffled.has(key) && !Object.hasOwn(laterOscillators, key))
         // Keep the same number and order of choices for earlier seeds.
         Object.assign(s, { [key]: pick(key === 'mushroom' ? groveKinds
           : /^shape[A-D]$/.test(key) ? remixShapes
@@ -1174,7 +1178,7 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
       if (
         typeof defaults[key] === 'boolean' && key !== 'resortEnabled' && key !== 'followFocus'
         && !Object.hasOwn(glassDefaults, key) && !Object.hasOwn(orreryDefaults, key) && !Object.hasOwn(rackSwitches, key)
-        && !Object.hasOwn(diveDefaults, key) && !isGradeKey(key)
+        && !Object.hasOwn(diveDefaults, key) && !isGradeKey(key) && !Object.hasOwn(laterOscillators, key)
       ) Object.assign(s, { [key]: random() < 0.5 })
     wildMix(s, offset, pick, random)
   } else {
@@ -1215,8 +1219,8 @@ export function generateScene(current: Settings, options: Shuffle, choices: Choi
       ...keys(s.routeRanges),
     ])
     for (const key of targets) {
-      const mic = (current.routes[key] ?? 0) & 16
-      const mask = keep.has(key) ? 0 : (s.routes[key] ?? 0) & 15
+      const mic = (current.routes[key] ?? 0) & sidechainBit
+      const mask = keep.has(key) ? 0 : (s.routes[key] ?? 0) & lfoMask
       if (!mask) {
         delete s.routes[key]
         delete s.routeAmounts[key]

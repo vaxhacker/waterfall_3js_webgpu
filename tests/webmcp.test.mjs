@@ -306,8 +306,8 @@ test('a shared LFO keeps its strength and names what else it moves', async () =>
   assert.equal(host.settings.rateC, 0.5)
   assert.deepEqual(reach(host.settings, 'flow'), [5, 15])
   assert.match((await use('automate_setting', { key: 'flow', from: 5, to: 15, source: 'C', seconds: 5 })).notes[0], /also moves rain/)
-  host.settings = { ...host.settings, routes: { rain: 1, wind: 2, mist: 4, foam: 8 } }
-  assert.match((await use('automate_setting', { key: 'flow', from: 5, to: 15 })).error, /All four LFOs are in use: A moves rain/)
+  host.settings = { ...host.settings, routes: { rain: 1 | 32, wind: 2 | 64, mist: 4 | 128, foam: 8 | 256 } }
+  assert.match((await use('automate_setting', { key: 'flow', from: 5, to: 15 })).error, /All eight LFOs are in use: A moves rain/)
   assert.ok(!(await use('automate_setting', { key: 'foam', from: 5, to: 15 })).error, 'its own LFO is free for it')
 })
 

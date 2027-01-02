@@ -1,9 +1,10 @@
-import { pathValue, perlin, probabilityGate } from '@waterfallsim/studio/scene/generative-wave'
+import { folded, pathValue, perlin, probabilityGate, squished } from '@waterfallsim/studio/scene/generative-wave'
 import { checkRouteUnits, type RouteUnits } from '@waterfallsim/studio/scene/route-units'
 import { applyPattern, position, retimePattern, valueAt, type Pattern } from '@waterfallsim/studio/scene/px24'
 import { carryMix, mixTimed, sampleMix } from '@waterfallsim/studio/scene/signal-mix'
 import { playOctopus } from '@waterfallsim/studio/scene/octopus'
 import { modulationClocks as internal } from '@waterfallsim/studio/scene/setting-options'
+import { perLfo, routeBits, sidechainBit } from '@waterfallsim/studio/scene/lfo-sources'
 import { controlOwner } from '@waterfallsim/studio/scene/control-owner'
 export { sameControls, carryFeedback } from '@waterfallsim/studio/scene/control-owner'
 import { feedsBack, listensTo, routesFor, type MasterGroup, type RoutePlan } from '@waterfallsim/studio/scene/route-plan'
@@ -53,17 +54,40 @@ export function lfoEnvelope(s: Settings, id: Channel, t: number) {
   return sustain * Math.min(1, (duration - position) / release)
 }
 
-export function oscillator(s: Settings, id: Channel, t: number) {
-  const i = channels.indexOf(id)
+/** The waves with only two levels. They have no peaks to fold. */
+const flat: ReadonlySet<Settings['shapeA']> = new Set(['Square', 'Clock pulse', 'Probability gate'])
+
+/** Where an LFO is in its run at this moment, in cycles. */
+function turns(s: Settings, id: Channel, t: number) {
   const clock = s.lfoClock
-  const raw = clock.cycles[i]! + (t - clock.time) * frequency(s, id) + s[`phase${id}`] / 360
+  return clock.cycles[channels.indexOf(id)]! + (t - clock.time) * frequency(s, id) + s[`phase${id}`] / 360
+}
+
+/** The wave of one LFO at a place in its run: squished, folded, then sized by
+ * its envelope. */
+function waveAt(s: Settings, id: Channel, raw: number, t: number) {
   // A control sample landing exactly on a wrap or half-cycle must choose
   // the same side of the discontinuity after fractional frame additions.
   // Thirty additions of 1/60 yield 0.49999999999999994. At 1 Hz the unsnapped
   // square still reads +1 there, while sampling once at .5 s gives −1.
   const boundary = Math.round(2 * raw) / 2
   const phase = Math.abs(raw - boundary) < 1e-10 ? boundary : raw
-  return waveform(s[`shape${id}`], id, phase, lfoEnvelope(s, id, t), s[`chance${id}`])
+  const shape = s[`shape${id}`]
+  const wave = waveform(shape, id, squished(phase, s[`squish${id}`]), 1, s[`chance${id}`])
+  return lfoEnvelope(s, id, t) * (flat.has(shape) ? wave : folded(wave, s[`fold${id}`]))
+}
+
+/** One LFO from −1 to 1, before its depth.
+ *
+ * FM adds the wave of a second LFO to the phase of this one. At 100 % that is a
+ * whole cycle back and forth, so the speed rises and falls by 2π times the rate
+ * of the second: 0.1 Hz swings a 1 Hz LFO from 0.37 to 1.63 Hz. The second one
+ * plays as it would without FM of its own. Two LFOs can then bend each other,
+ * and any moment can be read straight from the clock. */
+export function oscillator(s: Settings, id: Channel, t: number) {
+  const fm = s[`fm${id}`], from = s[`fmFrom${id}`]
+  const push = fm ? fm / 100 * waveAt(s, from, turns(s, from, t), t) : 0
+  return waveAt(s, id, turns(s, id, t) + push, t)
 }
 
 /** The unwrapped phase seeds each random step. Menus sample this function
@@ -192,14 +216,14 @@ function apply(
       mapped = 0,
       weight = 0,
       rangeMoves = false
-    for (let i = 0; i <= channels.length; i++) {
-      const bit = 1 << i
+    for (let i = 0; i < routeBits.length; i++) {
+      const bit = routeBits[i]!
       if (!(mask & bit)) continue
       const amount = amounts?.[bit] ?? 1
-      const mic = bit === 16
+      const mic = bit === sidechainBit
       if (mic && isPictureLane(base.chainLanes[key] ?? 0)) {
         if (!pictureTarget(key)) continue
-        // The detector is the last bit. Keep the unhindered LFO and macro
+        // The detector is the last source. Keep the unhindered LFO and macro
         // result for arms that cannot listen to a picture, even at a clip.
         if (key === base.octopus.source) beforePicture = combineRoutes(key, source, mapped, weight, delta, rangeMoves)
       }
@@ -257,7 +281,7 @@ function running(base: Settings, clock: LfoClock, t: number): LfoClock {
   let run = before
   // The water runs on the control grid, whose last tick lies just behind the picture.
   if (!before || before.clock !== clock || before.time > t + 1 / samples + 1e-10)
-    run = { frame: base, clock, time: t, speeds: channels.map((id) => frequency(base, id)), ahead: [0, 0, 0, 0] }
+    run = { frame: base, clock, time: t, speeds: channels.map((id) => frequency(base, id)), ahead: perLfo() }
   else if (before.frame !== base) {
     const speeds = channels.map((id) => frequency(base, id))
     run = { ...before, frame: base, time: t, speeds, ahead: aheadOf(before, speeds, t) }
@@ -493,7 +517,7 @@ export function retuneEdit(base: Settings, next: Settings, t: number, input: Cha
   }
   // In a mix the sound of the scene is in another phase, and stays in it.
   const { sound, ahead } = runs.get(controlOwner(base)) ?? {}
-  if (sound) runs.set(next, { frame: next, clock: next.lfoClock, time: t, speeds: channels.map((id) => frequency(next, id)), ahead: [0, 0, 0, 0],
+  if (sound) runs.set(next, { frame: next, clock: next.lfoClock, time: t, speeds: channels.map((id) => frequency(next, id)), ahead: perLfo(),
     sound: { ...sound, ahead: sound.ahead.map((cycles, i) => cycles - ahead![i]!) } })
   return next
 }

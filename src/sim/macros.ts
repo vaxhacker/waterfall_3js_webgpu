@@ -1,4 +1,5 @@
 import { hardwareChoice } from '@waterfallsim/studio/scene/hardware'
+import { lfoMask, sidechainBit } from '@waterfallsim/studio/scene/lfo-sources'
 import { authoredSettings } from '@waterfallsim/studio/scene/authored-settings'
 import { logarithmicDial } from '@waterfallsim/sdk/parameters/dials'
 import { legacyControlKey } from '@waterfallsim/studio/scene/legacy-controls'
@@ -106,7 +107,7 @@ export function landscapeBank(s: Settings) {
 }
 useMacroBanks(landscapeBank)
 
-export const hasMacroRoute = (s: Settings, matches: (key: Parameter) => boolean, mask = 31) =>
+export const hasMacroRoute = (s: Settings, matches: (key: Parameter) => boolean, mask = lfoMask | sidechainBit) =>
   bankMoves(s, matches, mask, routedMacros)
 export const automated = (s: Settings, key: Parameter) => routedDial(s, key, routedMacros)
 

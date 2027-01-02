@@ -64,7 +64,7 @@ function restoreRoutes(entry: Entry, base: Settings, patch: Patch, redo: boolean
 
 /** Per editable scene. Keep sparse snapshots of touched controls. The
  * routing maps are immutable, so sharing their references is safe. Undo
- * owns only SC, never an A–D bit or a subsequently edited destination. */
+ * owns only SC, never an LFO bit or a subsequently edited destination. */
 export class InputHistory {
   private readonly entries: Entry[] = []
   private cursor = 0

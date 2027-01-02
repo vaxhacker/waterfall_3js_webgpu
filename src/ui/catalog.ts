@@ -49,6 +49,7 @@ import {
   spaces,
   controls,
   shapes,
+  channels,
   type Parameter,
   type Settings,
 } from '@waterfallsim/studio/scene/settings'
@@ -126,6 +127,18 @@ export const choices = {
   shapeB: ['LFO B · Waveform', shapes],
   shapeC: ['LFO C · Waveform', shapes],
   shapeD: ['LFO D · Waveform', shapes],
+  shapeE: ['LFO E · Waveform', shapes],
+  shapeF: ['LFO F · Waveform', shapes],
+  shapeG: ['LFO G · Waveform', shapes],
+  shapeH: ['LFO H · Waveform', shapes],
+  fmFromA: ['LFO A · FM from', channels],
+  fmFromB: ['LFO B · FM from', channels],
+  fmFromC: ['LFO C · FM from', channels],
+  fmFromD: ['LFO D · FM from', channels],
+  fmFromE: ['LFO E · FM from', channels],
+  fmFromF: ['LFO F · FM from', channels],
+  fmFromG: ['LFO G · FM from', channels],
+  fmFromH: ['LFO H · FM from', channels],
 } as const satisfies Record<SettingKey<string>, readonly [string, readonly string[]]>
 
 export const switches = {
@@ -187,6 +200,18 @@ export const switches = {
   syncD: 'LFO D · Sync to tempo',
   envelopeD: 'LFO D · ADSR envelope',
   loopD: 'LFO D · Loop envelope',
+  syncE: 'LFO E · Sync to tempo',
+  envelopeE: 'LFO E · ADSR envelope',
+  loopE: 'LFO E · Loop envelope',
+  syncF: 'LFO F · Sync to tempo',
+  envelopeF: 'LFO F · ADSR envelope',
+  loopF: 'LFO F · Loop envelope',
+  syncG: 'LFO G · Sync to tempo',
+  envelopeG: 'LFO G · ADSR envelope',
+  loopG: 'LFO G · Loop envelope',
+  syncH: 'LFO H · Sync to tempo',
+  envelopeH: 'LFO H · ADSR envelope',
+  loopH: 'LFO H · Loop envelope',
 } satisfies Record<SettingKey<boolean>, string>
 
 export const isChoice = (key: Field): key is keyof typeof choices => Object.hasOwn(choices, key)

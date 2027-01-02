@@ -1,6 +1,7 @@
 import { desktopGlass } from '@waterfallsim/studio/scene/desktops'
 import { drawingLooks } from '@waterfallsim/studio/scene/drawing'
 import { industrialBeds } from '@waterfallsim/studio/scene/industrial'
+import { channels, perLfo, type Channel } from '@waterfallsim/studio/scene/lfo-sources'
 
 // The lists behind each choice, the LFO dials and the window themes. The
 // terrain worker loads this file, so import only other plain lists here.
@@ -170,8 +171,7 @@ export const stocks = [
 export const remixShapes = ['Sine', 'Triangle', 'Saw', 'Square', 'Hold', 'Smooth random'] as const
 export const shapes = [...remixShapes,
   'Brownian', 'Lorenz', 'Logistic map', 'Perlin noise', 'Probability gate', 'Clock pulse'] as const
-export const channels = ['A', 'B', 'C', 'D'] as const
-export type Channel = (typeof channels)[number]
+export { channels, type Channel }
 export const lfoDials = {
   chance: ['Gate chance', 0, 100, 1, '%'],
   rate: ['Rate', 0.01, 12, 0.01, 'Hz'],
@@ -183,18 +183,26 @@ export const lfoDials = {
   sustain: ['Sustain', 0, 100, 1, '%'],
   hold: ['Sustain time', 0, 16, 0.01, 's'],
   release: ['Release', 0.01, 8, 0.01, 's'],
+  // How far another LFO pushes this one along its wave, in hundredths of a cycle.
+  fm: ['FM', 0, 100, 1, '%'],
+  fold: ['Fold', 0, 100, 1, '%'],
+  // Right gives the first half of each cycle more time, left the second half.
+  squish: ['Squish', -100, 100, 1, '%'],
 } as const
 // One definition for feedback scheduling and downstream-only destinations.
 export const modulationClocks: ReadonlySet<string> = new Set([
   'tempo', ...channels.flatMap(id => Object.keys(lfoDials).map(key => key + id)),
 ])
 export type LfoKey = `${keyof typeof lfoDials}${Channel}`
+/** The dials that came with E to H. */
+export const waveDials = ['fm', 'fold', 'squish'] as const
+export type WaveDial = (typeof waveDials)[number]
 export type LfoClock = { time: number; cycles: number[]; signals: number[]; triggers: number[] }
 export const initialClock: LfoClock = {
   time: 0,
-  cycles: [0, 0, 0, 0],
-  signals: [0, 0, 0, 0],
-  triggers: [0, 0, 0, 0],
+  cycles: perLfo(),
+  signals: perLfo(),
+  triggers: perLfo(),
 }
 // A theme is a complete set of glass tokens. The menu and JSON validator
 // both derive their available choices from this one registry.

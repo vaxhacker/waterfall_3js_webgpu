@@ -32,6 +32,14 @@ p { margin: 0; color: var(--part-accent); font-size: calc(13 * var(--part-u)); f
   background: linear-gradient(#35495d, #0a1d31);
   font-weight: 620;
 }
+.sockets .turn {
+  flex: none;
+  width: calc(18 * var(--part-u));
+  border: 0;
+  background: none;
+  font-size: calc(20 * var(--part-u));
+}
+.sockets .turn[data-lit] { color: var(--signal); }
 /* The light of the connected source, in the color the app gives it. */
 .sockets button[data-bit][aria-pressed='true']::before {
   content: '';

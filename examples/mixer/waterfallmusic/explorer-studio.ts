@@ -5,6 +5,7 @@ import type { StudioModulator } from '@waterfallmusic/sdk/studio-routes'
 import { studioApp } from '@waterfallmusic/sdk/track-devices'
 import { inputEQControls } from '@waterfallsim/sdk/audio/eq/bands'
 import { compressorDefaults } from '@waterfallsim/studio/scene/input-compressor'
+import { lfoBit } from '@waterfallsim/studio/scene/lfo-sources'
 import { isMacro } from '@waterfallsim/studio/scene/macro-dials'
 import { channels, controls, type Parameter } from '@waterfallsim/studio/scene/settings'
 import { chainKeys } from '@waterfallsim/studio/scene/sidechain-design'
@@ -21,7 +22,7 @@ export interface StudioFolder {
   children?: readonly StudioFolder[]
 }
 
-// The shared LFO rack also knows the song tempo. Only its four voices
+// The shared LFO rack also knows the song tempo. Only its eight voices
 // belong here. The sidechain hears the mix through the input EQ and detector.
 const voices = channels.map(id => ({
   id,
@@ -90,12 +91,12 @@ export function studioFolders(
       label: instruments.lfo.title,
       app: 'lfo',
       controls: [power('lfo')],
-      children: voices.map(({ id, label, keys }, i) => ({
+      children: voices.map(({ id, label, keys }) => ({
         id,
         label,
         app: 'lfo',
         controls: keys.map(key => studio(project, key, settingLabel(key).replace(label + ' · ', ''))),
-        children: destinations('lfo', from(1 << i)),
+        children: destinations('lfo', from(lfoBit(id))),
       })),
     },
     {
