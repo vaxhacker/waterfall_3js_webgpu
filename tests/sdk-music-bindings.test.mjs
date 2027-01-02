@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { getEventListeners } from 'node:events'
 import { test } from 'node:test'
-import { addDevice, createMusicControllers, liveInput, MusicProject, MusicScript, MusicTransport, padOutput, songHistory, StepSequence } from './midi/workstation.mjs'
+import { addDevice, createMusicControllers, liveInput, MusicProject, MusicScript, MusicTransport, padOutput, renderLive, songHistory, StepSequence } from './midi/workstation.mjs'
 
 const key = 'waterfallmusic.bindings.v1'
 const sceneKey = 'waterfallsim.bindings.v2'
@@ -760,4 +760,54 @@ test('silent pads leave the mixer open for the tails of their sends until All no
   assert.equal(closed, 2, 'two pad players share one hold')
   live.stop()
   assert.equal(closed, 3)
+})
+
+test('a device that plays at key-up starts there, from its attack', async t => {
+  const { project, ctx, channel, sources, live, wait } = liveDesk(t)
+  project.sequence.editChain(channel, { add: 'reedgate' })
+  project.sequence.editChain(channel, { configure: 'reedgate', patch: { trigger: 1 } })
+  const up = live.press(channel, 60, 100, 0)
+  await wait()
+  assert.equal(sources.length, 0, 'Reed Gate is silent while the key is down')
+  ctx.currentTime += .5
+  up()
+  await wait()
+  assert.equal(sources.length, 1)
+  const [{ offset, buffer }] = sources
+  assert.ok(Math.abs(offset - .5) < .01, 'the whole attack is heard, however late the render is')
+  const sound = buffer.getChannelData(0)
+  assert.ok(sound.subarray(0, .49 * buffer.sampleRate).every(x => !x))
+  assert.ok(sound.subarray(.5 * buffer.sampleRate).some(x => Math.abs(x) > 1e-3))
+  live.stop()
+})
+
+test('a ring that is another sound than the held note is not joined to it', async t => {
+  const { project, ctx, channel, sources, live, wait } = liveDesk(t)
+  const up = live.press(channel, 60, 100, 0)
+  await wait()
+  // The chain changes under the held note, as an effect that follows its length would.
+  project.sequence.setTrack(channel, { transpose: 7 })
+  ctx.currentTime = sources[0].at + .3
+  up()
+  await wait()
+  assert.equal(sources.length, 1, 'the held note fades out by itself')
+  assert.ok(sources[0].end > ctx.currentTime && sources[0].end < ctx.currentTime + .06)
+  live.stop()
+})
+
+test('a beat effect cuts a live note on the beat at any tempo', t => {
+  const { project, channel } = liveDesk(t)
+  const { sequence } = project
+  sequence.clock(90)
+  sequence.editChain(channel, { add: 'slipgate' })
+  // One bar is 2.67 s at 90 BPM. Both notes are the same for the first two seconds,
+  // and the shorter one fades over its last quarter second.
+  const [short, bar] = [2, 240 / 90].map(seconds => renderLive(project, channel, 60, 100, seconds)[0])
+  let sum = 0, apart = 0
+  for (let i = 0; i < 1.7 * short.rate; i++) {
+    sum += bar.left[i] ** 2
+    apart += (bar.left[i] - short.left[i]) ** 2
+  }
+  assert.ok(sum > 0)
+  assert.ok(apart < sum / 100, 'the cuts fall at the same times')
 })
