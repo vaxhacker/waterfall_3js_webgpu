@@ -642,6 +642,32 @@ for (const [name, note] of [['no note', false], ['a short note', true]])
     assert.equal(desk.count.page, 0)
   })
 
+// On Keys the notes do open the way back, and the first turn has to lead to what they let
+// through. It once led to the bare sound, which was cut off at the turn.
+test('the first turn of Ping-Pong goes quietly into a step without an attack', async t => {
+  const desk = stage(t)
+  const { s, transport, run } = desk
+  // Each bar has a burst over steps 14 and 15. Its key is at step 14.
+  t.mock.method(abyssal, 'render', (_, { left, right }) => {
+    for (let i = 0; i < left.length; i++) {
+      const at = (i / rate) % 2
+      left[i] = right[i] = at >= 1.625 && at < 1.875 ? 0.5 : 0
+    }
+  })
+  desk.add()
+  desk.turn({ mode: 1 })
+  s.setStep(channel, 14, { note: 48, velocity: 90, gate: 20 })
+  transport.pingPong = true
+  transport.setLoopRange({ start: 0, length: 16 })
+  await desk.play()
+  const { start } = transport
+  run(start + 2.3)
+  assert.ok(Math.abs(desk.hear(start + 1.7, start + 1.71)[0] - 0.5) < 1e-6, 'it is heard on the way there')
+  // The range turns at 2 s, and step 15 comes back first.
+  const turn = desk.hear(start + 1.9, start + 2.1)
+  assert.ok(steepest(turn) < 0.01, 'largest step ' + steepest(turn))
+})
+
 test('a page that is booked with another drone fades it over on the bar', async t => {
   const desk = stage(t)
   const { s, ctx, transport, run } = desk

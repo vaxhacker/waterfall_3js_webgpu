@@ -29,10 +29,12 @@ export function loadTake(source: AudioBufferSourceNode, { buffer, loop }: LoopTa
   source.loopEnd = loop.to
 }
 /** Start it at `from`, or later if its own time is later. What it missed until then is left
- * out, so that it stays in time with the song. */
-export function playTake(source: AudioBufferSourceNode, take: LoopTake, from: number) {
+ * out, so that it stays in time with the song. Without `loadTake` it gets its sound here, and
+ * without a time it starts now. */
+export function playTake(source: AudioBufferSourceNode, take: LoopTake, from?: number) {
+  if (!source.buffer) loadTake(source, take)
   const { loop, until } = take
-  const at = Math.max(take.at, from)
+  const at = Math.max(take.at, from ?? source.context.currentTime)
   let offset = take.offset + (at - take.at)
   // The intro plays once, even if a delayed start missed several turns.
   if (loop && offset >= loop.to) offset = loop.from + ((offset - loop.from) % (loop.to - loop.from))
@@ -46,7 +48,8 @@ export interface Timeline {
   readonly buffer: AudioBuffer
   /** First attack in each returning step, in seconds. A held pad opens
    * the whole step, including its lead-in. Infinity leaves a rest.
-   * For a whole-song trip each additional lap appends its own steps. */
+   * For a whole-song trip each additional lap appends its own steps.
+   * A drone has none, see `blend`. */
   readonly returning?: readonly number[] | undefined
   readonly repeat?: { readonly from: number; readonly to: number } | undefined
   /** Set for a drone: the seconds in which it goes over to another place of its own sound.
@@ -188,34 +191,26 @@ export function cutLoop({ buffer, repeat, blend }: Timeline, from: number, to: n
   return { buffer: cut, base: first / rate }
 }
 
-/** How a round trip reads the song. Over the whole song it can play some laps `once` before
- * the one that it repeats. Otherwise it stays in the pass that repeats, which is `later` by so
- * many seconds. A drone that still rises does that on its way into the trip, see loopTakes. */
-function tripOf(timeline: Timeline, { start, length }: StepRange, tick: number) {
-  const { repeat, returning, risen } = timeline
-  const whole = !start && repeat && Math.abs(repeat.to - repeat.from - length * tick) < 1e-9
-  const once = whole && returning?.length ? Math.floor((returning.length - 1) / length) : 0
-  return { once, later: once && !risen ? 0 : lasting(timeline) }
-}
 /** Assemble a single cycle on the audio device. Play each returning
  * sixteenth in its original direction, including its swing and attacks.
  * Round absolute frame positions only, so a non-integer tick never drifts. */
-function roundTrip(timeline: Timeline, range: StepRange, tick: number) {
+function roundTrip(timeline: Timeline, { start, length }: StepRange, tick: number) {
   const { buffer, repeat, returning } = timeline
-  const { start, length } = range
   const { sampleRate: rate, numberOfChannels } = buffer
   const frame = (step: number) => Math.round(step * tick * rate)
-  const { once, later } = tripOf(timeline, range, tick)
+  // A drone rises on its way into the trip, see loopTakes, and is up in all of it.
+  const later = lasting(timeline)
   const read = (step: number) => frame(step) + Math.round(later * rate)
-  const opens = (step: number) => returning && returning[step]! + later
   const period = 2 * (length - 1)
-  const end = (once + 1) * period
+  const whole = !start && repeat && Math.abs(repeat.to - repeat.from - length * tick) < 1e-9
+  const prefix = whole && returning?.length ? Math.floor((returning.length - 1) / length) : 0
+  const end = (prefix + 1) * period
   const cut = new AudioBuffer({ numberOfChannels, length: frame(end) + 2, sampleRate: rate })
   const ahead = new Float32Array(Math.round(fadeSeconds * rate) + 2)
   for (let side = 0; side < numberOfChannels; side++) {
     const source = buffer.getChannelData(side)
     const result = cut.getChannelData(side)
-    for (let lap = 0; lap <= once; lap++) {
+    for (let lap = 0; lap <= prefix; lap++) {
       const base = start + lap * length
       const at = lap * period
       const turn = base + length - 2
@@ -234,7 +229,7 @@ function roundTrip(timeline: Timeline, range: StepRange, tick: number) {
       for (let i = length; i < period; i++) {
         const step = base + period - i
         const last = i === period - 1
-        const next = last && lap < once ? base + length : step - 1
+        const next = last && lap < prefix ? base + length : step - 1
         const tail = splice(
           source,
           repeat,
@@ -243,14 +238,14 @@ function roundTrip(timeline: Timeline, range: StepRange, tick: number) {
           result.subarray(frame(at + i), frame(at + i + 1)),
           read(next),
           ahead,
-          opens(step),
+          returning?.[step],
           !last && !!returning?.[next],
         )
-        if (last && lap === once) result.set(tail, frame(end))
+        if (last && lap === prefix) result.set(tail, frame(end))
       }
     }
   }
-  return { buffer: cut, loop: { from: once * period * tick, to: end * tick } }
+  return { buffer: cut, loop: { from: prefix * period * tick, to: end * tick } }
 }
 
 /** Keep at most the most recent cut of each immutable playback buffer. A
@@ -272,14 +267,13 @@ export class RoundTrips {
   }
   get(timeline: Timeline, range: StepRange, tick: number) {
     const { buffer, repeat } = timeline
-    const { later } = tripOf(timeline, range, tick)
     const key = [
       range.start,
       range.length,
       tick,
       repeat?.from,
       repeat?.to,
-      later,
+      lasting(timeline),
       timeline.returning?.join(),
     ].join(',')
     const previous = this.cuts.get(buffer)
@@ -366,7 +360,7 @@ export function loopTakes(
     if (phase < 0) return enter(start, start, 0)
     if (run.to > stop) return enter(run.to, start, 0)
     // A drone rises on the way to the first turn, and is up from there on.
-    if (later > here && !trip.loop.from && !run.returning) return enter(stop, stop - 2, length)
+    if (later > here && !run.returning) return enter(stop, stop - 2, length)
     const offset = run.returning ? phase + 2 * (stop - run.to) : phase
     const lead = Math.min(trip.loop.from, loop.tripAt(run.pass) * (trip.loop.to - trip.loop.from))
     return [{ ...trip, at, offset: lead + offset * tick, risen: timeline.risen || undefined }]

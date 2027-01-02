@@ -2167,14 +2167,17 @@ export class StepSequence extends EventTarget {
   hasChainInstrument() {
     return this.chains.some((_, i) => this.playsInstrument(i + 1))
   }
-  /** Whether an instrument in the chain of this channel can be heard. */
-  playsInstrument(n: number) {
+  /** The instruments in the chain of this channel that are on. */
+  private instruments(n: number) {
     const { order, bypassed } = this.chains[address(n)]!
-    const sounds = (id: string) => {
+    return order.filter(id => {
       const device = chainDevice(id)
       return !!device?.render && device.kind !== 'effect' && !bypassed.includes(id)
-    }
-    return order.some(sounds) && this.channelAudible(n)
+    })
+  }
+  /** Whether an instrument in the chain of this channel can be heard. */
+  playsInstrument(n: number) {
+    return this.instruments(n).length > 0 && this.channelAudible(n)
   }
   /** Device names and switches for strip labels. Leave patches with the editor. */
   chainLayout(n: number) {
@@ -2186,10 +2189,9 @@ export class StepSequence extends EventTarget {
     const device = chainDevice(id)
     return device?.continuous?.(this.chains[address(n)]!.patches?.[id] ?? defaultsFor(device)) ?? false
   }
-  /** Whether this channel sounds without any notes. */
+  /** Whether none of the instruments of this channel waits for notes. */
   runsFree(n: number) {
-    const { order, bypassed } = this.chains[address(n)]!
-    return order.some(id => !bypassed.includes(id) && this.runsWithoutKeys(n, id))
+    return this.instruments(n).every(id => this.runsWithoutKeys(n, id))
   }
   setChain(n: number, chain: MidiChain) {
     const i = address(n)

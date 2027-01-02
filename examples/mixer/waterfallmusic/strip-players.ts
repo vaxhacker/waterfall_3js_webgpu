@@ -152,9 +152,11 @@ function ramps(curved: boolean) {
 // Only the transport can share a render across edits. Weak keys let a
 // discarded sound take its cut with it, even when a loop keeps playing.
 const trips = new RoundTrips()
-/** See `Device.blend`. Only instruments drone, and a receiver or a recording does not. */
+/** See `Device.blend`. A strip drones if all of its instruments do, and none of them waits for
+ * notes. One with attacks needs the quick change, and its loops are cut by its notes. A receiver
+ * or a recording never drones. */
 const blendFor = ({ sequence }: MusicProject, { source, channel }: RenderedPart) =>
-  source === 'Synth' ? blendOf(sequence.chainLayout(channel)) : 0
+  source === 'Synth' && sequence.runsFree(channel) ? blendOf(sequence.chainLayout(channel)) : 0
 function timelineFor(
   { song, score, risen }: SongParts,
   part: RenderedPart,
@@ -165,10 +167,10 @@ function timelineFor(
   const repeat = { from, to: from + score.seconds }
   return { buffer, returning, repeat, blend: blendFor(song, part), risen: risen.has(channel) }
 }
-/** Where the notes of a part open the way back of Ping-Pong, see `Timeline.returning`. An
- * instrument that runs without keys plays all of it, whatever notes its channel has. */
-const opensOf = ({ song, returning }: SongParts, { source, channel }: RenderedPart) =>
-  source === 'Synth' && song.sequence.runsFree(channel) ? undefined : returning.get(channel)
+/** Where the notes of a part open the way back of Ping-Pong, see `Timeline.returning`. A drone
+ * plays all of it, whatever notes its channel has. */
+const opensOf = ({ song, returning }: SongParts, part: RenderedPart) =>
+  blendFor(song, part) ? undefined : returning.get(part.channel)
 /** Cut the range out of each sound, before the time at which it has to play is chosen. */
 export function prepareTrips(parts: SongParts, range: StepRange, bounce: boolean) {
   const { returning, voices, score, from } = parts
