@@ -963,6 +963,26 @@ test('a layer that plays at key-up starts there, under the ring of the other', a
   live.stop()
 })
 
+test('a layer that is unmuted under a held key stays out of that note', async t => {
+  const { project, ctx, channel, sources, live, sound } = liveDesk(t)
+  const layer = project.addMidiTrack()
+  addDevice(project, layer, 'chain:glassfin')
+  project.sequence.setLayers(channel, [layer])
+  project.sequence.setChannel(layer, { mute: true })
+  const up = live.press(channel, 60, 100, 0)
+  await sound(1)
+  assert.equal(sources.length, 1)
+  project.sequence.setChannel(layer, { mute: false })
+  ctx.currentTime = sources[0].at + .1
+  up()
+  await sound(2)
+  assert.equal(sources.length, 2, 'only the ring of the instrument that played')
+  live.press(channel, 64, 100, 0)
+  await sound(4)
+  assert.equal(sources.length, 4, 'the next key plays both')
+  live.stop()
+})
+
 test('a ring that is rendered in time but ends too late starts no layer either', async t => {
   const desk = liveDesk(t), { ctx, channel, sources, live, wait, sound } = desk
   layerAtKeyUp(desk)
