@@ -81,6 +81,59 @@ test('an effect processes identical drum passes once but hears a tail on the ret
   assert.notDeepEqual(late[0].subarray(0, 96000), late[0].subarray(96000))
 })
 
+test('a worker effect reuses only an unbroken stereo output and keeps its dry source after transfer', t => {
+  const original = globalThis.AudioBuffer
+  globalThis.AudioBuffer = class {
+    constructor({ length }) { this.data = [new Float32Array(length), new Float32Array(length)] }
+    getChannelData(n) { return this.data[n] }
+  }
+  const voice = 'test-dry', effect = 'test-wet'
+  t.after(() => {
+    deviceBank.delete(voice)
+    deviceBank.delete(effect)
+    if (original) globalThis.AudioBuffer = original
+    else delete globalThis.AudioBuffer
+  })
+  let calls = 0, sides, wait = 0
+  const common = { dials: [], presets: [], title: 'Test' }
+  deviceBank.set(voice, {
+    ...common, id: voice, kind: 'instrument', continuous: () => true,
+    render(_, { left, right }) {
+      calls++
+      for (let i = 0; i < left.length; i++) {
+        left[i] = (i % 47) / 100
+        right[i] = -(i % 29) / 100
+      }
+    },
+  })
+  deviceBank.set(effect, {
+    ...common, id: effect, kind: 'effect', carries: () => .01, due: () => 0, settles: () => wait,
+    render(_, frame) {
+      sides = [frame.left, frame.right]
+      for (const side of sides) for (let i = 41; i < side.length; i++) side[i] += side[i - 41] * .3
+    },
+  })
+  const sequence = new StepSequence()
+  sequence.clock(179, 16)
+  sequence.setChain(1, { ...sequence.chain(1), order: [voice, effect] })
+  const song = { sequence, receiver: { tuning: 440, channel: 0 } }
+  const render = channelRenderer()
+  for (const pan of [35, 92, 64]) {
+    wait = pan === 64 ? 3 : 0
+    sequence.setChannel(1, { pan })
+    const [job] = channelJobs(song, true, [])
+    const prior = calls
+    const part = render(job)
+    assert.equal(calls, prior || 1, 'the worker owns one dry pass')
+    for (const [i, side] of [part.left, part.right].entries())
+      assert.equal(sides[i].buffer === side.buffer, !wait, 'reuse requires no unheard gap')
+    const copy = structuredClone(part, { transfer: [part.left.buffer, part.right.buffer] })
+    const local = renderDevices({ ...song }, song, [], true)[0].buffer
+    for (const [i, side] of [copy.left, copy.right].entries())
+      sameSamples(side, local.getChannelData(i), 'carried insert')
+  }
+})
+
 test('transferred channel passes preserve dry caches and cannot replace newer edits', t => {
   const original = globalThis.AudioBuffer
   globalThis.AudioBuffer = class {

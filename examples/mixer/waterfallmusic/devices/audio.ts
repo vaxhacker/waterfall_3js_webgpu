@@ -236,6 +236,20 @@ export function renderOn(
   again: readonly Stereo[] = [],
   since = 0,
 ) {
+  return renderRun(d, patch, frame, first, seam, earlier, again, since)
+}
+
+function renderRun(
+  d: Device,
+  patch: Patch,
+  frame: AudioFrame,
+  first: Stereo,
+  seam: number,
+  earlier: readonly AudioFrame[],
+  again: readonly Stereo[],
+  since: number,
+  contiguous?: Channels,
+) {
   const { part } = frame
   if (part) {
     const song = songOf(frame)
@@ -252,10 +266,17 @@ export function renderOn(
   const plan: Stereo[] = [...earlier, ...again, first, ...Array<Stereo>(passes - 1).fill(unheard), frame]
   const starts = [0]
   for (const sound of plan) starts.push(starts.at(-1)! + sound.left.length)
-  const run = { left: new Float32Array(starts.at(-1)!), right: new Float32Array(starts.at(-1)!) }
-  plan.forEach((sound, n) => {
-    for (const side of ['left', 'right'] as const) run[side].set(sound[side], starts[n]!)
-  })
+  // Only the private worker mix offers its own complete output. The
+  // passes already partition that buffer unless settling adds a gap.
+  // Never reuse the dry cache, public input, or a live AudioBuffer here.
+  const direct = contiguous && passes === 1
+  const run = direct
+    ? { left: contiguous.getChannelData(0), right: contiguous.getChannelData(1) }
+    : { left: new Float32Array(starts.at(-1)!), right: new Float32Array(starts.at(-1)!) }
+  if (!direct)
+    plan.forEach((sound, n) => {
+      for (const side of ['left', 'right'] as const) run[side].set(sound[side], starts[n]!)
+    })
   d.render!(patch, {
     ...frame,
     ...run,
@@ -266,11 +287,12 @@ export function renderOn(
     left: run.left.subarray(starts[n]!, starts[n + 1]!),
     right: run.right.subarray(starts[n]!, starts[n + 1]!),
   })
-  plan.forEach((sound, n) => {
-    if (sound === unheard) return
-    const part = span(n)
-    for (const side of ['left', 'right'] as const) sound[side].set(part[side])
-  })
+  if (!direct)
+    plan.forEach((sound, n) => {
+      if (sound === unheard) return
+      const part = span(n)
+      for (const side of ['left', 'right'] as const) sound[side].set(part[side])
+    })
   const count = Math.round(seam * frame.rate)
   // Both passes end like the one before the repeating pass, and so lead into it.
   const before = passes > 1 ? span(plan.length - 2) : first
@@ -1285,13 +1307,13 @@ function mixChannel<B extends Channels>(
     for (const { passes } of signals.values())
       for (const { left, right } of passes) for (const side of [left, right]) settleReceiver(side)
   /** Render one device on, through its passes and into the one that repeats. */
-  const runOn = (id: string, passes: readonly Stereo[], seam: number, since = 0) => {
+  const runOn = (id: string, passes: readonly Stereo[], seam: number, since = 0, whole?: B) => {
     const own = scores.length - 1
     const first = passes.length - 2
     const earlier = pressed.slice(0, own).map((lap, i) => ({ ...lap, ...passes[i]! }))
     const again = passes.slice(own, first)
     const repeats = { ...frame, ...passes[first + 1]!, copy: copyOf(id) }
-    renderOn(chainDevice(id)!, patches[id]!, repeats, passes[first]!, seam, earlier, again, since)
+    renderRun(chainDevice(id)!, patches[id]!, repeats, passes[first]!, seam, earlier, again, since, whole)
   }
   // The buses whose sound now runs on from the first pass into the next.
   const ringing = new Set<Bus>()
@@ -1307,11 +1329,11 @@ function mixChannel<B extends Channels>(
     const seam = seamOf(id)
     const copy = copyOf(id)
     if (d.kind === 'effect') {
-      for (const [source, { passes }] of signals) {
+      for (const [source, { buffer, passes }] of signals) {
         if (seam) {
           ringing.add(source)
           const since = settled.get(source) ?? 0
-          runOn(id, passes, seam, since)
+          runOn(id, passes, seam, since, takes ? undefined : buffer)
           settled.set(source, since + (d.settles?.(params, cycleFrame) ?? 0))
           continue
         }

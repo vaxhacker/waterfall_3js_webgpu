@@ -455,7 +455,11 @@ function chainSettings({ sequence }: MusicProject, channel: number, id: string):
     const { fields } = midiDevices[model]
     return settingsOf(
       entry,
-      () => own(id === model ? sequence.chainValues(channel) : (sequence.chainPatch(channel, id) ?? basicDefaults), fields),
+      () =>
+        own(
+          id === model ? sequence.chainValues(channel) : (sequence.chainPatch(channel, id) ?? basicDefaults),
+          fields,
+        ),
       patch =>
         sequence.editChain(
           channel,
