@@ -195,8 +195,10 @@ export class SongSlider extends LitElement {
     this.fast.mark()
     emit(this, 'scrub', this.at)
   }
-  private readonly release = () => {
+  private readonly release = (event: Event) => {
     this.discarded = false
+    // A paused clock may never tick again after focus leaves the range.
+    if (event.type === 'blur' && !this.held && this.whole !== Math.floor(this.at + 1e-6)) this.fast.mark()
     if (!this.held) return
     const { moved } = this
     this.held = this.moved = false
