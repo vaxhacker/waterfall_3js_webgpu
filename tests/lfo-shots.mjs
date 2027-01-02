@@ -47,17 +47,22 @@ export async function shootLfoStudio(page) {
       console.log(name, Math.round(box.width) + ' × ' + Math.round(box.height))
     } catch (error) { console.log(name, 'failed ·', error.message.split('\n')[0]) }
   }
-  await shoot('1-a-to-d', async () => {})
-  await shoot('2-e-to-h', () => press('Edit LFO F'))
-  await shoot('3-fm', () => press('LFO F · FM from C'))
-  await shoot('4-fold-squish', async () => {
-    await press('Edit LFO E wave')
-    await patch({ fmF: 25, fmFromF: 'C', foldE: 70, squishE: 45, foldF: 40, squishG: -80, shapeG: 'Triangle', rateG: .5 })
+  await shoot('1-lfo-a', async () => {})
+  await shoot('2-envelope', async () => {
+    await press('Edit LFO F')
+    await patch({ envelopeF: true, delayF: .3, attackF: .9, attackCurveF: 55, decayF: .8, decayCurveF: 45, sustainF: 45, holdF: 1.1, releaseF: 1.2, releaseCurveF: 60, rateF: 2 })
   })
-  await shoot('5-wave-row', async () => {}, rack.locator('.wave'))
-  await shoot('6-letters-turned', async () => {
-    await patch({ routes: { squishE: 1 } })
-    await press('LFO E–H · Squish')
-  }, rack.locator('.wave'))
-  await shoot('7-narrow', () => page.setViewportSize({ width: 390, height: 1400 }))
+  await shoot('3-bent', async () => {
+    await press('Edit LFO G')
+    await patch({ shapeG: 'Sine', rateG: .5, fmG: 30, fmFromG: 'C', foldG: 45, squishG: 40, envelopeG: true, envelopeToG: 'Fold', attackCurveG: -60, releaseCurveG: 40,
+      routes: { foldG: 1, flow: 64, mist: 64, attackG: 2 } })
+  })
+  await shoot('4-gate', async () => {
+    await press('Edit LFO H')
+    await patch({ shapeH: 'Probability gate' })
+  })
+  await shoot('5-narrow', async () => {
+    await press('Edit LFO F')
+    await page.setViewportSize({ width: 390, height: 1500 })
+  })
 }

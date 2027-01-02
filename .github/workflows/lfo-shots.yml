@@ -1,5 +1,5 @@
 # Throwaway. Opens LFO Studio in Chrome, saves pictures of it and runs the checks
-# closest to the change. Only on this branch, never for main or a release.
+# closest to the change, side by side. Only on this branch, never for main.
 name: LFO Studio pictures
 on:
   push:
@@ -9,9 +9,24 @@ permissions:
   contents: read
 
 jobs:
-  pictures:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: pictures, run: node tests/interface.mjs --lfo-shots }
+          - { name: panels, run: node tests/interface.mjs --audio-panels }
+          - { name: types, run: npx tsc --noEmit }
+          - { name: sdk, run: npm run check:sdk }
+          - { name: lint, run: npx biome lint src tests }
+          - { name: simulation, run: node --test tests/simulation.test.mjs }
+          - { name: webmcp, run: node --test tests/webmcp.test.mjs }
+          - { name: lfo, run: node --test tests/lfo-eight.test.mjs tests/lfo-phase.test.mjs tests/script-things.test.mjs tests/achievements.test.mjs }
+          - { name: settings, run: node --test tests/random.test.mjs tests/drivers-random.test.mjs tests/setting-groups.test.mjs tests/core-settings.test.mjs tests/app-definitions.test.mjs }
+          - { name: music, run: node --test tests/sdk-music-device-windows.test.mjs tests/sdk-music-explorer.test.mjs }
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -21,38 +36,13 @@ jobs:
           node-version: 22
           package-manager-cache: false
       - run: npm ci --ignore-scripts
-      - name: Pictures
-        run: node tests/interface.mjs --lfo-shots
+      - run: ${{ matrix.run }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+        if: always() && (matrix.name == 'pictures' || matrix.name == 'panels')
         with:
-          name: lfo-pictures
-          path: .cache/shots/*.png
+          name: lfo-${{ matrix.name }}
+          path: |
+            .cache/shots/*.png
+            .cache/lfo-*.png
           include-hidden-files: true
           retention-days: 7
-  unit:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: 22
-          package-manager-cache: false
-      - run: npm ci --ignore-scripts
-      - run: node --test --test-concurrency=2 tests/lfo-eight.test.mjs tests/lfo-phase.test.mjs tests/simulation.test.mjs tests/webmcp.test.mjs tests/script-things.test.mjs tests/achievements.test.mjs tests/random.test.mjs tests/drivers-random.test.mjs tests/setting-groups.test.mjs tests/core-settings.test.mjs
-  panels:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: 22
-          package-manager-cache: false
-      - run: npm ci --ignore-scripts
-      - run: node tests/interface.mjs --audio-panels
