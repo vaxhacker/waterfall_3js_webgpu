@@ -600,6 +600,36 @@ test('live panel mixes use cached instruments, coalesce the fader and keep stere
   verify(3)
 })
 
+test('returning one fader to its installed value releases the ready mix on another channel', async t => {
+  const prior = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { hardwareConcurrency: 3 } })
+  t.after(() => {
+    if (prior) Object.defineProperty(globalThis, 'navigator', prior)
+    else delete globalThis.navigator
+  })
+  const { s, song, play, workers, advance, voice, verify, transport } = backgroundDesk(t)
+  song.receive('Wf33', 0)
+  s.editChain(3, { add: 'driftbank' })
+  s.setStep(3, 1, { note: 54, velocity: 84 })
+  const slow = await play()
+  const original = voice()
+  const pan = s.channel(2).pan
+  s.setChannel(2, { pan: 19 })
+  advance()
+  s.setChannel(3, { volume: 78 })
+  advance()
+  assert.equal(workers.length, 2)
+  s.setChannel(2, { pan })
+  workers[1].complete()
+  assert.equal(transport.rendered.revision, s.performanceVersion)
+  assert.ok(slow.closed)
+  assert.ok(voice() === original)
+  verify(3)
+  const installed = transport.rendered
+  slow.complete()
+  assert.ok(transport.playing && transport.rendered === installed)
+})
+
 test('another fader reaches a free worker without waiting for the slowest channel', async t => {
   const prior = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
   Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { hardwareConcurrency: 3 } })

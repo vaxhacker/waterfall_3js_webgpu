@@ -142,11 +142,21 @@ export class RenderPool<Job, Result, Key> {
         const next = running.size ? live?.refresh() : undefined
         if (next) {
           arrange(next)
-          for (const peer of this.lanes) if (peer !== lane) dispatch(peer, false)
+          if (remaining) for (const peer of this.lanes) if (peer !== lane) dispatch(peer, false)
           if (this.active !== request) return
         } else stopped = true
       }
-      if (!lane) return
+      // A fader can return to the installed sound. Once a successful
+      // refresh has left only completed entries, any busy lane belongs
+      // to a discarded revision. Retire its watchdog before handover.
+      if (live && !stopped && !remaining && running.size && entries.every(entry => entry.result)) {
+        for (const [key, owner] of this.owners) if (running.has(owner)) this.owners.delete(key)
+        for (const retired of running.keys()) {
+          this.lanes.splice(this.lanes.indexOf(retired), 1)
+          running.delete(retired)
+          retired.close()
+        }
+      }
       if (stopped || !remaining) {
         if (running.size) return
         this.active = undefined
@@ -155,6 +165,7 @@ export class RenderPool<Job, Result, Key> {
         finish(results)
         return
       }
+      if (!lane) return
       const queue = queues.get(lane)!
       // A single immutable batch can use its renderer's progress protocol.
       // Live work crosses the worker boundary one job at a time.

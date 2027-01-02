@@ -565,6 +565,40 @@ test('a slow key can span multiple revisions while its peers serve the latest mi
   assert.equal(pool.busy, false)
 })
 
+test('a completed revision retires only abandoned owners even when the last result follows a wake', () => {
+  const { pool, lanes } = renderPool(3, job => job[0])
+  const ready = []
+  let next
+  const live = {
+    refresh() { const jobs = next; next = undefined; return jobs },
+    matches: (a, b) => a === b,
+  }
+  const start = jobs => pool.render(jobs, parts => ready.push(parts), undefined, () => !!next, live)
+  start(['a1', 'b1'])
+  const [a, b] = lanes
+  next = ['b1']
+  pool.wake()
+  assert.equal(a.closed, false, 'until the new mix is ready, the user may still undo it')
+  b.complete()
+  assert.deepEqual(ready, [['B1']])
+  assert.equal(a.closed, true)
+  assert.equal(b.closed, false)
+  start(['a2', 'b2'])
+  assert.deepEqual(b.pending.jobs, ['b2'])
+  assert.deepEqual(lanes[2].pending.jobs, ['a2'])
+  a.onFailure(Error('late error'))
+  a.complete()
+  assert.equal(pool.busy, true)
+  next = []
+  pool.wake()
+  assert.deepEqual(ready, [['B1'], []])
+  assert.equal(pool.busy, false)
+  assert.ok(lanes.every(lane => lane.closed))
+  b.complete()
+  lanes[2].complete()
+  assert.equal(ready.length, 2)
+})
+
 test('an obsolete reply cannot fill a replacement slot with the same key', () => {
   const { pool, lanes } = renderPool(2, job => job[0])
   const ready = []
