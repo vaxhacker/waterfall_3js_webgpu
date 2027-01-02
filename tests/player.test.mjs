@@ -149,7 +149,11 @@ test('a hosted opening only needs a small bank and renderer, without a player pa
       cancelAnimationFrame() {},
     })
     const { openingPlayer } = await import('data:text/javascript;base64,' + code.toString('base64'))
-    await openingPlayer(canvas, device, bytes, new AbortController().signal, () => { releases++ })
+    // The page hands over the same stop. It gives the editor its turn, ends the
+    // drawing and takes the canvas away.
+    const controller = new AbortController(), release = () => { releases++ }
+    const stop = () => { release(); controller.abort(); canvas.remove() }
+    await openingPlayer(canvas, device, bytes, controller.signal, release, stop)
     assert.equal(canvas.dataset.frame, '1')
     assert.equal(releases, 0)
     const failure = Error('Preview fence failed')
