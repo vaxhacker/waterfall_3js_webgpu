@@ -30,7 +30,7 @@ export class RenderQueue {
 
   constructor(
     private readonly fence: () => Promise<unknown>,
-    private readonly afterStall?: () => Promise<void> | undefined,
+    private readonly afterStall?: (elapsed: number) => Promise<void> | undefined,
   ) {}
 
   enqueue<T>(key: string, start: () => Promise<T>): Promise<T> {
@@ -70,8 +70,10 @@ export class RenderQueue {
         await this.fence()
         // Leave the next job in the queue so an explicit cut can still claim
         // it and a later curtain can overtake scenery during the paint.
-        if (this.afterStall && this.pending.length && performance.now() - started > 80)
-          await this.afterStall()
+        if (this.afterStall && this.pending.length) {
+          const elapsed = performance.now() - started
+          if (elapsed > 80) await this.afterStall(elapsed)
+        }
       } catch {
         // Each individual compile reports its own failure. Drain on device loss too.
       }

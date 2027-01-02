@@ -175,7 +175,7 @@ test('a failed quick surface leaves subsequent shaders alone', async () => {
   assert.equal(calls, 1)
 })
 
-for (const resume of ['paint', 'timeout', 'visibilitychange']) {
+for (const resume of ['paint', 'timeout', 'slow paint', 'slow timeout', 'visibilitychange']) {
   test('a slow Firefox fence leaves room for paint and a click until ' + resume, async t => {
     let clock = 1000, id = 0
     t.mock.method(performance, 'now', () => clock)
@@ -202,7 +202,8 @@ for (const resume of ['paint', 'timeout', 'visibilitychange']) {
     const { compiler, request, requests, fences } = fixture(true)
     const work = compiler.gather(() => ['sky', 'deer', 'bloom'].forEach(request), true)
     await turn()
-    clock += 100
+    const slow = resume.startsWith('slow')
+    clock += slow ? 2500 : 100
     fences.shift()()
     await turn()
     assert.deepEqual(requests, ['sky'])
@@ -213,8 +214,13 @@ for (const resume of ['paint', 'timeout', 'visibilitychange']) {
     paint()
     await turn()
     assert.equal(requests.length, 2)
-    if (resume === 'paint') paint()
-    else if (resume === 'timeout') t.mock.timers.tick(64)
+    if (slow) {
+      t.mock.timers.tick(120)
+      await turn()
+      assert.deepEqual(requests, ['sky', 'bloom'])
+    }
+    if (resume.endsWith('paint')) paint()
+    else if (resume.endsWith('timeout')) t.mock.timers.tick(slow ? 120 : 64)
     else page.dispatchEvent(new Event('visibilitychange'))
     await turn()
     assert.equal(frames.size, 0)

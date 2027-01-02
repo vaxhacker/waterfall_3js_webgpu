@@ -65,7 +65,7 @@ export class CoverageMaps {
 // Firefox can resume a GPU fence before it paints. Two slow shader jobs
 // can then block the same frame. Let one frame through, with a deadline
 // for a suspended canvas or a tab that stops receiving animation frames.
-function paintAfterStall() {
+function paintAfterStall(elapsed: number) {
   if (globalThis.document?.visibilityState !== 'visible' || typeof requestAnimationFrame !== 'function')
     return
   return new Promise<void>(resolve => {
@@ -75,7 +75,9 @@ function paintAfterStall() {
       document.removeEventListener('visibilitychange', finish)
       resolve()
     }
-    const timer = setTimeout(finish, 64)
+    // After a multi-second compile Firefox can take more than 64 ms to
+    // resume frame callbacks. Give that first paint time to reach the screen.
+    const timer = setTimeout(finish, elapsed >= 1000 ? 240 : 64)
     let frame = requestAnimationFrame(() => {
       frame = requestAnimationFrame(finish)
     })
