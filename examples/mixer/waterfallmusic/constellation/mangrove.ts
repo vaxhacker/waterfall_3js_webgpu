@@ -342,6 +342,7 @@ export function estuary(rate: number, makeQueue: typeof pulseQueue = pulseQueue)
   const stride = Math.max(1, Math.floor(rate / 5500))
   const count = Math.ceil(rate / stride / 50)
   const difference = new Float64Array(count + 1)
+  const samples = new Float32Array(2 * count)
   // A first deep dip in the normalized difference curve gives the fundamental.
   // Restrict the diet to reasonably periodic signals and refine the lag to a
   // fraction of a sample before mapping it to the nearest MIDI pitch class.
@@ -349,11 +350,14 @@ export function estuary(rate: number, makeQueue: typeof pulseQueue = pulseQueue)
     if (write < 2 * count * stride) return -1
     let total = 0
     let previous = 1
+    // Unwrap the decimated history once for all candidate lags. All four
+    // beds can need a complete scan in the same audio block.
     const end = (write % analysis) + analysis - 1
+    for (let i = 0; i < samples.length; i++) samples[i] = data[(end - i * stride) % analysis]!
     for (let offset = 1; offset <= count; offset++) {
       let sum = 0
-      for (let j = end; j > end - count * stride; j -= stride) {
-        const d = data[j % analysis]! - data[(j - offset * stride) % analysis]!
+      for (let j = 0; j < count; j++) {
+        const d = samples[j]! - samples[j + offset]!
         sum += d * d
       }
       total += sum
