@@ -31,19 +31,43 @@ export function opalBoard() {
     const key = bank(row, to)
     return { [key]: p[key]! + (value - weight(p, row, to)) * 10 ** (to % 4) }
   }
-  function next(p: Patch, row: number, event: number) {
+  // One late pulse can retrace 127 moves. Unpack each visited row just
+  // once per walk, even for a route that always draws the last chord.
+  const repeats = Array.from({ length: 16 }, (_, row) => 'repeat' + row)
+  const routes = Array.from({ length: 64 }, (_, i) => bank(i >> 2, (i & 3) * 4))
+  const weights = new Uint8Array(16 * 16)
+  const sums = new Uint8Array(16)
+  let visited = 0
+  function move(p: Patch, row: number, event: number) {
     const draw = roll(p.seed!, event, 18)
     if (draw < p.bias! / 100) return p.home! % p.chords!
-    let sum = 0
-    for (let j = 0; j < p.chords!; j++) sum += weight(p, row, j)
-    let choice = (sum * (draw * 100 - p.bias!)) / (100 - p.bias!)
+    const start = row * 16
+    if (!(visited & (1 << row))) {
+      let sum = 0,
+        digits = 0
+      for (let j = 0; j < p.chords!; j++) {
+        if (!(j & 3)) digits = Math.floor(p[routes[(start + j) >> 2]!]!)
+        const value = digits % 10
+        weights[start + j] = value
+        sum += value
+        digits = Math.floor(digits / 10)
+      }
+      sums[row] = sum
+      visited |= 1 << row
+    }
+    let choice = (sums[row]! * (draw * 100 - p.bias!)) / (100 - p.bias!)
     for (let j = 0; j < p.chords!; j++) {
-      choice -= weight(p, row, j)
+      choice -= weights[start + j]!
       if (choice < 0) return j
     }
     return row
   }
+  function next(p: Patch, row: number, event: number) {
+    visited = 0
+    return move(p, row, event)
+  }
   function chord(p: Patch, tick: number) {
+    visited = 0
     const span = walks[p.walk!]!
     let row = p.home! % p.chords!,
       visits = 0
@@ -51,8 +75,8 @@ export function opalBoard() {
     const turn = Math.max(0, Math.floor(tick / span))
     // A new deal every 128 moves bounds work after a seek or a long session.
     for (let i = turn - (turn % 128); i < turn; i++) {
-      if (++visits < p['repeat' + row]!) continue
-      row = next(p, row, i)
+      if (++visits < p[repeats[row]!]!) continue
+      row = move(p, row, i)
       visits = 0
     }
     return row
@@ -187,7 +211,7 @@ export function opalKernel(
       : new Float64Array(half + 1)
   const power = new Float64Array(half + 1),
     frequency = plane(0)
-  const angle = new Float64Array(half + 1),
+  const magnitude = new Float64Array(half + 1),
     previous = new Float64Array(half + 1)
   let lastBin = 0
   const peaks = new Uint16Array(half + 1)
@@ -201,6 +225,11 @@ export function opalKernel(
   // Even at unity pitch the source spends one window in the shifter.
   // Keep the chosen free delay with its input until the tap consumes it.
   const spacing = new Uint32Array(size)
+  // The repeat head reads one window behind the echo. Give the fixed
+  // head the same latency, keeping the original gain and due time.
+  const transition = Math.round(rate * 0.004)
+  const repeatGain = new Float64Array(size)
+  const repeatCycle = new Uint32Array(size)
   let direct = false,
     sending = 0
   const edge = Math.round(rate * 0.0015)
@@ -215,6 +244,9 @@ export function opalKernel(
     phase: plane(i + 1),
     /** What goes into the wheel, without the jump when the taps change. */
     entry: output(rate),
+    lastShifted: 0,
+    blendFrom: 0,
+    blendBack: 0,
     overlap: new Float32Array(size),
     // Keep four doubles per delayed frame until finish() can replay both
     // wheel writes in order. Tap zero may be audible immediately. At a
@@ -328,8 +360,21 @@ export function opalKernel(
       const v = voices[i]!
       v.note += (v.goal - v.note) * blend
       if (Math.abs(v.goal - v.note) < 0.001) v.note = v.goal
-      v.ratio = 2 ** (v.note / 12)
-      v.rate = p.shift === 2 ? v.ratio : p.shift === 1 ? 2 ** (p.increment! / 12) : 1
+      const ratio = 2 ** (v.note / 12)
+      const next = p.shift === 2 ? ratio : p.shift === 1 ? 2 ** (p.increment! / 12) : 1
+      // A moving head can be anywhere in the window when it returns
+      // to centre. Ease that join and start the next move at centre.
+      if (v.ratio !== 1 && ratio === 1) {
+        if (!p.algorithm) v.entry.switchMode()
+        v.direct.reset()
+      }
+      if (v.rate !== 1 && next === 1) {
+        v.blendFrom = v.lastShifted
+        v.blendBack = feedback ? transition : 0
+        v.repeat.reset()
+      }
+      v.ratio = ratio
+      v.rate = next
     }
   }
   function gates(p: Patch) {
@@ -409,9 +454,11 @@ export function opalKernel(
     armed = true
     source.fill(0)
     previous.fill(0)
+    repeatGain.fill(0)
     for (const v of voices) {
       v.due = 0
       v.entry.reset()
+      v.blendBack = v.lastShifted = 0
       v.pages.fill(0)
       v.feedback.fill(0)
       v.phase.fill(0)
@@ -496,6 +543,7 @@ export function opalKernel(
       if (i >= active && i < count) {
         v.due = 0
         v.entry.reset()
+        v.blendBack = v.lastShifted = 0
         v.pages.fill(0)
         v.feedback.fill(0)
       }
@@ -572,7 +620,6 @@ export function opalKernel(
       const cycles = (phase - previous[k]!) / tau - k / 4
       frequency[k] = k + (cycles - Math.round(cycles)) * 4
       previous[k] = phase
-      angle[k] = phase
       power[k] = a * a + b * b
     }
     // Use the same power floor as synthesis. A quiet bin can still
@@ -581,6 +628,7 @@ export function opalKernel(
     for (let k = 1; k < half; k++) {
       if (power[k]! < 1e-14) continue
       lastBin = k
+      magnitude[k] = Math.sqrt(power[k]!)
       let strongest = k
       for (let j = Math.max(1, k - 2); j <= Math.min(half - 1, k + 2); j++)
         if (power[j]! > power[strongest]!) strongest = j
@@ -603,8 +651,9 @@ export function opalKernel(
     // silent. Only the new inverse transform and its scratch can be
     // skipped. Echoes already in the delay line keep playing normally.
     if (!lastBin) return
-    re.fill(0)
-    im.fill(0)
+    // The mirror loop overwrites the upper half.
+    re.fill(0, 0, half + 1)
+    im.fill(0, 0, half + 1)
 
     // The peak is within two bins of k and its measured frequency
     // differs by at most another two. When shifting up, every bin
@@ -617,8 +666,8 @@ export function opalKernel(
       const move = Math.round(frequency[peak]! * (ratio - 1))
       const j = k + move
       if (j <= 0 || j >= half) continue
-      const phi = angle[k]! + v.phase[peak]!
-      const amplitude = Math.sqrt(power[k]!) * (move & 1 ? -1 : 1)
+      const phi = previous[k]! + v.phase[peak]!
+      const amplitude = magnitude[k]! * (move & 1 ? -1 : 1)
       re[j] = re[j]! + Math.cos(phi) * amplitude
       im[j] = im[j]! + Math.sin(phi) * amplitude
     }
@@ -711,6 +760,11 @@ export function opalKernel(
         feedback = --feedbackLeft ? feedback + feedbackStep : p.feedback!
         gain = voiceGain * (1 - (0.5 * feedback) / 100)
       }
+      const index = cursor & (size - 1)
+      const amount = repeatGain[index]!
+      const distance = repeatCycle[index]! - size
+      repeatGain[index] = feedback
+      repeatCycle[index] = cycle
       let a = 0,
         b = 0
       for (let i = 0; i < count; i++) {
@@ -724,9 +778,19 @@ export function opalKernel(
         v.right += (v.toRight - v.right) * fade
         a += echo * v.left
         b += echo * v.right
+        v.feedback[cursor] = echo
+        // A fixed return was sent before the current tap. Preserve that
+        // order when the last tap lands in the same Float32 wheel slot.
+        if (v.rate === 1 && amount) {
+          let value = v.feedback[cursor ^ size]!
+          if (v.blendBack) value += (v.blendFrom - value) * (v.blendBack-- / transition)
+          let to = head + distance
+          if (to >= capacity) to -= capacity
+          prepare(v, to)
+          wheel[to] = limit(wheel[to]! + (value * amount) / 100)
+        } else if (!feedback) v.blendBack = 0
         let delay = v.delay
         if (direct && (!p.notes || !swing)) {
-          const index = cursor & (size - 1)
           delay = spacing[index]!
           spacing[index] = v.delay
           if (sending !== delay) join(v, sending, delay)
@@ -749,15 +813,12 @@ export function opalKernel(
           prepare(v, at)
           wheel[at] = limit(wheel[at]! + voice * v.level)
         }
-        v.feedback[cursor] = echo
-        if (feedback) {
-          let regenerated = echo,
-            distance = cycle
-          if (v.rate !== 1) {
-            regenerated = v.repeat.tick(v.feedback, cursor, 1 - v.rate)
-            distance -= size
-          }
-          let to = head + distance
+        if (v.rate !== 1 && feedback) {
+          let regenerated = v.repeat.tick(v.feedback, cursor, 1 - v.rate)
+          // A quick reversal can restart the moving head mid-fade.
+          if (v.blendBack) regenerated += (v.blendFrom - regenerated) * (v.blendBack-- / transition)
+          v.lastShifted = regenerated
+          let to = head + cycle - size
           if (to >= capacity) to -= capacity
           const add = (regenerated * feedback) / 100
           if (v.due) {

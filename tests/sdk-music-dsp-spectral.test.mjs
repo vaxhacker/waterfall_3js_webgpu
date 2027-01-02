@@ -500,6 +500,27 @@ test('Opal does not amplify a six-sample wave when changing delay', () => {
   }
 })
 
+test('Opal unpacks each visited row once per walk and reads edits on the next pulse', () => {
+  const board = opal.opalBoard()
+  let read = 0
+  const p = new Proxy({ ...defaults(opal.device), walk: 1, chords: 16, home: 0, bias: 0 }, {
+    get(target, name) {
+      if (String(name).startsWith('route')) read++
+      return target[name]
+    },
+  })
+  for (const row of [0, 15]) {
+    p['repeat' + row] = 1
+    for (let i = 0; i < 4; i++) p['route' + row + '_' + i] = i === 3 ? 9000 : 0
+  }
+  assert.equal(board.chord(p, 254), 15)
+  assert.equal(read, 8)
+  p.route0_3 = 0
+  p.route0_0 = 1
+  assert.equal(board.chord(p, 254), 0)
+  assert.equal(read, 12)
+})
+
 test('Opal computes a weighted chord once per pulse and reuses it during pitch detection', () => {
   const board = opal.opalBoard(), turns = []
   const k = opal.opalKernel(96000, fft.fourier, {
@@ -555,6 +576,82 @@ test('Opal feedback edits ease the level of a ringing voice', () => {
     for (let i = 1; i < a.length; i++) jump = Math.max(jump, Math.abs(a[i] - a[i - 1]))
     assert.ok(jump < .002, [hz, jump].join(' '))
     assert.ok(Math.abs(a[Math.round(hz * .025)] - .08964) < .0001)
+    assert.deepEqual(a, b)
+  }
+})
+
+test('Opal switching the pitch of the repeats never skips or doubles a return', () => {
+  for (const hz of [32000, 44100, 48000, 88200, 96000]) for (const shift of [1, 0]) {
+    const k = opal.opalKernel(hz, fft.fourier, opal.opalBoard())
+    const p = { ...defaults(opal.device), notes: 0, division: 0, millis: 40, feedback: 50,
+      increment: 12, walk: 0, glide: 0, latch: 0, trigger: 0 }
+    const x = new Float32Array(hz).fill(.2), a = x.slice(), b = x.slice()
+    k.configure({ ...p, shift }, 440, 120)
+    k.process(x, x, a, b, 0)
+    const level = a.at(-1)
+    assert.ok(Math.abs(level - .249) < .0001)
+    k.configure({ ...p, shift: 1 - shift }, 440, 120)
+    k.process(x, x, a, b, 1)
+    const bad = a.findIndex(v => Math.abs(v - level) > .0001)
+    assert.equal(bad, -1, [hz, shift, bad, a[bad]].join(' '))
+    assert.deepEqual(a, b)
+  }
+})
+
+test('Opal eases the return of a moving Doppler head to unity', () => {
+  const hz = 48000, k = opal.opalKernel(hz, fft.fourier, opal.opalBoard())
+  const p = { ...defaults(opal.device), notes: 1, algorithm: 0, chance0: 100, division: 0, millis: 40,
+    feedback: 0, walk: 0, glide: 0, correct: 0, latch: 0, trigger: 0 }
+  const x = Float32Array.from({ length: 12000 }, (_, i) => .2 * Math.cos(Math.PI * (i - 8320 + 1024) / 127))
+  const a = x.slice(), b = x.slice()
+  for (const [start, end, pitch] of [[0, 8192, 0], [8192, 8320, 12], [8320, x.length, 0]]) {
+    k.configure({ ...p, pitch0_0: pitch }, 440, 120)
+    const input = x.subarray(start, end)
+    k.process(input, input, a.subarray(start, end), b.subarray(start, end), start / hz)
+  }
+  let jump = 0
+  for (let i = 8000; i < a.length; i++) jump = Math.max(jump, Math.abs(a[i] - a[i - 1]))
+  assert.ok(jump < .015, String(jump))
+  assert.deepEqual(a, b)
+})
+
+test('Opal fixed feedback remembers the gain and due time of an echo already heard', () => {
+  for (const hz of [32000, 44100, 48000, 88200, 96000]) {
+    const k = opal.opalKernel(hz, fft.fourier, opal.opalBoard())
+    const p = { ...defaults(opal.device), notes: 0, division: 0, millis: 40, feedback: 50,
+      shift: 0, walk: 0, glide: 0, latch: 0, trigger: 0 }
+    const period = Math.round(.04 * hz), first = 1000 + period
+    const x = new Float32Array(first + 4 * period), a = x.slice(), b = x.slice()
+    x[1000] = .2
+    for (const [start, end, patch] of [[0, first + 32, p], [first + 32, x.length, { ...p, millis: 60, feedback: 0 }]]) {
+      k.configure(patch, 440, 120)
+      const input = x.subarray(start, end)
+      k.process(input, input, a.subarray(start, end), b.subarray(start, end), start / hz)
+    }
+    assert.ok(Math.abs(a[first] - .1245) < 1e-6)
+    assert.ok(Math.abs(a[first + period] - .083) < 1e-6)
+    assert.equal(a.filter(value => value !== 0).length, 2)
+    assert.deepEqual(a, b)
+  }
+})
+
+test('Opal finishes a feedback fade when shift returns within one render block', () => {
+  for (const hz of [48000, 88200, 96000]) {
+    const k = opal.opalKernel(hz, fft.fourier, opal.opalBoard())
+    const p = { ...defaults(opal.device), notes: 0, division: 0, millis: 40, feedback: 50,
+      increment: 12, walk: 0, glide: 0, latch: 0, trigger: 0 }
+    const x = Float32Array.from({ length: 2 * hz }, (_, i) => .2 * Math.cos(2 * Math.PI * 110 * i / hz))
+    const a = x.slice(), b = x.slice()
+    for (let edit = 0; edit <= 9; edit++) {
+      const start = edit ? hz + (edit - 1) * 128 : 0
+      const end = edit === 9 ? x.length : hz + edit * 128
+      const input = x.subarray(start, end)
+      k.configure({ ...p, shift: 1 - (edit % 2) }, 440, 120)
+      k.process(input, input, a.subarray(start, end), b.subarray(start, end), start / hz)
+    }
+    let jump = 0
+    for (let i = hz; i < a.length; i++) jump = Math.max(jump, Math.abs(a[i] - a[i - 1]))
+    assert.ok(jump < .015, [hz, jump].join(' '))
     assert.deepEqual(a, b)
   }
 })
