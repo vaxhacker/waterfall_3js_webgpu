@@ -17,6 +17,27 @@
 const FRAME = 16
 const SQRT2 = 1.4142135623730951
 
+// What decays in silence gets so small that a processor slows down ten times or
+// more: denormal numbers. Each stage cleans its state after a block. -400 dB is nothing.
+// Silence stays exactly 0, because the end of a loop looks for its first sound.
+const NOTHING = 1e-20
+fn rest(x: pair) {
+  return pick(abs(x) < NOTHING, 0, x)
+}
+// A level that glides never quite arrives. -240 dB from its goal is there. On its way
+// to 0 it stops a little above, since 0 is a voice that was never open.
+const THERE = 1e-12
+fn arrive(x: pair, goal: pair) {
+  return pick(abs(goal - x) < THERE, goal + NOTHING, x)
+}
+fn arriveAt(x: f64, goal: f64) {
+  return select(abs(goal - x) < THERE, goal + NOTHING, x)
+}
+// Whether a voice with these levels can be heard in this block.
+fn heard(gain: pair, goal: pair) {
+  return any((abs(gain) > THERE) | (goal != 0))
+}
+
 // ---- Sources ----
 
 // One of the four voices of a bank that plays a recording. Two heads read it. The
@@ -45,7 +66,7 @@ export fn strand(s: Strand, bus: i32, n: i32, glide: f64, target: f64, goalL: f6
   let advance = s.advance
   let reserve = s.reserve
   // A closed strand keeps its place without reading the recording.
-  let sounds = any((gain != 0) | (goal != 0))
+  let sounds = heard(gain, goal)
   let fastest = max(speed, target)
   let steady = fastest < 0.99 * advance * reserve
   let at = bus
@@ -103,7 +124,7 @@ export fn strand(s: Strand, bus: i32, n: i32, glide: f64, target: f64, goalL: f6
     if (steady) { fade += advance } else { fade += max(advance, speed / reserve) }
     at = at + FRAME
   } while (at < end)
-  s.gain = gain
+  s.gain = arrive(gain, goal)
   s.speed = speed
   s.old = old
   s.next = next
@@ -161,6 +182,20 @@ export fn oscillator(s: Voice, bus: i32, n: i32, sine: i32, glide: f64, target: 
     let at = bus
     let end = bus + n * FRAME
     let fastest = max(step, target)
+    // Shape turns a triangle into a saw, and narrows both pulses.
+    let rises = min(0.5 + 0.5 * shape, max(0.5, 1 - 2 * fastest))
+    let narrows = max(0.5 - 0.47 * shape, min(0.5, 2 * fastest))
+    ramp width = s.width to select(kind == 1, rises, narrows) over n
+    if (heard(gain, goal) == 0) {
+      // Out of hearing, only the phase moves on.
+      kind = -1
+      do {
+        step += (target - step) * glide
+        phase += step
+        if (phase >= 1) { phase = phase - 1 }
+        at = at + FRAME
+      } while (at < end)
+    }
     if (kind == 0) {
       // A sine from 2048 straight lines.
       do {
@@ -176,10 +211,9 @@ export fn oscillator(s: Voice, bus: i32, n: i32, sine: i32, glide: f64, target: 
       } while (at < end)
     }
     if (kind == 1) {
-      // Shape turns a triangle into a saw.
-      ramp rise = s.width to min(0.5 + 0.5 * shape, max(0.5, 1 - 2 * fastest)) over n
       do {
-        walk rise
+        walk width
+        let rise = width
         let slopes = 2 / two(rise, 1 - rise)
         let up = left(slopes)
         let down = right(slopes)
@@ -194,8 +228,6 @@ export fn oscillator(s: Voice, bus: i32, n: i32, sine: i32, glide: f64, target: 
       } while (at < end)
     }
     if (kind >= 2) {
-      // Shape narrows both pulses.
-      ramp width = s.width to max(0.5 - 0.47 * shape, min(0.5, 2 * fastest)) over n
       do {
         walk width
         step += (target - step) * glide
@@ -216,8 +248,9 @@ export fn oscillator(s: Voice, bus: i32, n: i32, sine: i32, glide: f64, target: 
         at = at + FRAME
       } while (at < end)
     }
+    gain = arrive(gain, goal)
   } else {
-    // A closed voice turns on in silence.
+    // A voice that was never open turns on in silence.
     phase = phase + float(n) * target
     phase = phase - floor(phase) + 1
     phase = phase - floor(phase)
@@ -226,6 +259,29 @@ export fn oscillator(s: Voice, bus: i32, n: i32, sine: i32, glide: f64, target: 
   s.gain = gain
   s.phase = phase
   s.step = step
+}
+
+// White noise through a gentle low-pass, the same in both ears.
+struct Noise { seed: i32, hiss: f64, volume: f64 }
+
+export fn noise(s: Noise, bus: i32, n: i32, glide: f64, soft: f64, level: f64) {
+  if ((level != 0) | (s.volume != 0)) {
+    let seed = s.seed
+    let hiss = s.hiss
+    let volume = s.volume
+    let at = bus
+    let end = bus + n * FRAME
+    do {
+      volume += (level - volume) * glide
+      seed = seed * 1664525 + 1013904223
+      hiss += soft * (float(seed) * (1 / 2147483648) - hiss)
+      pair[at] = pair[at] + volume * hiss
+      at = at + FRAME
+    } while (at < end)
+    s.seed = seed
+    s.hiss = hiss
+    s.volume = arriveAt(volume, level)
+  }
 }
 
 // A 12 dB low-pass without a peak, for a whole bank.
@@ -249,8 +305,8 @@ export fn filter(s: Filter, bus: i32, n: i32, target: f64) {
     at = at + FRAME
   } while (at < end)
   s.g = g
-  s.band = bandState
-  s.low = lowState
+  s.band = rest(bandState)
+  s.low = rest(lowState)
 }
 
 // The tape: a recording, and the running sum of it from the start. A head plays
@@ -328,11 +384,12 @@ shared fn tapePlay(s: Tape, h: Head, at: i32, gain: f64, speed: f64) {
   tapeMove(h, speed, s.free)
 }
 
+// Returns 1 when one head plays alone, and a new place may be chosen.
 export fn tape(s: Tape, bus: i32, n: i32, target: f64, loud: f64) {
   let speed = s.speed
   let level = s.level
   let blend = s.blend
-  let silent = (level == 0) & (loud == 0)
+  let silent = (level < THERE) & (loud == 0)
   let at = bus
   let end = bus + n * FRAME
   do {
@@ -355,14 +412,16 @@ export fn tape(s: Tape, bus: i32, n: i32, target: f64, loud: f64) {
     at = at + FRAME
   } while (at < end)
   s.speed = speed
-  s.level = level
+  s.level = arriveAt(level, loud)
   s.blend = blend
+  return blend >= 1
 }
 
 // ---- Mix and tone ----
 
 // Both banks added, or multiplied, or on the way from one to the other. ring is
-// the share of the product. product is its gain and under the level of bank B.
+// the share of the product. product is its gain and under the level of bank B. Both
+// buses are silent afterwards, ready for the next block.
 struct Blend { ring: f64 }
 
 export fn blend(s: Blend, busA: i32, busB: i32, out: i32, n: i32, goal: f64, glide: f64, under: f64, product: f64) {
@@ -374,12 +433,14 @@ export fn blend(s: Blend, busA: i32, busB: i32, out: i32, n: i32, goal: f64, gli
     let x = pair[busA + way]
     let y = pair[busB + way]
     pair[out + way] = 0 + (1 - ring) * (x + under * y) + ring * product * x * y
+    pair[busA + way] = 0
+    pair[busB + way] = 0
     way = way + FRAME
   } while (way < end)
-  s.ring = ring
+  s.ring = arriveAt(ring, goal)
 }
 
-// The swell of a key. Returns nothing, the host reads the level from the state.
+// The swell of a key.
 struct Level { level: f64 }
 
 export fn swell(s: Level, bus: i32, n: i32, target: f64, attack: f64, release: f64) {
@@ -391,7 +452,7 @@ export fn swell(s: Level, bus: i32, n: i32, target: f64, attack: f64, release: f
     pair[at] = pair[at] * level
     at = at + FRAME
   } while (at < end)
-  s.level = level
+  s.level = arriveAt(level, target)
 }
 
 // Two lines in one ring. Each return crosses to the other side.
@@ -407,7 +468,7 @@ export fn echo(s: Echo, bus: i32, n: i32) {
   do {
     let old = swap(f32x2[ring + place])
     let x = pair[at]
-    f32x2[ring + place] = x + old * feedback
+    f32x2[ring + place] = rest(x + old * feedback)
     pair[at] = x + 0.4 * old
     place = place + 8
     if (place == last) { place = 0 }
@@ -464,10 +525,10 @@ export fn soft(s: Tone, bus: i32, n: i32, glide: f64, target: f64, damping: f64,
     at = at + FRAME
   } while (at < end)
   s.g = g
-  s.band = bandState
-  s.low = lowState
-  s.bass = bassState
-  s.air = airState
+  s.band = rest(bandState)
+  s.low = rest(lowState)
+  s.bass = rest(bassState)
+  s.air = rest(airState)
 }
 
 // The hard path: a filter from low-pass to high-pass, a drive with a ceiling at 4
@@ -514,10 +575,10 @@ export fn hard(s: Tone, bus: i32, n: i32, glide: f64, target: f64, damping: f64,
     at = at + FRAME
   } while (at < end)
   s.g = g
-  s.band = bandState
-  s.low = lowState
-  s.bass = bassState
-  s.air = airState
+  s.band = rest(bandState)
+  s.low = rest(lowState)
+  s.bass = rest(bassState)
+  s.air = rest(airState)
 }
 
 // The slow turn between left and right. The host gives the sine and cosine of
@@ -696,10 +757,10 @@ export fn rings(a: Modes, b: Modes, s: Ring, bus: i32, n: i32, held: f64, struck
     pair[at] = dry + mixed * (wet / (1 + 2 * abs(wet)) - 0.35 * dry)
     at = at + FRAME
   } while (at < end)
-  a.x = ax
-  a.y = ay
-  b.x = bx
-  b.y = by
+  a.x = rest(ax)
+  a.y = rest(ay)
+  b.x = rest(bx)
+  b.y = rest(by)
 }
 
 // Two of the six combs, one for each ear. sign is negative for a hollow comb. goal
@@ -871,12 +932,12 @@ export fn plate(s: Plate, row: Line, bus: i32, n: i32, held: f64, damping: f64, 
       walk feedback, mixed
       let input = pair[at]
       let x = f32at[scatterL + way, scatterR + way] - scatter * input
-      f32at[scatterL + way, scatterR + way] = input + scatter * x
+      f32at[scatterL + way, scatterR + way] = rest(input + scatter * x)
       let sum = (left(ab) + right(ab) + left(cd) + right(cd)) * 0.5
       let nextAB = f32at[a + way, b + way]
       let nextCD = f32at[c + way, d + way]
-      f32at[a + way, b + way] = x + feedback * (sum - ab)
-      f32at[c + way, d + way] = -x + feedback * (sum - cd)
+      f32at[a + way, b + way] = rest(x + feedback * (sum - ab))
+      f32at[c + way, d + way] = rest(-x + feedback * (sum - cd))
       ab += damping * (nextAB - ab)
       cd += damping * (nextCD - cd)
       returnGain += glide * (goal - returnGain)
@@ -889,8 +950,8 @@ export fn plate(s: Plate, row: Line, bus: i32, n: i32, held: f64, damping: f64, 
     } while (way < bytes)
     linesMove(row, bytes)
   } while (at < end)
-  s.ab = ab
-  s.cd = cd
+  s.ab = rest(ab)
+  s.cd = rest(cd)
   s.returnGain = returnGain
 }
 
@@ -990,8 +1051,8 @@ export fn block(s: Block, bus: i32, n: i32) {
     pair[at] = high
     at = at + FRAME
   } while (at < end)
-  s.band = bandState
-  s.low = lowState
+  s.band = rest(bandState)
+  s.low = rest(lowState)
 }
 
 // Width, level and the stereo limiter. Writes f32, left and right apart. fade is 0
@@ -1024,5 +1085,5 @@ export fn output(s: Output, bus: i32, n: i32, outL: i32, outR: i32, loud: f64, f
     way = way + 4
     at = at + FRAME
   } while (at < end)
-  s.gain = gain
+  s.gain = arriveAt(gain, loud)
 }

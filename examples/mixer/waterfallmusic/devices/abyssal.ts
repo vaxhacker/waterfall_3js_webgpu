@@ -128,6 +128,20 @@ function createRing(k: AbyssalKernel, samples: number) {
   return { data: createLine(k, size + 3), mask: size - 1 }
 }
 
+/** Keep the result of `f` until what goes in has moved. Most faders rest, and a power
+ * or a tangent in every block adds up. */
+function resting(f: (x: number) => number) {
+  let last = NaN,
+    value = 0
+  return (x: number) => {
+    if (x !== last) {
+      last = x
+      value = f(x)
+    }
+    return value
+  }
+}
+
 // How far each drift reaches a voice: not at all, in full, or the fine mode.
 const driftOptions = [
   'Fixed',
@@ -346,8 +360,9 @@ function laneAt(p: Patch, i: number, tick: number, pass = 0): number {
 const laneMost = (p: Patch, i: number) =>
   motionRate(p, i) ? Math.max(...readMotion(p, i)) : clamp(p['v' + i] || 0, 0, 100)
 
-function compileMotion(p: Patch, pass: number): (tick: number, v: Float64Array) => void {
-  const base = new Float64Array(laneCount)
+/** All faders, 0 to 1, and a function that moves them to a place in the pass. */
+function compileMotion(p: Patch, pass: number) {
+  const v = new Float64Array(laneCount)
   const moving: {
     index: number
     rate: number
@@ -358,7 +373,7 @@ function compileMotion(p: Patch, pass: number): (tick: number, v: Float64Array) 
   for (let i = 0; i < laneCount; i++) {
     const rate = motionRate(p, i)
     if (!rate) {
-      base[i] = clamp(p['v' + i] || 0, 0, 100) / 100
+      v[i] = clamp(p['v' + i] || 0, 0, 100) / 100
       continue
     }
     const points = motionPoints(p, i)
@@ -366,8 +381,7 @@ function compileMotion(p: Patch, pass: number): (tick: number, v: Float64Array) 
     moving.push({ index: i, rate, mask: points - 1, turns: (pass * rate) / points, segments })
   }
   const from = p.from!
-  return (tick, v) => {
-    v.set(base)
+  const move = (tick: number) => {
     for (let j = 0; j < moving.length; j++) {
       const { index, rate, mask, turns, segments } = moving[j]!
       const phase = (tick - from) * rate
@@ -383,6 +397,7 @@ function compileMotion(p: Patch, pass: number): (tick: number, v: Float64Array) 
       v[index] = (value + back * (motionValue(segments[e & mask]!, earlier - e) - value)) / 100
     }
   }
+  return { v, move }
 }
 
 // A holds open fifths and octaves. B adds a slow beat against A and a high ninth.
@@ -577,7 +592,8 @@ function createOscillators(k: AbyssalKernel, p: Patch, f: AudioFrame, drift: Dri
   }
 }
 
-/** Noise or clicks. Few programs use them and they cost little, so they stay here. */
+/** Noise or clicks. A random click needs a logarithm, and there are few of them, so
+ * clicks are made here. */
 function createNoise(k: AbyssalKernel, p: Patch, rate: number, bank: number, glide: number) {
   const source = bank ? p.hissB! : p.hissA!
   const colour = (bank ? p.toneB! : p.toneA!) / 100
@@ -588,6 +604,10 @@ function createNoise(k: AbyssalKernel, p: Patch, rate: number, bank: number, gli
   // A click falls by 1/e in 0.2 ms, or it would hardly have a body.
   const decay = Math.exp(-1 / (0.0002 * rate))
   let seed = 0x5eed + 977 * bank
+  if (!source) {
+    const state = k.make('Noise', { seed })
+    return (level: number, bus: number, n: number) => k.stages.noise(state, bus, n, glide, soft, level)
+  }
   let wait = 0
   let hiss = 0,
     volume = 0
@@ -600,16 +620,13 @@ function createNoise(k: AbyssalKernel, p: Patch, rate: number, bank: number, gli
     const { f64 } = k
     for (let j = 0, at = bus >> 3; j < n; j++, at += 2) {
       volume += (level - volume) * glide
-      if (!source) hiss += soft * (random() - hiss)
-      else {
-        hiss *= decay
-        wait -= density
-        if (wait <= 0) {
-          hiss += random() < 0 ? -1 : 1
-          // A Geiger counter's gaps are exponential.
-          wait += source === 1 ? -Math.log(1 - Math.abs(random())) : 1
-          if (wait < 0) wait = 0
-        }
+      hiss *= decay
+      wait -= density
+      if (wait <= 0) {
+        hiss += random() < 0 ? -1 : 1
+        // A Geiger counter's gaps are exponential.
+        wait += source === 1 ? -Math.log(1 - Math.abs(random())) : 1
+        if (wait < 0) wait = 0
       }
       f64[at] = f64[at]! + volume * hiss
       f64[at + 1] = f64[at + 1]! + volume * hiss
@@ -650,14 +667,19 @@ function createTape(k: AbyssalKernel, p: Patch, f: AudioFrame): Bank | undefined
   const state = k.make('Tape', {
     ...{ dataL: l.data, sumL: l.sum, dataR: r.data, sumR: r.sum },
     ...{ head: k.make('Head', {}), next: k.make('Head', {}) },
-    ...{ free: free ? 1 : 0, direction, blend: 1, level: -1 },
+    ...{ free: free ? 1 : 0, direction, blend: 1 },
     slew: 1 - Math.exp(-1000 / f.rate),
     fadeStep: 1 / (f.rate * 0.016),
   })
 
+  let start = NaN,
+    size = NaN
   // Keep each head at tape speed. Moving a boundary seeks a second head,
   // aligning to the nearest cycle of the recording before fading across.
   function trim(v: Float64Array) {
+    if (start === v[18]! && size === v[19]!) return
+    start = v[18]!
+    size = v[19]!
     const lo = Math.round((last - shortest) * v[18]!)
     const span = shortest + Math.round((last - lo - shortest) * v[19]!)
     const head = k.get('Tape', state, 'head')
@@ -687,18 +709,22 @@ function createTape(k: AbyssalKernel, p: Patch, f: AudioFrame): Bank | undefined
     k.set('Tape', state, 'blend', 0)
   }
 
+  const octaves = resting(x => 2 ** (4 * x - 2))
+  let running = false,
+    alone = 1
   return (v, hz, bus, n) => {
     // The fader runs from full speed backwards, through a stop at half way.
     const pull = free ? reverse * (2 * v[39]! - 1) : 1
-    let target = ((hz * cycle) / f.rate) * 2 ** (4 * v[17]! - 2)
+    let target = ((hz * cycle) / f.rate) * octaves(v[17]!)
     if (free) target *= pull
-    if (!k.get('Tape', state, 'speed')) k.set('Tape', state, 'speed', target)
-    if (k.get('Tape', state, 'blend') >= 1) trim(v)
+    if (!running) k.set('Tape', state, 'speed', target)
+    if (alone) trim(v)
     // A resting tape would hold one sample as a steady push on the speaker.
     // Below 5% of full speed it fades out, like a head that sees no change.
     const loud = free ? v[16]! * Math.min(1, Math.abs(pull) * 20) : v[16]!
-    if (k.get('Tape', state, 'level') < 0) k.set('Tape', state, 'level', loud)
-    k.stages.tape(state, bus, n, target, loud)
+    if (!running) k.set('Tape', state, 'level', loud)
+    running = true
+    alone = k.stages.tape(state, bus, n, target, loud)
   }
 }
 
@@ -715,8 +741,9 @@ function createSoftTone(k: AbyssalKernel, rate: number): Stage {
   // Smooth reciprocal shelves. Full cut and boost are 1/3 and 3 times unity.
   const shelf = (value: number) => (2 * value - 1) / (1.5 - value)
   const state = k.make('Tone', {})
+  const cutoff = resting(x => Math.tan((Math.PI * 55 * range ** x) / rate))
   return (v, bus, n) => {
-    const target = Math.tan((Math.PI * 55 * range ** v[20]!) / rate)
+    const target = cutoff(v[20]!)
     const damping = 1.45 - 1.12 * v[21]!
     const open = clamp(1 - 10 * (1 - v[20]!)) * (1 - v[21]!)
     const bass = shelf(v[22]!),
@@ -751,19 +778,24 @@ function createHardTone(k: AbyssalKernel, p: Patch, rate: number): Stage {
     return t / (1 + t)
   }
   const state = k.make('Tone', {})
+  const cutoff = resting(x => Math.tan(Math.PI * Math.min(noteHz(30 + 110 * x) / rate, 0.45)))
+  const bassGain = resting(x => 10 ** ((36 * x - 18) / 20)),
+    airGain = resting(x => 10 ** ((24 * x - 12) / 20))
+  const bassPole = resting(gain => pole(1 / Math.sqrt(gain))),
+    airPole = resting(gain => pole(Math.sqrt(gain)))
   return (v, bus, n) => {
-    const target = Math.tan(Math.PI * Math.min(noteHz(30 + 110 * v[20]!) / rate, 0.45))
+    const target = cutoff(v[20]!)
     // Q = 1 / (2 - 2 * resonance), 0.5 up to 250. This is 1 / Q.
     const damping = 2 - 2 * between(resonanceSteps, v[21]!)
     const room = between(resonanceRoom, v[21]!)
-    const bass = 10 ** ((36 * v[22]! - 18) / 20)
-    const air = 10 ** ((24 * v[23]! - 12) / 20)
-    const low = pole(1 / Math.sqrt(bass)),
-      high = pole(Math.sqrt(air))
+    const bass = bassGain(v[22]!),
+      air = airGain(v[23]!)
+    const low = bassPole(bass),
+      high = airPole(air)
     const push = (1 + 8 * v[30]!) ** 2
     const after = 0.5 * Math.max(0.33, 1 / push)
-    const filter = [glide, target, damping, room, wet, type] as const
-    k.stages.hard(state, bus, n, ...filter, push, after, v[35]!, low, high, bass, air)
+    const mixed = v[35]!
+    k.stages.hard(state, bus, n, glide, target, damping, room, wet, type, push, after, mixed, low, high, bass, air)
   }
 }
 
@@ -773,13 +805,16 @@ function createPan(k: AbyssalKernel, rate: number, stepSeconds: number): Stage {
   const speed = (2 * Math.PI) / rate / (256 * stepSeconds)
   let phase = 0
   let last = NaN
+  const pace = resting(x => speed * 2 ** (7 * x))
+  const turnSin = resting(Math.sin),
+    turnCos = resting(Math.cos)
   return (v, bus, n) => {
-    const advance = speed * 2 ** (7 * v[24]!)
+    const advance = pace(v[24]!)
     const depth = 0.97 * v[25]!
     const from = Number.isNaN(last) ? depth : last
     last = depth
-    const turns = [Math.sin(phase), Math.cos(phase), Math.sin(advance), Math.cos(advance)] as const
-    if (from || depth) k.stages.pan(bus, n, from, depth, ...turns)
+    if (from || depth)
+      k.stages.pan(bus, n, from, depth, Math.sin(phase), Math.cos(phase), turnSin(advance), turnCos(advance))
     phase = (phase + n * advance) % (2 * Math.PI)
   }
 }
@@ -846,6 +881,12 @@ function createRings(k: AbyssalKernel, p: Patch, rate: number): Chord {
     return k.make('Modes', { pan: [a, b], one: [1 - a, a], two: [1 - b, b] })
   })
   const ring = k.make('Ring', {})
+  // Seconds to fall 60 dB, and what is left of a mode after one sample.
+  const seconds = (x: number) => 0.13 + 4.8 * x ** 2
+  const held = resting(x => Math.exp(-6.908 / (rate * seconds(x))))
+  // Keep excitation per second independent of sample rate. Feed less
+  // into longer rings so sustained notes can still bloom without swamping.
+  const struck = resting(x => 90 / (rate * Math.sqrt(seconds(x))))
   let pitch = 0
   // With the fader down for good, nothing of the ring can be heard.
   const unused = !motionRate(p, 26) && !p.v26
@@ -868,13 +909,7 @@ function createRings(k: AbyssalKernel, p: Patch, rate: number): Chord {
       }
     }
     if (!pitch) return
-    // Time to fall 60 dB, per sample.
-    const ringSeconds = 0.13 + 4.8 * v[27]! ** 2
-    const radius = Math.exp(-6.908 / (rate * ringSeconds))
-    // Keep excitation per second independent of sample rate. Feed less
-    // into longer rings so sustained notes can still bloom without swamping.
-    const strike = 90 / (rate * Math.sqrt(ringSeconds))
-    k.stages.rings(states[0]!, states[1]!, ring, bus, n, radius, strike, v[26]!)
+    k.stages.rings(states[0]!, states[1]!, ring, bus, n, held(v[27]!), struck(v[27]!), v[26]!)
   }
 }
 
@@ -977,9 +1012,10 @@ function createCombs(k: AbyssalKernel, p: Patch, rate: number): Chord {
     toned = -1
   const unused = !motionRate(p, 26) && !p.v26
   let turn = 0
+  const held = resting(combGain)
   return (v, hz, bus, n) => {
     if (unused) return
-    const loop = combGain(v[27]!)
+    const loop = held(v[27]!)
     // Equal loudness from a short to a long ring, for sound without a pitch.
     const feed = 0.5 * Math.sqrt(1 - loop * loop)
     turn = (turn + (combWobble.hz * n) / rate) % 1
@@ -1014,9 +1050,10 @@ function createPlate(k: AbyssalKernel, rate: number): Stage {
   const state = k.make('Plate', {})
   const damping = 1 - Math.exp(((-2 * Math.PI) / rate) * 4300)
   const glide = 1 - Math.exp(-600 / rate)
+  // Time to fall 60 dB, per mean room round trip.
+  const held = resting(x => Math.exp((-6.908 * 0.03125) / (0.33 + 6.4 * x ** 2)))
   return (v, bus, n) => {
-    // Time to fall 60 dB, per mean room round trip.
-    const feedback = Math.exp((-6.908 * 0.03125) / (0.33 + 6.4 * v[29]! ** 2))
+    const feedback = held(v[29]!)
     const gain = 1.35 * Math.sqrt(1 - feedback * feedback)
     k.stages.plate(state, lines, bus, n, feedback, damping, glide, gain, v[28]!)
   }
@@ -1159,10 +1196,12 @@ function createBlend(k: AbyssalKernel, p: Patch, rate: number) {
   const under = byFader ? p.under! / 100 : 1
   const product = byFader ? p.ringGain! / 100 / (0.38 * 0.38) : 10
   const fixed = p.blend! / 4
-  const state = k.make('Blend', { ring: byFader ? -1 : fixed })
+  const state = k.make('Blend', { ring: fixed })
+  let running = !byFader
   return (v: Float64Array, a: number, b: number, out: number, n: number) => {
     const goal = byFader ? v[34]! : fixed
-    if (k.get('Blend', state, 'ring') < 0) k.set('Blend', state, 'ring', goal)
+    if (!running) k.set('Blend', state, 'ring', goal)
+    running = true
     k.stages.blend(state, a, b, out, n, goal, glide, under, product)
   }
 }
@@ -1199,7 +1238,7 @@ function createOutput(
   const out = createLine(k, 2 * most)
   const outR = out + 4 * most
   const state = k.make('Output', {
-    ...{ gain: -1, side: p.wide! / 100, fade, last: size - 1 },
+    ...{ side: p.wide! / 100, fade, last: size - 1 },
     // Output moves within 2 ms like the other faders.
     glide: 1 - Math.exp(-1 / (0.002 * rate)),
   })
@@ -1207,7 +1246,7 @@ function createOutput(
     filled = 0
   return (v: Float64Array, bus: number, n: number) => {
     const loud = 2.6 * v[31]!
-    if (k.get('Output', state, 'gain') < 0) k.set('Output', state, 'gain', loud)
+    if (!start && !filled) k.set('Output', state, 'gain', loud)
     k.stages.output(state, bus, n, out + 4 * filled, outR + 4 * filled, loud, start + filled)
     filled += n
     if (filled + blockSize <= most && start + filled < size) return
@@ -1263,7 +1302,7 @@ function renderAbyssal(p: Patch, f: AudioFrame) {
   const again = f.open ? !!f.starts : !!f.loop
   const fade = Math.max(1, Math.min(Math.round(0.006 * rate), size / 3))
   withAbyssal(k => renderRun(k, p, f, { size, step, starts, changes, fade: again || f.open ? 0 : fade }))
-  const fadeAt = (i: number) => (f.open ? 1 : Math.min(1, i / fade, (size - 1 - i) / fade))
+  const fadeAt = f.open ? 1 : (i: number) => Math.min(1, i / fade, (size - 1 - i) / fade)
   if (again) for (const samples of [left, right]) finishRepeat(f, samples, seam, protectRepeat, fadeAt)
 }
 
@@ -1303,10 +1342,13 @@ function renderRun(k: AbyssalKernel, p: Patch, f: AudioFrame, { size, step, star
   const tapeRoute = drift.route(...driftRoutes[p.tapeRoute!]!)
   const chordRoute = drift.route(...driftRoutes[p.chordRoute!]!)
   const transpose = 2 ** (p.lift! / 12)
-  const sampleMotion = compileMotion(p, p[soundRun.key] ? (starts[1] ?? size) / step : 0)
-  const v = new Float64Array(laneCount)
+  const { v, move } = compileMotion(p, p[soundRun.key] ? (starts[1] ?? size) / step : 0)
   const buses = [createBus(k), createBus(k)] as const
   const [a, b] = buses
+  const pitch = resting(note => 2 ** ((clamp(note, 0, 127) - 69) / 12))
+  const tapeOctaves = resting(x => 2 ** x),
+    chordOctaves = resting(x => 2 ** x)
+  const cutoff = cutoffs.map(() => resting(x => noteHz(30 + 110 * x)))
   const mix = createBus(k)
   let index = 0,
     hz = 0,
@@ -1330,20 +1372,19 @@ function renderRun(k: AbyssalKernel, p: Patch, f: AudioFrame, { size, step, star
       (starts[turn + 1] ?? size) - i,
     )
     const tick = i / step
-    sampleMotion((i - starts[turn]!) / step, v)
+    move((i - starts[turn]!) / step)
     if (held || !hz || !p.mode) {
       const note = held ? keyPitch(held, tick) : early ? keyPitch(early, early.at) : p.key!
-      hz = f.root * 2 ** ((clamp(note, 0, 127) - 69) / 12)
+      hz = f.root * pitch(note)
     }
     drift.follow(v, n / rate)
-    const tapeHz = hz * 2 ** (tapeRoute[0] * octaves[0]! + tapeRoute[1] * octaves[1]!)
-    const chordHz = hz * transpose * 2 ** (chordRoute[0] * octaves[0]! + chordRoute[1] * octaves[1]!)
+    const tapeHz = hz * tapeOctaves(tapeRoute[0] * octaves[0]! + tapeRoute[1] * octaves[1]!)
+    const chordHz = hz * transpose * chordOctaves(chordRoute[0] * octaves[0]! + chordRoute[1] * octaves[1]!)
 
-    for (const [bank, bus] of buses.entries()) {
-      k.f64.fill(0, bus >> 3, (bus >> 3) + 2 * n)
-      banks[bank]?.(v, hz, bus, n)
-      const cutoff = cutoffs[bank]! < 0 ? v[20]! : cutoffs[bank]!
-      filters[bank]?.(noteHz(30 + 110 * cutoff), bus, n)
+    for (let bank = 0; bank < 2; bank++) {
+      banks[bank]?.(v, hz, buses[bank]!, n)
+      const place = cutoffs[bank]! < 0 ? v[20]! : cutoffs[bank]!
+      filters[bank]?.(cutoff[bank]!(place), buses[bank]!, n)
     }
     if (p.tapeIn) tape?.(v, tapeHz, a, n)
     blend(v, a, b, mix, n)

@@ -572,13 +572,14 @@ const seam = 0.2
 
 /** Join and center one side of a repeating drone. Even after a high-pass,
  * repeating part of a bass cycle can leave a steady push on the speaker.
- * Measure the actual repeat with its limiter and edge fades in place. */
+ * Measure the actual repeat with its limiter and edge fades in place. A level that
+ * never moves can come as a number, which is much quicker. */
 export function finishRepeat(
   { starts = [0], rate }: AudioFrame,
   side: Float32Array,
   seam: number,
   limit: (x: number) => number,
-  levelAt: (i: number) => number,
+  levelAt: number | ((i: number) => number),
 ) {
   const size = side.length
   // The last pass repeats. Without one before it, the buffer is all there is.
@@ -617,8 +618,9 @@ export function finishRepeat(
   const first = side.findIndex(x => x !== 0)
   if (first < 0) return
   const onset = Math.max(0, first - 1)
-  const gain =
-    !pass && onset ? (i: number) => (i <= onset ? 0 : Math.min(levelAt(i - onset), levelAt(i))) : levelAt
+  const edge = typeof levelAt === 'number' ? () => levelAt : levelAt
+  const waits = !pass && onset > 0
+  const gain = waits ? (i: number) => (i <= onset ? 0 : Math.min(edge(i - onset), edge(i))) : edge
   // Ease the preceding pass to the same offset before the host join. If
   // even the first key falls near that join, leave both ends untouched and
   // ease the offset in and out inside the repeat, over one join each way.
@@ -631,9 +633,13 @@ export function finishRepeat(
     return u * u * (3 - 2 * u)
   }
   const sample = (i: number, offset: number) => limit(side[i]! - offset * weight(i)) * gain(i)
+  // With one level, every sample of the repeat is moved by the same offset.
+  const level = typeof levelAt === 'number' && !waits && !late ? levelAt : undefined
   const mean = (offset: number) => {
     let sum = 0
-    for (let i = Math.max(from, onset); i < size; i++) sum += sample(i, offset)
+    const begin = Math.max(from, onset)
+    if (level === undefined) for (let i = begin; i < size; i++) sum += sample(i, offset)
+    else for (let i = begin; i < size; i++) sum += limit(side[i]! - offset) * level
     return sum / last
   }
   // Measure the uncorrected pass while finding the range for the search.
@@ -644,7 +650,7 @@ export function finishRepeat(
     const x = side[i]!
     low = Math.min(low, x)
     high = Math.max(high, x)
-    total += limit(x) * gain(i)
+    total += limit(x) * (level ?? gain(i))
   }
   // The mean falls by one at most when the offset grows by one. Follow the line
   // through the last two tries, or halve the range where the line leaves it.
@@ -661,7 +667,12 @@ export function finishRepeat(
     offset = next
     rest = then
   }
-  for (let i = 0; i < size; i++) side[i] = sample(i, offset)
+  if (level === undefined) for (let i = 0; i < size; i++) side[i] = sample(i, offset)
+  else {
+    for (let i = 0; i < start; i++) side[i] = limit(side[i]!) * level
+    for (let i = start; i < from; i++) side[i] = sample(i, offset)
+    for (let i = from; i < size; i++) side[i] = limit(side[i]! - offset) * level
+  }
 }
 
 function renderTwins(p: Patch, frame: AudioFrame) {
