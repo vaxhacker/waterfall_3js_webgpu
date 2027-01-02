@@ -254,7 +254,7 @@ test('Explorer keeps audio taps, groups, sends and return modes in the same rout
 test('PX automation edits both lanes independently and never turns the song clock', async t => {
   const { desk, p, choose, move, read, settle, rows } = await explorer(t, (p, api) => {
     p.addMidiTrack()
-    api.addDevice(p, 1, 'px')
+    p.sequence.setGenerator(1, { active: null, patches: {}, px: true })
     p.addAudioTrack()
   })
   const { sequence } = p

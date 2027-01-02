@@ -188,10 +188,10 @@ function effectView(project: MusicProject, enabled: EffectFace['enabled'], pause
     readers.get(project) ?? ((visit?: object) => (visit === project.scene ? project.settings : undefined))
   readers.set(project, readAuthored)
   const { settings: base, scene: visit, audio } = project
-  // A picture shows the song at rest.
-  const settings = enabled === 'preview' ? base : project.live
+  // A preview needs only the authored settings. A private copy supplies
+  // its own frame below. Only the original needs the live snapshot.
   return {
-    settings,
+    settings: base,
     base,
     visit,
     readAuthored,
@@ -218,8 +218,14 @@ function chainView(id: string, { project, transport, device }: Host): () => Temp
   const { channel, settings } = device
   if (!model || !settings) return () => nothing
   const { sequence } = project
-  const now = () =>
-    transport.playing ? (sequence.patternTime(transport.position) * sequence.tempo) / 15 : -1
+  const now = () => {
+    if (!transport.playing) return -1
+    // One Wave only draws with this time. Use the same bounded display
+    // clock as the piano roll when the audio driver reports coarse blocks.
+    // Other devices can use now() for live gates and must stay on audio.
+    const at = id === 'onewave' ? (transport.displayPosition ?? transport.position) : transport.position
+    return (sequence.patternTime(at) * sequence.tempo) / 15
+  }
   const draw = preparePanel(
     model,
     // An instrument or an effect without a MIDI stage gets the final notes, even
@@ -350,6 +356,7 @@ const views: Record<string, View> = {
         if (current()) project.editCopy(uid, slot => ('effect' in slot ? tuneCopy(slot, event.detail) : slot))
       }}>${effectFace(track, effect, view)}${vintageFace(track, effect, view)}</div>`
     }
+    view.settings = project.live
     view.pins = context.pins
     if (effect === 'EQ') view.peers = stripPlaces(project)
     return html`<div data-titled @tune=${(event: CustomEvent<Partial<Settings>>) => {

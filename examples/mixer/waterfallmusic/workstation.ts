@@ -16,6 +16,7 @@ import { MusicDocuments, documentsApp } from '@waterfallmusic/sdk/documents'
 import { MusicHistory } from '@waterfallmusic/sdk/history'
 import { historyApp, historyKeys } from '@waterfallmusic/sdk/history-window'
 import { historyInput } from '@waterfallmusic/sdk/history-input'
+import '@waterfallmusic/sdk/px19-panel'
 import { deviceControls } from '@waterfallmusic/sdk/explorer-controls'
 import {
   ExplorerJumps,
@@ -66,6 +67,8 @@ import type { AppId } from '@waterfallsim/studio/ui/app-directory'
 import { controllerApp } from '@waterfallsim/studio/ui/controller-studio'
 import { choosePlayback } from '@waterfallsim/studio/scene/audio-output'
 import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import type { SettingHold } from '@waterfallsim/studio/scene/drivers'
+import { mixKey } from '@waterfallsim/studio/scene/mixer'
 import { ClickMapping } from '@waterfallsim/studio/ui/click-mapping'
 import { RouteView } from '@waterfallsim/studio/ui/used-routes'
 import type { MappingEdit } from '@waterfallsim/studio/scene/modulation'
@@ -211,9 +214,13 @@ export function createWorkstation(
     stop: transport.stop,
     seek: transport.seek,
     async exportWave() {
-      const { blob } = await encode()
-      scope.signal.throwIfAborted()
-      save(blob)
+      try {
+        const { blob } = await encode()
+        if (!scope.signal.aborted) save(blob)
+      } catch (error) {
+        // Closing the desk ends its export. To the host that is no failure.
+        if (!scope.signal.aborted) throw error
+      }
     },
   } satisfies MusicMixer & DeskTransport
   // The host owns these references. The SDK controls their window lifetime.
@@ -225,7 +232,8 @@ export function createWorkstation(
   const stripChain = createRef<MusicTrackChain>()
   const editors = new Map(musicInstruments.map(id => [id, createRef<InstrumentView>()] as const))
   desktop.artwork = musicOrb
-  shell.initialApp = 'midi'
+  // An audio-only song would otherwise open on the empty MIDI track prompt.
+  shell.initialApp = project.tracks.audio.length && !project.tracks.midi.length ? 'mixer' : 'midi'
   shell.shortcuts = [
     'history',
     'explorer',
@@ -270,14 +278,14 @@ export function createWorkstation(
   // The public commands reach the panel that is in use, on a track or in a
   // window of its own. A picture in the picker passes no reference.
   const panel = (id: InstrumentId, picture?: MusicProject) => {
+    if (id === 'spectra')
+      return html`<div class="patch"><button aria-pressed=${wallpaper.current === 'SPECTRASCOPE'} @click=${appearance.toggleScope}>${wallpaper.current === 'SPECTRASCOPE' ? 'Restore desktop picture' : 'Show on desktop'}</button></div>${scopeView(false)}`
     // Host the matrix directly so its public commands need no access to
     // the private contents of an instrument window.
     const { scene: owner, settings: s, live, readTime } = picture ?? project
     if (id === 'sensor')
       return html`<sensor-studio processing .pins=${picture ? undefined : bookmarks.pins} ${ref(picture ? undefined : sensor)} .owner=${owner} .settings=${live} .authored=${s}
         .paused=${!transport.playing} .playing=${audio.state === 'running'}></sensor-studio>`
-    if (id === 'spectra')
-      return html`<div class="patch"><button aria-pressed=${wallpaper.current === 'SPECTRASCOPE'} @click=${appearance.toggleScope}>${wallpaper.current === 'SPECTRASCOPE' ? 'Restore desktop picture' : 'Show on desktop'}</button></div>${scopeView(false)}`
     return html`<instrument-view external-pins .pins=${picture ? undefined : bookmarks.pins} ${ref(picture ? undefined : editors.get(id))} standalone strip-elsewhere .haptics=${!!audio.haptics} .owner=${owner} .editVisit=${owner} .app=${id} .base=${s} .settings=${live}
     .audio=${audio} .playing=${!picture && transport.playing} .audible=${audio.state === 'running'}
     .readTime=${readTime}></instrument-view>`
@@ -435,6 +443,14 @@ export function createWorkstation(
   desktop.install(
     documentsApp(documents),
     historyApp(history),
+    {
+      id: 'px19',
+      title: 'PX19',
+      description: 'Sequence instrument, effect and mixer parameters',
+      icon: 'sliders',
+      width: 920,
+      view: () => html`<music-px19 .project=${project} .transport=${transport}></music-px19>`,
+    },
     explorerApp(project, visitExplorer, comparison, () => controls.devices, explorer),
     {
       id: 'four',
@@ -549,7 +565,7 @@ export function createWorkstation(
             select: id => void sound.value?.selectSource(id),
           })}`
         }} .channelNames=${project.audioNames} @add-track=${addAudioTrack}
-        @channel-name-change=${(e: CustomEvent<ChannelRename>) => project.renameAudio(e.detail.channel, e.detail.name)} .base=${s} .scene=${project.scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing && !monitoringLive(project)}
+        @channel-name-change=${(e: CustomEvent<ChannelRename>) => project.renameAudio(e.detail.channel, e.detail.name)} .base=${s} .scene=${project.scene} .settings=${project.mixerReadout} .audioState=${audio.state} .paused=${!transport.playing && !monitoringLive(project)}
         .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}>
           <audio-settings speaker-only slot="main-output" .preferences=${musicOutput}></audio-settings>
           <div slot="main-routing">${masterTapeTo(project)}</div></sound-mixer>`
@@ -636,10 +652,55 @@ export function createWorkstation(
   )
   const automation = musicAutomation(script)
   let outputState = audio.state
+  // A held fader paints its own thumb. Keep the sound, song and history
+  // synchronous, but draw the rest of the desktop at most once per frame.
+  const hands = new WeakMap<EventTarget, Parameter>()
+  let turning = false
+  let pendingPaint: number | undefined
+  const cancelPaint = () => {
+    if (pendingPaint !== undefined) cancelAnimationFrame(pendingPaint)
+    pendingPaint = undefined
+  }
+  scope.signal.addEventListener('abort', cancelPaint, { once: true })
   const refresh = () => {
+    cancelPaint()
     outputState = audio.state
     shell.requestUpdate()
   }
+  const flushPaint = () => {
+    if (pendingPaint !== undefined) refresh()
+  }
+  const edited = () => {
+    if (!turning || outputState !== audio.state) return refresh()
+    // A second synchronous change may belong to a different subscriber.
+    turning = false
+    pendingPaint ??= requestAnimationFrame(flushPaint)
+  }
+  history.addEventListener('release', flushPaint, { signal: scope.signal })
+  document.addEventListener('visibilitychange', flushPaint, { signal: scope.signal })
+  shell.addEventListener(
+    'hold-setting',
+    event => {
+      const path = event.composedPath()
+      const origin = path[0]
+      if (!(origin instanceof HTMLElement) || origin.localName !== 'audio-fader') return
+      if (!sound.value || !path.includes(sound.value)) return
+      const { key, hold } = (event as CustomEvent<SettingHold>).detail
+      const signal = hold.signal
+      if (!signal || signal.aborted) return
+      if (!project.tracks.audio.some(id => key === mixKey(id, 'Dry') || key === mixKey(id, 'Pan'))) return
+      hands.set(origin, key)
+      signal.addEventListener(
+        'abort',
+        () => {
+          hands.delete(origin)
+          flushPaint()
+        },
+        { once: true },
+      )
+    },
+    { signal: scope.signal },
+  )
   explorerPanels(
     shell,
     desktop,
@@ -694,7 +755,7 @@ export function createWorkstation(
     if (document.hidden) return
     if (outputState !== audio.state) return refresh()
     for (const panel of livePanels) {
-      if (panel.value) panel.value.settings = project.live
+      if (panel.value) panel.value.settings = panel === sound ? project.mixerReadout : project.live
     }
   }
   transport.addEventListener(
@@ -708,7 +769,7 @@ export function createWorkstation(
     { signal: scope.signal },
   )
   document.addEventListener('visibilitychange', paintLive, { signal: scope.signal })
-  project.addEventListener('change', refresh, { signal: scope.signal })
+  project.addEventListener('change', edited, { signal: scope.signal })
   sequence.addEventListener('channel-name', refresh, { signal: scope.signal })
   project.addEventListener('audio-name', refresh, { signal: scope.signal })
   project.addEventListener('tracks', refresh, { signal: scope.signal })
@@ -718,7 +779,21 @@ export function createWorkstation(
   listen<(read: (key: Parameter) => number) => void>('read-destination', receive =>
     receive(key => project.readLive(key)),
   )
-  listen<Partial<Settings>>('tune', patch => project.tune(patch))
+  shell.addEventListener(
+    'tune',
+    event => {
+      const patch = (event as CustomEvent<Partial<Settings>>).detail
+      const key = hands.get(event.composedPath()[0]!)
+      const previous = turning
+      turning = !!key && history.holding && Object.hasOwn(patch, key) && Object.keys(patch).length === 1
+      try {
+        project.tune(patch)
+      } finally {
+        turning = previous
+      }
+    },
+    { signal: scope.signal },
+  )
   listen<{ key: Parameter; bit: number }>('map-lfo', ({ key, bit }) => {
     // The fifth socket asks for the matrix. Sens0R commits the connection.
     if (bit === 16) return void openInput({ target: key })

@@ -43,7 +43,7 @@ const browser = await launchChrome({
 })
 const errors = []
 
-async function open(width, height, touch = false) {
+async function open(width, height, touch = false, lite = false) {
   const context = await browser.newContext({
     viewport: { width, height }, hasTouch: touch, isMobile: touch, serviceWorkers: 'block',
   })
@@ -53,17 +53,18 @@ async function open(width, height, touch = false) {
   // Loading the whole bundle is no part of the check, and a busy machine is slow at it.
   await tab.goto(url, { timeout: 60000 })
   await tab.waitForFunction(() => window.waterfallMusic)
-  await tab.evaluate(() => {
+  await tab.evaluate(lite => {
     const { project, sequence, desktop } = window.waterfallMusic
     for (let i = 0; i < 3; i++) { project.addMidiTrack(); project.addAudioTrack() }
     sequence.renameChannel(1, 'Bass')
+    if (lite) window.waterfallMusic.script.run('add_device({channel:1,key:"px"})')
     for (const step of [1, 5, 9, 13]) sequence.setStep(1, step, { note: 48, velocity: 100 })
     sequence.selectChannel(1)
     // Reach through every shadow root, as a screen reader does.
     const all = root => [...root.querySelectorAll('*')].flatMap(el => [el, ...(el.shadowRoot ? all(el.shadowRoot) : [])])
     window.find = selector => all(document).filter(el => el.matches(selector))
     return desktop.open('midi')
-  })
+  }, lite)
   const mixer = tab.locator('midi-channel-mixer')
   const chain = mixer.locator('music-track-chain')
   await chain.waitFor()
@@ -240,6 +241,35 @@ async function everyFace() {
 
 // The compact face is a different view of the same editor. Reach every step,
 // use every part, and verify the same values in the detached instrument.
+async function px19Lite() {
+  for (const [width, height, touch] of [[1440, 960, false], [320, 800, true]]) {
+    const { tab, row } = await open(width, height, touch, true)
+    const editor = row('px').locator('midi-step-editor')
+    await editor.waitFor()
+    assert.equal(await editor.locator('step-values').count(), 1)
+    assert.equal(await editor.getByRole('slider').count(), 16)
+    assert.equal(await editor.locator('px24-studio, .lane').count(), 0)
+    const step = editor.getByRole('slider', { name: 'Velocity step 5', exact: true })
+    if (touch) await step.tap()
+    else await step.focus()
+    await step.press('End')
+    await settle(tab)
+    assert.match(await editor.locator('output').textContent(), /Step 05 · C3 · 127/)
+    const input = editor.getByRole('combobox', { name: 'MIDI input', exact: true })
+    await pickOption(input, 'Transpose')
+    const copy = button(editor, 'Copy')
+    if (touch) await copy.tap()
+    else await copy.click()
+    await settle(tab)
+    assert.deepEqual(await tab.evaluate(() => {
+      const s = window.waterfallMusic.sequence
+      return [s.lite(1).input, s.playingSlot(1), s.steps(1)[4].velocity]
+    }), ['Transpose', 1, 127])
+    assert.ok(await editor.locator('.lite').evaluate(el => el.scrollWidth <= el.clientWidth))
+    await tab.context().close()
+  }
+}
+
 async function pxControls() {
   for (const touch of [false, true]) {
     const { tab, row, shot } = await open(touch ? 360 : 1440, touch ? 844 : 960, touch)
@@ -314,7 +344,7 @@ async function pxControls() {
     await press(button(editor, 'Edit lane A'))
     await press(button(editor.locator('.commands'), 'Paste'))
     await shot('px-lanes-' + (touch ? 'phone' : 'desktop'))
-    await press(button(px, 'Open PX-24XXL in its own window'))
+    await press(button(px, 'Open PX19Lite in its own window'))
     const full = tab.locator('desktop-window[data-guest] midi-step-editor')
     await full.waitFor()
     assert.equal(await full.locator('.parameters input:visible').count(), 24 * 8)
@@ -331,7 +361,7 @@ async function pxPresets() {
     const { tab, row, shot } = await open(touch ? 360 : 1440, touch ? 844 : 960, touch)
     const px = row('px')
     const menu = px.locator('program-bar.program')
-    const picker = menu.getByRole('combobox', { name: 'Preset of PX-24XXL' })
+    const picker = menu.getByRole('combobox', { name: 'Preset of PX19Lite' })
     const press = el => touch ? el.tap() : el.click()
     const active = () => tab.evaluate(() => window.waterfallMusic.sequence.notePattern(1))
     const before = await active()
@@ -365,9 +395,9 @@ async function pxPresets() {
     assert.equal(prepared.steps[0].time, 5)
     await press(button(px, 'Launch 02'))
     assert.deepEqual(await active(), prepared)
-    await press(button(px, 'Open PX-24XXL in its own window'))
+    await press(button(px, 'Open PX19Lite in its own window'))
     const full = tab.locator('desktop-window[data-guest] rack-device[data-device=px]')
-    await press(button(full, 'Next preset of PX-24XXL'))
+    await press(button(full, 'Next preset of PX19Lite'))
     assert.equal((await active()).baseNote, 24)
     assert.equal(await tab.evaluate(() => window.waterfallMusic.transport.playing), false)
     await tab.context().close()
@@ -478,7 +508,7 @@ async function pxLaneWindow() {
     // The notes and the selected lane each have their own rotation.
     assert.equal(await button(editor.locator('article[slot=performance]'), 'Rotate right').count(), 1)
     assert.equal(await button(editor.locator('.commands'), 'Rotate right').count(), 1)
-    await press(button(px, 'Open PX-24XXL in its own window'))
+    await press(button(px, 'Open PX19Lite in its own window'))
     const full = tab.locator('desktop-window[data-guest] midi-step-editor')
     await full.waitFor()
     assert.equal(await button(full, 'Edit lane B').getAttribute('aria-pressed'), 'true')
@@ -522,7 +552,7 @@ async function pxResetScope() {
     await reset(editor, 'Pitch')
     assert.deepEqual(await read(), [[100, 48], [0, 60]], 'Pitch preserves the other notes')
     await shot('px-reset-' + (touch ? 'phone' : 'desktop'))
-    await press(button(px, 'Open PX-24XXL in its own window'))
+    await press(button(px, 'Open PX19Lite in its own window'))
     const full = tab.locator('desktop-window[data-guest] midi-step-editor')
     await reset(full, 'Lift')
     assert.deepEqual(await lift(), [-1, -1], 'the full Lift row returns to device fallback')
@@ -554,8 +584,12 @@ async function oneWaveCursor() {
         const verify = (marker, style, key) => {
           const percentage = parseFloat(style.getPropertyValue(key))
           if (!Number.isFinite(percentage)) throw Error(key)
-          const { width } = marker.getBoundingClientRect()
-          const offset = new DOMMatrixReadOnly(getComputedStyle(marker).transform).m41
+          const { width, left, top, bottom } = marker.getBoundingClientRect()
+          const plot = marker.closest('.ow-wave, .wt-trace').getBoundingClientRect()
+          const css = getComputedStyle(marker)
+          if (css.visibility !== 'visible' || !width || left < plot.left - 2 || left > plot.right + 2 ||
+            top >= plot.bottom || bottom <= plot.top) throw Error(key + ' outside its plot')
+          const offset = new DOMMatrixReadOnly(css.transform).m41
           if (!width || Math.abs(offset - width * percentage / 100) > 1)
             throw Error(key + ' lost its place on the waveform')
           if (getComputedStyle(marker, '::before').width !== '2px') throw Error(key + ' lost its line')
@@ -722,7 +756,7 @@ async function phoneStepWindow() {
   const { tab, row, shot } = await open(360, 844, true)
   const px = row('px')
   await button(px, 'Step 16').click()
-  await button(px, 'Open PX-24XXL in its own window').click()
+  await button(px, 'Open PX19Lite in its own window').click()
   const grid = tab.locator('desktop-window[data-guest] midi-step-editor .velocity')
   await grid.waitFor()
   await settle(tab)
@@ -825,15 +859,15 @@ async function removeAndUndo() {
   // History first undoes the later notes, then restores PX with all its bars.
   await tab.evaluate(() => window.waterfallMusic.sequence.setStep(1, 1, { bar: 5 }))
   await add('generator:rill')
-  await region('PX-24XXL').getByRole('button', { name: 'Remove PX-24XXL', exact: true }).evaluate(key => key.click())
+  await region('PX19Lite').getByRole('button', { name: 'Remove PX19Lite', exact: true }).evaluate(key => key.click())
   await tab.evaluate(() => window.waterfallMusic.sequence.setStep(2, 1, { velocity: 90, bar: 4 }))
   await undo.click()
   await settle(tab)
-  assert.equal(await region('PX-24XXL').count(), 0)
+  assert.equal(await region('PX19Lite').count(), 0)
   await undo.click()
   await settle(tab)
   assert.equal(await tab.evaluate(() => window.waterfallMusic.sequence.steps(1)[0].bar), 5)
-  assert.equal(await button(mixer, 'Undo remove PX-24XXL').count(), 0)
+  assert.equal(await button(mixer, 'Undo remove PX19Lite').count(), 0)
   await tab.context().close()
 }
 
@@ -867,7 +901,7 @@ async function addByHand() {
   const sources = chain.locator('rack-device[data-device="px"]')
   assert.equal(await sources.count(), 1)
   await add('px')
-  assert.equal(await chain.locator('p.reason').textContent(), 'PX-24XXL is already on this track')
+  assert.equal(await chain.locator('p.reason').textContent(), 'PX19Lite is already on this track')
   assert.equal(await sources.count(), 1)
   assert.equal(await glassfins(), 2)
   assert.ok(await tab.evaluate(() => window.waterfallMusic.transport.playing))
@@ -995,7 +1029,7 @@ async function noteSource() {
   await settle(tab)
   assert.equal(await reason(), '')
   await button(chain, 'Show PX 01, the note source').click()
-  assert.equal(await region('PX-24XXL').getByRole('button', { name: 'Fold PX-24XXL' }).count(), 1, 'It opens the editor of the source')
+  assert.equal(await region('PX19Lite').getByRole('button', { name: 'Fold PX19Lite' }).count(), 1, 'It opens the editor of the source')
   await tab.evaluate(() => {
     const { sequence } = window.waterfallMusic
     sequence.setRouting(1, { ...sequence.routing(1), to: 2 })
@@ -1423,7 +1457,7 @@ async function reenableControls() {
 const only = process.env.CHECKS?.split(',')
 let failed = 0
 try {
-  for (const check of [stackedEffects, reenableControls, emptyChain, addByHand, pictures, foldOnAdd, everyFace, pianoRoll, pxControls, pxPresets, pxStroke, pxTouch, pxCycleWarning, pxLaneWindow, pxResetScope, oneWaveCursor, musicEQWidth, phoneStepWindow, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, addedInView, roomForDevice, resizing, sourceDrag, liveDrag, dragAcross, floatingRoom, smallScreens]) {
+  for (const check of [stackedEffects, reenableControls, emptyChain, addByHand, pictures, foldOnAdd, everyFace, pianoRoll, px19Lite, pxControls, pxPresets, pxStroke, pxTouch, pxCycleWarning, pxLaneWindow, pxResetScope, oneWaveCursor, musicEQWidth, phoneStepWindow, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, addedInView, roomForDevice, resizing, sourceDrag, liveDrag, dragAcross, floatingRoom, smallScreens]) {
     if (only && !only.includes(check.name)) continue
     try {
       await check()

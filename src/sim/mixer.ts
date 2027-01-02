@@ -626,12 +626,14 @@ export function createMixer(
   let returns = noReturns
   let through = false
   let relink = false
+  // A private Main path can close its Dry output for return solo.
+  const separateMain = new Set<Bus>()
   /** One send. Its taps belong to the channel it leaves. `pre` sits before pan. */
-  type Tap = { id: ChannelId; pre: AudioNode | undefined; balance: AudioNode; fader: (s: MixerSettings) => number }
+  type Tap = { id: ChannelId; pre: AudioNode | undefined; balance: AudioNode; fader: (s: MixerSettings) => number; output?: GainNode | undefined }
   type Send = ReturnType<typeof sendFrom>
   // A silent send consumes no nodes until it first opens.
   function sendFrom(
-    { id, pre, balance, fader }: Tap, to: ChannelId, mode: () => SendMode | undefined,
+    { id, pre, balance, fader, output }: Tap, to: ChannelId, mode: () => SendMode | undefined,
     read: (s: MixerSettings) => number, input?: AudioNode,
   ) {
     let level: GainNode | undefined
@@ -660,9 +662,32 @@ export function createMixer(
     const update = (s: MixerSettings, open: boolean, selected: boolean) => {
       const db = read(s)
       if (db <= -60 && !level) return false
+      // A retiring self-send must fade from the tap it already hears.
+      // Changing Pre/Post on the way out can otherwise jump across the panner.
+      if (level && db <= -60 && id === to) {
+        adjust(level.gain, 0)
+        return false
+      }
       const which = mode()
       const dry = which === 'post' && db > -60 ? fader(s) : 0
       const active = sendPasses(which, db, selected, open, dry)
+      // Three AudioParams with the same timestamp can still reach the
+      // renderer in different quanta. A direct post send can take its
+      // samples from the actual Dry gain. Routed and solo return racks
+      // can have a second input and still need the independent multiplier.
+      // Routing another strip must not replace this one's moving gain.
+      const shared = !!output && which === 'post' && !isReturn(id) && !separateMain.has(id) &&
+        !paths[id] && !junctions.has(id) && returns === noReturns
+      const source = which === 'pre' ? pre! : shared ? output : balance
+      // A return solo can close a private main path while the independent
+      // post send still needs the fader. Set the new scale before wiring.
+      const scale = which === 'post' && !shared && active ? busGain(dry) : 1
+      const next = active || (shared && db > -60) ? busGain(db) * scale : 0
+      const changedScale = !!wire && shared !== (wire === output)
+      // If a group takes over during a glide, start at the audible gain.
+      const leavingDry = changedScale && which === 'post' && !shared && output && level
+        ? output.gain.value * level.gain.value : undefined
+      if (changedScale) close()
       // Even a wire at zero gain closes a Web Audio cycle. Automation can
       // turn a loop back into an ordinary series of effects between edits.
       if (level && through && lanes.size && db <= -60) close()
@@ -670,6 +695,9 @@ export function createMixer(
         // Automation can open a send that the host itself would refuse. It stays shut.
         if (closesLoop(id, to, s)) return false
         level = gain(0)
+        // From silence the shared Dry gain already supplies the fade.
+        // Opening just a send on a sounding strip still needs its own.
+        if (changedScale || (shared && output.gain.value === 0)) nodes.initialize(level.gain, leavingDry ?? next)
         level.connect(input)
         if (through && !isReturn(id) && !returns[id]) relink = true
       }
@@ -683,23 +711,18 @@ export function createMixer(
           }
           padding?.move(wait)
         }
-        const source = which === 'pre' ? pre! : balance
         if (wire !== source) {
           wire?.disconnect(level)
           source.connect(level)
           wire = source
         }
-        // A return solo closes the direct output. Its post-fader send
-        // must keep following the fader while that output is closed.
-        const scale = which === 'post' ? busGain(dry) : 1
-        const next = active ? busGain(db) * scale : 0
         // An export starts with every effect loaded. Its first echo is not faded in.
         if (!ctx.currentTime && (isReturn(id) || returns[id])) nodes.initialize(level.gain, next)
         else adjust(level.gain, next)
       }
       return active
     }
-    return Object.assign(update, { input, read, also, wired: () => !!level, close })
+    return Object.assign(update, { input, read, also, wired: () => !!level, followsDry: () => !!output && wire === output, close })
   }
   const strips = mixerBuses.map(({ id }) => {
     const entry = gain(1)
@@ -729,8 +752,9 @@ export function createMixer(
     balance.connect(dry).connect(drySum)
     taps[id] = dry
     const fader = mixKey(id, 'Dry')
+    const output = stripOutputs && !nodes.lead && !('startRendering' in ctx) ? dry : undefined
     const auxiliary = (to: ChannelId, mode: () => SendMode | undefined, read: (s: MixerSettings) => number, input?: AudioNode) =>
-      sendFrom({ id, pre: post, balance, fader: s => s[fader] }, to, mode, read, input)
+      sendFrom({ id, pre: post, balance, output, fader: s => s[fader] }, to, mode, read, input)
     const toA = mixKey(id, 'TapeA'), toB = mixKey(id, 'TapeB')
     return {
       a: auxiliary('TapeA', () => modes.TapeA, s => returns.TapeA?.removed ? -60 : s[toA], tape?.a.input),
@@ -755,9 +779,22 @@ export function createMixer(
     }
   })
   let first = true
-  function adjust(param: AudioParam, value: number) {
+  // A shorter manual lead must not expose an earlier mute that is still
+  // queued on a compatibility browser. Seven time constants leave <0.1%.
+  let closing = 0
+  function closingGate(param: AudioParam, seconds = 0.009) {
+    const at = nodes.pending(param, 0)
+    if (at) closing = Math.max(closing, at + 7 * seconds)
+  }
+  function adjust(param: AudioParam, value: number, pan = false) {
     if (first) nodes.initialize(param, value)
-    else set(param, value, 0.009)
+    else {
+      set(param, value, 0.009)
+      if (nodes.lead && !pan && value === 0) closingGate(param)
+    }
+  }
+  function masterStart(param: AudioParam, level: number) {
+    return closing > ctx.currentTime && level > param.value ? closing : 0
   }
   let only: Bus | undefined
   let latest: MixerFrame | undefined
@@ -783,14 +820,22 @@ export function createMixer(
     const dry = key === strip.dryKey
     const [, low, high] = dry ? fields.Dry : fields.Pan
     if (value < low || value > high) return false
-    // Post sends share the panner but their gains include the dry level.
-    // Even a closed fader can open a send, so check its dial, not its wire.
-    if (dry && ((modes.TapeA === 'post' && strip.a.read(latest) > -60) ||
-        (modes.TapeB === 'post' && strip.b.read(latest) > -60))) return false
-    // Share the full update's target cache. A reversal to the last
-    // frame's value must still move the node. audioNodes owns the lead
-    // and replaces pending glides on browsers that need one.
-    nodes.manual(dry ? strip.dry : strip.pan, dry ? busGain(value) : value / 100)
+    // Only retarget an existing path. Crossing silence may start or retire
+    // a return, so the full update still handles either end of that move.
+    const a = dry && modes.TapeA === 'post' ? strip.a.read(latest) : -60
+    const b = dry && modes.TapeB === 'post' ? strip.b.read(latest) : -60
+    if (a > -60 || b > -60) {
+      if (nodes.lead || !strip.sendOpen || value <= -60 || latest[strip.dryKey] <= -60) return false
+      if ((a > -60 && !strip.a.followsDry()) || (b > -60 && !strip.b.followsDry())) return false
+      nodes.manual(strip.dry, busGain(value))
+    } else {
+      const param = dry ? strip.dry : strip.pan
+      const next = dry ? busGain(value) : value / 100
+      // Opening a strip must not arrive in the old ear before a queued pan.
+      const panAt = nodes.lead && dry && next > param.value ? nodes.pending(strip.pan) : 0
+      nodes.manual(param, next, 0.004, panAt > ctx.currentTime ? panAt : 0)
+      if (nodes.lead && dry && !next) closingGate(param, 0.004)
+    }
     // Monitor, alignment and routing can refresh synchronously before
     // the next tick. Reuse one overlay until a new frame takes over.
     // Define an own dial even when the caller froze the source frame.
@@ -804,9 +849,9 @@ export function createMixer(
     if (!latest || latest === s) return
     for (const strip of strips) {
       if (latest[strip.dryKey] === s[strip.dryKey]) continue
-      if (strip.dryOpen) adjust(strip.dry, busGain(s[strip.dryKey]))
       if (modes.TapeA === 'post') strip.a(s, strip.sendOpen, false)
       if (modes.TapeB === 'post') strip.b(s, strip.sendOpen, false)
+      if (strip.dryOpen) adjust(strip.dry, busGain(s[strip.dryKey]))
       for (const [to, send] of strip.sends) if (returns[to]?.mode === 'post') send(s, strip.sendOpen, false)
       // A lent strip sends on to other returns at its own fader.
       const lane = lanes.get(strip.id)
@@ -822,6 +867,8 @@ export function createMixer(
   // Preserve that destination across a submix or a Sends Only round trip.
   function setMainPath(id: Bus, target: AudioNode) {
     const strip = strips.find(row => row.id === id)!
+    if (target === drySum) separateMain.delete(id)
+    else separateMain.add(id)
     if (!paths[id] && !junctions.has(id) && strip.main !== target) {
       strip.output.disconnect(strip.main)
       strip.output.connect(target)
@@ -855,8 +902,14 @@ export function createMixer(
     return reachesChannel(to, from, id => directOutputs(id, paths, feeds, returns, bus => wired(bus, s)))
   }
   /** A return as a sender: what it feeds, and whether those sends are open. */
-  type Lane = Tap & { sends: Map<ChannelId, Send>; open: boolean; selected: boolean }
+  type Lane = Tap & {
+    sends: Map<ChannelId, Send>
+    open: boolean
+    selected: boolean
+    retireSelf?: { at: number; cancel: () => void }
+  }
   const lanes = new Map<ChannelId, Lane>()
+  let nextSelfRelease = Infinity
   /** One limiter and delay per feedback destination. */
   const loops = new Map<ChannelId, ReturnType<typeof returnLoop>>()
   function laneOf(id: ChannelId) {
@@ -925,16 +978,39 @@ export function createMixer(
       if (isReturn(id) || returns[id]) for (const to of ids) if (open(id, to)) out.push(to)
       return out
     }
+    const circles = new Set<ChannelId>()
+    circling.clear()
+    nextSelfRelease = Infinity
     for (const [from, lane] of lanes) {
       for (const [to, send] of lane.sends) {
+        // A self-send always goes through a delay. Music drops the edge
+        // from the patch at the bottom stop. Let its 9 ms glide reach
+        // silence before unplugging it, unless the return itself is gone.
+        if (from === to) {
+          const present = isReturn(to) ? !returns[to]?.removed : !!returns[to]
+          if (present && !open(from, to) && send.wired() && ctx.currentTime > 0 && !('startRendering' in ctx)) {
+            if (!lane.retireSelf) {
+              // Stop can end mixer updates before this fade finishes. Only
+              // disconnect this edge. Refreshing would wake sleeping racks.
+              const at = ctx.currentTime + nodes.lead + .14
+              lane.retireSelf = { at, cancel: atAudioTime(ctx, at, send.close) }
+            }
+            if (ctx.currentTime < lane.retireSelf.at) {
+              nextSelfRelease = Math.min(nextSelfRelease, lane.retireSelf.at)
+              circles.add(to)
+              circling.add(from)
+              continue
+            }
+          }
+          lane.retireSelf?.cancel()
+          delete lane.retireSelf
+        }
         if ((isReturn(from) || returns[from]) && open(from, to)) continue
         send.close()
         lane.sends.delete(to)
       }
       if (!lane.sends.size) lanes.delete(from)
     }
-    const circles = new Set<ChannelId>()
-    circling.clear()
     for (const to of ids) {
       const target = isReturn(to) ? (to === 'TapeA' ? tape?.a : tape?.b)?.input : inputs[to]
       if (!target) continue
@@ -988,6 +1064,20 @@ export function createMixer(
     }
     return wires
   }
+  // One 64-pass calculation per distinct feedback mix. A host can edit
+  // the same frame in place, so compare the actual wires and their gains.
+  const measured = new WeakMap<ReturnType<typeof returnLoop>, { wires: LoopWire[]; growth: number }>()
+  function feedbackGrowth(loop: ReturnType<typeof returnLoop>, wires: LoopWire[]) {
+    const last = measured.get(loop)
+    if (last && last.wires.length === wires.length && wires.every((wire, i) => {
+      const old = last.wires[i]!
+      return wire.from === old.from && wire.to === old.to && wire.delayed === old.delayed &&
+        wire.gain === old.gain && wire.pan === old.pan
+    })) return last.growth
+    const growth = loopGrowth(wires)
+    measured.set(loop, { wires, growth })
+    return growth
+  }
   /** Count every way back to a return, also those through strips and groups.
    * Loops that do not share a circle leave each other alone. */
   function balanceLoops(s: MixerFrame) {
@@ -999,12 +1089,12 @@ export function createMixer(
     }
     const next = (id: ChannelId) => from(id).map(wire => wire.to as ChannelId)
     const done = new Set<ChannelId>()
-    for (const id of loops.keys()) {
+    for (const [id, leader] of loops) {
       if (done.has(id)) continue
       const reached = new Set([id])
       for (const at of reached) for (const to of next(at)) reached.add(to)
       const circle = new Set([...reached].filter(at => reachesChannel(at, id, next)))
-      const growth = loopGrowth([...circle].flatMap(from).filter(wire => circle.has(wire.to as ChannelId)))
+      const growth = feedbackGrowth(leader, [...circle].flatMap(from).filter(wire => circle.has(wire.to as ChannelId)))
       for (const [to, loop] of loops) if (circle.has(to)) {
         loop.balance(growth)
         done.add(to)
@@ -1149,7 +1239,7 @@ export function createMixer(
         }
         if (separate) {
           separate.insert.update(s, strip.wait, true, false, listener)
-          adjust(separate.balance.pan, s[strip.panKey] / 100)
+          adjust(separate.balance.pan, s[strip.panKey] / 100, true)
           sendAlso(separate)
         }
       },
@@ -1360,14 +1450,18 @@ export function createMixer(
       strip.sendOpen = open
       strip.dryOpen = open && (!returnsOnly || (stripOutputs && (strip.main === drySum || !!paths[strip.id])))
       adjust(strip.dry, strip.dryOpen ? busGain(s[strip.dryKey]) : 0)
-      adjust(strip.pan, s[strip.panKey] / 100)
+      adjust(strip.pan, s[strip.panKey] / 100, true)
     }
-    if (relink && lanes.size) linkReturns()
+    if ((relink && lanes.size) || (nextSelfRelease !== Infinity && ctx.currentTime >= nextSelfRelease)) linkReturns()
     if (lanes.size) spread(s, fed)
     tape?.update(deck, fed.has('TapeA'), fed.has('TapeB'), returnsOnly,
       [insideWait('TapeA', clock?.wait('TapeA') ?? timing.returns), insideWait('TapeB', clock?.wait('TapeB') ?? timing.returns)], area,
       feedsReturns(s, 'TapeA'), feedsReturns(s, 'TapeB'))
     if (tape) {
+      if (nodes.lead) {
+        closingGate(tape.a.output.gain)
+        closingGate(tape.b.output.gain)
+      }
       waitBehind('TapeA', tape.a)
       waitBehind('TapeB', tape.b)
     }
@@ -1387,7 +1481,7 @@ export function createMixer(
       // An export loads its effects before the first sample. Keep that attack whole.
       if (!ctx.currentTime) nodes.initialize(strip.dry, level)
       else adjust(strip.dry, level)
-      adjust(strip.pan, s[strip.panKey] / 100)
+      adjust(strip.pan, s[strip.panKey] / 100, true)
       const lane = lanes.get(strip.id)
       if (lane) {
         lane.selected = running && works
@@ -1436,7 +1530,7 @@ export function createMixer(
         strip.insert.update(latest, insideWait(id, strip.wait), strip.dryOpen || !!lanes.get(id)?.selected, false, listener)
     }
   }
-  return { inputs, setMainPath, submix, update, updateDry, manual, monitor, meterLevels, readTap, releaseTap: meters.release, spectrum, connectTap,
+  return { inputs, setMainPath, submix, update, updateDry, manual, masterStart, monitor, meterLevels, readTap, releaseTap: meters.release, spectrum, connectTap,
     tapSeconds(id: Bus, stage: StripTapStage) {
       // A return routed into a group has already waited for both banks.
       const before = clock?.pre(id) ?? junctions.get(id)?.before ?? (returns[id] ? timing.sources : 0)
@@ -1496,6 +1590,12 @@ export function createMixer(
         }
         strip.insert.close()
       }
+      for (const lane of lanes.values()) {
+        lane.retireSelf?.cancel()
+        for (const send of lane.sends.values()) send.close()
+      }
+      lanes.clear()
+      nextSelfRelease = Infinity
       for (const loop of loops.values()) loop.close()
       loops.clear()
       for (const bank of rests.values()) bank.close()

@@ -450,6 +450,9 @@ test('dragging a loop mark leaves the ruler and the song position alone', async 
   await 0
   assert.equal(input.getAttribute('aria-valuetext'), 'Bar 1, beat 1', 'Keep a focused control quiet')
   input.blur()
+  await 0
+  assert.equal(input.valueAsNumber, 7)
+  assert.equal(input.getAttribute('aria-valuetext'), 'Bar 2, beat 4')
   slider.position = 7.1
   await 0
   assert.equal(input.getAttribute('aria-valuetext'), 'Bar 2, beat 4')

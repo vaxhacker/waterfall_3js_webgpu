@@ -183,7 +183,9 @@ export async function churn(config, rack) {
     }
     if (deadlines) {
       const due = origin + round * cadence
-      timing = { due, last: performance.now(), maxLateMs: Math.max(timing?.maxLateMs ?? 0, start - due) }
+      const late = Math.max(0, start - due)
+      timing = { due, last: performance.now(), maxLateMs: Math.max(timing?.maxLateMs ?? 0, late) }
+      window.__stressMeasure('burst lateness', late)
     }
     if (cycle.length) window.__stressMeasure('burst', performance.now() - start)
     // Resume in a task after the frame, so Lit and the transport timer get

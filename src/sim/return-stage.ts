@@ -34,7 +34,7 @@ function branch(kind: Effect, input: AudioNode, target: AudioNode, s: Frame, swi
   const taps = kind === 'multitap' ? createMultitap(gate, level, s) : undefined
   const room = kind === 'reverb' ? roomProcessor(nodes, gate, level, pending.signal, library) : undefined
   const pauseRoom = s.audioClockRooms ? room?.pause : undefined
-  const effect = taps?.update ?? room ?? createReturnEcho(nodes, gate, level, s)
+  const effect = taps?.update ?? room ?? createReturnEcho(nodes, gate, level, s, pending.signal)
   let retire: number | undefined
   return {
     kind, taps, room,

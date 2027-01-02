@@ -111,7 +111,7 @@ Choose **Next** under **Tuning profile** to try a different detector, compressor
 ## First session
 
 1. Open **Apps → MIDI Mixer**. Press **+** to create your first MIDI track. Press **Add device**, type `WF-33` and press Enter. It gets an audio track of its own, shown under **Audio To**.
-2. Press **Add device** again and choose **PX-24XXL** under **MIDI**. It appears before the instrument. The **×** on its title bar removes PX. Its patterns return when you add it again. Select step 1 and press **Add note**. Add a few more notes on other steps. **Rest** clears a step.
+2. Press **Add device** again and choose **PX19Lite** under **MIDI**. It appears before the instrument. The **×** on its title bar removes PX. Its patterns return when you add it again. Drag up on step 1 to set velocity. Add a few more notes on other steps. Set velocity to zero for a rest.
 3. In the bar at the bottom, make sure **Loop** is on and press the orange **Play** key. Space pauses or resumes. S stops and rewinds. The bar stays on screen whichever windows are open. Drag the red needle along the dial to move through the song. The volume there sets the overall level, the same one as **Main** in Audio Mixer. Drag a number up or down, or click it to type one. Double-click it to reset it. The key with the two sliders holds the tuning and whatever a narrower window has no room for.
 4. Each tab keeps its own song in browser storage when space allows. Reopening a saved song starts with playback stopped. **Song Files** shows when only the tab or score was saved, or when the latest changes are unsaved. Choose **New** to start over, **Save score** to download notes and settings, and **Open** to load a file. **Swap back** exchanges the current and previous songs.
 5. To keep the sound, choose **Export WAV** at the right end of the bar (behind the key with the two sliders in a narrow window) and type the number of bars. Press Enter to save one stereo WAV. See [Export](#export-bars) for bit depth, normalization and looping.
@@ -150,27 +150,18 @@ While **Loop** is on, two marks hang under the song slider. Drag one of them, or
 
 In the SDK use `sequence.setBars(n)` for a fixed length and `sequence.setBars()` for automatic length. Set `transport.pingPong` to choose the direction and `transport.loop` to enable looping. For the cursor and the range use `transport.cue(step)`, `transport.playOn()`, and `transport.setLoopRange({ start, length })`. Places and lengths are whole sixteenths, counted from 0. `sequence.clock(tempo, length)` also takes the length of a bar, up to 24 sixteenths. By default 16 counts as 4/4, 12 as 3/4 and 14 as 7/8. Pass a third argument to specify the beat unit, for example `sequence.clock(120, 12, 8)` for 6/8.
 
-## PX-24XXL
+## PX19Lite
 
-In the chain, select a step to edit its eight values. Lift sets key-up velocity. Use −1 for the device default or 0 for a soft release. Reset changes only the selected step. Scroll down the same page to copy, rotate or launch patterns, set the base note, duration, delay, transpose and velocity scale, or edit both automation lanes. The arrow in the title bar opens the full table at the selected step. Here reset acts on a whole row. Scroll the grid horizontally on a narrow screen. The row labels stay visible.
+Add one PX19Lite per MIDI channel. It follows the WaterfallMusic transport. Place it first to generate notes or after another MIDI device to use its output as input. Move Transpose above PX to change the incoming key, or below PX to change the notes it produces. Bypass passes the incoming MIDI through.
 
-Each MIDI channel has 17 note patterns, numbered 00–16. Songs start on 01. Leave 00 blank for a quick rest or write notes into it. Click the bar count on the bottom toolbar and choose **Time signature** to set the number of steps per bar, from 1 to 24. Shortening the bar preserves the hidden steps.
+- **Input**. Off ignores incoming notes. Pattern uses note-on 60–75 to select pattern 00–15. Transpose adds the incoming pitch minus 60 and scales velocity by the incoming velocity divided by 100. A key release leaves the last setting in effect. The active device sends its own notes to the next device.
+- **Pattern**. The selected slot plays immediately. Copy replaces the destination and selects it. Rotate moves all the step values together within Length. Shortening Length keeps the remaining steps for later.
+- **Clock**. Use 12, 16, 24 or 32 subdivisions per whole note. Length counts 1–16 steps. Bar sets the loop interval and Shift offsets it. Bar 3 with Shift 1 plays on loops 2, 5, 8 and so on. The song renderer repeats a cycle of at most 16 bars.
+- **Velocity**. The height sets MIDI velocity from 0 to 127. The pitch below each bar includes Base and the step’s Pitch offset. A dash marks a rest. Select a step for its pitch and velocity readout. On a narrow screen the fields below the strip edit that step.
+- **Pitch and timing**. Pitch adds semitones to Base. Del delays the attack by up to 255 ms. Time and Dur together set note length in milliseconds using the 1.4 power curve with a 5 ms floor. Mono ends the previous note at the next attack. Poly allows different pitches to overlap.
+- **Save**. Song Files keeps the device settings, active slot, patterns and chain position. Older songs with 24-step PX patterns retain their original editor and automation.
 
-The preset menu in the title bar has 240 editable patterns, 40 each in **Beats**, **Bass**, **Arps**, **Lead**, **Percussion** and **Ambient**. Tap a family or type its name to jump to it. Each miniature shows the velocities of all 24 steps. **Add device** also finds patterns by name or tag. Try **Beats · House keys** on DRUMWELT’s Ruby Dub kit, **Bass · Keel weight** on a second track and **Ambient · Kite string** on a sustained polyphonic sound.
-
-Loading a preset replaces all 24 steps, the base note and the duration of the slot marked **EDIT**. Short phrases repeat across the available steps. The song’s meter decides how many play. **Default** clears the slot. To try patterns while your part keeps playing, turn off **Follow** and select a spare slot. Automation, instrument settings, routing and the song clock stay as they were.
-
-- **Follow** keeps the editor on the active pattern. Select a slot to switch patterns. The mint key marks the active slot. Underlines mark stored edits. Changing slots leaves the transport alone.
-- **Prepare a variation**. Select a destination and press Copy. The editor moves to the copy and turns Follow off. You can now edit the amber pattern while the mint pattern keeps playing. Press Launch to switch this channel at the current transport position. Turn Follow back on to see the running pattern again. Overwrite replaces the destination.
-- **Shape the steps**. Draw velocities or type exact MIDI values into Vel. **Lift** sets key-up velocity for release-sensitive devices such as Reed Gate and Hammer Felt. Leave Lift at −1 to use the device fallback. Zero is a measured, silent release. Bar 3 with Shift 1 plays on bars 2, 5, 8 and so on. Shift 0 starts on the first bar. The combined cycle of all sounding step periods can span 16 bars. Periods of 2 and 3 make a six-bar loop. Incompatible edits are rejected before launch.
-- **Tune and time**. Pitch adds semitones to the pattern’s Base note. Transpose applies afterwards. Time multiplies the base duration in milliseconds. A base duration of zero uses Gate % of the swung step instead. N.Dly adds up to 499 ms per note to the channel’s 0–127 ms Delay. Delayed attacks that cross the song end play on a later forward pass, including in whole-song Ping-Pong. A selected range repeats the same cut each time. In the chain, press the label above a value to reset it for the selected step. In the full table, press a row heading to reset that value across all steps in the current bar. The triangle buttons rotate all note rows together.
-- **Save score**. Song Files keeps the running slot, the other edited patterns and channel delay. The two parameter lanes, routing, generator, transpose and velocity scale stay with the channel across slot changes. Lanes toggles automation. Reset and Sync affect those lanes only. On a generator with **Layer input** off, only its output passes to the next device.
-
-In the SDK, `sequence.selectChannel(n)` changes editor focus without editing the song. `sequence.selectedChannel` reads that selection. The editor uses a source assigned to the selected channel or shows that none is assigned. The Music SDK exposes `sequence.notePattern(track, slot)`, `setNotePattern`, `copyPattern`, `rotatePattern` and `launch`. Pass an optional fourth slot argument to `setStep` to edit another pattern. Inactive edits emit `pattern-edit` without changing the scheduled performance. Use `barTime(seconds)` for one bar and `patternTime(seconds)` for the entire cycle.
-
-### Reference
-
-This is an independent implementation based on the multitrack [Monolake PX18 v7 Max archive at Cycling ’74](https://cycling74.com/tools/henke-px18). [Robert Henke credits Gerhard Behles as co-author](https://www.roberthenke.com/interviews/px-18.html). The 29 October 2001 patch `PX18_1029_1231`, its `THE_ENGINE` subpatch and `PX18v.7_manual` document 12 tracks, 16 steps, independent running and visible patterns, bar offsets and note timing. The archive and its externals are separate from the Music build. PX-24XXL uses the WaterfallMusic transport and shared swing. The original Timeline, Groove, Scramble, MIDI clock output and recording features are outside this implementation.
+In the SDK use `sequence.lite(track)` and `sequence.setLite(track, patch)` for the device settings. Use `setStep` with `note` equal to 60 plus the signed pitch offset, `velocity`, `durationOffset`, `delayMs`, `bar` and `shift`. The optional fourth argument selects the slot. Use `copyPattern`, `rotatePattern` and `launch` to manage patterns.
 
 ## Piano Roll
 
@@ -265,7 +256,7 @@ On a keyboard, Tab stops at the row of strips once. Left, Right, Home and End mo
 
 ## Listen to a track or a channel
 
-In MIDI Mixer, use **MIDI From** on the receiving strip. Choose a PX track or MIDI channel. It connects at once, after its effects. The drop-down below it switches between **Pre FX** and **Post FX**. Each source has a live level while the menu is open. PX tracks layered onto the channel are marked with × in the same list. Choose one again to remove it. A PX tap reads one track before or after its track effects. Both include transpose and velocity scaling. A channel tap reads all contributions to the channel before or after its MIDI devices. Source channel mute closes the channel’s Post FX tap. The source keeps its own output. The input replaces the local PX pattern until you choose **No Input**. Generators on the strip still run in chain order, even when the source sends no notes. A Piano Roll in the receiving chain keeps playing its own notes alongside that input.
+In MIDI Mixer, use **MIDI From** on the receiving strip. Choose a PX track or MIDI channel. It connects at once, after its effects. The drop-down below it switches between **Pre FX** and **Post FX**. Each source has a live level while the menu is open. PX tracks layered onto the channel are marked with × in the same list. Choose one again to remove it. A PX tap reads one track before or after its track effects. Both include transpose and velocity scaling. A channel tap reads all contributions to the channel before or after its MIDI devices. Source channel mute closes the channel’s Post FX tap. The source keeps its own output. With PX19Lite, the selected Input mode determines how these notes affect the sequence. On older PX tracks the input replaces the local pattern until you choose **No Input**. Generators on the strip still run in chain order, even when the source sends no notes. A Piano Roll in the receiving chain keeps playing its own notes alongside that input.
 
 For example, send PX 1 and PX 2 to CH 1, then add Transpose at +7 to CH 1. On MIDI 03 choose PX 02 and Post FX. MIDI 03 now receives only PX 2, before the +7 shift. Choose CH 1 as the input to hear both tracks with the shift. Choose an instrument on MIDI 03. Its track effects and CH 3 effects process the copy. The first two tracks keep playing. A Piano Roll on MIDI 03 adds notes without changing the input or the other tracks. A route that would send notes back to their source is refused.
 
@@ -327,7 +318,7 @@ Choose a key, mode and octave. Close folds triads into a common register, Root u
 
 | Kind           | What it does                                                                                            |
 | -------------- | ------------------------------------------------------------------------------------------------------- |
-| **MIDI**       | Writes or changes notes. PX-24XXL, 32 generators such as **Millrace**, and tools such as **Transpose**. |
+| **MIDI**       | Writes or changes notes. PX19Lite, 32 generators such as **Millrace**, and tools such as **Transpose**. |
 | **Instrument** | Plays the track’s notes or its own pattern. Try **One Wave**, **WF-33** or **Falls Forever**.           |
 | **Effect**     | Processes one track’s sound or all the sound routed to an audio strip.                                  |
 | **Modulator**  | Moves the controls of other devices.                                                                    |
@@ -432,7 +423,7 @@ Open **LFO Studio**, **Octopus** or **Sens0R** from **Apps**, even in a song wit
 
 Select a strip in MIDI Mixer. **Add device** shows what you can add to that track. To layer two **Glassfin** instruments, choose Glassfin twice. Open each copy in its own window to compare settings. You can also add the same MIDI processor twice, for example **Transpose**, **Note range**, then **Transpose**. Each copy keeps its position and settings when you reopen the song. A device that can appear only once in a song names its current track. Selecting it moves it here.
 
-Try **PX-24XXL** and **Jet Steps** on a track with **Glassfin**. Drag Jet Steps by its handle above PX, then drag it back below PX. Notes flow from top to bottom. With PX first, its notes reach Jet Steps. With Jet Steps first, it starts the chain. The instrument stays in place and plays the result. The song saves the order.
+Try **PX19Lite** and **Jet Steps** on a track with **Glassfin**. Drag Jet Steps by its handle above PX, then drag it back below PX. Notes flow from top to bottom. With PX first, its notes reach Jet Steps. With Jet Steps first, it starts the chain. The instrument stays in place and plays the result. The song saves the order.
 
 To move a device with the keyboard, focus its handle and press **↑** or **↓**. **Home** and **End** move it to the first or last available position. On generators with **Layer input**, turn it on to hear incoming notes alongside the new pattern.
 
@@ -458,7 +449,7 @@ project.routeAudio(1, "Bells");
 
 The rack carries its own programs and sounds. The 16 built-in pads include koto, FM bass, choir, drums and percussion.
 
-In **Overtone Mill**, send notes from a PX-24XXL track and choose **Cedar Light**, **Felt Bass** or **Chapel Air**. Draw a ridge across the 24 levels. Pin a band to keep it steady while the three motion lanes shift the rest. **Engine** starts on **Pads**. Choose **Sines** to play independent oscillators without a recording. **Upper partials** extends the bank from 24 to 64. **Inharmonicity** detunes the partials and **Phase spread** changes their starting phases.
+In **Overtone Mill**, send notes from a PX19Lite track and choose **Cedar Light**, **Felt Bass** or **Chapel Air**. Draw a ridge across the 24 levels. Pin a band to keep it steady while the three motion lanes shift the rest. **Engine** starts on **Pads**. Choose **Sines** to play independent oscillators without a recording. **Upper partials** extends the bank from 24 to 64. **Inharmonicity** detunes the partials and **Phase spread** changes their starting phases.
 
 In **Chalkline**, choose **Strongest attacks** to map up to eight hits from a pad in chronological order. Unused keys rest. **Fit gate** stretches a slice to the played gate independently of its pitch. Slices too short for two overlapping grains play as one-shots.
 
@@ -486,9 +477,24 @@ Try **Blue Descent** with one Drift A switch lit. Add Drift B to the same strand
 
 **Repeats** sets how many bars the engine plays before it comes round. A new one plays four and carries its sound over the loop. A gesture that does not fit glides back before the end. **Restart** begins every pass from silence instead. Programs and saved songs retain the curves, recording choices and routing.
 
-## Map a PX-24XXL lane
+## PX19 parameter sequencer
 
-Choose the strip in MIDI Mixer and open PX-24XXL. In the chain, the lanes follow the steps and patterns. Use the **Lanes** switch beside Reset and Sync to enable automation.
+Open **PX19** from Apps. It runs once per song. Add a mapping for each dial
+you want to move, and select one mapping in the list to edit its sequence.
+The mappings share the song transport, with their own clock division,
+length, range, glide and mute. You can map several dials on one strip or
+spread the mappings across instruments, audio strips, returns and Main.
+
+Choose a supported dial from the destination picker, or use **Map** and
+select the dial in its own window. The steps set the value across the
+mapping's range. Glide blends into the next value. Mute a mapping or bypass
+PX19 to hand control back to the dial and its existing modulation. Song
+Files keeps all the mappings. PX19Lite continues to sequence notes in the
+MIDI chain.
+
+## Map a lane in an older PX song
+
+Open a saved song with the 24-step PX editor. Choose the strip in MIDI Mixer and open its sequencer. Use the **Lanes** switch beside Reset and Sync to enable automation.
 To edit them while they are off, open **Modulation** in the titlebar.
 This also shows inactive controls on effects, such as the individual bands
 in AUDIOWARMER. Jumping to a control opens its bank and keeps the current sound.
@@ -566,7 +572,7 @@ Web MIDI input → MidiInputs → normalized source and level ┐
 Gamepad sample → slot calibration → source and level      ├→ Devices → Router → ControllerHost
 Keyboard → source and level                               ┘       ↳ Learn / Test / saved routes
 
-PX-24XXL or generator → track FX → channel chain → instruments → Audio To → Audio Mixer
+PX19Lite or generator → track FX → channel chain → instruments → Audio To → Audio Mixer
 Bottom toolbar → Export WAV → enter a bar count
 ```
 
@@ -670,8 +676,8 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 | `@waterfallmusic/sdk/track-chain`, `/channel-strip`, `/note-meter` | `music-track-chain` for a MIDI track or an audio strip, the strip above it and the note meter between devices              |
 | `@waterfallmusic/sdk/track-device-view`, `/device-windows`         | `deviceView` and `previewDevice` draw any device, `DeviceWindows` opens them in windows of their own                       |
 | `@waterfallmusic/sdk/device-launcher`                              | `DeviceLauncher` opens an app or a device by name                                                                          |
-| `@waterfallmusic/sdk/pattern-slot`                                 | The pattern that an open PX-24XXL edits, which can be another than the one that plays                                      |
-| `@waterfallmusic/sdk/pattern-presets`                              | PX-24XXL factory note patterns, search tags and expansion to editable steps                                                |
+| `@waterfallmusic/sdk/pattern-slot`                                 | Edit and playback slot selection for older PX songs                                      |
+| `@waterfallmusic/sdk/pattern-presets`                              | Factory note patterns and tags for older PX songs                                                |
 | `@waterfallmusic/sdk/chain-place`, `/chain-signal`, `/chain-size`  | Where devices are and can go, what plays a track and why it is silent, and the lines that resize a chain                   |
 | `@waterfallmusic/sdk/midi-effects`, `/midi-effects-panel`          | Per-track note transforms and their editor                                                                                 |
 | `@waterfallmusic/sdk/programs`                                     | `programSource`, `stepProgram` and `DevicePrograms` manage presets. `takeOff` removes a device and clears its selections   |
@@ -794,7 +800,7 @@ third argument to `api.call` is an AbortSignal. Check replies for `error`.
 | History            | `read_history`, `go_to_step`, `undo`, `redo`                                                                 |
 | Tracks             | `tracks`, `add_track`, `select_track`, `rename_track`, `remove_track`                                        |
 | MIDI routing       | `get_routes`, `set_midi_route`, `set_audio_output`, `set_layers`, `set_track_delay`                          |
-| PX-24XXL           | `get_track`, `set_track`, `set_step`, `set_lane`, `set_effects`, `set_pattern`, `launch_pattern`             |
+| PX19Lite           | `get_track`, `set_track`, `set_step`, `set_effects`, `get_note_pattern`, `set_note_pattern`, `launch_pattern`             |
 | Pattern slots      | `get_note_pattern`, `set_note_pattern`, `copy_pattern`, `rotate_pattern`                                     |
 | Piano Roll         | `get_roll`, `set_roll`, `splice_roll`, `remove_roll`, `get_score`                                            |
 | MIDI and receivers | `get_channels`, `set_channel`, `get_inputs`, `set_input`                                                     |

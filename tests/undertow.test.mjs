@@ -61,6 +61,55 @@ test('UNDERTOW bands run from bass to treble and positive Level boosts the selec
   }
 })
 
+test('UNDERTOW level drags fade continuously and closing a clean band preserves the sum', () => {
+  const hold = new Float32Array(16384).fill(.2)
+  const segment = hold.subarray(0, 768)
+  for (const extraOversampling of [false, true]) {
+    const start = { ...clean, extraOversampling, audioTowLow: 21 }
+    const unit = m.makeUndertow(48000, start)
+    runAudio(unit, hold)
+    for (const audioTowLow of [20, 21]) {
+      unit.update({ ...start, audioTowLow })
+      const [audio] = runAudio(unit, segment, undefined, 73)
+      assert.ok(peak(difference(audio, segment)) < .001, 'Do not fade the transferred bass twice')
+    }
+    const full = { ...start, audioTowLow: 20000 }
+    const fade = m.makeUndertow(48000, full)
+    const [before] = runAudio(fade, hold.subarray(0, 4096))
+    fade.update({ ...full, audioTow1Level: -60 })
+    const [after] = runAudio(fade, segment)
+    // A 6 ms ramp covers 288 host frames. Allow some ringing in the
+    // resampler, but reject steps every four or eight frames.
+    const steps = after.map((v, i) => v - (i ? after[i - 1] : before.at(-1)))
+    assert.ok(peak(steps) < .0015, 'Largest level step ' + peak(steps))
+    assert.ok(peak(after.slice(-128)) < 1e-6)
+  }
+})
+
+test('UNDERTOW crossover moves stay smooth through retargeting and uneven audio blocks', () => {
+  const input = tone(375, 128) // exactly one period
+  for (const extraOversampling of [false, true]) {
+    const start = { ...clean, extraOversampling }
+    function move(stride) {
+      const unit = m.makeUndertow(48000, start)
+      const [before] = runAudio(unit, tone(), undefined, stride)
+      const samples = [...before.slice(-3)]
+      for (const audioTowMid of [3600, 820, 3600, 820, 3600, 820]) {
+        unit.update({ ...start, audioTowMid })
+        samples.push(...runAudio(unit, input, undefined, stride)[0])
+      }
+      return samples
+    }
+    const samples = move(128)
+    assert.deepEqual(move(73), samples)
+    // A third difference rejects the slow sine but exposes the former
+    // 6/12 kHz modulation from stepping controls every 16 internal frames.
+    const diff = a => a.slice(1).map((v, i) => v - a[i])
+    const ripple = peak(diff(diff(diff(samples))))
+    assert.ok(ripple < .00012, 'Crossover ripple ' + ripple)
+  }
+})
+
 test('UNDERTOW side balance, full-input gate sensing, stereo link and dynamics are audible', () => {
   const a = tone(375), quiet = tone(375, a.length, .006)
   const s = { ...clean, audioTowLow: 20000, audioTow1Side: 1, audioTow1Pan: 100 }

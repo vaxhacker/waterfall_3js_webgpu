@@ -78,6 +78,8 @@ class ParkedMixer {
     // even if the speaker or a processor will take time to become ready.
     const opening = project.audio.resume()
     this.ctx = project.audio.context
+    // Play opens a device of its own, so this one never gets a song.
+    if (this.ctx) project.inserts.clock(this.ctx).parked = true
     this.ready = opening
       .then(() => this.prepare())
       .catch(error => {

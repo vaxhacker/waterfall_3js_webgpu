@@ -92,6 +92,53 @@ for (const rateKey of [undefined, 'rateA', 'rateB']) {
   })
 }
 
+test('feedback loops reuse the first completed tick after a late entry', t => {
+  // At 120 BPM a loop from step 160 to 240 repeats every ten seconds.
+  // Enter one step late. The first, later checkpoint cannot serve the wrap.
+  for (const earlier of [false, true]) {
+    const song = new api.MusicProject()
+    t.after(() => song.close())
+    song.sequence.clock(120, 16)
+    song.sequence.setBars(16)
+    song.connect('rateA', 1, true)
+    song.connect('rateA', 16, true)
+    let reads = 0
+    Object.defineProperty(song.chain, 'value', {
+      configurable: true, get() { reads++; return 0 }, set() {},
+    })
+    const read = seconds => {
+      reads = 0
+      const phase = song.playbackFrame(seconds).lfoClock.cycles[0]
+      return { phase, reads }
+    }
+    if (earlier) read(.01)
+    read(20.125)
+    read(29.99)
+    const first = read(20.0125)
+    const reference = new api.MusicProject()
+    t.after(() => reference.close())
+    reference.sequence.clock(120, 16)
+    reference.sequence.setBars(16)
+    reference.connect('rateA', 1, true)
+    reference.connect('rateA', 16, true)
+    near(first.phase, reference.playbackFrame(20.0125).lfoClock.cycles[0], 1e-8)
+    read(29.99)
+    const next = read(20.0125)
+    t.diagnostic('feedback detector reads on first and second wrap ' + [first.reads, next.reads])
+    assert.ok(first.reads > 0 && first.reads < 40, 'the cue retained the earlier loop boundary')
+    assert.ok(next.reads > 0 && next.reads < 40, 'another lap needs at most a quarter second of history')
+    near(next.phase, first.phase, 1e-8)
+    // A slightly earlier landing must not reuse a future tick.
+    read(29.99)
+    const sooner = read(20.001)
+    read(29.99)
+    const again = read(20.001)
+    assert.ok(sooner.reads > 0 && sooner.reads < 40, 'an earlier landing remains inside the saved slot')
+    assert.ok(again.reads > 0 && again.reads < 40)
+    near(again.phase, sooner.phase, 1e-7)
+  }
+})
+
 test('Ping-Pong returns to the same feedback phase on either side of 30 seconds', t => {
   const song = new api.MusicProject()
   t.after(() => song.close())

@@ -45,6 +45,7 @@ function delayHeads(source: AudioNode, sink: AudioNode, seconds: number) {
 // crossfeed. A hard-panned source keeps its own side on the first echo.
 export function createReturnEcho(
   nodes: ReturnType<typeof audioNodes>, source: AudioNode, sink: AudioNode, initial: Frame,
+  signal?: AbortSignal,
 ) {
   const { ctx, gain, filter, set } = nodes
   const split = ctx.createChannelSplitter(2), join = ctx.createChannelMerger(2)
@@ -74,9 +75,15 @@ export function createReturnEcho(
     return { seed, same, other }
   }
   const channels = [channel(0), channel(1)] as const
+  // The input and output gates sit outside the feedback loop. Break
+  // both delay paths only when the branch retires, after any fade.
+  signal?.addEventListener('abort', () => {
+    join.disconnect()
+    high.disconnect()
+  }, { once: true })
   let first = true
   function adjust(param: AudioParam, value: number) {
-    if (first) param.value = value
+    if (first) nodes.initialize(param, value)
     else set(param, value, 0.012)
   }
   return (s: Frame) => {

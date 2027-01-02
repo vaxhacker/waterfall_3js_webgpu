@@ -56,18 +56,24 @@ function spectralScale(sampleRate: number, fft: number) {
 // nearest measured frame. Long gaps stay empty, including after a hold.
 export class SpectraHistory {
   private readonly frames = Array.from({ length: maxHistory * 20 + 2 }, () => ({
-    at: -Infinity, bins: band(), peakL: 0, peakR: 0, rms: 0,
+    at: -Infinity, bins: band(), peakL: 0, peakR: 0, rms: 0, spectral: false,
   }))
   private first = 0
+  spectral = true
   get current() { return this.frames[this.first]! }
-  add(now: number, l: Float32Array, r: Float32Array, levels: ReturnType<typeof stereoStats>) {
-    this.first = (this.first + 1) % this.frames.length
+  add(now: number, l: Float32Array, r: Float32Array, levels: ReturnType<typeof stereoStats>, spectral = true) {
+    // Switching views can complete a level-only row at the same audio time.
+    this.spectral = spectral
+    if (this.current.at !== now) this.first = (this.first + 1) % this.frames.length
     const row = this.current
     row.at = now
     row.peakL = levels.peakL
     row.peakR = levels.peakR
     row.rms = levels.rms
-    for (let i = 0; i < bands; i++) row.bins[i] = Math.max(l[i]!, r[i]!)
+    if (spectral) {
+      for (let i = 0; i < bands; i++) row.bins[i] = Math.max(l[i]!, r[i]!)
+    } else if (row.spectral) row.bins.fill(-Infinity)
+    row.spectral = spectral
   }
   /** Return one snapshot per step, from now back to the oldest visible row. */
   rows(count: number, tolerance: number, span = seconds) {
@@ -85,7 +91,9 @@ export class SpectraHistory {
         row = before
         pos = prev
       }
-      result.push(Math.abs(target - row.at) <= tolerance ? row : undefined)
+      // A missing spectrum is a gap, even when the level was measured.
+      const available = !this.spectral || row.spectral
+      result.push(available && Math.abs(target - row.at) <= tolerance ? row : undefined)
     }
     return result
   }
@@ -93,19 +101,19 @@ export class SpectraHistory {
 
 function snapshot(left: Float32Array<ArrayBuffer>, start: number) {
   const right = new Float32Array(left.length)
-  return { left, right, l: band(), r: band(), levels: stereoStats(left, right, start), strongest: 0 }
+  return { left, right, l: band(), r: band(), levels: stereoStats(left, right, start), strongest: 0, spectral: false }
 }
 
 // A desktop projection and a window can display the same tap. Keep the
 // analyser pair and FFT plan until the last reader leaves. Only a snapshot
 // at the same audio time can stand in for a fresh one.
-function spectrum(tap: AudioNode) {
+function spectrum(tap: AudioNode, spectral: boolean) {
   const ctx = tap.context, history = .16
   // A denied compile or a failed instance cannot leave a half-open tap.
   // Build the exact FFT window before allocating or connecting either ear.
   const { size } = analyserWindow(ctx.sampleRate, history)
-  const fft = stereoLines(size)
-  const scale = spectralScale(ctx.sampleRate, size)
+  const plan = () => ({ fft: stereoLines(size), scale: spectralScale(ctx.sampleRate, size) })
+  let prepared = spectral ? plan() : undefined
   const feed = ctx.createGain()
   const { meters, samples, start, disconnect } = stereoAnalysers(ctx, feed, history)
   try {
@@ -114,43 +122,54 @@ function spectrum(tap: AudioNode) {
     disconnect()
     throw cause
   }
-  function measure(current: ReturnType<typeof snapshot>) {
-    const { left, right, l, r } = current
+  function capture(current: ReturnType<typeof snapshot>) {
+    const { left, right } = current
     meters[0]!.getFloatTimeDomainData(left)
     meters[1]!.getFloatTimeDomainData(right)
     current.levels = stereoStats(left, right, start)
-    fft.read(left, right)
-    const a = scale(fft.left, l), b = scale(fft.right, r)
+    current.spectral = false
+  }
+  function analyse(current: ReturnType<typeof snapshot>) {
+    const { fft, scale } = prepared ??= plan()
+    fft.read(current.left, current.right)
+    const a = scale(fft.left, current.l), b = scale(fft.right, current.r)
     current.strongest = a.max > b.max ? a.hz : b.hz
+    current.spectral = true
   }
   let at = -Infinity
   let latest: ReturnType<typeof snapshot> | undefined
   return {
     readers: 0, start,
+    prepare() { prepared ??= plan() },
     allocate() {
       const left = this.readers ? new Float32Array(samples.length) : samples
       this.readers++
       return snapshot(left, start)
     },
-    measure(now: number, current: ReturnType<typeof snapshot>) {
+    measure(now: number, current: ReturnType<typeof snapshot>, spectral: boolean, sameTime: boolean) {
       // Public frames are writable. Keep a private reading only when
       // several views share the analyser. A lone reader needs no copies.
       if (this.readers === 1) {
         latest = undefined
-        measure(current)
+        if (!sameTime) capture(current)
+        if (spectral) analyse(current)
         return
       }
       if (!latest || at !== now) {
         latest ??= snapshot(new Float32Array(samples.length), start)
-        measure(latest)
+        capture(latest)
         at = now
       }
+      if (spectral && !latest.spectral) analyse(latest)
       current.left.set(latest.left)
       current.right.set(latest.right)
-      current.l.set(latest.l)
-      current.r.set(latest.r)
       current.levels = { ...latest.levels }
-      current.strongest = latest.strongest
+      current.spectral = spectral
+      if (spectral) {
+        current.l.set(latest.l)
+        current.r.set(latest.r)
+        current.strongest = latest.strongest
+      }
     },
     close() {
       disconnect()
@@ -168,25 +187,39 @@ const spectra = new WeakMap<AudioNode, ReturnType<typeof spectrum>>()
 
 /** Hold, peak decay and history belong to a view. Never write a live
  * update into the arrays a paused window may still be displaying. */
-export function openSpectra(tap: AudioNode) {
-  const input = spectra.get(tap) ?? spectrum(tap)
-  if (input.readers === 0) spectra.set(tap, input)
+export function openSpectra(tap: AudioNode, spectral = true) {
+  const existing = spectra.get(tap)
+  const input = existing ?? spectrum(tap, spectral)
+  if (!existing) spectra.set(tap, input)
+  else if (spectral) input.prepare()
   const history = new SpectraHistory()
   const data = input.allocate()
   const frame = { ...data, history, start: input.start, rate: tap.context.sampleRate, rangePeak: 0 }
   let closed = false
   return {
     tap, frame,
-    read() {
+    read(frequency = spectral) {
       const now = tap.context.currentTime
-      if (closed || history.current.at === now) return false
-      input.measure(now, data)
+      if (closed) return false
+      const sameTime = history.current.at === now
+      if (sameTime && (!frequency || data.spectral)) {
+        history.spectral = frequency
+        return false
+      }
+      const clear = !frequency && data.spectral
+      input.measure(now, data, frequency, sameTime)
+      if (clear) {
+        data.l.fill(-Infinity)
+        data.r.fill(-Infinity)
+        data.strongest = 0
+      }
       const { levels, strongest, l, r } = data
       frame.levels = levels
       frame.strongest = strongest
+      frame.spectral = data.spectral
       // Let a transient widen both axes immediately, then ease back.
       frame.rangePeak = Math.max(levels.peak, frame.rangePeak * Math.exp((history.current.at - now) / .8))
-      history.add(now, l, r, levels)
+      history.add(now, l, r, levels, frequency)
       return true
     },
     close() {

@@ -302,6 +302,57 @@ test('Four Master silences a held Stutter and opens it smoothly again', () => {
   }
 })
 
+test('a held Stutter follows partial Master cuts, quiet reopening and stereo balance', () => {
+  const { cfg, engine, bank, block } = setup()
+  const clean = bank.map(s => ({ ...s, eq: 0, tape: 0, tube: 0, pan: 0, level: .25 }))
+  engine.command({ bank: clean })
+  for (let i = 0; i < 60; i++) block()
+  engine.command({ cfg: { ...cfg, mods: true, rep: true, repeat: 40 } })
+  const peaks = (level, pan = 0) => {
+    engine.command({ strip: { index: 6, settings: { level, pan, a: 0, b: 0, mute: false } } })
+    for (let i = 0; i < 45; i++) block()
+    assert.ok(engine.mods.once)
+    const peak = [0, 0]
+    // One whole 40 ms cycle after the glides settle, before the final limiter.
+    for (let i = 0; i < 15; i++) {
+      block()
+      engine.tr[6].x.forEach((ear, j) => {
+        for (const x of ear) peak[j] = Math.max(peak[j], Math.abs(x))
+      })
+    }
+    return peak
+  }
+  const full = peaks(.25)
+  assert.ok(full.every(x => x > .001))
+  for (const [level, pan] of [[.025, 0], [0, 0], [.001, 0], [.25, -1], [.25, 1]]) {
+    const [l, r] = peaks(level, pan)
+    assert.ok(Math.abs(l / full[0] - level * 4 * Math.min(1, 1 - pan)) < 1e-5)
+    assert.ok(Math.abs(r / full[1] - level * 4 * Math.min(1, 1 + pan)) < 1e-5)
+  }
+})
+
+test('a longer held Slice uses only the history captured at the press', () => {
+  const mods = new Mods(), cfg = { ...makeConfig(), mods: true, repeat: 40 }
+  const write = value => mods.process(cfg, [side().fill(value), side().fill(value)])
+  for (let i = 0; i < 30; i++) write(.25)
+  const { filled, cur } = mods
+  cfg.rep = true
+  write(.5)
+  cfg.repeat = 300
+  for (let i = 0; i < 32; i++) write(.75)
+  assert.ok(mods.once)
+  assert.equal(mods.cur, cur)
+  assert.equal(mods.slice, filled)
+  assert.ok(mods.mem[0].every(x => x === 0 || x === .25))
+  cfg.repeat = 40
+  for (let i = 0; i < 32; i++) write(.5)
+  assert.equal(mods.slice, RATE * .04)
+  cfg.rep = false
+  write(.5)
+  assert.equal(mods.once, false)
+  assert.equal(mods.cur, cur + BLOCK)
+})
+
 test('Four follows its mono equal-power and stereo balance laws throughout a fast pan', () => {
   for (const index of [0, 4, 6]) {
     const strip = new Strip(index)
@@ -998,6 +1049,29 @@ test('Four stops once at the end, handles extreme head offsets and clears a blan
   assert.deepEqual(a.l, side())
   assert.deepEqual(a.r, side())
 })
+test('Four overdrive finishes releasing and leaves both ears alone until another boost', t => {
+  const tanh = t.mock.method(Math, 'tanh')
+  for (const off of [{ od: false }, { mods: false }, { grind: 0 }]) {
+    const mods = new Mods()
+    const on = { ...makeConfig(), mods: true, od: true, grind: 30, ladder: false, sub: false }
+    const bypass = { ...on, ...off }
+    const block = cfg => {
+      const output = [new Float32Array(BLOCK).fill(.25), new Float32Array(BLOCK).fill(-.25)]
+      mods.process(cfg, output)
+      return output
+    }
+    block(on)
+    assert.notEqual(block(bypass)[0][0], .25, 'do not cut off the release')
+    for (let i = 0; i < 100; i++) block(bypass)
+    tanh.mock.resetCalls()
+    const [left, right] = block(bypass)
+    assert.equal(tanh.mock.callCount(), 0)
+    assert.ok(left.every(x => x === .25) && right.every(x => x === -.25))
+    block(on)
+    assert.equal(tanh.mock.callCount(), 2 * BLOCK)
+  }
+})
+
 test('PHATCAMP rolls off at 50 Hz and the fully closed filter silences both sides', () => {
   function measure(freq, patch) {
     const mods = new Mods(),

@@ -115,6 +115,7 @@ export class EffectRack {
   /** Both hosts render this same strip between their instrument and inserts.
    * Local folding state never changes the audio graph or another view. */
   channel(track: TrackId, options: {
+    mainLevel?: number | undefined
     localRoutes?: boolean
     /** An unspecified value preserves the default sends of the embedding strip. */
     haptics?: boolean | undefined
@@ -150,7 +151,7 @@ export class EffectRack {
     return html`${options.bare ? nothing : heading()}
     <mix-strip .audioStrip=${info} .fed=${options.fed} .haptics=${options.haptics} horizontal id="strip" role="group" aria-label=${name + ' channel controls'}
       .localRoutes=${options.localRoutes} .pins=${options.localRoutes ? this.host.pins : undefined}
-      .scene=${options.scene} .sampleRate=${options.sampleRate}
+      .scene=${options.scene} .sampleRate=${options.sampleRate} .mainLevel=${options.mainLevel}
       ?hidden=${!expanded} .settings=${this.host.settings} .base=${this.host.base}
       .track=${track} .reader=${expanded && options.enabled ? options.reader : undefined}
       .playback=${options.enabled} .paused=${options.paused}>

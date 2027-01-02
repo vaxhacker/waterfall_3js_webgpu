@@ -1058,6 +1058,14 @@ export class MusicTransport extends EventTarget {
     // While the output is replaced a song can get shorter than the place it had
     // reached. It goes on in its next round, as it does while it plays.
     if (this.repeat && this.reopening && !this.playing) rounds += Math.floor(position / duration)
+    if (this.state === 'paused' && !this.reopening) {
+      // Nothing sounds that would have to start over. The output can belong to
+      // a live take or to keys played by hand, and both go on.
+      this.offset = offset
+      this.rounds = rounds
+      this.project.update(offset, 0)
+      return this.notify()
+    }
     const ctx = this.project.audio.context
     if (!this.playing || !ctx)
       return this.moveTo(offset, rounds, this.openingLap, this.reopening, this.returning)
@@ -2153,8 +2161,10 @@ function snapshot(project: MusicProject) {
   song.placements.restore(data.devices)
   song.restoreReturns(project.returnLanes)
   song.replaceSubmix(data.submix, data.sendModes, project.stripFeeds)
-  // Freeze held generator buttons and channel controllers at the same instant.
+  // Freeze PX19 mappings, held generator buttons and controllers at the same instant.
   sequence.replaceFrom(project.sequence, [], true)
+  // The render opens every physical address for its routes. Keep absent song owners parked.
+  sequence.mutePx19(key => !project.px19TargetPresent(key))
   for (const [i, bus] of data.audioTo.entries()) song.routeAudio(i + 1, bus)
   for (const port of data.inputs) song.receive(port.id, port.channel)
   receiver.tuneA(project.receiver.tuning)
@@ -2191,6 +2201,9 @@ export function onlyStrip(song: MusicProject, bus: Bus, printed?: ReadonlySet<Bu
   const { routes, macroMap, octopus } = song.settings
   const moving = new Set<string>(Object.keys(routes))
   for (const { targets } of [...macroMap, octopus]) for (const { key } of targets) moving.add(key)
+  if (song.sequence.hasPx19)
+    for (const { muted, key } of song.sequence.px19().mappings)
+      if (!muted && song.px19TargetPresent(key)) moving.add(key)
   if (song.sequence.hasAutomation)
     for (const n of song.tracks.midi) {
       const pattern = song.sequence.pattern(n)
@@ -2946,11 +2959,17 @@ async function render(
     const alone = passes.flatMap(({ only }) => only ?? [])
     const printed = passes.length > 1 ? new Set(alone) : undefined
     for (const pass of passes) {
-      const page = new RenderPage()
-      try {
-        await mixPass(parts, pass, printed, sure, length, new RenderPace(), page)
-      } finally {
-        page.close()
+      const pace = new RenderPace()
+      for (let made = false; !made; ) {
+        const page = new RenderPage()
+        try {
+          await mixPass(parts, pass, printed, sure, length, pace, page)
+          made = true
+        } catch (error) {
+          pace.again(error)
+        } finally {
+          page.close()
+        }
       }
     }
     if (endless) faded?.()

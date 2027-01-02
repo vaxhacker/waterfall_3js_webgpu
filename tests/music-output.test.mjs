@@ -39,6 +39,9 @@ const { outputFiles } = await build({
     export { pads } from '@waterfallmusic/sdk/devices/legowelt-pads'
     export { padNote, padSettings } from '@waterfallmusic/sdk/devices/pad-voice'
     export { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
+    export { rememberReels, tapePanel } from '@waterfallmusic/sdk/constellation/threeweirs'
+    export { addStripDevice } from '@waterfallmusic/sdk/track-devices'
+    export { MusicDocuments } from '@waterfallmusic/sdk/documents'
   ` },
   bundle: true, write: false, platform: 'node', format: 'iife', globalName: 'app', target: 'es2022', logLevel: 'error',
   loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'text' },
@@ -1266,6 +1269,31 @@ for (const change of ['mute', 'unplug']) {
   })
 }
 
+for (const [name, change] of Object.entries({
+  Loop: w => { w.transport.loop = !w.transport.loop },
+  tempo: w => { w.project.sequence.clock(w.project.sequence.tempo * 2) },
+  'bar count': w => { w.project.sequence.setBars(w.project.sequence.bars * 2) },
+})) {
+  test('a live take over a paused song goes on when the ' + name + ' changes', async t => {
+    const w = world(t)
+    await w.transport.play()
+    tick(w, 1)
+    w.transport.pause()
+    const { position } = w.transport, { tempo } = w.project.sequence
+    assert.ok(position > 0)
+    const take = new AbortController()
+    const recorder = await w.openLiveMonitor(w.project, take)
+    t.after(() => recorder.close())
+    change(w)
+    await settle()
+    assert.equal(recorder.ctx.state, 'running')
+    assert.equal(w.project.audio.context, recorder.ctx)
+    assert.equal(take.signal.aborted, false)
+    // The song waits on the same beat.
+    assert.ok(Math.abs(w.transport.position * w.project.sequence.tempo - position * tempo) < 1e-6)
+  })
+}
+
 test('a parked keyboard failure cancels an active take and leaves the desk available', async t => {
   const w = world(t)
   const channel = w.project.addMidiTrack()
@@ -1341,6 +1369,150 @@ test('a parked pad processor fault cancels the live take without retiring the ot
   stale()
   assert.equal(retry.signal.aborted, false)
   another.close()
+})
+
+/** A song with an effect on a strip of its own. Keys play another strip. */
+function recorderStrip(t, id, patch) {
+  const w = world(t), { project, transport } = w
+  const strip = project.addAudioTrack()
+  w.addStripDevice(project, strip, 'constellation:' + id)
+  const documents = new w.MusicDocuments(project, transport)
+  const change = values => {
+    const slot = project.constellation[id]
+    project.setConstellation({ [id]: { ...slot, patch: { ...slot.patch, ...values } } })
+  }
+  change(patch)
+  return {
+    ...w, change,
+    /** What a save would store now: the first sample of each recording. */
+    saved: () => [...documents.sounds?.values() ?? []].map(({ parts }) => parts[0][0]),
+    /** The effect on the output that is open now, as the mixer builds it there. */
+    mount() {
+      const { ctx } = w
+      let script
+      const node = () => ({ ...ctx.createGain(), delayTime: { value: 0 } })
+      ctx.createDelay = node
+      ctx.createScriptProcessor = () => script = node()
+      const insert = project.inserts.order[strip][0].create(ctx.createGain())
+      insert.update(true)
+      let now = ctx.currentTime
+      return {
+        ...insert,
+        /** Play this many seconds with this level coming in. The peak of what goes out. */
+        run(seconds, level) {
+          const block = new Float32Array(512).fill(level)
+          let peak = 0
+          for (const end = now + seconds; now < end; now += 512 / 48000) {
+            ctx.currentTime = now
+            for (const [timer, ms] of [...w.timers]) if (ms === 16) timer()
+            const out = [new Float32Array(512), new Float32Array(512)]
+            script.onaudioprocess({
+              playbackTime: now + 512 / 48000,
+              inputBuffer: { length: 512, getChannelData: () => block },
+              outputBuffer: { getChannelData: side => out[side] },
+            })
+            peak = Math.max(peak, ...out[0].map(Math.abs))
+          }
+          return peak
+        },
+      }
+    },
+  }
+}
+/** Record this level while the song plays, and stop. */
+async function recordSong(w, seconds, level) {
+  await w.transport.play()
+  assert.equal(w.transport.error, '')
+  const effect = w.mount()
+  effect.run(seconds, level)
+  w.transport.stop()
+  effect.close()
+}
+
+test('a live desk leaves the take of an armed reel alone', async t => {
+  // One reel at its usual length of four steps. At 120 BPM it starts over every half second.
+  const reel = { record1: 1, record2: 0, record3: 0, slot: 0, clock: 0, delay1: 0 }
+  const w = recorderStrip(t, 'threeweirs', reel)
+  await recordSong(w, 1.2, .25)
+  assert.deepEqual(w.saved(), [.25])
+  const take = () => w.rememberReels(w.project.scene).reels[0].take
+  const kept = take()
+
+  // Somebody plays another strip, and nothing comes in here.
+  let keys = await w.openLiveMonitor(w.project), effect = w.mount()
+  assert.equal(effect.run(1.2, 0), 0)
+  const status = () => w.tapePanel(w.project.constellation.threeweirs.patch).readings[0]
+  assert.equal(status().recording, undefined, 'It waits for the song')
+  keys.close()
+  effect.close()
+  assert.equal(take(), kept, 'after the last note')
+
+  // Also not if something does come in. Out of Record the reel turns with its take.
+  keys = await w.openLiveMonitor(w.project)
+  effect = w.mount()
+  effect.run(1.2, -.5)
+  w.change({ record1: 0 })
+  effect.update(true)
+  assert.ok(effect.run(.2, 0) > .01)
+  assert.equal(take(), kept, 'after Disarm')
+  assert.equal(status().recording, false)
+  w.change({ record1: 1 })
+  effect.update(true)
+  effect.run(1.2, 0)
+
+  // Play takes the output from the keys. The song then records as always.
+  await w.transport.play()
+  effect.close()
+  assert.equal(take(), kept, 'after Play')
+  keys.close()
+  effect = w.mount()
+  effect.run(1.2, .125)
+  w.transport.stop()
+  effect.close()
+  assert.deepEqual(w.saved(), [.125])
+})
+
+test('a live desk plays the tape set of a song without giving up a newer take', async t => {
+  const w = recorderStrip(t, 'threeweirs', { record1: 1, record2: 0, record3: 0, slot: 0, clock: 0, delay1: 0 })
+  await recordSong(w, 1.2, .25)
+  w.change({ slot: 1 })
+  // The library of this page answers by hand. It checks for arrays of its own page.
+  const PageArray = new Script('Float32Array').runInContext(w.context)
+  const answer = async () => {
+    const side = new PageArray(4800).fill(.5)
+    const store = { get: () => ({ result: Array(3).fill({ rate: 48000, left: side, right: side }) }) }
+    const tx = { objectStore: () => store }
+    await settle()
+    w.page.read.result = { transaction: () => tx, close() {} }
+    w.page.read.onsuccess()
+    tx.oncomplete()
+    await settle()
+  }
+  const keys = await w.openLiveMonitor(w.project), effect = w.mount()
+  await answer()
+  assert.ok(effect.run(.2, 0) > .01)
+  assert.deepEqual(w.saved(), [.25])
+  // Load asks for it.
+  w.tapePanel(w.project.constellation.threeweirs.patch).load()
+  await answer()
+  assert.deepEqual(w.saved(), [.5, .5, .5])
+  keys.close()
+  effect.close()
+})
+
+test('a live desk pins no silent page on a frozen Riffle', async t => {
+  const w = recorderStrip(t, 'rifflelive', { lock: 1 })
+  // The page is one bar. Another tempo asks for a new one.
+  await recordSong(w, 4.5, .25)
+  assert.deepEqual(w.saved(), [.25])
+  w.project.sequence.clock(130)
+  const keys = await w.openLiveMonitor(w.project), effect = w.mount()
+  effect.run(4.5, 0)
+  keys.close()
+  effect.close()
+  assert.deepEqual(w.saved(), [.25])
+  await recordSong(w, 4.5, .125)
+  assert.deepEqual(w.saved(), [.125])
 })
 
 test('a parked speaker refusal releases a held monitor even with other listeners', async t => {

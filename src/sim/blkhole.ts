@@ -285,6 +285,8 @@ export function blkholeInsert(destination: AudioNode, strip?: string, name = str
     return {
       input, feed: send.gain, attach, update, silence, read, hold,
       get ready() { return ready },
+      /** Only while a tank is on its way. It is silent until then. */
+      get starting() { return meters.state === 'loading' ? ready : undefined },
       get processing() { return !!node && mix > 0 },
       get unavailable() { return meters.state === 'unavailable' },
       get lost() { return mix > 0 && meters.state === 'unavailable' },

@@ -157,6 +157,43 @@ test('the wet share waits for its processor, then moves without a second copy of
   eq.disconnect()
 })
 
+// On a strip or on Main this is all the music. Only an EQ that starts with the band waits in silence.
+for (const spectral of [0, 1]) for (const refused of [false, true])
+  test(`a ${spectral ? 'spectral ' : ''}band that opens while the music plays ${refused ? 'goes silent once its processor is refused' : 'keeps the curve until it can move'}`, async () => {
+    const settings = { ...base, audioEqEngine: 5, audioEqCSpectral: spectral }
+    const { ctx, play, created } = studio(rate, biquad)
+    delete ctx.startRendering
+    const load = Promise.withResolvers(), { addModule } = ctx.audioWorklet
+    ctx.audioWorklet.addModule = async (...args) => {
+      await load.promise
+      return addModule.apply(ctx.audioWorklet, args)
+    }
+    const eq = createEqualizer(ctx, 'audio')
+    eq.update(settings)
+    const x = sine(.4, .2, 1000), hear = () => play(eq.input, eq.output, [x, x])[0]
+    const still = level(hear(), 1000, .25)
+    assert.ok(still > db(.2), 'plays ' + still)
+    const open = { ...settings, audioEqCRange: -12, audioEqCThreshold: -50 }
+    eq.update(open)
+    // The first stretch holds the change to another delay. The second has settled.
+    hear()
+    const loading = hear()
+    assert.ok(Math.abs(level(loading, 1000, .05) - still) < .1, 'dropped to ' + level(loading, 1000, .05))
+    // Another edit while it loads is heard at once, and the band still rests.
+    eq.update({ ...open, audioEqHGain: 1 })
+    hear()
+    assert.ok(Math.abs(level(hear(), 1000, .25) - still) < .3)
+    if (refused) load.reject(Error('blocked worklet'))
+    else load.resolve()
+    await eq.ready
+    hear()
+    const after = hear()
+    if (refused) assert.ok(after.every(v => v === 0), 'a refused band left its static curve')
+    else assert.ok(level(after, 1000, .25) < still - 8, 'the band does not move')
+    assert.equal(created.some(node => node.name === dynamicProcessor), !refused)
+    eq.disconnect()
+  })
+
 test('turning a still dial keeps the envelope, and every processor closes in the end', async () => {
   const settings = { ...base, audioEqEngine: 5, audioEqCRange: -12, audioEqCThreshold: -50 }
   const { eq, created, hear } = await opened(settings)

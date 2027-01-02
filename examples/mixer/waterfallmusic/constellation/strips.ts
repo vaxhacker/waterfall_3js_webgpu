@@ -37,6 +37,9 @@ export class InsertClock {
   beats: Beat[] = []
   /** Offline mixing adds the ringing end to the opening of this file. */
   foldTail = false
+  /** No song ever runs on this clock. Its mixer is open for keys and pads only, and
+   * all effects of the song are in it, also on strips that nobody plays. */
+  parked = false
   /** When the song started on this audio clock, in seconds. */
   start: number | undefined
   /** Seconds that the mixer adds ahead of a place in the chain of a strip. The other
@@ -213,6 +216,7 @@ function mount(
   if (!unit.input) throw TypeError('Missing effect input ' + id)
   if (clock.foldTail) unit.foldTail?.()
   if (place && clock.passes(place)) unit.passOnly?.()
+  if (clock.parked) unit.holdOnly?.()
   input.connect(feed).connect(unit.input)
 
   // The musician owns the dry level, even during startup. A failed

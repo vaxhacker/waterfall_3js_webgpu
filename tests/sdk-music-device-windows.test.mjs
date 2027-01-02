@@ -77,6 +77,34 @@ test('From plays the chosen source immediately and No Input restores local playb
   assert.equal(project.stripFeeds[b], undefined)
 })
 
+test('audio routing menus follow route changes but keep their readers across level edits', async t => {
+  const { project, desktop, settle, deep } = await desk(t, 0)
+  const a = project.addAudioTrack(), b = project.addAudioTrack()
+  project.setSend(a, 'A', -60)
+  await desktop.open('mixer')
+  await settle()
+  const readers = () => deep('music-route-menu.source').map(menu => menu.rows)
+  const before = readers()
+  assert.ok(before.length >= 2)
+  project.tune({ ['audioMix' + a + 'Dry']: -8, ['audioMix' + b + 'Pan']: 10 })
+  await settle()
+  assert.deepEqual(readers(), before)
+  project.setSend(a, 'A', -12)
+  await settle()
+  const open = readers()
+  assert.notEqual(open[0], before[0])
+  project.setSend(a, 'A', -6)
+  await settle()
+  assert.deepEqual(readers(), open)
+  project.listenTo(b, a, 'pre')
+  await settle()
+  const tapped = readers()
+  assert.notEqual(tapped[0], open[0])
+  project.renameAudio(1, 'Piano')
+  await settle()
+  assert.notEqual(readers()[0], tapped[0])
+})
+
 test('PGM follows WF-33 between tracks on both MIDI strips', async t => {
   const { project, api, desktop, settle, deep } = await desk(t, 2)
   api.addDevice(project, 1, 'chain:glassfin')
@@ -374,7 +402,7 @@ test('W/UX follows the page theme and display scale without changing the embedde
       await deskFrame.updateComplete
     }
     const width = mixer.style.getPropertyValue('--desktop-width')
-    assert.equal(width, '1120px')
+    assert.equal(width, '1216px')
     await choose('Mac OS 9 Platinum')
     assert.equal(deskFrame.dataset.wux, 'platinum')
     assert.equal(mixer.style.getPropertyValue('--desktop-width'), width)
@@ -934,7 +962,7 @@ const hits = (sequence, lane, slot) => sequence.steps(lane, slot).filter(step =>
 
 test('the presets in the PX titlebar work on the pattern that is edited', async t => {
   const { api, project, sequence, windows, guests, deep, click, settle } = await desk(t)
-  api.addDevice(project, 1, 'px')
+  sequence.setGenerator(1, { active: null, patches: {}, px: true })
   sequence.setStep(1, 1, { note: 60, velocity: 100 }, 1)
   sequence.setStep(1, 3, { note: 64, velocity: 90 }, 2)
   void windows.open(1, '1:px')
@@ -952,7 +980,8 @@ test('the presets in the PX titlebar work on the pattern that is edited', async 
 
 test('PX keeps a pending number edit only while its pattern stays selected', async t => {
   const { api, project, sequence, windows, guests, deep, click, settle, window } = await desk(t)
-  void windows.open(1, api.addDevice(project, 1, 'px'))
+  sequence.setGenerator(1, { active: null, patches: {}, px: true })
+  void windows.open(1, '1:px')
   await settle()
   const [view] = guests()
   const field = name => deep('midi-step-editor', view)[0].shadowRoot.querySelector('input[aria-label="' + name + '"]')
@@ -983,7 +1012,7 @@ test('the PX editor of a window names its own track', async t => {
   sequence.selectChannel(2)
   void windows.open(1, '1:px')
   await settle()
-  assert.match(deep('px24-studio', guests()[0])[0].subtitle, /Bass/)
+  assert.match(deep('.lite header', guests()[0])[0].textContent, /Bass/)
 })
 
 test('a window closes when its device goes with the last note of a pattern that does not play', async t => {
@@ -1160,6 +1189,47 @@ test('Undo remove restores the edited preset name as well as its settings', asyn
   assert.deepEqual(plain(api.programSource(device()).current()), before)
 })
 
+test('Undertow follows a held split on the mixer and the separate device with MIDI Mixer closed', async t => {
+  const { project, windows, api, desktop, deep, settle, window, errors } = await desk(t)
+  const first = project.addAudioTrack(), second = project.addAudioTrack()
+  project.routeAudio(1, first)
+  const uid = api.addDevice(project, 1, 'strip:UNDERTOW')
+  const key = api.deviceKeys(first).audioTowMid, other = api.deviceKeys(second).audioTowMid
+  const clock = project.settings.audioTempo, original = project.settings[other]
+  await desktop.open('mixer')
+  await settle()
+  async function move(host, dx) {
+    const [scope] = deep('undertow-scope', host)
+    const split = deep('.split', scope)[1]
+    const start = Number(split.getAttribute('aria-valuenow'))
+    const expected = Math.round(start * 1000 ** (dx / 540))
+    scope.getBoundingClientRect = () => ({ width: 540 })
+    split.setPointerCapture = () => {}
+    split.hasPointerCapture = () => false
+    const send = (target, type, clientX) => {
+      const event = new window.MouseEvent(type, { bubbles: true, composed: true, clientX, clientY: 95 })
+      target.dispatchEvent(Object.assign(event, { pointerId: 11 }))
+    }
+    send(split.querySelector('.divider'), 'pointerdown', 260)
+    send(split, 'pointermove', 260 + dx)
+    await scope.updateComplete
+    assert.equal(Number(split.getAttribute('aria-valuenow')), expected)
+    assert.ok(Math.abs(parseFloat(split.style.left) - 100 * Math.log10(expected / 20) / 3) < .001)
+    send(split, 'pointerup', 260 + dx)
+    send(split, 'lostpointercapture', 260 + dx)
+    await settle()
+    assert.equal(project.settings[key], expected)
+    assert.equal(project.settings[other], original)
+    assert.equal(project.settings.audioTempo, clock)
+    assert.equal(deep('midi-channel-mixer').length, 0)
+  }
+  await move(deep('sound-mixer')[0], 54)
+  void windows.open(first, uid)
+  await settle()
+  await move(deep('desktop-window[data-guest]')[0], -54)
+  assert.deepEqual(errors, [])
+})
+
 test('undo opens the window of a strip effect again on its own strip', async t => {
   const { project, windows, api, desktop, deep, click, settle, uids, errors, travel } = await desk(t)
   const [first, second] = [project.addAudioTrack(), project.addAudioTrack()]
@@ -1260,7 +1330,7 @@ test('undo walks back intervening edits before restoring a removed PX pattern', 
   await desktop.open('midi')
   sequence.selectChannel(1)
   await settle()
-  await click(deep('midi-channel-mixer')[0], 'Remove PX-24XXL')
+  await click(deep('midi-channel-mixer')[0], 'Remove PX19Lite')
   sequence.setStep(2, 1, { velocity: 90, bar: 4 })
   await settle()
   await travel()
@@ -1645,7 +1715,7 @@ test('mapped steps, set_app, list_apps and openInstrument keep working', async t
   await settle()
   assert.deepEqual(uids(), ['1:px'])
   const row = async id => (await run('list_apps')).find(app => app.id === id)
-  assert.deepEqual(plain(await row('steps')), { id: 'steps', title: 'PX-24XXL', open: true, active: true })
+  assert.deepEqual(plain(await row('steps')), { id: 'steps', title: 'PX19Lite', open: true, active: true })
   assert.deepEqual(plain(await run('set_app', { id: 'steps', open: false })), { id: 'steps', open: false })
   assert.deepEqual(uids(), [])
   assert.deepEqual(plain(await run('set_app', { id: 'agate', open: true })), { id: 'agate', open: true })
@@ -3459,7 +3529,7 @@ test('a reused track starts empty and its new PX opens unfolded and can be remov
   assert.deepEqual(rows(), [])
   api.addDevice(project, 1, 'px')
   await settle()
-  await click(rows()[0], 'Fold PX-24XXL')
+  await click(rows()[0], 'Fold PX19Lite')
   assert.ok(rows()[0].folded)
   project.removeMidiTrack(1)
   assert.equal(project.addMidiTrack(), 1)
@@ -3469,7 +3539,7 @@ test('a reused track starts empty and its new PX opens unfolded and can be remov
   api.addDevice(project, 1, 'px')
   await settle()
   assert.deepEqual(rows().map(row => [row.dataset.uid, row.folded]), [['1:px', false]])
-  await click(rows()[0], 'Remove PX-24XXL')
+  await click(rows()[0], 'Remove PX19Lite')
   assert.deepEqual(rows(), [])
   assert.deepEqual(plain(api.trackDevices(project, 1)), [])
 })
@@ -3713,7 +3783,7 @@ test('a queued redraw cannot subscribe a detached mixer or Export window', async
 
 test('a MIDI fader redraw gives PX only its track pattern over the current song settings', async t => {
   const { api, project, sequence, windows, deep, settle } = await desk(t)
-  api.addDevice(project, 1, 'px')
+  sequence.setGenerator(1, { active: null, patches: {}, px: true })
   await windows.open(1, '1:px')
   await settle()
   const panel = () => deep('px24-studio')[0]
@@ -3743,7 +3813,7 @@ test('a MIDI fader redraw gives PX only its track pattern over the current song 
 
 test('Modulation exposes both PX lanes without starting or rebuilding the pattern', async t => {
   const { api, project, sequence, windows, guests, deep, settle, window } = await desk(t)
-  api.addDevice(project, 1, 'px')
+  sequence.setGenerator(1, { active: null, patches: {}, px: true })
   sequence.setStep(1, 1, { note: 60, velocity: 100 })
   await windows.open(1, '1:px')
   await settle()
@@ -4913,6 +4983,32 @@ for (const shared of [false, true]) {
     assert.equal(deck.tape.data[0][0], .25)
   })
 }
+
+test('a double click on Record live or Cancel counts once, and Stop takes the focus', async t => {
+  const { deck, el, settle, opening, window } = await liveDesk(t)
+  captureSession(deck, 0, .75)
+  // The browser counts the clicks of one place, also when the key under it changes.
+  const click = (id, detail) => el(id).dispatchEvent(new window.MouseEvent('click', { detail }))
+  el('recordLive').focus()
+  click('recordLive', 1)
+  const { pending } = deck
+  assert.ok(pending)
+  assert.equal(el('recordLive').hidden, true)
+  assert.equal(deck.root.activeElement, el('capture'))
+  click('cancelCapture', 2)
+  assert.equal(pending.signal.aborted, false)
+  assert.equal(deck.pending, pending)
+  click('cancelCapture', 1)
+  await settle()
+  assert.equal(pending.signal.aborted, true)
+  assert.equal(deck.pending, undefined)
+  assert.equal(el('recordLive').hidden, false)
+  click('recordLive', 2)
+  assert.equal(deck.pending, undefined)
+  opening.resolve()
+  await settle()
+  assert.equal(deck.tape.data[0][0], .25)
+})
 
 for (const stage of ['opening', 'scene', 'stop']) {
   test('Four preserves the previous live take on a limiter fault at ' + stage, async t => {

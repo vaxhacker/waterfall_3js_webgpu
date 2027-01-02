@@ -83,7 +83,8 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
     if (feed) {
       if (feed.stage.startsWith('channel')) add(other(feed.source))
       else add({ kind: 'track', title: px(feed.source), channel: feed.source })
-    } else {
+    }
+    if (!feed || sequence.lite(t)) {
       if (!steps) continue
       if (active && !placed) {
         const name = generators[active]!.title

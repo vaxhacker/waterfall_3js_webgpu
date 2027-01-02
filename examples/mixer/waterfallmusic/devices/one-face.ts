@@ -5,7 +5,11 @@ export const faceStyles = css`
   font:13px/1.3 system-ui,sans-serif;color-scheme:dark;--lamp:#ffca68;--blue:#79dcea;--lcd:#08141f;--border:#101721;
   --mono:ui-monospace,monospace;--key:linear-gradient(#526173,#394553 55%,#313d48)}
  *{box-sizing:border-box}
- .instrument{border-radius:7px;border:1px solid #101722;outline:none;padding:5px;
+ /* Give the instrument its own compositing group. Otherwise a moving
+    meter in the mixer can repaint this whole bank of controls. Opacity
+    keeps the geometry of fixed menus and the zoomed time axis intact.
+    Keep the group across rests so note edges never rebuild the layer. */
+ .instrument{will-change:opacity;border-radius:7px;border:1px solid #101722;outline:none;padding:5px;
   background:linear-gradient(112deg,#7b8895,#43515e 24%,#677784 50%,#35424f);
   box-shadow:inset 0 1px 0 #d0dfed9c,0 3px 6px #0006}
  .body{background:linear-gradient(#34424f,#202a35 56%,#283340);border:1px solid #16202a;box-shadow:0 1px #c7d8f178;min-width:0;border-radius:4px;padding:0 10px}

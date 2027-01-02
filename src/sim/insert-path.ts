@@ -205,9 +205,12 @@ export function insertPath(
   }
   const entry = parallelInput && gain(1)
   const direct = parallelInput && gain(0)
+  // The direct feed is independent of the fixed Echo or room. Leave it
+  // outside the live graph while an empty return has no insert to feed.
+  const feedDirect = direct && entry && nodes.layer([direct, entry])
   if (entry && direct) {
     connect(source, entry)
-    parallelInput?.connect(direct).connect(entry)
+    parallelInput?.connect(direct)
   }
   // Both the wet return and its optional parallel feed go through tone.
   // Master tone lives on the deck, upstream of the split Master rack.
@@ -512,6 +515,8 @@ export function insertPath(
     for (const { unit } of extensions) unit.route?.(!parallel || processing())
     if (direct) {
       const value = +(parallel && processing())
+      // Keep the wire through the whole fade and any quick reversal.
+      feedDirect?.(!!value || 'startRendering' in ctx)
       // Preserve the original short fade on a parallel Glue-only return.
       if (first || (ctx.currentTime === 0 && (tapeOn || last || extensions.length))) initialize(direct.gain, value)
       else set(direct.gain, value, 0.009)
@@ -730,7 +735,10 @@ export function insertPath(
     if (releaseTap) for (const node of Object.values(taps)) if (node && node !== source) releaseTap(node)
     cancelRelease?.()
     if (firstWire) source.disconnect(firstWire)
-    if (direct) parallelInput?.disconnect(direct)
+    if (direct) {
+      parallelInput?.disconnect(direct)
+      direct.disconnect()
+    }
     compressor?.close()
     sampler?.close()
     deck?.close()
@@ -781,8 +789,10 @@ export function insertPath(
       const e = ripClock ? rip?.unit.ready : undefined, f = warmClock ? warmth?.ready : undefined
       const g = ventClock ? vent?.ready : undefined
       const phaser = dub?.ready, room = colors.find(stage => stage.name === 'MISTBANK')?.unit.ready
-      if (extensions.length || phaser || room)
-        return Promise.all([a, b, c, d, e, f, g, phaser, room, ...extensions.map(e => e.unit.ready)])
+      // These are silent until their processor runs, so the rack before this one plays on.
+      const starting = [deck?.ready, hole?.starting, eq?.starting].filter(Boolean)
+      if (extensions.length || phaser || room || starting.length)
+        return Promise.all([a, b, c, d, e, f, g, phaser, room, ...starting, ...extensions.map(e => e.unit.ready)])
       return b || c || d || e || f || g ? Promise.all([a, b, c, d, e, f, g]) : a
     },
     get stageWait() { return stageWait },
