@@ -8,7 +8,6 @@ import type {
   Hit,
   Patch,
   Score,
-  Source,
 } from '@waterfallmusic/sdk/devices/types'
 import { playerNotes, slotKey, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
 
@@ -345,6 +344,17 @@ function laneAt(p: Patch, i: number, tick: number, pass = 0): number {
   return back ? at(tick) + back * (at(tick - pass) - at(tick)) : at(tick)
 }
 
+/** Work out a table for each recording once. Recordings never change, and every
+ * render would make the same table again. It goes when its recording goes. */
+function once<T>(make: (data: Float32Array) => T) {
+  const known = new WeakMap<Float32Array, T>()
+  return (data: Float32Array) => {
+    let table = known.get(data)
+    if (!table) known.set(data, (table = make(data)))
+    return table
+  }
+}
+
 /** The highest place a fader reaches. A curve never passes its points. */
 const laneMost = (p: Patch, i: number) =>
   motionRate(p, i) ? Math.max(...readMotion(p, i)) : clamp(p['v' + i] || 0, 0, 100)
@@ -405,8 +415,7 @@ function strandRatio(p: Patch, i: number): number {
 
 // Half-rate copies suppress folded highs on upward shifts. Both grain heads
 // keep their own resolution until they fade out, even across a pitch change.
-function strandMaterial(source: Source) {
-  const pcm = source.left
+const strandMaterial = once(pcm => {
   const levels = [pcm]
   let input = pcm
   while (input.length >= 64) {
@@ -425,7 +434,7 @@ function strandMaterial(source: Source) {
   while (end > limit && Math.abs(pcm[end]!) < 0.06) end--
   const travel = clamp(end - limit, limit, 8 * limit)
   return { levels, limit, travel }
-}
+})
 
 /** A bank adds one block of its four strands to a bus. */
 type Bank = (v: Float64Array, hz: number, n: number, out: Bus) => void
@@ -435,7 +444,7 @@ function createTakes(p: Patch, f: AudioFrame, drift: Drift, bank: number): Bank 
   const source = take(f, index)
   if (!source || source.left.length < 2 || !(source.rate > 0)) return
   const glide = 1 - Math.exp(-1 / (0.002 * f.rate))
-  const { levels, limit, travel } = strandMaterial(source)
+  const { levels, limit, travel } = strandMaterial(source.left)
   const nativeHz = noteHz(rootKeys[index]!)
   const period = Math.min(limit, source.rate / nativeHz)
   const base = (2 ** (bank ? p.octB! : p.octA!) * source.rate) / (nativeHz * f.rate)
@@ -774,7 +783,7 @@ function tapeRead(data: Float32Array, x: number, lo: number, hi: number) {
 
 // When a frame skips several samples, integrate over its source footprint.
 // A prefix sum keeps even large upward shifts at constant cost per frame.
-function tapeChannel(data: Float32Array) {
+const tapeChannel = once(data => {
   const sum = new Float64Array(data.length + 1)
   for (let i = 0; i < data.length; i++) sum[i + 1] = sum[i]! + data[i]!
   function area(x: number) {
@@ -789,7 +798,7 @@ function tapeChannel(data: Float32Array) {
     if (speed >= 2) return average
     return average + (2 - speed) * (tapeRead(data, x, lo, hi) - average)
   }
-}
+})
 
 function tapeFade(t: number) {
   return t * t * (3 - 2 * t)
