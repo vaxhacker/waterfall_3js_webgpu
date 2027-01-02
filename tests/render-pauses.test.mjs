@@ -8,12 +8,13 @@ import { bundle, Sound } from './transport/sound-desk.mjs'
 // there. It runs in steps of 512 frames. What the page does to the graph, and what it
 // posts, gets through between two steps. Nothing gets through during one, so a processor
 // that sleeps holds up all of the render. The processor itself is the real one.
-const { MusicProject, RenderPace, renderPauses, RenderSlip, renderSong, addDevice, fresh, audioModule } = await bundle(`
+const { MusicProject, RenderPace, renderPauses, RenderSlip, renderSong, renderStrips, addDevice, fresh, audioModule, ChainFollower } = await bundle(`
   export { audioModule } from '@waterfallsim/sdk/audio/module'
+  export { ChainFollower } from '@waterfallsim/studio/scene/sidechain'
   export { fresh } from '@waterfallmusic/sdk/constellation/bank'
   export { addDevice } from '@waterfallmusic/sdk/track-devices'
   export { MusicProject } from '@waterfallmusic/sdk/project'
-  export { renderSong } from '@waterfallmusic/sdk/transport'
+  export { renderSong, renderStrips } from '@waterfallmusic/sdk/transport'
   export { RenderPace, renderPauses, RenderSlip } from '@waterfallmusic/sdk/render-pauses'
 `)
 const rate = 48000, step = 512
@@ -83,14 +84,14 @@ class WorkletNode {
   taken = []
   heard = []
   count = 0
-  constructor(ctx, name, { numberOfInputs = 1 }) {
+  constructor(ctx, name, { numberOfInputs = 1, processorOptions }) {
     this.name = name
     this.taps = Array(numberOfInputs).fill(false)
     const page = { close() {}, postMessage: data => { this.posted.push({ data: structuredClone(data), sent: ctx.frame ?? 0 }) } }
     this.port = page
     this.inner = { postMessage: data => { const copy = structuredClone(data); setImmediate(() => page.onmessage({ data: copy })) } }
     Firefox.port = this.inner
-    this.processor = new (ctx.processors.get(name))({ numberOfInputs })
+    this.processor = new (ctx.processors.get(name))({ numberOfInputs, processorOptions })
     const node = this
     this.parameters = new Map([['count', { set value(value) { ctx.changes.push(() => { node.count = value }) } }]])
     ctx.nodes.push(this)
@@ -126,14 +127,21 @@ const tapOn = {
 }
 
 /** Count the stops in `level`, as a song does with its lanes. `busy` is how long the page needs. */
-async function play(ctx, pace, { every = 1024, busy = () => 0, work = () => {} } = {}) {
-  const pauses = await renderPauses(ctx, 1, pace), meter = pauses.meter(tapOn), peaks = [], times = []
+async function play(ctx, pace, { every = 1024, busy = () => 0, work = () => {}, follows = false } = {}) {
+  const pauses = await renderPauses(ctx, 1, pace, undefined, follows), meter = pauses.meter(tapOn), peaks = [], times = []
+  // 155 ms of history, as the follower of the mix asks for.
+  const ears = pauses.ears?.(ctx, tapOn, .155), followed = []
   const drive = async () => {
     let next = pauses.at(every)
     for (let frame = every, n = 1; frame < ctx.length; frame += every, n++) {
       await next
       times.push(Math.round(ctx.currentTime * rate))
       peaks.push([...meter.peaks()])
+      if (ears) followed.push(ears.meters.map(ear => {
+        const samples = new Float32Array(ears.samples.length)
+        ear.getFloatTimeDomainData(samples)
+        return samples
+      }))
       if (busy(n)) await later(busy(n))
       await work(n)
       ctx.set(n)
@@ -146,7 +154,9 @@ async function play(ctx, pace, { every = 1024, busy = () => 0, work = () => {} }
   // A track's tap closes first and takes its connections with it.
   meter.disconnect()
   meter.disconnect()
-  return { sound: sound.getChannelData(0), peaks, times }
+  ears?.disconnect()
+  ears?.disconnect()
+  return { sound: sound.getChannelData(0), peaks, times, ears, followed }
 }
 
 for (const missing of ['shared memory', 'permission to wait']) {
@@ -209,6 +219,26 @@ test('without suspend() every module is there before the first frame, also one t
   assert.deepEqual(ctx.modules, before)
   assert.equal(sound.at(-1), 7)
   assert.throws(() => absent(ctx), /Not on this page/)
+})
+
+test('a follower without suspend() reads all that its tap played up to the stop, as an analyser would', async t => {
+  firefox(t)
+  for (const every of [1024, 512]) {
+    const { sound, ears, followed } = await play(new Firefox(2, 8192), new RenderPace(), { every, follows: true })
+    // 155 ms at 48 kHz round up to 8192 samples. The newest 2048 are the 43 ms of a reading.
+    assert.deepEqual([ears.samples.length, ears.start], [8192, 6144])
+    assert.equal(followed.length, 8192 / every - 1)
+    for (const [i, [left, right]] of followed.entries()) {
+      const stop = (i + 1) * every, played = new Float32Array(8192)
+      played.set(sound.subarray(0, stop), 8192 - stop)
+      assert.deepEqual(left, played)
+      assert.deepEqual(right, played.map(x => x / 2))
+    }
+  }
+  // Without a follower there is no place for its tap.
+  const plain = new Firefox(2, 8192)
+  assert.equal((await play(plain, new RenderPace())).ears, undefined)
+  assert.equal(plain.nodes[0].taps.length, 1)
 })
 
 test('a browser with suspend() is asked directly', async () => {
@@ -353,6 +383,105 @@ test('a setting that an LFO moves arrives before the render goes on', async t =>
   assert.deepEqual(asked.map(({ sent }) => sent), [...stops])
   assert.ok(stops.size < length / 1024 - 1)
 })
+
+/** A desk with a steady mix, half as loud on the right. At each boundary it keeps what Glue
+ * hears and where two of its dials stand. `loud` gives the level of each render. */
+function following(t, native, { slip = false, loud = () => .5 } = {}) {
+  const desk = songDesk(t, { slip }), { renders } = desk
+  const Context = native ? chrome(globalThis.OfflineAudioContext) : globalThis.OfflineAudioContext
+  globalThis.OfflineAudioContext = class extends Context {
+    followed = []
+    loud = loud(renders.length)
+    ears = 0
+    node(more) {
+      return {
+        context: this, ...more,
+        connect(to, _, input) { if (to.taps) to.taps[input] = true; return to },
+        disconnect(to, _, input) { if (to?.taps) to.taps[input] = false },
+      }
+    }
+    keyTap = this.node()
+    createBiquadFilter() { return this.node({ Q: {}, frequency: { setTargetAtTime() {} } }) }
+    createChannelSplitter() { return this.node() }
+    createAnalyser() {
+      const level = this.loud / ++this.ears
+      return this.node({ getFloatTimeDomainData: samples => {
+        samples.fill(0).fill(level, Math.max(0, samples.length - Math.round(this.currentTime * rate)))
+      } })
+    }
+    updateScene(frame) {
+      this.followed.push([this.readKey?.(1), frame.audioGlueThreshold, frame.audioGlueRange])
+      super.updateScene()
+      this.set(this.loud)
+    }
+  }
+  return desk
+}
+/** Duck Main from the mix. The mix also turns two dials, and a layered lane holds one of
+ * them at 4 dB, so that it only moves when the lane hears the mix as well. */
+function follow(song) {
+  song.tune({
+    effectChains: { ...song.settings.effectChains, Master: ['Glue'] },
+    audioGlueMix: 100, audioGlueSource: 1, audioGlueThreshold: -26, audioGlueRange: 20,
+  })
+  for (const key of ['audioGlueThreshold', 'audioGlueRange']) song.connect(key, 16, true)
+  const pattern = song.sequence.pattern(1)
+  pattern.on = true
+  Object.assign(pattern.lanes[0], { key: 'audioGlueRange', low: 4, high: 12, glide: 0, muted: false, layered: true })
+  pattern.lanes[0].values.fill(0)
+  song.sequence.setPattern(1, pattern)
+}
+
+for (const native of [true, false])
+  test('a file ducks and moves with the mix as playback does ' + (native ? 'with suspend()' : 'in Firefox, also after a slip'), async t => {
+    const { song, renders } = following(t, native, { slip: !native })
+    follow(song)
+    const bounce = () => renderSong(song, 8192 / rate)
+    // In Firefox the first try slips at its third boundary. Whoever starts the next one, it
+    // must not know what the first one heard.
+    await bounce().catch(error => {
+      assert.ok(error instanceof RenderSlip, error.stack)
+      return bounce()
+    })
+    assert.equal(renders.length, native ? 1 : 2)
+    const { followed } = renders.at(-1)
+    assert.ok(followed.length >= 8)
+    // The follower of playback, one reading per 1024 frames. It starts from rest, and the
+    // first reading has just half of its 2048 samples.
+    const follower = new ChainFollower()
+    for (const [n, [key, threshold, range]] of followed.entries()) {
+      const power = Math.min(1, n / 2) * (.5 ** 2 + .25 ** 2) / 2
+      const level = follower.sample(song.settings, Math.sqrt(power), .5, n && 1024 / rate)
+      assert.ok(Math.abs(key - level) < 1e-9, `${key} at boundary ${n}, not ${level}`)
+      if (n) assert.ok(threshold > -26 && range > 4, `the dials stand at ${threshold} and ${range}`)
+      else assert.deepEqual([key, threshold, range], [0, -26, 4])
+    }
+    // The next export starts from rest again.
+    await bounce()
+    assert.deepEqual(renders.at(-1).followed, followed)
+  })
+
+for (const native of [true, false])
+  test('a song that follows nothing renders as before, and a strip alone follows itself ' + (native ? 'with suspend()' : 'in Firefox'), async t => {
+    const { song, renders } = following(t, native, { loud: n => .5 / n })
+    const strips = [song.addAudioTrack(), song.addAudioTrack()]
+    /** The reader of the keys, the analysers and the taps of the gate, for each strip. */
+    const stems = async () => {
+      const files = []
+      renders.length = 0
+      await renderStrips(song, strips, 8192 / rate, { mixed: true }, (bus, { length }) => files.push([bus, length]))
+      assert.deepEqual(files, strips.map(bus => [bus, 8192]))
+      return renders.map(({ readKey, ears, nodes }) =>
+        [typeof readKey, ears, nodes.find(({ name }) => name === 'waterfall-render-pauses')?.taps.length])
+    }
+    const plain = ['undefined', 0, native ? undefined : 0]
+    assert.deepEqual(await stems(), [plain, plain])
+    follow(song)
+    const follows = ['function', native ? 2 : 0, native ? undefined : 1]
+    assert.deepEqual(await stems(), [follows, follows])
+    const [first, second] = renders.map(({ followed }) => followed.at(-1)[0])
+    assert.ok(first > second && second > 0, `${first} and ${second}`)
+  })
 
 test('an export without audio worklets ends instead of playing an instrument late', async t => {
   const { song } = driven(t)

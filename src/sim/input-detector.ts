@@ -1,7 +1,7 @@
 import { inputCompressor } from '@waterfallsim/studio/scene/input-compressor'
 import { GateEnvelope } from '@waterfallsim/studio/scene/sidechain-envelope'
 import { createEqualizer } from '@waterfallsim/sdk/audio/eq'
-import { MusicContrast, MusicWindow } from '@waterfallsim/studio/scene/music-follow'
+import { MusicContrast, MusicWindow, type Ear } from '@waterfallsim/studio/scene/music-follow'
 import type { AccentMeter } from '@waterfallsim/studio/scene/music-accent'
 import { stereoAnalysers } from '@waterfallsim/sdk/audio/nodes'
 import type { ChainDesign, ChainSettings } from '@waterfallsim/studio/scene/sidechain-design'
@@ -68,9 +68,21 @@ export class ChainFollower {
   }
 }
 
+/** The newest samples of a tap, left and right. An export in Firefox brings its own reader,
+ * because an analyser there need not be up to date while the audio thread sleeps. */
+export type EarReader = (ctx: BaseAudioContext, tap: AudioNode, history?: number) => {
+  meters: readonly Ear[]
+  samples: Float32Array<ArrayBuffer>
+  /** The first of the newest 43 ms. */
+  start: number
+  disconnect(): void
+}
+
 // Analysis has a separate graph. Never route the microphone or file to
 // the speakers, the recording bus or the saved scene.
-export function analysisGraph(source: AudioNode, settings: ChainSettings, external: boolean) {
+export function analysisGraph(
+  source: AudioNode, settings: ChainSettings, external: boolean, listen: EarReader = stereoAnalysers,
+) {
   const ctx = source.context
   const high = ctx.createBiquadFilter()
   const low = ctx.createBiquadFilter()
@@ -82,7 +94,7 @@ export function analysisGraph(source: AudioNode, settings: ChainSettings, extern
   // calibrated level. Stereo channels contribute power independently.
   low.channelCountMode = 'explicit'
   low.channelCount = 2
-  const { meters, samples, start, disconnect } = stereoAnalysers(ctx, low, 0.155)
+  const { meters, samples, start, disconnect } = listen(ctx, low, 0.155)
   let history: MusicWindow | undefined
   const insert = external ? inputCompressor(eq.output, high) : undefined
   if (!external) eq.output.connect(high)
