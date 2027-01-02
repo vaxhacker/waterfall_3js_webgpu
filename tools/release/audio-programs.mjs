@@ -1,5 +1,10 @@
-// Embedded programs shared by the ABI and browser policy checks.
+// Embedded programs shared by the ABI and browser policy checks. imports lists what a
+// program takes from its host besides its memory.
 export const kernels = [
+  { dir: 'abyssal-wasm', host: 'examples/mixer/waterfallmusic/devices/abyssal-kernel.ts', literal: 'abyssalBytes',
+    encoding: 'base64', functions: { strands: 12, oscillator: 10, noise: 6, clicks: 8, filter: 4, tape: 5, blend: 9,
+      swell: 6, echo: 3, soft: 13, hard: 16, pan: 4, delays: 9, rings: 8, combs: 11, plate: 9, room: 10, block: 3,
+      output: 7 }, imports: ['log'], ownedPages: 0 },
   { dir: 'audio-wasm', host: 'src/audio/fourier.ts', literal: 'fourierBytes', encoding: 'base64',
     functions: { fft: 5, mac: 3, advance: 3, spread: 4, mistLate: 15, six: 9 }, ownedPages: 0 },
   { dir: 'buffer-wasm', host: 'examples/mixer/waterfallmusic/buffering.ts', literal: 'bufferBytes', encoding: 'base64',
