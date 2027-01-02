@@ -15,6 +15,7 @@ const { outputFiles } = await build({
       .map(name => "export * from '@waterfallmusic/sdk/" + name + "'")
       .concat(
         "export { MusicHistory } from '@waterfallmusic/sdk/history'",
+        "export { liveInput, padOutput } from '@waterfallmusic/sdk/live-input'",
         "export { programSource, programsFor, stepProgram, takeOff } from '@waterfallmusic/sdk/programs'",
         "export { presetSheet, presetTags, presetWords } from '@waterfallmusic/sdk/preset-tags'",
         "export { instruments } from '@waterfallsim/studio/ui/instrument-catalog'",

@@ -43,14 +43,26 @@ function sustain(voice: Voice, score: Score, chain: MidiChain) {
   voice.sustain = { start: start / rate, end: end / rate }
 }
 
+// A ring can still sound where its buffer ends. It fades over its last
+// quarter second instead of stopping there.
+function ease({ left, right, rate }: Voice) {
+  const count = Math.min(left.length, Math.round(0.25 * rate))
+  for (const side of [left, right])
+    for (let i = 0; i < count; i++) {
+      const at = side.length - 1 - i
+      side[at] = (side[at]! * i) / count
+    }
+}
+
 /** Inject one attack at the track input. A connected stage with no notes is
  * distinct from a disconnected one. This also lets the routing display use
- * the same walk without cloning patches, running processors or reading a song. */
-function livePath(project: MusicProject, track: number, hit?: Hit) {
+ * the same walk without cloning patches, running processors or reading a song.
+ * `span` is the length of the sound in steps, which outlasts a short note. */
+function livePath(project: MusicProject, track: number, hit?: Hit, span = hit?.length ?? 0) {
   const { sequence, tracks } = project
   const { tempo, length: bar } = sequence
   const tick = 15 / tempo
-  const bars = hit ? Math.ceil(hit.length / bar) : 1
+  const bars = hit ? Math.ceil(span / bar) : 1
   const length = bars * bar
   const seed: Score = {
     channel: track,
@@ -226,7 +238,9 @@ function playReceiver(project: MusicProject, frame: AudioFrame, bend: number, to
 }
 
 /** A finite live voice per destination channel. No song edits, scheduled
- * backing notes or fallback synth. A filter or an unmapped pad may be silent. */
+ * backing notes or fallback synth. A filter or an unmapped pad may be silent.
+ * `seconds` is the length of the sound and `held` how long the key was down.
+ * Without `held` the key stays down and a steady sound can repeat. */
 export function renderLive(
   project: MusicProject,
   channel: number,
@@ -235,18 +249,22 @@ export function renderLive(
   seconds: number,
   bend = 0,
   tone = 0,
+  held = seconds,
 ): Voice[] {
   if (!Number.isInteger(pitch) || pitch < 0 || pitch > 127 || !Number.isFinite(velocity) || velocity <= 0)
     return []
   if (!Number.isFinite(seconds) || seconds <= 0 || !Number.isFinite(bend) || !Number.isFinite(tone)) return []
-  const { targets, chains } = livePath(project, channel, {
+  if (!Number.isFinite(held) || held <= 0) return []
+  const steps = project.sequence.tempo / 15
+  const hit = {
     at: 0,
-    length: (seconds * project.sequence.tempo) / 15,
+    length: Math.min(held, seconds) * steps,
     note: pitch,
     velocity: Math.min(127, Math.max(1, Math.round(velocity))),
     ...(bend && { bend }),
     ...(tone && { timbre: Math.round(Math.max(0, Math.min(127, 64 + tone * 64))) }),
-  })
+  }
+  const { targets, chains } = livePath(project, channel, hit, seconds * steps)
   const voices: Voice[] = []
   for (const score of targets) {
     if (!score.notes.length) continue
@@ -257,7 +275,8 @@ export function renderLive(
     const chain = chains.get(score.channel)!
     const voice = renderStrike(chain, score, seconds, project.receiver.tuning, receive)
     if (voice && (voice.left.some(Boolean) || voice.right.some(Boolean))) {
-      sustain(voice, score, chain)
+      if (held < seconds) ease(voice)
+      else sustain(voice, score, chain)
       voices.push(voice)
     }
   }
