@@ -906,6 +906,29 @@ test('Four stops once at the end, handles extreme head offsets and clears a blan
   assert.deepEqual(a.l, side())
   assert.deepEqual(a.r, side())
 })
+test('Four overdrive finishes releasing and leaves both ears alone until another boost', t => {
+  const tanh = t.mock.method(Math, 'tanh')
+  for (const off of [{ od: false }, { mods: false }, { grind: 0 }]) {
+    const mods = new Mods()
+    const on = { ...makeConfig(), mods: true, od: true, grind: 30, ladder: false, sub: false }
+    const bypass = { ...on, ...off }
+    const block = cfg => {
+      const output = [new Float32Array(BLOCK).fill(.25), new Float32Array(BLOCK).fill(-.25)]
+      mods.process(cfg, output)
+      return output
+    }
+    block(on)
+    assert.notEqual(block(bypass)[0][0], .25, 'do not cut off the release')
+    for (let i = 0; i < 100; i++) block(bypass)
+    tanh.mock.resetCalls()
+    const [left, right] = block(bypass)
+    assert.equal(tanh.mock.callCount(), 0)
+    assert.ok(left.every(x => x === .25) && right.every(x => x === -.25))
+    block(on)
+    assert.equal(tanh.mock.callCount(), 2 * BLOCK)
+  }
+})
+
 test('PHATCAMP rolls off at 50 Hz and the fully closed filter silences both sides', () => {
   function measure(freq, patch) {
     const mods = new Mods(),

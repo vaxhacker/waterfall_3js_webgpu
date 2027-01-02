@@ -291,6 +291,9 @@ function grabRange(e: PointerEvent, el: HTMLInputElement, slider: boolean, life:
     const next = turn(ev)
     if (next === undefined) return
     const value = snap(next, d)
+    // A sub-step move has not claimed a value. A second control can
+    // still change it before release. Keep accumulating the movement.
+    if (written === undefined && value === Number(before)) return
     written = String(value)
     turnRange(el, value)
   }

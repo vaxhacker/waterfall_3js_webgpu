@@ -680,11 +680,15 @@ export function fourControls(host: FourHost) {
       const r = canvas.getBoundingClientRect()
       const hz = frequencyKeys[selected]!,
         gain = gainKeys[selected]!
+      const previousHz = s[hz],
+        previousGain = s[gain]
       const f = Math.round(20 * 1000 ** clamp((e.clientX - r.x) / r.width, 0.01, 0.992))
       if (s.eq === 3) s[hz] = clamp(f, 30, 18000)
       else if (selected === 1) s.mf = clamp(f, 250, 5000)
       const max = selected === 1 ? 12 : 10
       s[gain] = Number(clamp(30 * (0.5 - (e.clientY - r.y) / r.height), -max, max).toFixed(1))
+      // In particular, moving along a fixed shelf does not edit its frequency.
+      if (s[hz] === previousHz && s[gain] === previousGain) return
       host.push(active)
       host.tell(labels[active] + ' · ' + s[hz] + ' Hz   ' + s[gain] + ' dB')
     },
