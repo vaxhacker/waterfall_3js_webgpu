@@ -145,9 +145,11 @@ export function sceneClock(device: string) {
   const tracks = playerNotes<Run>(device)
   const clocks = new WeakMap<Face['change'], { run: Run; tick: number; rounds: number }>()
   function record(patch: Patch, f: AudioFrame) {
-    if (!f.scheduled) return
+    if (f.scheduled) show(patch, f, passFrames(f))
+  }
+  const show: NonNullable<Device['panelClock']> = (patch, f, frames) => {
     const { notes, controls, tempo, length, bars = 1 } = f
-    const steps = Math.round((passFrames(f) * tempo) / (15 * f.rate))
+    const steps = Math.round((frames * tempo) / (15 * f.rate))
     const once = steps * (f.heard ?? 1)
     const run = { patch, notes, controls, tempo, length, bars, steps, once, offset: length - steps }
     tracks(f.player).set(slotKey(f), run)
@@ -185,7 +187,23 @@ export function sceneClock(device: string) {
       now: () => position(now?.() ?? tick),
     }
   }
-  return { record, view }
+  return { record, view, show }
+}
+
+/** Only for a direct Float32 store. Adjacent convergents of the
+ * continued fraction for tanh bound it on [0,1]. The seventh and eighth
+ * differ by at most |x| / (135135 * 2027025). Allow extra headroom for
+ * arithmetic rounding. If the interval straddles a Float32 midpoint,
+ * use the host result. Never round ahead of a mix or an integrator. */
+export function tanh32(x: number) {
+  if (Math.abs(x) > 1 || x === 0) return Math.tanh(x)
+  const z = x * x
+  const top = 135135 + z * (17325 + z * (378 + z))
+  const bottom = 135135 + z * (62370 + z * (3150 + z * 28))
+  const y = (x * top) / bottom
+  const radius = x * 1e-11
+  const near = Math.fround(y - radius)
+  return near === Math.fround(y + radius) ? near : Math.tanh(x)
 }
 
 /** Fit a whole grain to the tape before calculating either end of its trip.
@@ -1251,6 +1269,7 @@ function face(input: Face) {
   </div>`
 }
 export const device: Device = {
+  panelClock: clock.show,
   id: 'driftbank',
   title: 'Drift Bank',
   kind: 'instrument',

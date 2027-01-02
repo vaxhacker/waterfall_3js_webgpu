@@ -1052,6 +1052,7 @@ const adrift: Patch = {
 }
 
 export const device: Device = {
+  panelClock: (p, score, frames) => panelClock.show({ ...defaults, ...p }, score, frames),
   id: 'stillroom',
   title: 'Still Room',
   kind: 'effect',

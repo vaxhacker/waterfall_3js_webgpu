@@ -1,5 +1,6 @@
 import { diodePair, warmStage } from '@waterfallsim/studio/scene/audiowarmer-color'
 import { triode } from '@waterfallsim/studio/audio/triode'
+import { prepareVintageBlock, vintageBlock } from '@waterfallsim/studio/audio/vintage-block'
 import { halfBand, halfBandWeights } from '@waterfallsim/studio/scene/half-band'
 import { stripWorklet, volumeStripProcessor } from '@waterfallsim/studio/scene/strip-worklet'
 import { circuitChannel } from '@waterfallsim/studio/scene/vintage-circuit'
@@ -8,6 +9,7 @@ import type { Plan } from '@waterfallsim/studio/scene/vintage-filter'
 interface Frame {
   plan: Plan
   loudness: number
+  vintageModule?: WebAssembly.Module
 }
 
 // Compile coefficients on the control thread. Circuit runs the entire
@@ -23,6 +25,7 @@ export function vintageKernel(
   wide: Float64Array,
   electronics: typeof circuitChannel,
   valve: typeof triode,
+  block?: typeof vintageBlock,
 ) {
   const duration = Math.ceil(rate * 0.016)
   const meter = new Float32Array(2)
@@ -141,11 +144,44 @@ export function vintageKernel(
       equal(a.sections, b.sections) && equal(a.matrix, b.matrix) && equal(a.circuit, b.circuit)
     )
   }
-  const pairOf = (plan: Plan) => ({ plan, l: channel(plan, 0), r: channel(plan, 1) })
+  // Valve and passive networks never run the four-section cascade. Reserving
+  // a Wasm memory for each of them can exhaust Chrome's worklet address space
+  // on a long batch of exports. Keep the compiled module for later edits.
+  const { vintageModule } = first
+  if (vintageModule) {
+    const exports = WebAssembly.Module.exports(vintageModule)
+    if (!exports.some(e => e.name === 'memory' && e.kind === 'memory') ||
+      !exports.some(e => e.name === 'process' && e.kind === 'function'))
+      throw Error('Invalid EQ+ WebAssembly module')
+  }
+  let cascade: ReturnType<typeof vintageBlock> | undefined
+  function pairOf(plan: Plan) {
+    const linear = !plan.circuit && !plan.matrix && !plan.color && plan.sections.length === 4
+    if (linear && vintageModule && block) cascade ??= block(vintageModule)
+    const render = linear ? cascade?.(plan.sections) : undefined
+    if (render) {
+      const left = new Float64Array(128), right = new Float64Array(128)
+      return {
+        plan, left, right,
+        run(l: Float32Array | undefined, r: Float32Array | undefined, offset: number, n: number) {
+          render(l, r, offset, n, left, right)
+        },
+      }
+    }
+    const l = channel(plan, 0), r = channel(plan, 1)
+    return {
+      plan, left: new Float64Array(0), right: new Float64Array(0),
+      run(a: Float32Array | undefined, b: Float32Array | undefined, offset: number, n: number) {
+        this.left = l(a, offset, n)
+        this.right = r(b ?? a, offset, n)
+      },
+    }
+  }
   let current = pairOf(first.plan),
     incoming: typeof current | undefined,
     pending: Plan | undefined
   let age = 0
+  let change = duration, bend = 0, scale = 1
   // Output trim follows the board. It can change while a tank rings or
   // while two boards overlap. Give it one stereo ramp so a second edit
   // starts at the gain already reached by the first one.
@@ -172,17 +208,32 @@ export function vintageKernel(
     ) {
       for (let offset = 0; offset < outL.length; offset += 128) {
         if (!incoming && pending) {
+          change = duration
+          bend = 0
+          const from = current.plan.midGains, to = pending.midGains
+          if (from && to) {
+            // A 10 dB mid turn took 48 ms on the reference, with a
+            // slower rise in dB at the start. Scale the time with the
+            // turn so a sequence of small moves can keep up with a drag.
+            const lower = to[0] - from[0], upper = to[1] - from[1]
+            const delta = Math.abs(lower) >= Math.abs(upper) ? lower : upper
+            if (delta) {
+              change = Math.ceil(rate * Math.max(.016, Math.abs(delta) * .0048))
+              bend = delta * 1.11 * Math.LN10 / 20
+              scale = 1 / Math.expm1(bend)
+            }
+          }
           incoming = pairOf(pending)
           pending = undefined
           age = 0
         }
         const count = Math.min(128, outL.length - offset)
-        const a = current.l(left, offset, count),
-          b = current.r(right ?? left, offset, count)
-        const c = incoming?.l(left, offset, count),
-          d = incoming?.r(right ?? left, offset, count)
+        current.run(left, right, offset, count)
+        incoming?.run(left, right, offset, count)
+        const a = current.left, b = current.right, c = incoming?.left, d = incoming?.right
         for (let i = 0; i < count; i++) {
-          const t = Math.min(1, (age + i) / duration)
+          const progress = Math.min(1, (age + i) / change)
+          const t = bend && incoming ? Math.expm1(bend * progress) * scale : progress
           if (ramp) {
             gain += (target - gain) / ramp
             ramp--
@@ -191,7 +242,7 @@ export function vintageKernel(
           outR[offset + i] = sample(gain * (d ? b[i]! + t * (d[i]! - b[i]!) : b[i]!))
         }
         if (incoming) age += count
-        if (incoming && age >= duration) {
+        if (incoming && age >= change) {
           current = incoming
           incoming = undefined
         }
@@ -204,16 +255,18 @@ const narrow = halfBandWeights(8, 0.025),
 export const makeVintage = (rate: number, plan: Plan) =>
   vintageKernel(rate, { plan, loudness: 1 }, warmStage, diodePair(), halfBand, narrow, wide, circuitChannel, triode)
 const processor = 'cascade-vintage-eq'
-export const vintageSource = () =>
+export const vintageSource = (required = '') =>
   volumeStripProcessor(
     processor,
-    `((stage,pair,half,n,w)=>(rate,frame)=>(${vintageKernel.toString()})(rate,frame,stage,pair,half,n,w,${circuitChannel.toString()},${triode.toString()}))(
+    `((stage,pair,half,n,w)=>(rate,frame)=>(${vintageKernel.toString()})(rate,frame,stage,pair,half,n,w,${circuitChannel.toString()},${triode.toString()},${vintageBlock.toString()}))(
     ${warmStage.toString()},new Float64Array(${JSON.stringify([...diodePair()])}),${halfBand.toString()},
     new Float64Array(${JSON.stringify([...narrow])}),new Float64Array(${JSON.stringify([...wide])}))`,
+    required, 'vintageModule',
   )
 export const vintageInsert = stripWorklet<Frame>({
   processor,
-  source: vintageSource,
+  source: () => vintageSource('EQ+'),
+  program: { label: 'EQ+', prepare: async () => ({ vintageModule: await prepareVintageBlock() }) },
   readings: 2,
   heard: () => true,
   message: (before, next) => (before.plan === next.plan ? { loudness: next.loudness } : next),

@@ -17,7 +17,7 @@ const { outputFiles } = await build({
     resolveDir: resolve('examples/mixer'),
     contents: `
       export { device as bufferBend } from '@waterfallmusic/sdk/devices/bufferbend'
-      export { renderDevices, channelJobs, channelRenderer, acceptChannel } from '@waterfallmusic/sdk/devices/audio'
+      export { renderDevices, renderLaps, channelJobs, planChannelEdits, channelRenderer, acceptChannel } from '@waterfallmusic/sdk/devices/audio'
       export { deviceBank, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
       export { editMidiChain } from '@waterfallmusic/sdk/midi-effects'
       export { StepSequence } from '@waterfallmusic/sdk/sequence'
@@ -27,7 +27,10 @@ const { outputFiles } = await build({
   loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'text' },
   bundle: true, write: false, platform: 'node', format: 'esm',
 })
-const { bufferBend, deviceBank, defaultsFor, renderDevices, channelJobs, channelRenderer, acceptChannel, StepSequence, editMidiChain } = await import(
+const {
+  bufferBend, deviceBank, defaultsFor, renderDevices, renderLaps, channelJobs,
+  planChannelEdits, channelRenderer, acceptChannel, StepSequence, editMidiChain,
+} = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
 
@@ -52,13 +55,20 @@ test('live controls edit just the addressed device with the same validation as a
   assert.throws(() => s.editChain(1, { ...edit, configure: 'legowelt' }), RangeError)
 })
 
-test('an effect processes identical drum passes once but hears a tail on the return', t => {
+function mockAudioBuffer(t) {
   const original = globalThis.AudioBuffer
   globalThis.AudioBuffer = class {
-    constructor({ length }) { this.data = [new Float32Array(length), new Float32Array(length)] }
+    constructor({ length, sampleRate, numberOfChannels }) {
+      Object.assign(this, { length, sampleRate, numberOfChannels })
+      this.data = Array.from({ length: numberOfChannels }, () => new Float32Array(length))
+    }
     getChannelData(n) { return this.data[n] }
   }
   t.after(() => { if (original) globalThis.AudioBuffer = original; else delete globalThis.AudioBuffer })
+}
+
+test('an effect processes identical drum passes once but hears a tail on the return', t => {
+  mockAudioBuffer(t)
   const sequence = new StepSequence()
   sequence.clock(120, 16)
   sequence.editChain(1, { add: 'legowelt' })
@@ -81,13 +91,220 @@ test('an effect processes identical drum passes once but hears a tail on the ret
   assert.notDeepEqual(late[0].subarray(0, 96000), late[0].subarray(96000))
 })
 
-test('transferred channel passes preserve dry caches and cannot replace newer edits', t => {
+test('a worker effect reuses only an unbroken stereo output and keeps its dry source after transfer', t => {
   const original = globalThis.AudioBuffer
   globalThis.AudioBuffer = class {
     constructor({ length }) { this.data = [new Float32Array(length), new Float32Array(length)] }
     getChannelData(n) { return this.data[n] }
   }
-  t.after(() => { if (original) globalThis.AudioBuffer = original; else delete globalThis.AudioBuffer })
+  const voice = 'test-dry', effect = 'test-wet'
+  t.after(() => {
+    deviceBank.delete(voice)
+    deviceBank.delete(effect)
+    if (original) globalThis.AudioBuffer = original
+    else delete globalThis.AudioBuffer
+  })
+  let calls = 0, sides, wait = 0
+  const common = { dials: [], presets: [], title: 'Test' }
+  deviceBank.set(voice, {
+    ...common, id: voice, kind: 'instrument', continuous: () => true,
+    render(_, { left, right }) {
+      calls++
+      for (let i = 0; i < left.length; i++) {
+        left[i] = (i % 47) / 100
+        right[i] = -(i % 29) / 100
+      }
+    },
+  })
+  deviceBank.set(effect, {
+    ...common, id: effect, kind: 'effect', carries: () => .01, due: () => 0, settles: () => wait,
+    render(_, frame) {
+      sides = [frame.left, frame.right]
+      for (const side of sides) for (let i = 41; i < side.length; i++) side[i] += side[i - 41] * .3
+    },
+  })
+  const sequence = new StepSequence()
+  sequence.clock(179, 16)
+  sequence.setChain(1, { ...sequence.chain(1), order: [voice, effect] })
+  const song = { sequence, receiver: { tuning: 440, channel: 0 } }
+  const render = channelRenderer()
+  for (const pan of [35, 92, 64]) {
+    wait = pan === 64 ? 3 : 0
+    sequence.setChannel(1, { pan })
+    const [job] = channelJobs(song, true, [])
+    const prior = calls
+    const part = render(job)
+    assert.equal(calls, prior || 1, 'the worker owns one dry pass')
+    for (const [i, side] of [part.left, part.right].entries())
+      assert.equal(sides[i].buffer === side.buffer, !wait, 'reuse requires no unheard gap')
+    const copy = structuredClone(part, { transfer: [part.left.buffer, part.right.buffer] })
+    const local = renderDevices({ ...song }, song, [], true)[0].buffer
+    for (const [i, side] of [copy.left, copy.right].entries())
+      sameSamples(side, local.getChannelData(i), 'carried insert')
+  }
+})
+
+test('note edits reuse Phase Well while the next instrument hears the new score', t => {
+  mockAudioBuffer(t)
+  const sequence = new StepSequence()
+  sequence.clock(180, 8)
+  for (const add of ['phasewell', 'legowelt']) sequence.editChain(1, { add })
+  const song = { sequence, receiver: { tuning: 440 } }
+  const well = t.mock.method(deviceBank.get('phasewell'), 'render')
+  const drums = t.mock.method(deviceBank.get('legowelt'), 'render')
+  const play = (project = song, previous = []) => renderDevices(project, project, [], true, undefined, previous)
+  sequence.setStep(1, 1, { note: 36, velocity: 105 })
+  const first = play()
+  const calls = well.mock.callCount()
+  const strikes = drums.mock.callCount()
+  assert.ok(calls > 0 && strikes > 0)
+  // Keep the same drum mapping so only the note data changes the full channel key.
+  sequence.setStep(1, 1, { velocity: 74 })
+  const [changed] = play(song, first)
+  assert.equal(well.mock.callCount(), calls)
+  assert.ok(drums.mock.callCount() > strikes)
+  assert.ok(changed.buffer.data[0].some((sample, i) => sample !== first[0].buffer.data[0][i]))
+  sameBuffer(changed.buffer, play({ ...song })[0].buffer)
+  for (const edit of [
+    () => { song.receiver.tuning = 442 },
+    () => sequence.clock(179, 8),
+    () => sequence.editChain(1, { configure: 'phasewell', patch: { repeats: 0 } }),
+  ]) {
+    const before = well.mock.callCount()
+    edit()
+    const result = play()
+    assert.ok(well.mock.callCount() > before)
+    sameBuffer(result[0].buffer, play({ ...song })[0].buffer)
+  }
+})
+
+test('Phase Well reuses a delayed performance until the number of laps changes', t => {
+  mockAudioBuffer(t)
+  const sequence = new StepSequence()
+  sequence.clock(240, 4)
+  sequence.setBars(1)
+  for (const add of ['phasewell', 'legowelt']) sequence.editChain(1, { add })
+  const song = { sequence, receiver: { tuning: 440 } }
+  const well = t.mock.method(deviceBank.get('phasewell'), 'render')
+  const delayed = project => {
+    const laps = sequence.laps(() => new Map())
+    assert.equal(laps.length, 2)
+    let index = 0
+    sequence.laps(() => {
+      const lap = { takes: laps[index], index, last: index === laps.length - 1 }
+      index++
+      renderDevices(project, project, [], true, lap)
+    })
+    return renderLaps(project, laps)[0]
+  }
+  sequence.setStep(1, 4, { note: 36, velocity: 104, delayMs: 125 })
+  const first = delayed(song)
+  const calls = well.mock.callCount()
+  assert.ok(calls > 0)
+  sequence.setStep(1, 4, { velocity: 63 })
+  const next = delayed(song)
+  assert.equal(well.mock.callCount(), calls)
+  assert.ok(next.buffer.data[0].some((sample, i) => sample !== first.buffer.data[0][i]))
+  const reference = delayed({ ...song })
+  assert.equal(next.opening, reference.opening)
+  assert.equal(next.prefix, reference.prefix)
+  sameBuffer(next.buffer, reference.buffer)
+
+  const before = well.mock.callCount()
+  sequence.setStep(1, 4, { delayMs: 0 })
+  assert.equal(sequence.laps(() => null).length, 1)
+  const [single] = renderDevices(song, song, [], true)
+  assert.ok(well.mock.callCount() > before)
+  const cold = { ...song }
+  sameBuffer(single.buffer, renderDevices(cold, cold, [], true)[0].buffer)
+})
+
+test('a worker keeps Phase Well through a score edit while its copy and drums refresh locally', t => {
+  mockAudioBuffer(t)
+  const sequence = new StepSequence()
+  sequence.clock(240, 4)
+  for (const add of ['phasewell', 'phasewell~2', 'legowelt']) sequence.editChain(1, { add })
+  sequence.editChain(1, { configure: 'phasewell~2', patch: { repeats: 0 } })
+  sequence.setStep(1, 1, { note: 36, velocity: 105 })
+  const song = { sequence, receiver: { tuning: 440, channel: 0 } }
+  const well = t.mock.method(deviceBank.get('phasewell'), 'render')
+  const drums = t.mock.method(deviceBank.get('legowelt'), 'render')
+  const worker = channelRenderer()
+  const seeded = new Set()
+  const pan = (live, value) => {
+    sequence.setChannel(1, { pan: value })
+    const { jobs } = planChannelEdits(song, true, live, live)
+    assert.equal(jobs.length, 1)
+    const [job] = jobs
+    // As in BackgroundChannels, send each local dry recording just once.
+    const dry = job.dry.filter(([, sound]) => !seeded.has(sound))
+    if (seeded.size) assert.deepEqual(dry.map(([slot]) => slot).sort(), ['1/legowelt', '1/phasewell~2'])
+    else assert.equal(dry.length, 3)
+    for (const [, sound] of dry) seeded.add(sound)
+    const calls = [well.mock.callCount(), drums.mock.callCount()]
+    const result = worker(structuredClone({ ...job, dry }))
+    const transfer = [result.left.buffer, result.right.buffer]
+    const part = acceptChannel(structuredClone(result, { transfer }))
+    assert.deepEqual([well.mock.callCount(), drums.mock.callCount()], calls)
+    return part
+  }
+
+  const first = renderDevices(song, song, [], true, undefined, [])
+  const panned = pan(first, 27)
+  const calls = well.mock.callCount()
+  const strikes = drums.mock.callCount()
+  sequence.setStep(1, 1, { note: 37, velocity: 79 })
+  sequence.editChain(1, { configure: 'phasewell~2', patch: { repeats: 1 } })
+  assert.equal(channelJobs(song, true, [panned]).length, 0, 'refresh the edited panel on the desk')
+  const updated = renderDevices(song, song, [], true, undefined, [panned])
+  const rendered = well.mock.calls.slice(calls).map(call => call.arguments[1].copy)
+  assert.deepEqual(rendered, ['phasewell~2'])
+  assert.ok(drums.mock.callCount() > strikes)
+
+  const final = pan(updated, 97)
+  const cold = { ...song }
+  const [reference] = renderDevices(cold, cold, [], true)
+  assert.equal(final.opening, reference.opening)
+  assert.equal(final.prefix, reference.prefix)
+  sameBuffer(final.buffer, reference.buffer)
+})
+
+test('a worker uses a valid seed once even when too large to retain, and rejects a stale seed', t => {
+  mockAudioBuffer(t)
+  const sequence = new StepSequence()
+  sequence.clock(240, 4)
+  sequence.setBars(1)
+  sequence.editChain(1, { add: 'phasewell' })
+  const song = { sequence, receiver: { tuning: 440, channel: 0 } }
+  const live = renderDevices(song, song, [], true, undefined, [])
+  sequence.setChannel(1, { pan: 39 })
+  const [job] = planChannelEdits(song, true, live, live).jobs
+  const small = channelRenderer(4096)
+  assert.ok(job.dry[0][1].bytes > 192 * 1024 * 1024 / 4096)
+  const well = t.mock.method(deviceBank.get('phasewell'), 'render')
+  const seeded = small(structuredClone(job))
+  assert.equal(well.mock.callCount(), 0, 'the received samples work without a cache slot')
+  const unseeded = small({ ...job, dry: undefined })
+  assert.equal(well.mock.callCount(), 1, 'the oversized pass was not retained')
+  for (const side of ['left', 'right']) sameSamples(seeded[side], unseeded[side])
+
+  // A newly tuned render must ignore the old PCM even when the desk
+  // supplies it again after the worker has already made the new one.
+  song.receiver.tuning = 442
+  const [next] = planChannelEdits(song, true, live, live).jobs
+  assert.equal(next.dry[0][1], job.dry[0][1])
+  const keep = channelRenderer()
+  const current = keep(structuredClone(next))
+  assert.equal(well.mock.callCount(), 2)
+  const again = keep(structuredClone(next))
+  assert.equal(well.mock.callCount(), 2, 'the stale seed did not evict a fresh pass')
+  for (const side of ['left', 'right']) sameSamples(again[side], current[side])
+  const cold = { ...song }
+  sameBuffer(acceptChannel(current).buffer, renderDevices(cold, cold, [], true)[0].buffer)
+})
+
+test('transferred channel passes preserve dry caches and cannot replace newer edits', t => {
+  mockAudioBuffer(t)
   const sequence = new StepSequence()
   sequence.clock(183, 8)
   sequence.setBars(2)

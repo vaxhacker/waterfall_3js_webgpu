@@ -1,6 +1,9 @@
 import { html, svg } from 'lit'
 import { brand } from '@waterfallsim/studio/app/brand'
 
+// Short scale markings shared by the knobs and the optional response view.
+export const freqLabel = (x: number) => (x < 1000 ? String(x) : x / 1000 + 'k')
+
 // A stamped brass plate and the same three drops in the glass of the scope.
 export const nameplate = html`<div class="nameplate" aria-hidden="true">
   <svg viewBox="0 0 52 38" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">

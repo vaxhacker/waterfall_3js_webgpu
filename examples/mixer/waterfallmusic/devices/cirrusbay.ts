@@ -456,6 +456,7 @@ const played: Patch = {
 }
 
 export const device: Device = {
+  panelClock: (p, score, frames) => display.show(settings(p), score, frames),
   id: 'cirrusbay',
   title: 'Cirrus Bay',
   kind: 'instrument',

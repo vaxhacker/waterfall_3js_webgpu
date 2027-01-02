@@ -1020,6 +1020,28 @@ test('a queued pitch edit does not cut the preceding pulse', async t => {
   assert.ok(queued.every(p => p.stopped === .12))
 })
 
+test('a fader only decodes the changed rack channel and a score edit retires the rows', async t => {
+  const { song, s, until, start, heard } = live(t)
+  s.clock(120, 16)
+  for (let i = 1; i <= 16; i++) s.setStep(8, i, { note: 44, velocity: 107 })
+  s.setStep(1, 5, { note: 62, velocity: 100 })
+  song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
+  await start()
+  until(70)
+  const position = t.mock.method(s, 'generatorPosition')
+  const count = () => position.mock.calls.filter(c => c.arguments[0] === 1.875).length
+  s.setChannel(1, { volume: 0, pan: 20 })
+  until(140)
+  s.setChannel(1, { volume: 70, pan: 80 })
+  until(205)
+  assert.equal(count(), 0, 'the last note on channel 8 was already decoded')
+  s.setStep(8, 16, { velocity: 97 })
+  until(275)
+  assert.ok(count() > 0, 'new notes need a fresh row')
+  until(700)
+  assert.deepEqual(heard().map(n => [n.note, n.velocity]), [[62, 55]])
+})
+
 test('mixer moves during playback leave held rack notes alone and reach the next attack', async t => {
   const { song, s, heard, notes, pans, closed, until, start, transport } = live(t)
   s.clock(120, 16)

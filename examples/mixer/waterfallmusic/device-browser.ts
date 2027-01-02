@@ -24,6 +24,7 @@ import {
   findDevices,
   folderPlace,
   indexDevices,
+  isVintageEQ,
   kindNames,
   presetFinder,
   tagList,
@@ -69,6 +70,7 @@ const inputs: PropertyDeclarations = {
   },
   fit: { attribute: false },
   facts: { attribute: false, hasChanged: appeared },
+  groupEQ: { type: Boolean },
 }
 
 const shelf = new DeviceShelf()
@@ -78,6 +80,7 @@ const kindIds = Object.keys(kindNames) as DeviceKind[]
 /** A device under Favorites is in its own folder as well. */
 const keyOf = (id: string) => id.slice(id.indexOf('|') + 1)
 const everything: DeviceLook = { query: '', tags: new Set(), place: 'all' }
+const modelName = (entry: CatalogEntry) => entry.title.replace(/^EQ\+ · /, '')
 
 /** Finds a device for a track. It puts the parts together: a search field, tags,
  * a tree and the card of one device. It knows nothing about the song: the
@@ -94,6 +97,7 @@ export class MusicDeviceBrowser extends LitElement {
     presets: { state: true },
     active: { state: true },
     program: { state: true },
+    selectedModel: { state: true },
     step: { state: true },
     expanded: { state: true },
     shown: { state: true },
@@ -121,6 +125,8 @@ export class MusicDeviceBrowser extends LitElement {
   declare fit?: DeviceFitting
   /** What devices need and give. The measured table when absent. */
   declare facts?: FactSource
+  /** Group EQ+ circuits when the host supplies model-specific banks. */
+  declare groupEQ?: boolean
   /** Start at a device by its key, at a folder such as `midi/Melodies`, or at a
    * whole kind such as `midi`. */
   declare at?: string | undefined
@@ -138,6 +144,8 @@ export class MusicDeviceBrowser extends LitElement {
   /** Read out when the arrows move through the tree from the search box. */
   declare private said: string
   private devices: readonly IndexedDevice[] = []
+  private equalizers: readonly CatalogEntry[] = []
+  declare private selectedModel: string | undefined
   private found: FoundDevices = {
     rows: [],
     tags: new Map(),
@@ -215,11 +223,12 @@ export class MusicDeviceBrowser extends LitElement {
     return this.openResults
   }
   protected override willUpdate(changes: PropertyValues) {
-    const catalogChanged = changes.has('entries') || changes.has('kinds')
+    const catalogChanged = changes.has('entries') || changes.has('kinds') || changes.has('groupEQ')
     if (catalogChanged) {
       const { kinds } = this
       const entries = kinds ? this.entries.filter(({ kind }) => kinds.includes(kind)) : this.entries
       this.devices = indexDevices(entries)
+      this.equalizers = this.groupEQ ? entries.filter(entry => isVintageEQ(entry.key)) : []
       this.presets = undefined
       this.readBanks()
       this.tags = tagList(entries)
@@ -227,16 +236,24 @@ export class MusicDeviceBrowser extends LitElement {
     const aimed = changes.has('at') ? this.at : undefined
     if (aimed) this.look = everything
     const asked = changes.has('look')
-    if (asked) this.closed.clear()
-    if (asked) this.manualProgram = false
+    if (asked) {
+      this.closed.clear()
+      this.manualProgram = false
+      this.selectedModel = undefined
+    } else if (changes.has('active') && this.active !== this.led && isVintageEQ(keyOf(this.active))) {
+      this.selectedModel = keyOf(this.active)
+    }
     const previous = this.found.presets
     // Arrow keys, previews and track edits can change the rows' appearance
     // without changing which devices and presets match the search.
     const starred = this.favorites !== shelf.favorites
     this.favorites = shelf.favorites
     const search =
-      asked || catalogChanged || changes.has('presets') || (starred && this.look.place === 'favorites')
-    if (search) this.found = findDevices(this.devices, this.look, shelf, this.presets)
+      asked || !!aimed || catalogChanged || changes.has('selectedModel') || changes.has('presets') || (starred && this.look.place === 'favorites')
+    if (search) {
+      const found = findDevices(this.devices, this.look, shelf, this.presets, !!this.equalizers.length)
+      this.found = this.groupEqualizers(found, aimed)
+    }
     const hadProgram = this.manualProgram || this.program !== undefined
     let unfold = false
     const { rows } = this.found
@@ -281,6 +298,29 @@ export class MusicDeviceBrowser extends LitElement {
     const key = keyOf(this.active)
     return !this.asking && this.favorites.has(key) && this.devices.some(({ entry }) => entry.key === key)
   }
+  /** Keep the eight-band Equalizer independent. The EQ+ row carries the
+   * selected circuit's key for preview, favorites, fit and installation. */
+  private groupEqualizers(found: FoundDevices, aimed?: string): FoundDevices {
+    if (!this.equalizers.length) return found
+    const first = found.rows.find(entry => isVintageEQ(entry.key))
+    if (!first) return found
+    if (aimed && isVintageEQ(aimed)) this.selectedModel = aimed
+    const chosen = this.equalizers.find(entry => entry.key === this.selectedModel)
+    // Search treats punctuation as whitespace. An explicit plus selects EQ+.
+    const query = this.look.query.trim().toLowerCase()
+    const vintage = first.key === 'strip:EQ+' && !found.presets.has(first.key)
+      ? this.equalizers.find(entry => entry.key === 'strip:EQ+:program')
+      : undefined
+    const model = chosen ?? vintage ?? first
+    if (query === 'eq+') return { ...found, rows: [model] }
+    if (query === 'eq' || query === 'equalizer' || query === 'equaliser') {
+      const plain = found.rows.find(entry => entry.key === 'strip:EQ')
+      if (plain) return { ...found, rows: [plain, model] }
+    }
+    const rows = found.rows.filter(entry => !isVintageEQ(entry.key) || entry === first)
+    rows[rows.indexOf(first)] = model
+    return { ...found, rows }
+  }
   /** Names of presets arrive late and can put another device first. */
   private outdone(best: string | undefined) {
     return !!this.look.query.trim() && this.active === this.led && this.active !== best
@@ -304,7 +344,7 @@ export class MusicDeviceBrowser extends LitElement {
         this.reading = window.setTimeout(some, 16)
         return
       }
-      this.presets = presetFinder(banks, this.devices)
+      this.presets = presetFinder(banks, this.devices, !!this.equalizers.length)
     }
     // The first picture comes before that.
     this.reading = window.setTimeout(some, 2 * settle)
@@ -329,6 +369,16 @@ export class MusicDeviceBrowser extends LitElement {
       programs: this.programs?.(key) ?? [],
       ...(face && face !== nothing ? { draw: () => face } : {}),
     }
+  }
+  private chooseModel(key: string) {
+    if (!this.equalizers.some(entry => entry.key === key)) return
+    this.selectedModel = key
+    this.led = ''
+    this.active = this.aim = key
+    this.manualProgram = true
+    this.program = undefined
+    window.clearTimeout(this.drawing)
+    this.draw(key)
   }
   /** A second press goes back to the plain device. */
   private choose(program: string) {
@@ -389,7 +439,7 @@ export class MusicDeviceBrowser extends LitElement {
     const names = this.names ?? this.programs
     if (!this.presets && !this.manualProgram && !program && names && this.look.query.trim()) {
       const row = this.devices.filter(device => device.entry.key === key)
-      const presets = presetFinder(new Map([[key, names(key)]]), row)
+      const presets = presetFinder(new Map([[key, names(key)]]), row, !!this.equalizers.length)
       program = findDevices(row, this.look, shelf, presets).presets.get(key)?.id
     }
     emit<DeviceChoice>(this, 'add-device', { key, ...(program ? { program } : {}) })
@@ -403,7 +453,7 @@ export class MusicDeviceBrowser extends LitElement {
       const { state, reason } = this.reach(entry.key) ?? {}
       return {
         id: before + entry.key,
-        label: entry.title,
+        label: !before && this.equalizers.length && isVintageEQ(entry.key) ? 'EQ+' : entry.title,
         dim: state === 'blocked' ? 'off' : state === 'idle' ? 'soft' : undefined,
         tip: reason,
       }
@@ -516,8 +566,14 @@ export class MusicDeviceBrowser extends LitElement {
   private readonly rowEnd = ({ id, children, dim }: TreeNode) => {
     if (children) return undefined
     const key = keyOf(id)
-    const preset = this.found.presets.get(key)
+    const preset = key === keyOf(this.active) && this.manualProgram
+      ? this.programOf(key)
+      : this.found.presets.get(key)
     if (preset) return html`<small class="preset">${preset.name}</small>`
+    if (this.equalizers.length && isVintageEQ(key) && !id.startsWith('favorites|')) {
+      const model = this.equalizers.find(entry => entry.key === key)
+      if (model) return html`<small>${modelName(model)}</small>`
+    }
     const from = this.elsewhere?.get(key)
     if (from && !this.present.has(key)) return html`<small>${from}</small>`
     const facts = this.factsHere(key)
@@ -603,8 +659,13 @@ export class MusicDeviceBrowser extends LitElement {
   private card(entry: CatalogEntry) {
     const { key } = entry
     const shown = this.shown?.key === key ? this.shown : undefined
+    const model = this.equalizers.length && isVintageEQ(key)
+    const example = model && key.startsWith('strip:EQ+:')
+      ? shown?.programs.find(row => row.bank === 'Factory' && row.name === modelName(entry))
+      : undefined
+    const programs = example ? shown?.programs.filter(row => row !== example) : shown?.programs
     return html`<music-device-card class="details" role="region" aria-label="Selected device" .entry=${entry} .facts=${this.facts}
-      .programs=${shown?.programs} .program=${this.program} .face=${shown?.draw} .loading=${!shown} .query=${this.look.query}
+      .programs=${programs} .program=${this.program} .face=${shown?.draw} .loading=${!shown} .query=${this.look.query}
       .starred=${shelf.favorites.has(key)}
       @star-device=${(event: CustomEvent<boolean>) => {
         event.stopPropagation()
@@ -614,7 +675,18 @@ export class MusicDeviceBrowser extends LitElement {
       @choose-program=${(event: CustomEvent<string>) => {
         event.stopPropagation()
         this.choose(event.detail)
-      }}></music-device-card>`
+      }}>${model ? html`<div class="eq-options">
+        <label>Circuit
+          <select .value=${key} @change=${(event: Event) => this.chooseModel((event.target as HTMLSelectElement).value)}>
+            ${this.equalizers.filter(item => item.key !== 'strip:EQ+' || item.key === key).map(item => html`
+              <option value=${item.key} .selected=${item.key === key} ?disabled=${this.blocked(item.key)}>
+                ${item.key === 'strip:EQ+' ? 'Saved settings' : modelName(item)}
+              </option>`)}
+          </select>
+        </label>
+        ${example ? html`<button type="button" aria-pressed=${this.program === example.id}
+          @click=${() => this.choose(example.id)}>${this.program === example.id ? 'Use model defaults' : 'Load example'}</button>` : nothing}
+      </div>` : nothing}</music-device-card>`
   }
 
   protected override render() {
@@ -708,6 +780,7 @@ export class MusicAddDevice extends LitElement {
   declare elsewhere?: ReadonlyMap<string, string>
   declare fit?: DeviceFitting
   declare facts?: FactSource
+  declare groupEQ?: boolean
   /** What the key says. */
   declare label: string
   declare private open: boolean
@@ -812,7 +885,7 @@ export class MusicAddDevice extends LitElement {
           if (event.target === event.currentTarget) this.close()
         }}>${
           this.open
-            ? html`<music-device-browser .entries=${this.entries} .kinds=${this.kinds} .target=${this.target} .present=${this.present}
+            ? html`<music-device-browser .entries=${this.entries} .kinds=${this.kinds} .target=${this.target} .present=${this.present} .groupEQ=${this.groupEQ}
               .preview=${this.preview} .programs=${this.programs} .names=${this.names} .elsewhere=${this.readLocations?.() ?? this.elsewhere} .fit=${this.fit} .facts=${this.facts} .at=${this.at}
               @dismiss=${this.close} @add-device=${this.close}></music-device-browser>`
             : nothing

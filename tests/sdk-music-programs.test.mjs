@@ -514,6 +514,58 @@ test('the Equalizer goes back to the bands of its own strip', () => {
   assert.deepEqual(names(other, 'User'), ['Air'])
 })
 
+test('the picker limits EQ+ presets to the selected circuit, including user settings', t => {
+  const d = device('strip:EQ+:programEx')
+  t.after(() => d.project.close())
+  const source = d.source()
+  const original = d.read()
+  const key = 'strip:EQ+:programEx'
+  const namesFor = model => programsFor(1, model, 'picker').map(p => p.name)
+  assert.equal(original.lift, 0)
+  assert.deepEqual(namesFor(key), ['Spillway EX'])
+  source.load('factory:Spillway EX')
+  assert.equal(d.read().lift, 7)
+  source.save('My bass')
+  source.load('factory:Albion EX')
+  source.save('My desk')
+  assert.deepEqual(namesFor(key), ['Spillway EX', 'My bass'])
+  assert.deepEqual(namesFor('strip:EQ+:classicEx'), ['Albion EX', 'My desk'])
+  assert.deepEqual(namesFor('strip:EQ+:master'), ['Cutting Room', 'Chest voice', 'Floorboard'])
+  assert.deepEqual(programsFor(1, key), source.list())
+  assert.deepEqual(programsFor(1, 'strip:EQ+', 'picker'), source.list())
+  source.rename('user:My bass', 'New bass')
+  assert.deepEqual(namesFor(key), ['Spillway EX', 'New bass'])
+  source.load('user:New bass')
+  assert.equal(d.read().model, 'programEx')
+  assert.equal(d.read().lift, 7)
+  d.write({ lift: 4 })
+  assert.equal(source.current().id, 'user:New bass')
+  d.write({ model: 'console', b: 2 })
+  assert.equal(source.current().id, undefined, "a new circuit should not claim the previous circuit's preset")
+})
+
+test('invalid circuit dials cannot enter an EQ+ bank or overwrite it', t => {
+  const d = device('strip:EQ+:programEx')
+  t.after(() => d.project.close())
+  const source = d.source()
+  const key = prefix + 'strip:EQ+'
+  const original = d.read()
+  for (const invalid of [{ model: 'unknown' }, { bass: 61 }, { lift: 11 }, { bQ: 1 }]) {
+    const text = JSON.stringify([{ name: 'Broken', data: { ...original, ...invalid } }])
+    storage.items.set(key, text)
+    assert.deepEqual(names(d, 'User'), [])
+    assert.throws(() => source.save('New'), /cannot be read/)
+    assert.equal(storage.items.get(key), text)
+    assert.deepEqual(d.read(), original)
+  }
+  const legacy = { ...original }
+  delete legacy.calibration
+  storage.items.set(key, JSON.stringify([{ name: 'Old', data: legacy }]))
+  source.load('user:Old')
+  assert.equal(d.read().calibration, 0)
+  assert.deepEqual(now(d), ['Old', false])
+})
+
 test('a guitar program keeps the mix, and one switch turns the device on', () => {
   const d = device('chain:amp')
   d.write({ audioAmpMix: 37, audioAmpMono: 1 })

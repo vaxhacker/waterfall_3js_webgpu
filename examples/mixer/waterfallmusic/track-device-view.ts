@@ -239,7 +239,8 @@ function chainView(id: string, { project, transport, device }: Host): () => Temp
       titled: true,
       copy: copyOf(instance),
       player: project.clips.events,
-      outputMessages: () => monitorOutput(sequence, transport.playing ? transport.elapsed : undefined),
+      outputMessages: () =>
+        monitorOutput(sequence, transport.playing ? transport.elapsed : undefined, channel),
       audition:
         !device.bypassed && sequence.channelAudible(channel) && project.destination(channel)
           ? {
