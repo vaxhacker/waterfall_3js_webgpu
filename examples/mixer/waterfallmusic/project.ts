@@ -1683,6 +1683,17 @@ export class MusicProject extends EventTarget {
       this.rested = { base, off: this.resting, patch: performancePatch(base, this.resting) }
     return this.rested.patch
   }
+  private heardPatch: { song: Settings; patch: Settings } | undefined
+  /** The same in the tempo that `atTempo` reads in, for the mixer. Its modulators keep their
+   * clocks with this patch, so it stays the same one until the next edit. */
+  private get heard() {
+    const song = this.playing
+    const { tempo } = this.sequence
+    if (song.audioTempo === tempo) return song
+    if (this.heardPatch?.song !== song || this.heardPatch.patch.audioTempo !== tempo)
+      this.heardPatch = { song, patch: Object.assign(draftFrame(song), { tempo, audioTempo: tempo }) }
+    return this.heardPatch.patch
+  }
   /** Checking whether a receiver changed reads only its sound and routing.
    * Never flatten the whole desk just to compare two playback patches. */
   get receiverVoice() {
@@ -1928,7 +1939,7 @@ export class MusicProject extends EventTarget {
     return this.sampleFrame(seconds, offline, scheduled, false)
   }
   private sampleFrame(seconds: number, offline: boolean, scheduled: boolean, internal: boolean) {
-    const song = this.playing
+    const song = this.heard
     const feeds = scheduled && Object.keys(song.routes).some(key => feedsBack(song, key))
     const plain = scheduled && !Object.keys(this.offsets).length
     let s: Settings
@@ -1938,7 +1949,7 @@ export class MusicProject extends EventTarget {
       if (this.feedbackInput?.song !== song) this.feedbackInput = { song, copy: copyValues(song) }
       s = this.feedbackInput.copy
       s.lfoClock = song.lfoClock
-    } else s = plain && !feeds ? song : this.performance
+    } else s = plain && !feeds ? song : Object.assign(copyValues(song), this.offsets)
     // Fresh writable frames must share the patch's feedback checkpoint.
     // Otherwise every tick replays up to 30 seconds and then looks like a
     // long seek. Keep a separate clock for a bounce and none for isolated reads.
@@ -2057,7 +2068,7 @@ export class MusicProject extends EventTarget {
     // The audio clock still advances every tick. Between edits an unmodulated
     // desk can share its private patch instead of copying every dial twice.
     // Public frame() calls always build their own writable result.
-    const s = this.playing
+    const s = this.heard
     if (this.movingControls(s) || seconds < s.lfoClock.time)
       return this.sampleFrame(seconds, offline, true, internal && this.chain.held === this.defaultHeld)
     const saved = this.steady
@@ -2081,18 +2092,18 @@ export class MusicProject extends EventTarget {
     return design
   }
   /** `tempo` is the one that sounds, if an edit is ahead of it. `seconds` is always as the score
-   * counts them, so that whatever moves with the beat is at the right one. */
+   * counts them. */
   update(seconds: number, dt: number, origin?: number | (() => number), tempo = this.sequence.tempo) {
+    // The same beat in the tempo that sounds. A free-running LFO counts seconds, and those of the
+    // score would pass faster or slower than they do.
+    if (tempo !== this.sequence.tempo) seconds = (seconds * this.sequence.tempo) / tempo
     this.at = seconds
     // The Mix tap belongs to a particular playback graph. During a seek
     // the replacement is attached after the first update of the new graph.
     if (this.chain.mode !== 'Mix' || this.audio.keyTap) this.chain.tick(this.settings, dt)
     const version = this.version
     if (this.steady?.design.audioTempo !== tempo) this.steady = undefined
-    const design = this.playback(seconds, false, true)
-    // The settings have the newest tempo, also while `atTempo` reads the score in another one.
-    // A route can move the tempo of the design, so that is not the one to compare.
-    if (tempo !== this.settings.audioTempo) design.tempo = design.audioTempo = tempo
+    const design = this.atTempo(tempo, () => this.playback(seconds, false, true))
     this.audio.updateScene(false, design, seconds, undefined, undefined, false, origin)
     // On the first tick after wrapping a loop the clock must be resampled.
     // With no modulation or automation this still leaves the fader in charge.

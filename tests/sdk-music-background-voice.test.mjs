@@ -750,6 +750,42 @@ for (const wf33 of [false, true])
     assert.equal(song.settings.audioTempo, 97)
   })
 
+// While a new tempo waits, the same beat has another second in the score than in what is heard. An
+// LFO that counts seconds once ran by those of the score, half as fast again on the way to 80.
+for (const tempo of [80, 180])
+  test('the LFOs of the mixer keep their speed while ' + tempo + ' BPM waits', async t => {
+    const desk = stage(t)
+    const { s, song, ctx } = desk
+    desk.add()
+    // LFO A is at 1 Hz in any tempo. B takes four beats, which is 0.5 Hz at 120 BPM.
+    song.tune({ syncA: false, rateA: 1, syncB: true, divisionB: 4 })
+    const pan = 'audioMix' + song.destination(channel) + 'Pan'
+    for (const bit of [1, 2]) song.connect(pan, bit, true)
+    await desk.play()
+    // This is the real one again, as far as the desk.
+    song.update.mock.restore()
+    let seen = []
+    ctx.updateScene = (_, { lfoClock }) => seen.push({ at: ctx.currentTime, cycles: lfoClock.cycles })
+    const keeps = (a, b) => {
+      const first = seen[0]
+      const last = seen.at(-1)
+      const speed = [0, 1].map(i => (last.cycles[i] - first.cycles[i]) / (last.at - first.at))
+      const text = 'the LFOs run at ' + speed + ' Hz, not ' + [a, b]
+      assert.ok(Math.abs(speed[0] - a) < 1e-6 && Math.abs(speed[1] - b) < 1e-6, text)
+    }
+    // From before the edit, so that a jump of the phase shows as well.
+    await desk.wait(0.1)
+    s.clock(tempo, 16)
+    await desk.wait(0.2)
+    assert.ok(desk.due.length, 'the worker has the new tempo')
+    keeps(1, 0.5)
+    await desk.serve()
+    desk.settle()
+    seen = []
+    await desk.wait(0.1)
+    keeps(1, tempo / 240)
+  })
+
 // The edit was asked for with the new tempo. Undo took only that back, and when the answer came
 // nobody put it into the song, or asked again, until the next edit.
 test('an edit is heard although Undo takes back the tempo that came after it', async t => {
