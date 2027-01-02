@@ -350,6 +350,51 @@ test('a live room slot freed during bypass stays available for the next audible 
   })
 })
 
+test('the last room plays until a moving network takes over, and a failed network leaves silence', async t => {
+  const old = globalThis.AudioWorkletNode
+  t.after(() => {
+    if (old === undefined) delete globalThis.AudioWorkletNode
+    else globalThis.AudioWorkletNode = old
+  })
+  for (const offline of [false, true]) for (const fault of [false, true])
+    await t.test(`${offline ? 'export' : 'playback'} / ${fault ? 'failed' : 'loaded'}`, async sub => {
+      const { ctx, unit, node } = insertGraph(sub)
+      if (offline) ctx.startRendering = () => {}
+      const advance = roomFades(ctx), loaded = new Set()
+      ctx.createConvolver = () => {
+        let room
+        return Object.defineProperty(node(), 'buffer', { set(ir) {
+          loaded.delete(room)
+          room = ir?.id
+          if (room) loaded.add(room)
+        } })
+      }
+      let settle, networks = 0
+      ctx.audioWorklet = { addModule: () => new Promise((done, fail) => { settle = fault ? fail : done }) }
+      globalThis.AudioWorkletNode = function Worklet() {
+        networks++
+        return { ...node(), port: { postMessage() {}, close() {} } }
+      }
+      const forest = ['audio/forest.wav']
+      await advance(.01)
+      unit.update(musicRoom, true)
+      await unit.ready
+      assert.deepEqual([...loaded], forest)
+      await advance(.5)
+      unit.update({ ...musicRoom, ...reverbPresets['Wandering hall'] }, true)
+      await advance(2)
+      assert.equal(networks, 0)
+      assert.deepEqual([...loaded], forest, 'the network is not there yet')
+      settle(Error('Cannot load'))
+      await unit.ready
+      assert.equal(networks, fault ? 0 : 1)
+      assert.deepEqual([...loaded], forest, 'the room has just begun to fade')
+      // A room fades for 0.23 s. The rest is the lead of a glide.
+      await advance(2.3)
+      assert.deepEqual([...loaded], [])
+    })
+})
+
 test('a decode completed during bypass can serve the same room on resume', async t => {
   const { ctx, unit, installed } = insertGraph(t)
   ctx.currentTime = .01
