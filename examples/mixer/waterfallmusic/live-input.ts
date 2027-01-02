@@ -240,6 +240,7 @@ function channelInput(project: MusicProject, monitor: LiveMonitor, channel: numb
 export function padOutput(project: MusicProject, channel: number, stop: () => void) {
   const owner = project.trackId(channel)
   const pending = new AbortController()
+  liveInput(project).leaveStopped()
   const opening = openLiveMonitor(project, undefined, { signal: pending.signal })
   const ctx = project.audio.context
   let closed = false
@@ -339,6 +340,15 @@ class LiveInput extends EventTarget {
     this.report('The mixer output did not start')
   }
 
+  /** The system can stop the output, as a phone does for a call. Notes on a clock that
+   * stands still would all sound at once when it goes on. Leave that mixer, so that the
+   * next gesture opens a new one. */
+  leaveStopped() {
+    const { monitor } = this
+    if (monitor && (monitor.ctx !== this.project.audio.context || monitor.ctx.state !== 'running'))
+      this.stop()
+  }
+
   /** Share one hold on the mixer. False when its device is no longer the song's. */
   private adopt(monitor: LiveMonitor) {
     if (!this.monitor) {
@@ -367,7 +377,7 @@ class LiveInput extends EventTarget {
   /** Take over the hold of a pad player that fell silent. All notes off and
    * a closed device then end it as they do for the keys. */
   keep(monitor: LiveMonitor) {
-    if (monitor.ctx !== this.project.audio.context || monitor.ctx.state === 'closed') return monitor.close()
+    if (monitor.ctx !== this.project.audio.context || monitor.ctx.state !== 'running') return monitor.close()
     if (this.monitor && this.monitor.ctx !== monitor.ctx) this.stop()
     this.adopt(monitor)
     this.settle()
@@ -408,7 +418,7 @@ class LiveInput extends EventTarget {
       this.report(reason)
       return silent
     }
-    if (this.monitor && project.audio.context !== this.monitor.ctx) this.stop()
+    this.leaveStopped()
     clearTimeout(this.idle)
     if (this.voices.size >= 32) this.voices.values().next().value?.cancel()
     const owner = project.trackId(channel)

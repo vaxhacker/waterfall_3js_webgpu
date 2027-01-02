@@ -1371,6 +1371,43 @@ test('keys end if the output does not start within five seconds, and the next on
   assert.equal(first.sources.length, 0)
 })
 
+test('a key on an output that the system has stopped opens a new one', async t => {
+  const w = keyDesk(t), { live, channel } = w
+  live.press(channel, 60, 100, 0)()
+  await settle()
+  const first = w.ctx, { length } = first.sources
+  assert.ok(length)
+  await first.suspend()
+  for (const pitch of [62, 64]) live.press(channel, pitch, 100, 0)()
+  await settle()
+  assert.equal(live.error, '')
+  assert.equal(first.state, 'closed')
+  assert.equal(first.sources.length, length, 'nothing waits on the clock that stands still')
+  assert.equal(w.ctx.state, 'running')
+  assert.equal(w.ctx.sources.length, 2)
+})
+
+test('a pad on a desk that the system has stopped opens a new output', async t => {
+  const w = padWorklet(t)
+  const channel = w.project.addMidiTrack()
+  w.project.routeAudio(channel, w.project.addAudioTrack())
+  w.face.audition.output = stop => w.padOutput(w.project, channel, stop)
+  t.after(() => w.input.stop())
+  w.down()
+  await settle()
+  const [first] = w.nodes
+  assert.deepEqual(first.messages.map(({ type }) => type), ['down'])
+  await first.ctx.suspend()
+  w.down('next')
+  await settle()
+  assert.deepEqual(w.faults, [])
+  assert.ok(first.closed)
+  assert.equal(first.ctx.state, 'closed')
+  assert.equal(w.nodes.length, 2)
+  assert.equal(w.nodes[1].ctx.state, 'running')
+  assert.deepEqual(w.nodes[1].messages.map(({ type }) => type), ['down'])
+})
+
 test('a timed out pad releases its stalled parked output and a fresh hit can start', async t => {
   const w = padWorklet(t)
   const channel = w.project.addMidiTrack()
