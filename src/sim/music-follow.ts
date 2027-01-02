@@ -51,6 +51,9 @@ export class MusicContrast {
   }
 }
 
+/** What the window asks of an analyser, one for each ear. */
+export type Ear = Pick<AnalyserNode, 'getFloatTimeDomainData'>
+
 interface Listener<T> {
   sample(settings: T, rms: number, peak: number, dt: number, weight?: number): void
 }
@@ -84,7 +87,7 @@ export class MusicWindow {
 
   read<T extends Sensitivity>(
     s: T,
-    meters: readonly AnalyserNode[],
+    meters: readonly Ear[],
     left: Float32Array<ArrayBuffer>,
     time: number,
     dt: number,
@@ -108,7 +111,7 @@ export class MusicWindow {
   private analyze<T extends Sensitivity>(
     s: T, left: Float32Array, right: Float32Array, time: number, dt: number,
     follower: Listener<T>, listeners: readonly Listener<T>[] | undefined, manualStart: number,
-    meters?: readonly AnalyserNode[],
+    meters?: readonly Ear[],
   ) {
     const end = Math.round(time * this.rate)
     // Use the audio clock within the history. On a long interruption the

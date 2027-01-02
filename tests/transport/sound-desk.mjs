@@ -29,7 +29,8 @@ export async function bundle(contents) {
           stub(
             /^@waterfallsim\/studio\/scene\/sound-morph$/,
             'mixer',
-            'export class SoundMixer { constructor(ctx) { return ctx } }',
+            // A render of a song that follows its mix hands over the reader of its keys.
+            'export class SoundMixer { constructor(ctx, _, key) { if (key) ctx.readKey = key; return ctx } }',
           )
           stub(
             /^@waterfallsim\/sdk\/audio\/eq$/,

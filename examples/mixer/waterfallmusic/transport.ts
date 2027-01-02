@@ -57,6 +57,8 @@ import {
   type HostedChains,
 } from '@waterfallsim/studio/scene/effect-chains'
 import { limiterAhead } from '@waterfallsim/studio/scene/limiter-processor'
+import { detectorLanes, firstSceneLane } from '@waterfallsim/studio/scene/scene-detectors'
+import { Sidechain } from '@waterfallsim/studio/scene/sidechain'
 import {
   channelIds,
   deviceKeys,
@@ -66,7 +68,7 @@ import {
   type TrackId,
 } from '@waterfallsim/studio/scene/insert-design'
 import { auxKey } from '@waterfallsim/studio/scene/tape-design'
-import type { Settings } from '@waterfallsim/studio/scene/settings'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 import { openRenderStops } from '@waterfallsim/sdk/audio/nodes'
 import { RenderPace, renderPauses, RenderSlip, waitForRender } from '@waterfallmusic/sdk/render-pauses'
 import { waveAsync } from '@waterfallmusic/sdk/wave'
@@ -2308,6 +2310,49 @@ function snapshot(project: MusicProject) {
   return song
 }
 
+/** The dials that routes, macros and lanes can turn while the song plays. */
+function movingDials(song: MusicProject) {
+  const { routes, macroMap, octopus } = song.settings
+  const moving = new Set<string>(Object.keys(routes))
+  for (const { targets } of [...macroMap, octopus]) for (const { key } of targets) moving.add(key)
+  if (song.sequence.hasAutomation)
+    for (const n of song.tracks.midi) {
+      const pattern = song.sequence.pattern(n)
+      if (pattern.on && song.sequence.pxEnabled(n) && song.sequence.enabled(n))
+        for (const lane of pattern.lanes) if (!lane.muted) moving.add(lane.key)
+    }
+  return moving
+}
+
+/** Whether a dial or a Glue listens to the mix, or to its bass, mids or treble. Playback
+ * always has a follower for them. A render only makes one for a song that asks for it. */
+function followsMix(song: MusicProject) {
+  const { settings } = song
+  const { routes, chainLanes, octopus } = settings
+  // Lane 0 is the whole mix and 1 to 3 are its bands. The sensors of a scene and the
+  // scores come after them and do not hear it.
+  const band = (lane: number) => lane >= 0 && lane < firstSceneLane
+  // Bit 16 connects a dial to Sens0R.
+  for (const key of Object.keys(routes) as Parameter[])
+    if ((routes[key] ?? 0) & 16 && band(chainLanes[key] ?? 0)) return true
+  if (octopus.mix?.sources.some(({ lane }) => typeof lane === 'number' && band(lane))) return true
+  const keyed = (s: Partial<Settings>, id: TrackId, moving?: ReadonlySet<string>) => {
+    const { audioGlueSource: source, audioGlueMix: mix, audioGlueBypass: bypass } = deviceKeys(id)
+    return (
+      (moving?.has(source) || band(detectorLanes[Math.round(s[source] ?? 0)] ?? -1)) &&
+      (moving?.has(mix) || (s[mix] ?? 0) > 0) &&
+      (moving?.has(bypass) || (s[bypass] ?? 0) < 0.5)
+    )
+  }
+  const moving = movingDials(song)
+  for (const id of [...channelIds, 'Master' as const])
+    if (effectOrder(settings, id).includes('Glue') && keyed(settings, id, moving)) return true
+  // Nothing turns the dials of a second Glue on a strip.
+  for (const copy of Object.values(song.copies))
+    if ('effect' in copy && copy.effect === 'Glue' && keyed(copy.patch, copy.strip)) return true
+  return false
+}
+
 /** All channels that sound gets to from these, themselves included. */
 function spread(starts: Iterable<ChannelId>, next: (id: ChannelId) => readonly ChannelId[]) {
   const found = new Set(starts)
@@ -2334,15 +2379,7 @@ export function onlyStrip(song: MusicProject, bus: Bus, printed?: ReadonlySet<Bu
   const lanes = song.returns
   // A send at the bottom stop can still open later in this file. Keep its
   // receiving strip ready for those notes, with its own sources isolated.
-  const { routes, macroMap, octopus } = song.settings
-  const moving = new Set<string>(Object.keys(routes))
-  for (const { targets } of [...macroMap, octopus]) for (const { key } of targets) moving.add(key)
-  if (song.sequence.hasAutomation)
-    for (const n of song.tracks.midi) {
-      const pattern = song.sequence.pattern(n)
-      if (pattern.on && song.sequence.pxEnabled(n) && song.sequence.enabled(n))
-        for (const lane of pattern.lanes) if (!lane.muted) moving.add(lane.key)
-    }
+  const moving = movingDials(song)
   const sends = (from: Bus | ReturnId) =>
     lanes
       .filter(
@@ -2766,6 +2803,7 @@ async function render(
   const frames = Math.ceil(seconds * rate - 1e-6)
   const song = snapshot(project)
   const { sequence } = song
+  const follows = followsMix(song)
   startGenerators(sequence, start, seconds)
   // For a loop, let all pending attacks arrive and all running devices settle.
   // The file begins on the next pass of the chosen bars. A finite file starts
@@ -2809,6 +2847,16 @@ async function render(
   ) {
     const { taps, only } = pass
     const { alone, routing } = exportRouting(song, only, printed)
+    // Each pass, and each new try, has a follower of its own and starts from rest as Play does.
+    let chain: Sidechain | undefined
+    song.offlineChain = follows
+      ? {
+          get value() {
+            return chain?.value ?? 0
+          },
+          lane: id => chain?.lane(id) ?? 0,
+        }
+      : 0
     const whole = song.frame(start, true, true)
     const first = alone ? { ...whole, ...alone.closed } : whole
     const reserve = renderDelay(first, routing)
@@ -2821,7 +2869,7 @@ async function render(
       () => song.scene,
       strip => !!alone?.passing.includes(strip as TrackId),
     )
-    const pauses = await renderPauses(ctx, wrap ? Math.max(1, taps.length) : 0, pace, signal)
+    const pauses = await renderPauses(ctx, wrap ? Math.max(1, taps.length) : 0, pace, signal, follows)
     const clock = song.inserts.clock(ctx)
     clock.wait = (strip, index, waits) =>
       mixWait(first, routing, strip, index, rate, !!ctx.audioWorklet, waits)
@@ -2830,9 +2878,11 @@ async function render(
     // The group must process the track, without adding its own instruments.
     const isolated: Partial<Record<Bus, GainNode>> = {}
     for (const id of alone?.downstream ?? []) isolated[id] = ctx.createGain()
-    const mix = new SoundMixer(ctx, undefined, undefined, undefined, undefined, undefined, inputs =>
+    const readKey = follows ? (source: number) => chain?.keyLevel(source) : undefined
+    const mix = new SoundMixer(ctx, undefined, readKey, undefined, undefined, undefined, inputs =>
       song.instruments.patch({ ...inputs, ...isolated }),
     )
+    let heardUntil = 0
     const sources = {
       offlineRoot: whole.audioRoot,
       input: (id: Bus) => isolated[id] ?? mix.input(id),
@@ -2892,6 +2942,9 @@ async function render(
     }
     const update = () => {
       const now = ctx.currentTime
+      // As in playback, a new frame hears what has sounded until now.
+      chain?.tick(song.settings, now - heardUntil)
+      heardUntil = now
       const at = songPosition(start + now, sequence.seconds)
       const frame = song.playbackFrame(at, true)
       sources.offlineRoot = frame.audioRoot
@@ -2905,6 +2958,22 @@ async function render(
     }
     try {
       signal?.addEventListener('abort', cancel)
+      if (follows) {
+        // The follower of playback, on the same tap of this mixer: all strips and returns,
+        // ahead of the effects on Main. Alone, a strip follows itself.
+        const follower = new Sidechain(
+          () => mix.keyTap,
+          () => song.settings,
+          undefined,
+          undefined,
+          undefined,
+          false,
+          pauses.ears,
+        )
+        releases.push(() => follower.disconnect())
+        follower.hearMix()
+        chain = follower
+      }
       update()
       const outlets = taps.map(({ bus, stage }) => {
         const tap = mix.tap(bus, stage)
@@ -3140,8 +3209,9 @@ export async function renderSong(
 }
 
 /** Render several strips over the same span, each after its fader. `mixed`
- * plays each one alone through the returns and the main effects. Every strip
- * goes to `each` once it is ready, so that a host need not hold them all. */
+ * plays each one alone through the returns and the main effects, so what follows the
+ * mix hears this strip alone. Every strip goes to `each` once it is ready, so that a
+ * host need not hold them all. */
 export async function renderStrips(
   project: MusicProject,
   strips: readonly Bus[],

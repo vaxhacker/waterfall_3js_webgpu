@@ -1,5 +1,5 @@
 import { chainDefaults, type ChainSettings } from '@waterfallsim/studio/scene/sidechain-design'
-import { analysisGraph, ChainFollower, InputCheck } from '@waterfallsim/studio/scene/input-detector'
+import { analysisGraph, ChainFollower, InputCheck, type EarReader } from '@waterfallsim/studio/scene/input-detector'
 import { InputSource, type Source, type Request } from '@waterfallsim/studio/scene/input-source'
 export { ChainFollower, follow } from '@waterfallsim/studio/scene/input-detector'
 import { areaResponse, needsArea, type AreaListener, type AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
@@ -323,6 +323,7 @@ export class Sidechain extends EventTarget implements WaterInput {
     readonly readTick: NonNullable<ChainDetector['readTick']> = () => undefined,
     readonly readPulse: NonNullable<ChainDetector['readPulse']> = () => undefined,
     private readonly allowFileInput = true,
+    private readonly listen?: EarReader,
   ) {
     super()
   }
@@ -422,7 +423,7 @@ export class Sidechain extends EventTarget implements WaterInput {
     }
     // Build the new graph before touching either the current clock or its
     // media stream. No async gap in the final handoff.
-    const graph = input.source ? analysisGraph(input.source, this.base?.() ?? chainDefaults, input.mode !== 'Mix') : undefined
+    const graph = input.source ? analysisGraph(input.source, this.base?.() ?? chainDefaults, input.mode !== 'Mix', this.listen) : undefined
     this.retire()
     this.active = input
     this.graph = graph
@@ -484,7 +485,7 @@ export class Sidechain extends EventTarget implements WaterInput {
         }
         this.graph?.disconnect()
         this.resetLevels()
-        this.graph = analysisGraph(source, s, false)
+        this.graph = analysisGraph(source, s, false, this.listen)
       }
     } else if (this.active?.source?.context.state === 'closed') {
       this.disconnect()
