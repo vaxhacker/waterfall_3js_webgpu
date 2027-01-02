@@ -1794,7 +1794,8 @@ test('a parked mixer opens its decks again after a broken sample, and gives up t
 
 test('a parked mixer waits for the end of a long reverb, and a minute at most', async t => {
   const w = world(t)
-  let level = 0, next
+  let level = 0, now = 0, next
+  t.mock.method(performance, 'now', () => now)
   Object.assign(w.context.AudioContext.prototype, {
     createChannelSplitter() { return this.createGain() },
     createAnalyser() { return { ...this.createGain(), getFloatTimeDomainData: data => data.fill(level) } },
@@ -1814,14 +1815,16 @@ test('a parked mixer waits for the end of a long reverb, and a minute at most', 
     live.keep(monitor)
     return ctx
   }
-  /** Seconds from the end of the usual hold to the closed mixer, after a tail of this length. */
-  const closes = async tail => {
+  /** Seconds from the end of the usual hold to the closed mixer, after a tail of this length.
+   * At speed 0 the clock of the device stands still. */
+  const closes = async (tail, speed = 1) => {
     const ctx = await silent()
     for (let step = 0; step < 300; step++) {
-      ctx.currentTime = step * 0.3
-      level = ctx.currentTime < tail ? 0.001 : 0
+      now = step * 300
+      ctx.currentTime = speed * step * 0.3
+      level = step * 0.3 < tail ? 0.001 : 0
       next()
-      if (ctx.state === 'closed') return ctx.currentTime
+      if (ctx.state === 'closed') return now / 1000
     }
     assert.fail('the mixer stayed open')
   }
@@ -1830,6 +1833,8 @@ test('a parked mixer waits for the end of a long reverb, and a minute at most', 
     const seconds = await closes(tail)
     assert.ok(seconds >= earliest - 1e-6 && seconds < earliest + 0.7, tail + ' s closed after ' + seconds)
   }
+  // The clock of a faulty device stands still. The minute goes by the page.
+  assert.equal(await closes(0, 0), 60)
 
   // All notes off does not wait.
   const ctx = await silent()
