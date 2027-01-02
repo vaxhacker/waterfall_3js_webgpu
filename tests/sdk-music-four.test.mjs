@@ -800,6 +800,36 @@ test('Four stays at zero on a second Stop while the motor and scrub heads are st
   assert.ok(engine.t > 0 && engine.t < BLOCK)
 })
 
+test('Four starts Cycle tracks on the track that an export plays at the same place on the tape', () => {
+  const messages = []
+  const { engine, cfg, block } = setup(messages)
+  // Stop twice or seek while it coasts, then Play. The first reading comes after 30 ms,
+  // long before the next track is due. Another 0.6 s then leave the cycle on a later one.
+  const play = (rate, seek) => {
+    engine.command({ run: false })
+    block()
+    engine.command({ cfg: { ...cfg, selector: true, rate }, run: false, seek })
+    messages.length = 0
+    engine.command({ run: true })
+    while (!messages.length) block()
+    const { picked } = messages[0]
+    for (let n = 0; n < 234; n++) block()
+    return picked
+  }
+  assert.equal(play(4, 0), 0)
+  assert.equal(play(4, 0), 0, 'A rewind starts the cycle again')
+  // 0.375 s into the tape the file is 1.5 tracks on, and 2.6 at seven tracks a second.
+  assert.equal(play(4, .375), 1)
+  assert.equal(play(7, .375), 2)
+  // A motor that still coasts takes its cycle along, since a jump would click.
+  engine.command({ run: false })
+  block()
+  const { v } = engine.mods
+  engine.command({ run: true })
+  assert.ok(engine.motor > .5)
+  assert.equal(engine.mods.v, v)
+})
+
 test('Four can park and resume while the last delayed track is still playing', () => {
   const messages = []
   const { engine, cfg, block } = setup(messages)

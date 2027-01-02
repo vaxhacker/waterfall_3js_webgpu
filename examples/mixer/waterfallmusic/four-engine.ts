@@ -243,6 +243,10 @@ export class FourEngine {
     }
     if (d.seek !== undefined) this.t = d.seek * RATE
     if (d.run !== undefined) this.running = d.run
+    // From rest, Cycle tracks stands where an export from zero has it at this
+    // place on the tape, after a rewind, a seek or a new rate alike. A motor
+    // that still coasts keeps its cycle, since a jump to another track clicks.
+    if (d.run && !this.motor) this.mods.v = (this.t / RATE) * this.cfg.rate
     if (d.run === false) {
       this.stop()
       // A normal stop coasts. A stopped seek must stay exactly where it lands,
