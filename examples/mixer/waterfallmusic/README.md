@@ -477,6 +477,21 @@ Try **Blue Descent** with one Drift A switch lit. Add Drift B to the same strand
 
 **Repeats** sets how many bars the engine plays before it comes round. A new one plays four and carries its sound over the loop. A gesture that does not fit glides back before the end. **Restart** begins every pass from silence instead. Programs and saved songs retain the curves, recording choices and routing.
 
+## PX19 parameter sequencer
+
+Open **PX19** from Apps. It runs once per song. Add a mapping for each dial
+you want to move, and select one mapping in the list to edit its sequence.
+The mappings share the song transport, with their own clock division,
+length, range, glide and mute. You can map several dials on one strip or
+spread the mappings across instruments, audio strips, returns and Main.
+
+Choose a supported dial from the destination picker, or use **Map** and
+select the dial in its own window. The steps set the value across the
+mapping's range. Glide blends into the next value. Mute a mapping or bypass
+PX19 to hand control back to the dial and its existing modulation. Song
+Files keeps all the mappings. PX19Lite continues to sequence notes in the
+MIDI chain.
+
 ## Map a lane in an older PX song
 
 Open a saved song with the 24-step PX editor. Choose the strip in MIDI Mixer and open its sequencer. Use the **Lanes** switch beside Reset and Sync to enable automation.
