@@ -431,16 +431,18 @@ export const chainWraps = (chain: MidiChain) =>
 /** The notes that reach each device of a chain, at the pitch and length that the devices
  * before it made of them. A file of selected bars also needs their controller history. */
 export type SourceStages = ReadonlyMap<string, (score: Score) => Score>
+type MidiModulation = (id: string, seconds: number) => Patch
 export function chainInputs(
   chain: MidiChain,
   song: Score,
   controls?: Record<string, Score['controls']>,
   stages?: SourceStages,
+  modulation?: MidiModulation,
 ) {
   const inputs: Record<string, readonly Hit[]> = {}
   for (const id of chain.order) {
     if (chain.bypassed.includes(id)) continue
-    const input = processChain(chain, song, id, stages)
+    const input = processChain(chain, song, id, stages, undefined, modulation)
     inputs[id] = input.notes
     if (controls && input.controls.length) controls[id] = input.controls
   }
@@ -462,6 +464,7 @@ export function processChain(
   before?: string,
   stages?: SourceStages,
   observe?: (id: string, score: Score) => void,
+  modulation?: MidiModulation,
 ): Score {
   const tick = 15 / source.tempo
   const { part } = source
@@ -488,7 +491,18 @@ export function processChain(
       continue
     }
     if (basicModel(id)) {
-      const run = onSong(source, seconds => midiProcessor({ ...chain, order: [id] }, seconds))
+      const run = onSong(source, seconds => {
+        const single = { ...chain, order: [id] }
+        if (!modulation) return midiProcessor(single, seconds)
+        return (hit: MidiHit) => {
+          const values = modulation(id, hit.start)
+          const patch =
+            id === basicModel(id)
+              ? { values: { ...chain.values, ...values } }
+              : { patches: { [id]: { ...chain.patches?.[id], ...values } } }
+          return midiProcessor({ ...single, ...patch }, seconds)(hit)
+        }
+      })
       const next: Hit[] = []
       for (const h of [...score.notes, ...around]) {
         // A sub-sample tail can disappear when converted back to seconds.

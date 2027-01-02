@@ -247,6 +247,17 @@ export class MusicDropdown extends LitElement {
       padding-top: 3px;
       border-top: 1px solid var(--drop-rule, #ffffff24);
     }
+    :host([data-grouped]) [role='group'][aria-label]::before {
+      display:block;
+      content:attr(aria-label);
+      position:sticky;
+      top:0;
+      z-index:1;
+      padding:6px 10px;
+      background:var(--drop-field, #20292c);
+      color:var(--drop-lit, #7ce6cd);
+      font-weight:700;
+    }
     [role='option'] {
       display: flex;
       align-items: center;

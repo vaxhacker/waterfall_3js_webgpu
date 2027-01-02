@@ -2336,6 +2336,8 @@ export function onlyStrip(song: MusicProject, bus: Bus, printed?: ReadonlySet<Bu
   // receiving strip ready for those notes, with its own sources isolated.
   const { routes, macroMap, octopus } = song.settings
   const moving = new Set<string>(Object.keys(routes))
+  const maq = song.sequence.maq16
+  if (maq.enabled) for (const row of maq.rows) if (!row.muted && row.target) moving.add(row.target)
   for (const { targets } of [...macroMap, octopus]) for (const { key } of targets) moving.add(key)
   if (song.sequence.hasAutomation)
     for (const n of song.tracks.midi) {
@@ -2892,7 +2894,7 @@ async function render(
     }
     const update = () => {
       const now = ctx.currentTime
-      const at = songPosition(start + now, sequence.seconds)
+      const at = sequence.exportTime(start, now)
       const frame = song.playbackFrame(at, true)
       sources.offlineRoot = frame.audioRoot
       if (frame !== last) heard = alone ? { ...frame, ...alone.closed } : frame

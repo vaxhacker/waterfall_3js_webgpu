@@ -24,6 +24,7 @@ import { rackKey, readDevices, type DeviceList } from '@waterfallmusic/sdk/owner
 import { studioModulators, type StudioModulator } from '@waterfallmusic/sdk/studio-routes'
 import { devices, inputChannel, readRack, type Rack } from '@waterfallmusic/sdk/constellation/bank'
 import { generatorPreview, type GeneratorState } from '@waterfallmusic/sdk/generators/bank'
+import { defaultMaq, readMaq, type Maq16 } from '@waterfallmusic/sdk/maq16'
 import {
   checkDestination,
   holds,
@@ -125,6 +126,8 @@ export interface MusicSong {
   returns?: ReturnLanes
   /** The key of the piano roll. Absent when it is off. */
   key?: SongKey
+  /** The song-wide MAQ16 modulation sequence, omitted at its factory settings. */
+  maq16?: Maq16
   /** The part of the song that repeats, in sixteenths. Without it all of it. */
   loopRange?: StepRange
 }
@@ -169,6 +172,7 @@ const optional = [
   'devices',
   'returns',
   'key',
+  'maq16',
   'loopRange',
   'bars',
   'beatUnit',
@@ -177,6 +181,7 @@ const optional = [
 
 // The sequencer owns both clocks, including the tempos outside Studio's dial range.
 const allowed = new Set<string>(patchKeys)
+const initialMaq = defaultMaq()
 
 function object(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object'
@@ -499,6 +504,12 @@ function readSong(text: string) {
   if (song.key !== undefined) {
     sequence.setKey(song.key)
     if (!same(sequence.key, song.key)) throw TypeError('Unexpected fields in the key.')
+  }
+  if (song.maq16 !== undefined) {
+    const maq = readMaq(song.maq16)
+    if ('rows' in song.maq16 && !same(maq, song.maq16)) throw TypeError('Unexpected fields in MAQ16.')
+    song.maq16 = maq
+    sequence.setMaq16(maq)
   }
   if (song.loopRange !== undefined && !same(checkedRange(song.loopRange), song.loopRange))
     throw TypeError('Unexpected fields in the loop range.')
@@ -824,6 +835,7 @@ export class MusicDocuments extends EventTarget {
     // History keeps these two with the rest of the desk, in editState().
     const noOutput = history ? [] : this.project.noOutput
     const arrivals = history ? {} : this.project.arrivals
+    const maq16 = sequence.maq16
     return {
       format: 'WaterfallMusic',
       version: songVersion,
@@ -838,6 +850,7 @@ export class MusicDocuments extends EventTarget {
       ...(Object.keys(stripFeeds).length ? { stripFeeds } : {}),
       ...(Object.keys(returns).length ? { returns } : {}),
       ...(sequence.key ? { key: sequence.key } : {}),
+      ...(!same(maq16, initialMaq) ? { maq16 } : {}),
       ...(this.transport.chosenRange ? { loopRange: this.transport.chosenRange } : {}),
       ...(this.transport.pingPong ? { pingPong: true as const } : {}),
       ...this.written.score,
@@ -919,7 +932,12 @@ export class MusicDocuments extends EventTarget {
                 if (project.channel(bus) !== channel) project.receive(bus, channel)
               }
               if (scoreChanged) project.restoreScore(sequence)
-              else project.sequence.releaseHolds()
+              else {
+                project.sequence.releaseHolds()
+                // Restoring the rack can release a target even if both history
+                // snapshots have the same recalled row. Compare to the live state.
+                if (current.maq16 || song.maq16) project.sequence.setMaq16(sequence.maq16)
+              }
               // Swing is a setting of the studio, but it moves every note.
               if (swing && !scoreChanged) project.sequence.timingChanged()
               // The key only helps to draw, so it alone never plans the notes again.

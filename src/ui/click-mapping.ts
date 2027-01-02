@@ -15,14 +15,17 @@ export type TargetMapping = Mapping & {
   button: HTMLButtonElement
   blocked: (key: Parameter) => string | undefined
   feedback: (cancel?: () => void) => void
+  /** A host can opt into its own device addresses alongside Studio fields. */
+  device?: (address: string) => string | undefined
 }
 type Source = (Mapping & { lane: ChainLane | 0 }) | TargetMapping
-type Destination = { key: Parameter; control: HTMLElement }
+type Destination = { key: Parameter; control: HTMLElement } | { address: string; control: HTMLElement }
 
-function destination(event: Event): Destination | undefined {
+function destination(event: Event, devices: boolean): Destination | undefined {
   const path = event.composedPath().filter((node): node is HTMLElement => node instanceof HTMLElement)
   if (path.some(node => node.matches('app-preview,input-targets,sidechain-fields,route-amount,route-range,.pin,[inert]'))) return
   for (const control of path) {
+    if (devices && control.dataset.mapTarget) return { address: control.dataset.mapTarget, control }
     const field = control instanceof ParameterRoutes ? control.param : controlField(control)
     if (field && Object.hasOwn(controls,field)) return { key: field as Parameter, control }
   }
@@ -32,7 +35,7 @@ function destination(event: Event): Destination | undefined {
  * completed connection, even if the source window closes during selection. */
 export class ClickMapping implements ReactiveController {
   private pending?: Source & { owner: object; origin: HTMLElement }
-  private replace?: Destination & { lane: number }
+  private replace?: { key: Parameter; control: HTMLElement; lane: number }
   private message = ''
   private highlight?: HTMLElement
   private down?: Destination & { x: number; y: number; value: string | undefined }
@@ -48,7 +51,7 @@ export class ClickMapping implements ReactiveController {
       this.pending = { ...(e as CustomEvent<Source>).detail, owner:this.owner(), origin }
       if ('feedback' in this.pending) this.pending.feedback(this.cancel)
       this.listening = new AbortController()
-      const options = { capture:true, signal:this.listening.signal }
+      const options = { capture:true, passive:false, signal:this.listening.signal }
       inputDispatcher.register('mapping', event => {
         if (event.key === 'Escape') this.escape(event)
         else if (event.composedPath().includes(host)) this.capture(event)
@@ -105,20 +108,22 @@ export class ClickMapping implements ReactiveController {
       delete this.highlight
       return
     }
-    const picked = destination(event)
+    const picked = destination(event, 'device' in this.pending && !!this.pending.device)
     if (event.type === 'pointerdown') {
       delete this.down
       this.ignoreClick = false
     }
     if (event.type === 'pointercancel') { this.ignoreClick = true; return }
     if (!picked) return
-    const { key, control } = picked
+    const { control } = picked
+    const key = 'address' in picked ? picked.address : picked.key
+    const down = this.down && ('address' in this.down ? this.down.address : this.down.key)
     // A native thumb handles touch independently of pointerdown. Block
     // that default only on a range so the surrounding window still scrolls.
     const target = event.composedPath()[0]
     if (event.type === 'touchstart' && !(target instanceof HTMLInputElement && target.type === 'range')) return
     if (event.type === 'input') {
-      if (!(target instanceof HTMLInputElement) || target.type !== 'range' || this.down?.key !== key) return
+      if (!(target instanceof HTMLInputElement) || target.type !== 'range' || !this.down || down !== key) return
       if (this.down.value !== undefined) target.value = this.down.value
     }
     if (event.type === 'pointerover') {
@@ -136,20 +141,28 @@ export class ClickMapping implements ReactiveController {
       this.down = { ...picked, x:event.clientX, y:event.clientY, value:target instanceof HTMLInputElement ? target.value : undefined }
     if (event.type === 'pointerup' && event instanceof PointerEvent) {
       const rect = control.getBoundingClientRect()
-      this.ignoreClick = key !== this.down?.key || Math.hypot(event.clientX-this.down.x,event.clientY-this.down.y) > 10 ||
+      this.ignoreClick = !this.down || key !== down || Math.hypot(event.clientX-this.down.x,event.clientY-this.down.y) > 10 ||
         event.clientX < rect.left || event.clientX > rect.right ||
         event.clientY < rect.top || event.clientY > rect.bottom
     }
     // Range inputs can consume a touch without producing a click. Finish
     // the tap once, suppressing any compatibility click on the newly
     // opened editor. Scrolling dispatches pointercancel and maps nothing.
-    if (event.type === 'touchend' && !this.ignoreClick && this.down?.key === key) this.choose(picked)
+    if (event.type === 'touchend' && !this.ignoreClick && down === key) this.choose(picked)
     if (event.type === 'click' && (!(event as MouseEvent).detail || !this.ignoreClick)) this.choose(picked)
     if (event instanceof KeyboardEvent && !event.repeat && (event.key === 'Enter' || event.key === ' ')) this.choose(picked)
   }
   private choose(picked: Destination, confirmed?: number) {
     const source = this.pending
     if (!source || source.owner !== this.owner() || source.valid?.() === false) return this.cancel()
+    if ('address' in picked) {
+      if (!('device' in source) || !source.device) return this.cancel()
+      const reason = source.device(picked.address)
+      if (reason) this.message = reason
+      else this.clear()
+      this.host.requestUpdate()
+      return
+    }
     const { key, control } = picked
     const base = this.base()
     const label = targetLabel(base,key)

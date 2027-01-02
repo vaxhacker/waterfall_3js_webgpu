@@ -7,6 +7,7 @@ import '@waterfallmusic/sdk/soft-key'
 import { DevicePrograms } from '@waterfallmusic/sdk/programs'
 import { studioModulators, type StudioModulator } from '@waterfallmusic/sdk/studio-routes'
 import { studioApp } from '@waterfallmusic/sdk/track-devices'
+import '@waterfallmusic/sdk/maq-panel'
 import { installAppearance, type DesktopPictures } from '@waterfallmusic/sdk/appearance'
 import { musicCommands, musicAutomation } from '@waterfallmusic/sdk/automation'
 import { offerPage, type AppCommand } from '@waterfallsim/sdk/automation'
@@ -461,6 +462,14 @@ export function createWorkstation(
     knobSettingsApp(shell, attachControllers, scope.signal),
     dspLabApp(project),
     musicScriptApp(script),
+    {
+      id: 'maq16',
+      title: 'MAQ16',
+      description: 'Up to eight 16-step channels · Map to instrument and MIDI parameters',
+      icon: 'sliders',
+      width: 1000,
+      view: () => html`<music-maq16 .project=${project} .transport=${transport}></music-maq16>`,
+    },
     {
       id: 'midi',
       title: 'MIDI Mixer',
