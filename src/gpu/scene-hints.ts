@@ -323,18 +323,27 @@ function warmWater(s: Settings, view: SceneView, plan: HintPlan) {
   if (boil) p.warmBoiling(looks, rock, photographic(s) && shareOf(s, 'Water') > 0, stain, shaped)
   // A scene that opens with a stain or with boiling falls has no use for the passes without.
   const sheets = target && (stain || boil) ? new Set<FallsLook>() : looks
-  for (const sheet of sheets) p.warm(fallsPass('Curtain', 'clear', sheet), shaped)
-  if (rock !== 'clear') for (const sheet of sheets) p.warm(fallsPass('Curtain', rock, sheet), shaped)
-  if (p.plain) {
+  const details = p.plain
+    ? openingDetails(s, s.diveEnabled, p.quick && sharedGradeNeeded(s), p.quick)
+    : undefined
+  for (const sheet of sheets) p.warmSheet(fallsPass('Curtain', 'clear', sheet), shaped, details)
+  if (rock !== 'clear')
+    for (const sheet of sheets) p.warmSheet(fallsPass('Curtain', rock, sheet), shaped, details)
+  if (details) {
     // A stained surface or a different bank already has its own full
     // program. Warm only the opening passes this scene can still draw.
-    const details = openingDetails(s, s.diveEnabled, p.quick && sharedGradeNeeded(s), p.quick)
     details.rocks &&= plain
-    details.pool &&= !lake && !(target && stain)
-    details.curtain &&= sheets.has('')
-    details.glisten &&= sheets.has('') && glisten
-    details.realCurtain &&= sheets.has('Real')
-    details.realGlisten &&= sheets.has('Real') && glisten
+    details.pool = !lake && !(target && stain) && details.pool
+    details.curtain = sheets.has('') && details.curtain
+    details.glisten = sheets.has('') && glisten && details.glisten
+    details.realCurtain = sheets.has('Real') && details.realCurtain
+    details.realGlisten = sheets.has('Real') && glisten && details.realGlisten
+    const struck = rock === 'struck'
+    details.struckCurtain &&= struck && sheets.has('')
+    details.struckGlisten &&= struck && sheets.has('') && glisten
+    details.struckRealCurtain &&= struck && sheets.has('Real')
+    details.struckRealGlisten &&= struck && sheets.has('Real') && glisten
+    details.struckSpray &&= struck
     p.warmDetails(details, shaped)
   }
   if (rock !== 'clear') {
@@ -349,7 +358,7 @@ function warmWater(s: Settings, view: SceneView, plan: HintPlan) {
   }
   if (glisten)
     for (const sheet of sheets) {
-      p.warm(fallsPass('Glisten', 'clear', sheet), shaped)
-      if (rock !== 'clear') p.warm(fallsPass('Glisten', rock, sheet), shaped)
+      p.warmSheet(fallsPass('Glisten', 'clear', sheet), shaped, details)
+      if (rock !== 'clear') p.warmSheet(fallsPass('Glisten', rock, sheet), shaped, details)
     }
 }

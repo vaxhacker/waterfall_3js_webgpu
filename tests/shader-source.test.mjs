@@ -658,3 +658,68 @@ test('leaves retain their own motion and grade when the precipitation shader is 
   assert.ok(leaves.length < storm.length)
   assert.deepEqual(p.leafWeather.fragment.targets, p.weather.fragment.targets)
 })
+
+test('dye restores its atlas without other liquids, even across views and coverage variants', () => {
+  const first = m.pipelinePlan(deviceForAudit(), 'bgra8unorm', true).now()
+  const direct = m.pipelinePlan(deviceForAudit(), 'bgra8unorm').now()
+  const dyed = { ...m.preset(0), dyeEnabled: true, riverEnabled: true }
+  const needs = m.openingDetails(dyed)
+  const dye = first.forView(needs)
+  const mixed = first.forView(m.openingDetails({ ...dyed, liquidMix: 22 }))
+  const code = pipeline => pipeline.fragment.module.code
+  assert.equal(needs.spray, false)
+  assert.equal(dye(first.spray), first.spray)
+  assert.doesNotMatch(code(direct.spray), /fn dyeCoat\(/)
+  for (const material of [p => p.pool, p => p.falls('Curtain', 'clear', 'Real'), p => p.falls('Glisten', 'clear', '')]) {
+    const base = material(first), ink = dye(base)
+    assert.match(code(ink), /fn dyeStain\(/)
+    assert.doesNotMatch(code(ink), /fn (silverCord|silverFoot|syrupCord)\(/)
+    assert.doesNotMatch(code(base), /fn dyeStain\(/)
+    assert.ok(code(mixed(base)) === code(material(direct)))
+    assert.equal(first.forView(needs, first.shaped)(base), first.shaped(ink))
+    assert.equal(first.forView(needs, first.masked)(base), first.masked(ink))
+    assert.equal(first.forView(m.openingDetails(m.preset(0)))(base), base)
+  }
+  for (const patch of [{ freeze: 10 }, { diveEnabled: true }, { mixDoseC: 1 }, { mixDoseD: 1 }, { liquid: 'Blood' }])
+    assert.equal(m.openingDetails({ ...dyed, ...patch }).pool, true)
+})
+
+test('the rock contact shader keeps dye and restores full optics when another inlet opens', () => {
+  const first = m.pipelinePlan(deviceForAudit(), 'bgra8unorm', true).now()
+  const full = m.pipelinePlan(deviceForAudit(), 'bgra8unorm').now()
+  const ink = first.forView(m.openingDetails({ ...m.preset(0), dyeEnabled: true, riverEnabled: true }))
+  const mixed = first.forView(m.openingDetails({ ...m.preset(0), mixDoseD: 1 }))
+  const code = p => p.fragment.module.code
+  for (const material of [p => p.drops('struck', false), p => p.falls('Curtain', 'struck', 'Real'), p => p.falls('Glisten', 'struck', '')]) {
+    const base = material(first)
+    assert.equal(ink(base), base)
+    assert.ok(code(base).length < code(material(full)).length)
+    assert.ok(code(mixed(base)) === code(material(full)))
+  }
+  assert.match(code(first.falls('Curtain', 'struck', 'Real')), /fn dyeStain\(/)
+  for (const part of ['Curtain', 'Glisten'])
+    assert.ok(code(first.falls(part, 'struck', 'Real', true)) === code(full.falls(part, 'struck', 'Real', true)))
+})
+
+test('a requested dye sheet needs no unused glass pipeline before it can draw', async () => {
+  const audit = deviceForAudit()
+  const p = m.pipelinePlan(audit, 'bgra8unorm', true, 'Real').now()
+  const needs = m.openingDetails({ ...m.preset(0), dyeEnabled: true, riverEnabled: true })
+  const made = [], create = audit.createRenderPipeline
+  audit.createRenderPipeline = spec => { made.push(spec.label); return create(spec) }
+  audit.createRenderPipelineAsync = async spec => audit.createRenderPipeline(spec)
+  await p.ready(() => {
+    p.warmSheet('glisten', undefined, needs)
+    p.warmDetails(needs)
+  })
+  assert.ok(p.hasGlisten('clear', '', false, false, undefined, needs))
+  assert.equal(p.hasGlisten('clear', '', false, false), false)
+  const ink = p.falls('Glisten', 'clear', '', false, false, needs)
+  assert.equal(ink.label, 'fallsFS dye')
+  const dry = m.openingDetails(m.preset(0))
+  await p.ready(() => p.warmSheet('glisten', undefined, dry))
+  assert.equal(p.falls('Glisten', 'clear', '', false, false, dry), ink)
+  assert.ok(p.hasGlisten('clear', '', false, false, undefined, dry))
+  assert.ok(!made.includes('fallsFS'))
+  assert.equal(p.forView(needs)(p.falls('Glisten', 'clear', '')), ink)
+})

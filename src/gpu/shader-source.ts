@@ -62,6 +62,7 @@ export type Part =
   | 'surges'
   | 'sky'
   | 'lighting'
+  | 'dye'
   | 'water'
   | 'spray'
   | 'surfaceDetail'
@@ -149,12 +150,18 @@ const parts: Record<Part, Feature> = {
     gates: ['otherLights()', 'threePointFilter()'],
     replace: replacements('fn warp(source:vec3f)->vec3f{return source;}'),
   },
+  // Dye rides the water without changing the number of liquid layers.
+  dye: {
+    gates: [],
+    replace: replacements(
+      'fn dyeCoat(base:vec3f,world:vec2f,track:vec2f,span:f32,pool:bool,froth:f32)->vec4f{return vec4f(base,1.);}',
+    ),
+  },
   // The unblended first inlet is water. There is exactly one optical
   // layer with its original tint. The solver still supplies every wet pixel.
   water: {
     gates: ['otherLiquids()', 'poolExtras()'],
     replace: replacements(
-      'fn dyeCoat(base:vec3f,world:vec2f,track:vec2f,span:f32,pool:bool,froth:f32)->vec4f{return vec4f(base,1.);}',
       'fn dosed()->bool{return false;}',
       'fn stirred(st:vec2f)->Phases{return Phases(vec4f(1.,0.,0.,0.),0.);}',
       'fn phaseCount(w:vec4f)->i32{return 1;}',

@@ -5,12 +5,13 @@ import { syrupShare } from '@waterfallsim/studio/scene/syrup'
 import type { Variant } from '@waterfallsim/studio/graphics/coverage'
 import { upperPoolVertices } from '@waterfallsim/studio/graphics/gorge-water'
 import { photographic } from '@waterfallsim/studio/graphics/opening'
-import type { Rock } from '@waterfallsim/studio/graphics/pipelines'
+import type { OpeningDetails, Rock } from '@waterfallsim/studio/graphics/pipelines'
 import { gridFormat, type RenderAssets } from '@waterfallsim/studio/graphics/render-assets'
 import type { RockSlide } from '@waterfallsim/studio/graphics/rock-slide'
 
 interface Curtain {
   s: Settings
+  details: OpeningDetails | undefined
   slide: RockSlide | undefined
   rock: Rock
   rocks: number
@@ -29,7 +30,7 @@ export function prepareFalls(assets: RenderAssets, curtain: Curtain) {
   const countPerLayer = single ? 1 : 5
 
   function bind(pass: GPURenderPassEncoder, variant: Variant, m: number, behind: GPUBindGroup) {
-    pass.setPipeline(variant(p.falls('Curtain', rock, look, stain, boil)))
+    pass.setPipeline(variant(p.falls('Curtain', rock, look, stain, boil, curtain.details)))
     pass.setBindGroup(1, behind)
     pass.setIndexBuffer(assets.grid(m), gridFormat(m))
   }
@@ -47,7 +48,7 @@ export function prepareFalls(assets: RenderAssets, curtain: Curtain) {
     pass.drawIndexed(m * m * 6, count)
     if (rock !== 'courses') return
     basin(pass, variant)
-    pass.setPipeline(variant(p.falls('Curtain', rock, look, stain, boil)))
+    pass.setPipeline(variant(p.falls('Curtain', rock, look, stain, boil, curtain.details)))
     pass.drawIndexed(m * m * 6, count, 0, 0, 3)
   }
 
@@ -80,7 +81,7 @@ export function prepareFalls(assets: RenderAssets, curtain: Curtain) {
     const opaque = layered ? countPerLayer + Number(closed) : countPerLayer * layers
     opaqueSheets(pass, variant, m, opaque)
     if (layered && glints) {
-      pass.setPipeline(variant(p.falls('Glisten', rock, look, stain, boil)))
+      pass.setPipeline(variant(p.falls('Glisten', rock, look, stain, boil, curtain.details)))
       pass.drawIndexed(m * m * 6, countPerLayer * 3 - opaque, 0, 0, opaque)
       if (rock === 'courses') pass.drawIndexed(m * m * 6, 3 - opaque, 0, 0, 3 + opaque)
     }

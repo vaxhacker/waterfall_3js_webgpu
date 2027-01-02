@@ -91,7 +91,9 @@ export function openingDetails(
       s.oreForge
     ) ||
     machinePresent(s)
-  const water = lighting || s.liquid !== 'Water' || hasMixture(s) || s.dyeEnabled
+  const water = lighting || s.liquid !== 'Water' || hasMixture(s)
+  // The clear pool and sheet sample the dye atlas. Spray never does.
+  const dye = s.dyeEnabled ? 'dye' : false
   const pool = water || diving || s.freeze > 0 || pondActive(s)
   const spray = water || !photographic(s) || diving || s.jetSpray > 0 || s.maskScale > 0
   return {
@@ -100,12 +102,17 @@ export function openingDetails(
     rain: quick && !sky && s.weather === 'Rain',
     rocks: lighting || grade,
     scanned: lighting || grade,
-    pool: pool || grade,
-    curtain: water,
-    glisten: water,
-    realCurtain: water || grade,
-    realGlisten: water || grade,
+    pool: pool || grade || dye,
+    curtain: water || dye,
+    glisten: water || dye,
+    realCurtain: water || grade || dye,
+    realGlisten: water || grade || dye,
     spray: spray || grade,
+    struckCurtain: water,
+    struckGlisten: water,
+    struckRealCurtain: water,
+    struckRealGlisten: water,
+    struckSpray: spray,
   }
 }
 

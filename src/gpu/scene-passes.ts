@@ -57,23 +57,30 @@ export const landForms: readonly (readonly LandPart[])[] = [
   ['lake', 'objects'],
   ['gorge', 'objects'],
 ]
-// Only a plain visit predicts the first scene. Each pass has at most one
-// additional version, even if several effects become active together.
+// Only a plain visit predicts the first scene. Dye can be restored on its
+// own. Other material changes still share one complete version per pass.
 export const firstParts = {
   sky: ['sky', 'lake'],
   captureSky: ['sky'],
   rocks: ['lighting'],
   scanned: ['lighting'],
-  curtain: ['water', 'lighting'],
-  glisten: ['water', 'lighting'],
-  realCurtain: ['water', 'lighting'],
-  realGlisten: ['water', 'lighting'],
-  spray: ['spray', 'water', 'lighting'],
-  pool: ['water', 'lighting'],
+  curtain: ['water', 'dye', 'lighting'],
+  glisten: ['water', 'dye', 'lighting'],
+  realCurtain: ['water', 'dye', 'lighting'],
+  realGlisten: ['water', 'dye', 'lighting'],
+  spray: ['spray', 'water', 'dye', 'lighting'],
+  pool: ['water', 'dye', 'lighting'],
+  // Rock contact uses the same optical layers as the free sheet. Retain
+  // the dye atlas so turning on pigment can reuse the same contact pass.
+  struckCurtain: ['water', 'lighting'],
+  struckGlisten: ['water', 'lighting'],
+  struckRealCurtain: ['water', 'lighting'],
+  struckRealGlisten: ['water', 'lighting'],
+  struckSpray: ['spray', 'water', 'lighting'],
 } as const satisfies Record<string, readonly ShaderPart[]>
 export type FirstPass = keyof typeof firstParts
 export const firstPasses = Object.keys(firstParts) as FirstPass[]
-export type OpeningDetails = Record<FirstPass, boolean> & { rain?: boolean }
+export type OpeningDetails = Record<FirstPass, boolean | 'dye'> & { rain?: boolean }
 export const quickPasses: readonly FirstPass[] = [
   'spray',
   'scanned',
@@ -154,9 +161,15 @@ export function scenePasses(device: GPUDevice, format: GPUTextureFormat, plain: 
 
   const post = (fragment: string, options: PassOptions) =>
     descriptor(grade, 'quad', fragment, { frame: postFrame, ...options })
-  // Only the clear default and Real falls can use the cheaper opening shader.
+  // Ordinary and Real falls can specialize the optics with or without rock contact.
   function sheetOmissions(source: ShaderSource, depth: 'write' | 'read', look: FallsLook): ShaderPart[] {
-    if (source !== drops || look === 'Surge' || look === 'Kinds') return ['stain']
+    if (look === 'Surge' || look === 'Kinds') return ['stain']
+    if (source !== drops) {
+      if (source !== shaders.struck()) return ['stain']
+      if (look === 'Real')
+        return initial(depth === 'write' ? 'struckRealCurtain' : 'struckRealGlisten', 'stain')
+      return initial(depth === 'write' ? 'struckCurtain' : 'struckGlisten', 'stain')
+    }
     if (look === 'Real') return initial(depth === 'write' ? 'realCurtain' : 'realGlisten', 'stain')
     return initial(depth === 'write' ? 'curtain' : 'glisten', 'stain')
   }
@@ -629,6 +642,7 @@ export function scenePasses(device: GPUDevice, format: GPUTextureFormat, plain: 
     partedKindsGlisten: () => sheet(shaders.parted(), 'read', 'Kinds'),
     struckSpray: () =>
       descriptor(shaders.struck(), 'sprayVS', 'particleFS', {
+        without: initial('struckSpray'),
         depth: 'read',
         blend: 'over',
         extra: airDepth,
@@ -777,9 +791,12 @@ export function scenePasses(device: GPUDevice, format: GPUTextureFormat, plain: 
     }
   }
   const stainedSpec = (pass: StainedPass) => () =>
-    withFeatures(pass === 'pool' ? core[pass] : effects[pass](), ['stain', 'water', 'lighting'], 'stained', {
-      stainedWater: 1,
-    })
+    withFeatures(
+      pass === 'pool' ? core[pass] : effects[pass](),
+      ['stain', 'water', 'dye', 'lighting'],
+      'stained',
+      { stainedWater: 1 },
+    )
   /** The falls while they boil away in mid-air. */
   const boilingSpec = (part: FallsLayer, rock: Rock, look: FallsLook, stain: boolean) => () => {
     const spec = sheet(shaders.boiling(rock), part === 'Curtain' ? 'write' : 'read', look)
@@ -812,7 +829,7 @@ export function scenePasses(device: GPUDevice, format: GPUTextureFormat, plain: 
   }
   const landSpec = (pass: LandPass, parts: readonly LandPart[]) => () =>
     parts.reduce((spec, part) => {
-      const features: ShaderPart[] = [part, 'water', 'lighting']
+      const features: ShaderPart[] = [part, 'water', 'dye', 'lighting']
       // A lake or gorge can have an altar. The station, pyramids and
       // bamboo each require a different region (see landParts).
       if (part === 'objects' && !parts.includes('gorge') && !parts.includes('lake')) {
@@ -832,15 +849,26 @@ export function scenePasses(device: GPUDevice, format: GPUTextureFormat, plain: 
       fragment: { ...spec.fragment!, module },
     }
   }
+  function original(pass: FirstPass) {
+    switch (pass) {
+      case 'sky':
+      case 'captureSky':
+      case 'rocks':
+      case 'scanned':
+      case 'pool':
+      case 'spray':
+        return core[pass]
+      default:
+        return effects[pass]()
+    }
+  }
   const detailed =
-    (pass: FirstPass, refine = false) =>
+    (pass: FirstPass, mode: 'complete' | 'refined' | 'dye' = 'complete') =>
     () =>
       withFeatures(
-        pass === 'curtain' || pass === 'glisten' || pass === 'realGlisten' || pass === 'realCurtain'
-          ? effects[pass]()
-          : core[pass],
-        refine ? [] : firstParts[pass],
-        refine ? 'refined' : 'complete',
+        original(pass),
+        mode === 'refined' ? [] : mode === 'dye' ? ['dye'] : firstParts[pass],
+        mode,
       )
   return {
     layouts,

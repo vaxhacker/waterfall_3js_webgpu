@@ -1512,7 +1512,16 @@ export class Renderer {
     const hits = !!this.rockSpray?.update(s, this.terrain, sim.transit, level)
     this.striking = hits
     const strikes = hits && this.rockSpray ? this.rockSpray.strikes : noStrikes
+    const details = p.plain
+      ? openingDetails(
+          s,
+          camera.dive.active,
+          p.quick && (!!view.post.inspecting || sharedGradeNeeded(s)),
+          p.quick,
+        )
+      : undefined
     const style = this.waterLook.select(s, p, shows, {
+      details,
       hits,
       placed: !!this.stones?.any,
       slide: view.run,
@@ -1539,6 +1548,7 @@ export class Renderer {
       optics,
       packetReady,
       returnReady,
+      details,
       style,
       strikes,
       flowing,
@@ -2012,14 +2022,7 @@ export class Renderer {
         ...visibleScenery,
       })
     }
-    const details = p.plain
-      ? openingDetails(
-          s,
-          camera.dive.active,
-          p.quick && (!!view.post.inspecting || sharedGradeNeeded(s)),
-          p.quick,
-        )
-      : undefined
+    const { details } = water
     const base = p.forView(details)
     const primary = masks ? p.forView(details, masks.matte ? p.shaped : p.masked) : base
     // Keep the pass alive for the same gravity-scaled lifetime as crownVS.
@@ -2114,6 +2117,7 @@ export class Renderer {
     const rocks = parted ? (this.stones?.any ?? 0) : 0
     const fallsDraw = prepareFalls(this.assets, {
       s,
+      details: water.details,
       slide,
       rock,
       rocks,

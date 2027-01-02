@@ -63,8 +63,14 @@ function collect(expanded) {
 
     // The first visit trims a different set of functions.
     const first = m.pipelinePlan(audit, 'bgra8unorm', true).now()
-    for (const look of ['', 'Real', 'Surge', 'Kinds']) for (const part of ['Curtain', 'Glisten'])
+    const dye = first.forView(m.openingDetails({ ...m.preset(0), dyeEnabled: true, riverEnabled: true }))
+    dye(first.pool)
+    first.drops('struck', false)
+    for (const look of ['', 'Real', 'Surge', 'Kinds']) for (const part of ['Curtain', 'Glisten']) {
       for (const stain of [false, true]) first.falls(part, 'clear', look, stain)
+      dye(first.falls(part, 'clear', look))
+      first.falls(part, 'struck', look)
+    }
   }
   return { modules: [...modules.values()], pipelines, made }
 }

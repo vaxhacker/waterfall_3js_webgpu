@@ -79,6 +79,10 @@ export function startPlan(
 
 const detailOrder = orderedPasses(firstPasses)
 
+function hasDetail(key: string, needs?: OpeningDetails): key is FirstPass {
+  return !!needs && Object.hasOwn(firstParts, key) && !!needs[key as FirstPass]
+}
+
 export type ScenePipelines = ReturnType<typeof pipelinePlan>['library']
 
 export function pipelinePlan(
@@ -138,6 +142,18 @@ export function pipelinePlan(
   const lands = new Map<string, Promise<void> | undefined>()
   let refinement: SurfaceRefinement | undefined
   const refined = new Map<FirstPass, GPURenderPipeline>()
+  // A hint and the eventual draw must choose the same descriptor and key.
+  const detail = (pass: FirstPass, needs: OpeningDetails) => {
+    const mode = needs[pass] === 'dye' ? 'dye' : 'complete'
+    return [`${mode} ${pass}`, detailed(pass, mode)] as const
+  }
+  // With a dry atlas dyeCoat returns the original color. After a dyed
+  // scene, reuse its sheet if the otherwise identical clear one is cold.
+  // Quick's clear surface has different detail and stays independent.
+  function drySheet(pass: ReturnType<typeof fallsPass>, needs?: OpeningDetails) {
+    if (!needs || quick || cache.get(pass) || hasDetail(pass, needs)) return
+    return cache.get(`dye ${pass}`)
+  }
   const library = {
     ...specs.layouts.groups,
     format,
@@ -147,7 +163,7 @@ export function pipelinePlan(
       refinement?.frame(at, eligible && !variants.busy, index => {
         const pass = quickPasses[index]!
         const key = 'refined ' + pass
-        return warm(key, detailed(pass, true))?.then(() => {
+        return warm(key, detailed(pass, 'refined'))?.then(() => {
           const pipeline = cache.get(key)
           if (pipeline) refined.set(pass, pipeline)
           return !!pipeline
@@ -160,7 +176,7 @@ export function pipelinePlan(
         warm('rain captureSky', rainSky('captureSky'))
       }
       for (const key of detailOrder)
-        if (needs[key]) warm(`complete ${key}`, detailed(key), key === 'captureSky' ? undefined : shaped)
+        if (needs[key]) warm(...detail(key, needs), key === 'captureSky' ? undefined : shaped)
     },
     /** Resolve the material before choosing the matching mask attachments.
      * A second renderer or a reflection may use a different scene this frame. */
@@ -171,7 +187,7 @@ export function pipelinePlan(
       if (!needs || (!useRefined && !needs.rain && !firstPasses.some(key => needs[key]))) return target
       return pipeline => {
         const key = opening.get(pipeline)
-        if (key && needs[key]) return target(optional(`complete ${key}`, detailed(key)))
+        if (key && needs[key]) return target(optional(...detail(key, needs)))
         if (needs.rain && (key === 'sky' || key === 'captureSky'))
           return target(optional(`rain ${key}`, rainSky(key)))
         if (key && useRefined) return refined.get(key) ?? pipeline
@@ -377,18 +393,44 @@ export function pipelinePlan(
     slideOver(stain: boolean) {
       return stain ? stained('slideOver') : effect('slideOver')
     },
-    falls(part: FallsLayer, rock: Rock, look: FallsLook, stain = false, boil = false) {
+    /** A detailed sheet replaces the ordinary one. Going through effect()
+     * would synchronously build an unused pipeline before selecting it. */
+    warmSheet(pass: ReturnType<typeof fallsPass>, shaped?: boolean, needs?: OpeningDetails) {
+      if (hasDetail(pass, needs)) return
+      const dry = drySheet(pass, needs)
+      if (!dry) warm(pass, effects[pass], shaped)
+      else if (shaped !== undefined) variants.warm(dry, shaped)
+    },
+    falls(
+      part: FallsLayer,
+      rock: Rock,
+      look: FallsLook,
+      stain = false,
+      boil = false,
+      needs?: OpeningDetails,
+    ) {
       if (boil) return optional(boilingKey(part, rock, look, stain), boilingSpec(part, rock, look, stain))
       const pass = fallsPass(part, rock, look)
       if (stain) return stained(pass)
-      return effect(pass)
+      if (needs && hasDetail(pass, needs)) return optional(...detail(pass, needs))
+      return drySheet(pass, needs) ?? effect(pass)
     },
     /** Whether the strands in front of these falls can be drawn without compiling anything. */
-    hasGlisten(rock: Rock, look: FallsLook, stain: boolean, boil: boolean, shaped?: boolean) {
+    hasGlisten(
+      rock: Rock,
+      look: FallsLook,
+      stain: boolean,
+      boil: boolean,
+      shaped?: boolean,
+      needs?: OpeningDetails,
+    ) {
       const pass = fallsPass('Glisten', rock, look)
-      const known = cache.get(
-        boil ? boilingKey('Glisten', rock, look, stain) : stain ? `stained ${pass}` : pass,
-      )
+      const sheet = needs && hasDetail(pass, needs) ? detail(pass, needs)[0] : pass
+      const known = boil
+        ? cache.get(boilingKey('Glisten', rock, look, stain))
+        : stain
+          ? cache.get(`stained ${pass}`)
+          : (cache.get(sheet) ?? drySheet(pass, needs))
       return !!known && (shaped === undefined || variants.has(known, shaped))
     },
     /** Stained falls in each of these looks or on the rock of a slide, and the pool below them. */

@@ -7,7 +7,7 @@ import { stainActive } from '@waterfallsim/studio/scene/water-stain'
 import type { Look, ShowLook } from '@waterfallsim/studio/graphics/looks'
 import { mistActive } from '@waterfallsim/studio/graphics/mist'
 import { photographic, sheetLook } from '@waterfallsim/studio/graphics/opening'
-import type { Rock, ScenePipelines } from '@waterfallsim/studio/graphics/pipelines'
+import type { OpeningDetails, Rock, ScenePipelines } from '@waterfallsim/studio/graphics/pipelines'
 
 const sheets = {
   '': 'plain falls',
@@ -17,6 +17,7 @@ const sheets = {
 } as const satisfies Record<FallsLook, Look>
 
 interface WaterFrame {
+  details: OpeningDetails | undefined
   hits: boolean
   placed: boolean
   slide: boolean
@@ -68,7 +69,7 @@ export class WaterLook {
     const skins = falls && photoreal && shareOf(s, 'Water') > 0
     const glints =
       shows('glints', skins, `${rock} ${look} ${stain} ${boil}`) ||
-      (skins && p.hasGlisten(rock, look, stain, boil, shaped))
+      (skins && p.hasGlisten(rock, look, stain, boil, shaped, frame.details))
 
     return { rock, look, stain, boil, glints, inked, photoreal, steam: boil && wantsBoil }
   }
