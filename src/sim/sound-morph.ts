@@ -329,6 +329,18 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     if (this.quiet) return undefined
     return this.fade.master.lost ?? (this.limiter?.state === 'unavailable' ? 'Limiter' : undefined)
   }
+  /** The first effect that is switched on and has no processor, and its strip. A host that
+   * must not play on without it asks between blocks. Asking changes nothing in the sound. */
+  get missing(): { device: string; id: TrackId } | undefined {
+    if (this.quiet) return undefined
+    const master = this.fade.master.missing ?? (this.limiter?.state === 'unavailable' ? 'Limiter' : undefined)
+    if (master) return { device: master, id: 'Master' }
+    for (const id of channelIds) {
+      const device = this.insert(id)?.missing
+      if (device) return { device, id }
+    }
+    return undefined
+  }
   get timing(){
     const timing = this.lead?.timing ?? immediate
     const deck = this.route.deck.includes('EQ') || (this.patchSources && this.route.deck.includes('Tape')) ? this.lead?.masterSeconds ?? 0 : 0

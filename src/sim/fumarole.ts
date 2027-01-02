@@ -36,6 +36,7 @@ export function fumaroleInsert(destination: AudioNode) {
     get ready() { return unit.ready },
     get processing() { return unit.processing },
     get unavailable() { return unit.unavailable },
+    get lost() { return unit.lost },
     update(dials: VentInput, enabled: boolean) {
       for (const key of ventFields) frame[key] = dials[key]
       frame.loudness = dials.loudness

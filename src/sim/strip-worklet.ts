@@ -460,6 +460,9 @@ export function stripWorklet<Frame extends object>(effect: StripEffect<Frame>) {
       // A brief bypass can leave a delay line running behind the dry wire.
       get running() { return !!node },
       get unavailable() { return reading.state === 'unavailable' },
+      /** Unavailable and wanted. An effect that failed after it was switched off, while its
+       * fade or its delay line was still running, is not missed. */
+      get lost() { return on && reading.state === 'unavailable' },
       get processing() { return !!node && !confirm && on },
       /** The latest readings. Each call asks the audio thread for the next. */
       read(): StripReading {

@@ -781,6 +781,48 @@ test('live edits replace only pending rack attacks, even during a ringing note',
   }
 })
 
+for (const edit of ['tempo', 'Loop'])
+  test('a render that fails at a ' + edit + ' change pauses on the beat that was playing', async t => {
+    const { s, transport, start, until } = live(t)
+    s.clock(120, 16)
+    s.setStep(1, 1, { note: 60, velocity: 100 })
+    transport.loop = true
+    await start()
+    // Two rounds of 2 s and almost half of the third.
+    until(5000)
+    const beat = () => (transport.position * s.tempo) / 60
+    const before = beat()
+    assert.ok(Math.abs(before - 1.89) < .05, before + ' beats')
+    t.mock.method(transport, 'renderFrom', () => { throw Error('voice render stopped') })
+    if (edit === 'tempo') s.clock(125, 16)
+    else transport.loop = false
+    until(5100)
+    assert.equal(transport.playing, false)
+    assert.equal(transport.error, 'voice render stopped')
+    assert.ok(Math.abs(beat() - before) < .05, beat() + ' is not ' + before)
+    assert.ok(Math.abs(transport.stopPoint / 4 - before) < .05, 'Shift+Space starts there too')
+  })
+
+test('an insert that loses its processor pauses the song in place and says which one', async t => {
+  const { song, s, transport, start, until } = live(t)
+  s.clock(120, 16)
+  s.setStep(1, 1, { note: 60, velocity: 100 })
+  await start()
+  until(500)
+  assert.equal(transport.playing, true)
+  const pause = t.mock.method(transport, 'pause')
+  song.audio.missing = { device: 'Gate', id: 'Master' }
+  until(700)
+  assert.equal(pause.mock.callCount(), 1)
+  assert.equal(transport.playing, false)
+  assert.equal(transport.error, 'Gate is unavailable on Master.')
+  assert.ok(Math.abs(transport.position - .45) < .03, transport.position + ' s')
+  // The next output has its own processors.
+  song.audio.missing = undefined
+  await start()
+  assert.equal(transport.error, '')
+})
+
 test('removing a receiver takes back future attacks and lets its ringing voice finish', async t => {
   const { song, s, start, until, heard, notes, closed, players } = live(t)
   s.setStep(1, 1, { note: 60, velocity: 100 })

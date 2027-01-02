@@ -1203,7 +1203,14 @@ export class MusicTransport extends EventTarget {
     this.openingLap = jumping ? 0 : Math.min(this.openingLap, sequence.lapNumber(this.earlier + offset))
     this.activePatch = this.receiverPatch()
     const parts = this.liveRender(() => this.renderFrom(this.openingLap))
-    if (!parts) return
+    if (!parts) {
+      // The rounds above already belong to the new clock, so the pause read its place from
+      // a mix of both. Stay on the beat that was playing, for Play and for Shift+Space.
+      this.moveTo(offset, rounds)
+      this.stopPoint = offset / sixteenth(sequence)
+      this.stopRounds = rounds
+      return
+    }
     this.keepRender(parts)
     // The old performance played throughout the render. Count those beats,
     // including a possible jump, on its clock before converting to seconds.
@@ -1638,6 +1645,10 @@ export class MusicTransport extends EventTarget {
       this.notify()
       return
     }
+    // Without its processor a Gate passes what it held back and a room is silent. Pause
+    // instead. The pause closes the output, so the next Play builds the processor anew.
+    const { missing } = audio
+    if (missing) return this.renderFailed(unavailableInsert(this.project, missing.device, missing.id))
     const t = this.position
     if (!this.repeat && t >= this.duration) {
       this.stop()
@@ -1774,7 +1785,11 @@ export class MusicTransport extends EventTarget {
       this.notify()
     } catch (error) {
       if (ticket !== this.ticket) return
-      this.stop()
+      // A refused speaker has played nothing. Keep the place and the rounds of a paused
+      // song for the Play after it is back.
+      const { context } = audio
+      if (context && speakerFailure(context)) this.pause()
+      else this.stop()
       this.error = (error as Error).message
       this.notify()
     } finally {
@@ -2292,6 +2307,17 @@ type Routing = ReturnType<typeof songRouting>
 
 type OfflineMixer = SoundMixer<OfflineAudioContext>
 
+/** What playback and an export say when an effect has no processor. */
+function unavailableInsert(project: MusicProject, device: string, id: TrackId) {
+  const label =
+    id === 'Master'
+      ? trackName(id)
+      : isReturn(id)
+        ? project.returnLabel(id === 'TapeA' ? 'A' : 'B')
+        : project.audioLabel(id)
+  return Error(`${device} is unavailable on ${label}.`)
+}
+
 // Some older inserts latch their failure on the channel instead of rejecting
 // ready. Check them before a scene update can remove the affected insert.
 function failedInsert(unit: OfflineMixer | NonNullable<ReturnType<OfflineMixer['insert']>>) {
@@ -2555,13 +2581,7 @@ async function render(
       if (id === 'Master') {
         if (taps.length) return
       } else if ((alone && !alone.includes(id)) || !printsInsert(id, taps, heard, routing)) return
-      const label =
-        id === 'Master'
-          ? trackName(id)
-          : isReturn(id)
-            ? song.returnLabel(id === 'TapeA' ? 'A' : 'B')
-            : song.audioLabel(id)
-      throw Error(`${device} is unavailable on ${label}.`)
+      throw unavailableInsert(song, device, id)
     }
     const checkProcessors = () => {
       checkAudioRender(ctx)

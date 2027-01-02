@@ -66,7 +66,7 @@ test('only ordered channel progress extends a busy render, at most three times',
   globals(t, {
     clearTimeout() {}, // Dispatch even cancelled callbacks explicitly below.
     window: { setTimeout(fn, delay) {
-      assert.equal(delay, 5000)
+      assert.equal(delay, 30_000)
       timers.push(fn)
       return timers.length
     } },

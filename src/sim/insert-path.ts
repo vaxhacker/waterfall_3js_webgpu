@@ -807,6 +807,28 @@ export function insertPath(
       }
       return undefined
     },
+    /** The same for live playback, which goes on while a failed effect is switched off or
+     * only fading out. An export hears of Tape and Glue from its render barrier. Live
+     * there is none, so they are named here. */
+    get missing(): string | undefined {
+      if (sampler?.meter?.state === 'unavailable') return 'Converter'
+      if (deck?.state === 'unavailable') return 'Tape'
+      if (compressor?.state === 'unavailable') return 'Glue'
+      if (tone?.lost) return 'EQ'
+      if (hole?.lost) return 'BLKH0LE'
+      if (resonator?.lost) return 'Comb'
+      if (dub?.lost) return 'SPACEDUB'
+      if (vent?.lost) return 'FUMAR0LE'
+      if (warmth?.lost) return 'AUDIOWARMER'
+      if (door?.lost) return 'Gate'
+      for (const stage of colors) if (stage.unit.lost) return stage.name
+      for (const stage of boards) if (stage.unit.lost) return stage.name
+      for (const { unit } of extensions) {
+        const { missing } = unit
+        if (missing) return missing
+      }
+      return undefined
+    },
     holdAlignment() {
       const previous = (compressor ?? alignment)?.previousSeconds
       if (previous !== undefined) align(previous + intrinsic(), true)

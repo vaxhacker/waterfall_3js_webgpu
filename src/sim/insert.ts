@@ -550,6 +550,9 @@ export function createInsert(
     get converter() { return active?.sampler?.readMeter() },
     /** An effect in use here that has no processor, by name. */
     get lost() { return active?.lost },
+    /** The same, but only if it is switched on now. A path that was replaced and fades out
+     * does not count. */
+    get missing() { return avenue?.lost ? 'Waterfall Avenue' : active?.missing },
     get roomValves() { return active?.reverb?.valves },
     get seconds() { return (active?.seconds ?? 0) + late },
     get ready() {

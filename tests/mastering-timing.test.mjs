@@ -935,6 +935,44 @@ test('the host sees a later failure inside a second insert with its own private 
   }
 })
 
+test('live playback misses a crashed Gate only while it is switched on and in the chain', async t => {
+  const previous = globalThis.AudioWorkletNode
+  t.after(() => {
+    if (previous) globalThis.AudioWorkletNode = previous
+    else delete globalThis.AudioWorkletNode
+  })
+  const gate = (bypass, chain = ['Gate']) => ({
+    ...localPatch('Drone', { audioGateBypass: bypass, audioGateFloor: -40 }), effectChains: { Drone: chain },
+  })
+  for (const fading of [false, true]) {
+    const { ctx, node, param, advance } = graph(48000)
+    ctx.audioWorklet = { async addModule() {} }
+    const units = []
+    globalThis.AudioWorkletNode = class extends workletStub(node, param) {
+      constructor() {
+        super()
+        units.push(this)
+      }
+    }
+    const rack = createInsert('Drone', node(), ctx.destination)
+    rack.update(gate(0), 0)
+    await rack.ready
+    advance(1)
+    assert.deepEqual([units.length, rack.lost, rack.missing], [1, undefined, undefined])
+    // A bypassed Gate keeps its processor until the fade is over.
+    if (fading) rack.update(gate(1), 0)
+    units[0].onprocessorerror()
+    assert.deepEqual([rack.lost, rack.missing], ['Gate', fading ? undefined : 'Gate'])
+    rack.update(gate(1), 0)
+    assert.equal(rack.missing, undefined, 'bypassed')
+    rack.update(gate(0), 0)
+    assert.equal(rack.missing, 'Gate', 'on again, and still without a processor')
+    rack.update(gate(0, []), 0)
+    assert.equal(rack.missing, undefined, 'removed')
+    rack.close()
+  }
+})
+
 test('AUDIOWARMER, RIPTIDE and FUMAR0LE go on and off without cutting the echo or the ring beside them', async () => {
   const previous = globalThis.AudioWorkletNode
   try {

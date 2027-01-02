@@ -16,7 +16,10 @@ type Reply = { parts?: ChannelResult[] }
  * once, by copy, so playback and export can still use the host's takes. */
 export class BackgroundChannels extends RenderWorker<Request, Reply, RenderedPart[]> {
   constructor() {
-    super('music-channel-worker', 'WaterfallMusic instruments', 5000, worker => {
+    // 30 seconds, as the WAV writer waits. The time includes unpacking the program and the
+    // first long part on a busy computer. Nothing else renders this song when it runs out,
+    // and each new Play starts a cold worker, so a short limit could refuse Play for good.
+    super('music-channel-worker', 'WaterfallMusic instruments', 30_000, worker => {
       worker.postMessage({ padTakes, heldTakes, breakTakes, loopTakes, rackTakes })
     })
   }

@@ -2928,6 +2928,20 @@ for (const [id, knob] of [['cinderpool', 'voices'], ['sluicebox', 'drive']]) {
   })
 }
 
+test('Cinder Pool places its voices for headphones at every sample rate that Music offers', () => {
+  for (const sampleRate of [32000, 44100, 48000, 88200, 96000]) for (const binaural of [0, 1]) {
+    const pool = { ...fresh('cinderpool'), on: true }
+    Object.assign(pool.patch, { binaural, run: 1 })
+    const g = keyedRack(music.readRack({ cinderpool: pool }), [])
+    g.ctx.sampleRate = sampleRate
+    g.step(0)
+    const panners = g.nodes.filter(n => n.kind === 'Panner')
+    assert.equal(panners.length > 0, !!binaural, sampleRate + ' Hz')
+    assert.ok(panners.every(n => n.panningModel === 'HRTF'))
+    g.rack.stop()
+  }
+})
+
 test('Bar clocks follow the meter and Note Motel separates loop restarts from bar restarts', () => {
   for (const barSteps of [12, 15, 16]) {
     const frame = { step: 0, time: 0, seconds: .125, root: 110, barSteps }

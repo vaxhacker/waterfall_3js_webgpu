@@ -187,6 +187,8 @@ export class FallsAudio {
     return id === 'Master' ? this.studio?.gate : this.studio?.insert(id)?.gate
   }
   insert(id:ChannelId){return this.state==='running'?this.studio?.insert(id):undefined}
+  /** An effect in use whose processor is gone, and its strip. */
+  get missing() { return this.state === 'running' ? this.studio?.missing : undefined }
   get eqScope() {
     return this.state === 'running' ? this.studio?.eqScope : undefined
   }

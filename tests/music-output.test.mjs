@@ -370,6 +370,31 @@ test('an unavailable speaker blocks the first note and Play retries the saved ro
   assert.deepEqual([...new Set(w.from(w.ctx))], ['headphones'])
 })
 
+test('Play before an unplugged speaker is back keeps the paused place and its rounds', async t => {
+  const w = world(t), { transport } = w
+  w.musicOutput.set({ speaker: headphones })
+  await transport.play()
+  const place = () => [+transport.position.toFixed(6), transport.rounds]
+  w.page.missing.add('headphones')
+  w.ctx.sinkId = ''
+  w.ctx.dispatchEvent(new Event('sinkchange'))
+  await settle()
+  // Half a second into the second round.
+  tick(w, w.project.sequence.seconds + 0.5)
+  assert.match(transport.error, /selected speaker is unavailable/)
+  assert.deepEqual(place(), [0.5, 1])
+  for (const again of [1, 2]) {
+    await transport.play()
+    assert.equal(transport.playing, false)
+    assert.match(transport.error, /selected speaker is unavailable/)
+    assert.deepEqual(place(), [0.5, 1], 'try ' + again)
+  }
+  w.page.missing.clear()
+  await transport.play()
+  assert.ok(transport.playing, transport.error)
+  assert.deepEqual(place(), [0.5, 1])
+})
+
 test('Stop still works while the speaker never answers', async t => {
   const w = world(t)
   w.pulse()
