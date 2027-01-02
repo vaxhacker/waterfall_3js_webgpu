@@ -841,6 +841,41 @@ test('WF-33 keeps its old notes until the worker has the new ones of the same ch
   assert.equal(desk.count.page, 0)
 })
 
+// With Loop off, whatever goes on without a new sound needs a new player. WF-33 had just left that
+// channel, and its old notes came back there, beside those on the new one.
+test('WF-33 leaves its channel although Loop goes off before the worker has answered', async t => {
+  const desk = stage(t)
+  const { s, song, ctx, transport } = desk
+  const next = 5
+  for (const step of [1, 5, 9, 13]) {
+    s.setStep(channel, step, { note: 36, velocity: 100 })
+    s.setStep(next, step, { note: 36, velocity: 100 })
+  }
+  song.receive('Wf33', channel)
+  desk.add()
+  await desk.play()
+  desk.turn({ v31: 80 })
+  await desk.wait(0.1)
+  assert.ok(desk.due.length, 'the worker has the fader')
+  song.receive('Wf33', next)
+  transport.loop = false
+  // Past the change-over.
+  await desk.wait(0.05)
+  const from = ctx.currentTime
+  // Two hits of WF-33, each as loud as its velocity. The drone is at 0.5.
+  await desk.wait(1)
+  assert.ok(desk.due.length, 'the worker still has it')
+  const loudest = desk.hear(from).reduce((a, b) => Math.max(a, b))
+  assert.ok(Math.abs(loudest - 0.5) < 1e-6, 'only the drone is left there, at ' + loudest)
+  const there = ctx.listen(song.destination(next), from, ctx.currentTime, 1)[0]
+  assert.ok(there.some(x => x > 1), 'WF-33 plays on its new channel')
+  await desk.serve()
+  desk.settle()
+  assert.ok(Math.abs(desk.level() - 0.8) < 1e-6)
+  assert.ok(transport.playing, transport.error)
+  assert.equal(desk.count.page, 0)
+})
+
 for (const [name, change, tempo, level] of [
   ['a fader', desk => desk.turn({ v31: 80 }), 97, 0.8],
   ['a program', desk => desk.program({ ...abyssal.presets[4].patch, v31: 60 }), 97, 0.6],

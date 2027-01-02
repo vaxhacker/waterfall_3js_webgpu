@@ -71,6 +71,10 @@ const none: ReadonlySet<number> = new Set()
 /** True for all sounds of a channel that has an instrument which a worker still has to render.
  * The others wait for it, or two layers of one channel would play different notes. */
 export const isMissing = ({ channel }: RenderedPart, missing: ReadonlySet<number>) => missing.has(channel)
+/** Whether a part that plays goes on, as its channel has nothing new yet. WF-33 can have moved to
+ * another channel, where it plays already. */
+const isHeld = (song: MusicProject, part: RenderedPart, missing: ReadonlySet<number>) =>
+  isMissing(part, missing) && (part.source === 'Synth' || song.receiver.channel === part.channel)
 const stripOf = ({ source, channel }: RenderedPart) => source + '/' + channel
 
 /** Two players that change places: when, for how many seconds, and how alike they are there,
@@ -497,12 +501,9 @@ export class Players {
     this.routes.add(player)
     this.swaps.set(player.strip, swap)
   }
-  /** Whether that player goes on here, as its channel has nothing new yet. WF-33 can have moved to
-   * another channel, where it plays already. */
+  /** Whether that player goes on here. */
   private holds({ part, strip }: Player) {
-    const { source, channel } = part
-    const here = source === 'Synth' || this.song.receiver.channel === channel
-    return here && isMissing(part, this.missing) && !this.swaps.has(strip)
+    return isHeld(this.song, part, this.missing) && !this.swaps.has(strip)
   }
   /** Take over the players that go on. */
   adopt(before?: Players) {
@@ -637,7 +638,7 @@ export function startParts(
       else load(part)
     }
     for (const old of before?.routes ?? [])
-      if (isMissing(old.part, missing) && !old.goesOn(clock, score.seconds)) load(old.part, old)
+      if (isHeld(song, old.part, missing) && !old.goesOn(clock, score.seconds)) load(old.part, old)
     const planned = { at: booked, cross: options.cross ?? crossing }
     compare(booked, planned.cross)
     let meet = planned
