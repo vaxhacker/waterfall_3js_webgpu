@@ -14,7 +14,8 @@
 // the right ear. quad is four f32 that lie in a row, as they come from a line. i32
 // is a whole number, an address in bytes or a condition. A struct is the address of
 // its fields. A number next to a pair counts for both ears. A comparison of pairs is
-// a mask for pick().
+// a mask for pick(). s.x[i] is one half of a field that is a pair, with i 0 or 1, or
+// the i-th of several i32 that begin with x.
 //
 // Statements: let, =, +=, if, else, do { } while (), return at the end of an fn. let
 // takes the type of its value, an f64 for a plain number. let way: i32 = 0 names it.
@@ -210,6 +211,10 @@ export function translate(text) {
         is('pair', `(v128.bitselect ${typed(yes, 'pair')} ${typed(no, 'pair')} ${typed(mask, 'pair')})`),
       /** The natural logarithm of the host. There is no instruction for it. */
       log: x => is('f64', `(call $log ${typed(x, 'f64')})`),
+      /** The left halves of two pairs as one, and the right halves. */
+      lefts: (a, b) => is('pair', `(i8x16.shuffle 0 1 2 3 4 5 6 7 16 17 18 19 20 21 22 23 ${typed(a, 'pair')} ${typed(b, 'pair')})`),
+      rights: (a, b) => is('pair', `(i8x16.shuffle 8 9 10 11 12 13 14 15 24 25 26 27 28 29 30 31 ${typed(a, 'pair')} ${typed(b, 'pair')})`),
+      all: mask => is('i32', `(i64x2.all_true ${typed(mask, 'pair')})`),
       any: mask => is('i32', `(v128.any_true ${typed(mask, 'pair')})`),
     }
     const keep = value => {
@@ -299,12 +304,26 @@ export function translate(text) {
       const known = scope.get(word) ?? fail('unknown name ' + word)
       if (peek() === '.') {
         take()
-        return field(known, take())
+        const name = take()
+        return field(known, name, undefined, given('[') ? half() : undefined)
       }
       return { ...is(known.type, `(local.get ${known.local})`), ...(known.held && { held: known.held }) }
     }
-    function field({ local, type, held }, name, value) {
+    /** The number between the brackets after a field. */
+    function half() {
+      const index = typed(expression(), 'i32')
+      take(']')
+      return index
+    }
+    /** Read a field, or write value to it. index chooses a half of it. */
+    function field({ local, type, held }, name, value, index) {
       const { offset, type: of } = structs.get(type)?.fields.get(name) ?? fail(`${type} has no ${name}`)
+      if (index) {
+        if (held) fail('release it before taking a half')
+        const unit = of === 'i32' ? 'i32' : 'f64'
+        const at = [{ base: `(i32.add (local.get ${local}) (i32.shl ${index} (i32.const ${unit === 'i32' ? 2 : 3})))`, offset }]
+        return value ? store(unit, at, value) : load(unit, at)
+      }
       if (held) {
         const register = held.get(name)
         if (!value) return is(of, `(local.get ${register.local})`)
@@ -446,9 +465,11 @@ export function translate(text) {
         else copy(copies.get(word) ?? fail('unknown function ' + word), values)
       } else {
         const known = scope.get(word) ?? fail('unknown name ' + word)
-        const name = peek() === '.' ? (take(), take()) : undefined
+        const name = given('.') ? take() : undefined
+        const index = name && given('[') ? half() : undefined
         const sign = take()
         let value = expression()
+        if (index && sign !== '=') fail('a half can only be set')
         const type = name ? structs.get(known.type).fields.get(name).type : known.type
         if (sign !== '=') {
           const old = name ? field(known, name) : is(type, `(local.get ${known.local})`)
@@ -456,7 +477,7 @@ export function translate(text) {
           const op = BINARY[t][sign[0]] ?? fail('unknown sign ' + sign)
           value = is(t, `(${t === 'pair' ? 'f64x2' : t}.${op} ${typed(old, t)} ${typed(value, t)})`)
         }
-        if (name) field(known, name, value)
+        if (name) field(known, name, value, index)
         else lines.push(`(local.set ${known.local} ${typed(value, plain(type))})`)
       }
     }

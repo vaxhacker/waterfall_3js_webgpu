@@ -49,103 +49,100 @@ fn heard(gain: pair, goal: pair) {
 
 // ---- Sources ----
 
-// One of the four voices of a bank that plays a recording. Two heads read it. The
-// next one fades in while the old one fades out, and then they trade places.
-struct Strand {
-  levels: i32, count: i32, old: i32, next: i32,
-  scales: pair, places: pair,
-  fade: f64, advance: f64, reserve: f64, speed: f64,
-  duration: f64, limit: f64, period: f64,
-  gain: pair
+// Two of the four voices of a bank that plays a recording, A and B. Here a pair holds
+// one number for each voice, not for each ear. Two heads read for a voice. The next one
+// fades in while the old one fades out, and then they trade places.
+struct Strands {
+  levels: i32, count: i32, oldA: i32, oldB: i32, nextA: i32, nextB: i32,
+  limit: f64, period: f64, duration: pair,
+  oldScale: pair, nextScale: pair, oldPlace: pair, nextPlace: pair,
+  fade: pair, advance: pair, reserve: pair, speed: pair, gainL: pair, gainR: pair
 }
 
-// levels is a list of addresses: the recording, then its copies at half the rate,
-// a quarter and so on. A head keeps the copy that fits its pitch until it is silent.
-export fn strand(s: Strand, bus: i32, n: i32, glide: f64, target: f64, goalL: f64, goalR: f64, shape: f64, center: f64) {
-  let goal = two(goalL, goalR)
-  let gain = s.gain
-  let speed = s.speed
-  let old = s.old
-  let next = s.next
-  let scales = s.scales
-  let places = s.places
-  let fade = s.fade
-  let advance = s.advance
-  let reserve = s.reserve
-  // A closed strand keeps its place without reading the recording.
-  let sounds = heard(gain, goal)
-  let fastest = max(speed, target)
-  let steady = fastest < 0.99 * advance * reserve
+// The old head of a voice is silent. It takes a new place and becomes the next one.
+// levels is a list of addresses: the recording, then its copies at half the rate, a
+// quarter and so on. A head keeps the copy that fits its pitch until it is silent.
+shared fn strandTurn(s: Strands, voice: i32, glide: f64, target: f64, shape: f64, center: f64) {
+  let first = s.advance[voice] == 0
+  if (first) { s.speed[voice] = target }
+  s.fade[voice] = s.fade[voice] - 1
+  // At high playback speeds the span of the source varies as well, so that Shape
+  // still controls the length of a grain.
+  s.advance[voice] = 1 / (s.duration[voice] * (0.014 + 0.104 * shape * shape))
+  s.reserve[voice] = s.limit * (0.5 + 0.5 * shape)
+  // The nearest power of two to the speed chooses the copy.
+  let speed = s.speed[voice] + (target - s.speed[voice]) * glide
+  let level = s.levels
+  let last = s.levels + ((s.count - 1) << 2)
+  let turn = SQRT2
+  let scale = 1
+  if ((speed >= turn) & (level < last)) {
+    do {
+      level = level + 4
+      turn = turn * 2
+      scale = scale * 0.5
+    } while ((speed >= turn) & (level < last))
+  }
+  // Whole periods keep the fundamental in phase while the heads cross.
+  let old = s.nextPlace[voice]
+  let place = max(0, old + floor((center - old) / s.period + 0.5) * s.period)
+  s.oldA[voice] = s.nextA[voice]
+  s.oldScale[voice] = s.nextScale[voice]
+  s.oldPlace[voice] = old
+  s.nextA[voice] = i32[level]
+  s.nextScale[voice] = scale
+  s.nextPlace[voice] = place
+  if (first) {
+    s.oldA[voice] = i32[level]
+    s.oldScale[voice] = scale
+    s.oldPlace[voice] = place
+  }
+}
+// What two heads read, one of each voice.
+fn strandRead(a: i32, b: i32, place: pair) {
+  let start = floor(place)
+  let i = wholes(start)
+  let x = f32at[a + (first(i) << 2), b + (second(i) << 2)]
+  return x + (f32at[a + (first(i) << 2) + 4, b + (second(i) << 2) + 4] - x) * (place - start)
+}
+
+export fn strands(s: Strands, bus: i32, n: i32, glide: f64, targetA: f64, targetB: f64, leftA: f64, leftB: f64, rightA: f64, rightB: f64, shape: f64, center: f64) {
+  let target = two(targetA, targetB)
+  let goalL = two(leftA, leftB)
+  let goalR = two(rightA, rightB)
+  // Closed voices keep their places without reading the recording.
+  let sounds = heard(s.gainL, goalL) | heard(s.gainR, goalR)
+  let fastest = max(s.speed, target)
   let at = bus
   let end = bus + n * FRAME
   do {
-    if (fade >= 1) {
-      // The old head is silent. It takes a new place and becomes the next one.
-      let first = advance == 0
-      if (first) { speed = target }
-      fade = fade - 1
-      // At high playback speeds the span of the source varies as well, so that
-      // Shape still controls the length of a grain.
-      advance = 1 / (s.duration * (0.014 + 0.104 * shape * shape))
-      reserve = s.limit * (0.5 + 0.5 * shape)
-      steady = fastest < 0.99 * advance * reserve
-      old = next
-      let oldPos = right(places)
-      // The nearest power of two to the speed chooses the copy.
-      let soon = speed + (target - speed) * glide
-      let level = s.levels
-      let last = s.levels + ((s.count - 1) << 2)
-      let turn = SQRT2
-      let nextScale = 1
-      if ((soon >= turn) & (level < last)) {
-        do {
-          level = level + 4
-          turn = turn * 2
-          nextScale = nextScale * 0.5
-        } while ((soon >= turn) & (level < last))
-      }
-      next = i32[level]
-      // Whole periods keep the fundamental in phase while the heads cross.
-      let nextPos = max(0, oldPos + floor((center - oldPos) / s.period + 0.5) * s.period)
-      scales = two(right(scales), nextScale)
-      places = two(oldPos, nextPos)
-      if (first) {
-        old = next
-        scales = two(nextScale, nextScale)
-        places = two(nextPos, nextPos)
-      }
-    }
-    // All frames until the block or the fade is over.
+    if (left(s.fade) >= 1) { strandTurn(s, 0, glide, targetA, shape, center) }
+    if (right(s.fade) >= 1) { strandTurn(s, 1, glide, targetB, shape, center) }
+    let steady = all(fastest < 0.99 * s.advance * s.reserve)
+    hold(s)
+    // All frames until the block or a fade is over.
     do {
-      speed += (target - speed) * glide
-      gain += (goal - gain) * glide
+      s.speed += (target - s.speed) * glide
+      s.gainL += (goalL - s.gainL) * glide
+      s.gainR += (goalR - s.gainR) * glide
       if (sounds) {
-        let place = places * scales
-        let start = floor(place)
-        let i = wholes(start)
-        let a = old + (first(i) << 2)
-        let b = next + (second(i) << 2)
-        let x = f32at[a, b]
-        let both = x + (f32at[a + 4, b + 4] - x) * (place - start)
-        let w = fade * fade * (3 - 2 * fade)
-        let one = left(both)
-        pair[at] = pair[at] + gain * (one + w * (right(both) - one))
+        let old = strandRead(s.oldA, s.oldB, s.oldPlace * s.oldScale)
+        let next = strandRead(s.nextA, s.nextB, s.nextPlace * s.nextScale)
+        let y = old + s.fade * s.fade * (3 - 2 * s.fade) * (next - old)
+        let l = y * s.gainL
+        let r = y * s.gainR
+        pair[at] = pair[at] + lefts(l, r) + rights(l, r)
       }
-      places += speed
+      s.oldPlace += s.speed
+      s.nextPlace += s.speed
       // Finish a half-window before its head travels beyond its reserve.
-      if (steady) { fade += advance } else { fade += max(advance, speed / reserve) }
+      if (steady) { s.fade += s.advance } else { s.fade += max(s.advance, s.speed / s.reserve) }
       at = at + FRAME
-    } while ((at < end) & (fade < 1))
+    } while ((at < end) & all(s.fade < 1))
+    release(s)
   } while (at < end)
-  s.gain = arrive(gain, goal)
-  s.speed = speed
-  s.old = old
-  s.next = next
-  s.scales = scales
-  s.places = places
-  s.fade = fade
-  s.advance = advance
-  s.reserve = reserve
+  s.gainL = arrive(s.gainL, goalL)
+  s.gainR = arrive(s.gainR, goalR)
 }
 
 // One free oscillator. Phase and step are turns, and turns per frame.

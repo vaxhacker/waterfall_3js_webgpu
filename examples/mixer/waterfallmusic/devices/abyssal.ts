@@ -496,10 +496,10 @@ function createTakes(
   const nativeHz = noteHz(rootKeys[index]!)
   const period = Math.min(limit, source.rate / nativeHz)
   const base = (2 ** (bank ? p.octB! : p.octA!) * source.rate) / (nativeHz * f.rate)
+  const first = k.i32[levels >> 2]!
   const voices = Array.from({ length: 4 }, (_, strand) => {
     const i = 4 * bank + strand
     const [a, b] = drift.route(p['a' + i]!, p['b' + i]!)
-    const first = k.i32[levels >> 2]!
     return {
       i,
       a,
@@ -509,14 +509,20 @@ function createTakes(
       bend: 0,
       target: 0,
       ratio: base * strandRatio(p, i),
-      // Stagger the envelopes of the four, so that they do not pulse together.
-      state: k.make('Strand', {
-        ...{ levels, count, limit, period, reserve: limit },
-        duration: f.rate * (0.88 + 0.08 * strand),
-        ...{ old: first, next: first, scales: 1, fade: 1 },
-      }),
+      left: 0,
+      right: 0,
     }
   })
+  // Two voices share a struct. Stagger the envelopes of the four, so that they do not
+  // pulse together.
+  const states = [0, 2].map(i =>
+    k.make('Strands', {
+      ...{ levels, count, limit, period, reserve: limit },
+      duration: [f.rate * (0.88 + 0.08 * i), f.rate * (0.96 + 0.08 * i)],
+      ...{ oldA: first, oldB: first, nextA: first, nextB: first },
+      ...{ oldScale: 1, nextScale: 1, fade: 1 },
+    }),
+  )
   const { octaves } = drift
   return (v, hz, bus, n) => {
     for (const s of voices) {
@@ -528,12 +534,18 @@ function createTakes(
       }
       const pan = v[12 + bank]! * strandSpread[s.i]!
       const gain = 0.38 * v[s.i]! * v[32 + bank]!
-      // Move by whole source periods to keep the fundamental in phase
-      // during the crossfade. Scan changes only move a head at zero gain.
-      const center = period * 0.5 + travel * v[10 + bank]!
-      const left = gain * Math.sqrt(1 - pan),
-        right = gain * Math.sqrt(1 + pan)
-      k.stages.strand(s.state, bus, n, glide, s.target, left, right, v[14 + bank]!, center)
+      s.left = gain * Math.sqrt(1 - pan)
+      s.right = gain * Math.sqrt(1 + pan)
+    }
+    // Move by whole source periods to keep the fundamental in phase
+    // during the crossfade. Scan changes only move a head at zero gain.
+    const center = period * 0.5 + travel * v[10 + bank]!
+    const shape = v[14 + bank]!
+    for (let i = 0; i < 2; i++) {
+      const a = voices[2 * i]!,
+        b = voices[2 * i + 1]!
+      const levels = [a.left, b.left, a.right, b.right] as const
+      k.stages.strands(states[i]!, bus, n, glide, a.target, b.target, ...levels, shape, center)
     }
   }
 }
