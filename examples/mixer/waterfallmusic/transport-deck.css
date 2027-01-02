@@ -320,6 +320,108 @@ p {
   border-radius: 9px;
 }
 
+/* W/UX cassette deck. Keep the mechanical key travel and cabinet geometry.
+   All materials are static, including the etched finish behind the dial. */
+@container style(--wux-deck: steel) {
+  orb-bar {
+    --bar-radius: 4px;
+    --bar-edge: #bac5cc;
+    --bar-shadow: 0 0 0 1px #07131e, 0 3px #111d29, 2px 5px #07132093;
+    --number-ink: #ffe2a3;
+    --number-caption: #f1c685;
+    --key-ink: #151d23;
+    --recess: inset 0 0 0 1px #080f15, inset 0 3px 4px #070b10, 0 1px #7d8995;
+    --glass: linear-gradient(#1a222a, #10161d 48%, #0d1319 49%, #172028);
+  }
+  orb-bar::part(cabinet) {
+    background:
+      linear-gradient(90deg, #a0adbc 1px, transparent 1px calc(100% - 2px), #152130 0),
+      linear-gradient(#718091 1px, transparent 1px calc(100% - 2px), #101a24 0),
+      repeating-linear-gradient(#ffffff09 0 1px, #0000000a 1px 2px),
+      linear-gradient(#455363, #303c49 48%, #202a35 49%, #394654 51%, #26313d);
+  }
+  ::part(key) {
+    border-radius: 2px;
+    background: var(--face, linear-gradient(#525f6b, #384551 12%, #27323c 78%, #414f5b 85%, #121c25 87%));
+    box-shadow:
+      0 0 0 1px #081019,
+      0 2px #0b121b,
+      inset 0 1px #ffffff92,
+      inset 1px 0 #fff3,
+      inset -1px 0 #0005,
+      inset 0 -1px #0007;
+  }
+  water-orb {
+    --face: linear-gradient(#ffb97a, #ff843e 8%, #f2692d 73%, #ff8c48 85%, #a93912 87%, #70240a);
+  }
+  soft-key[slot="keys"] {
+    --face: linear-gradient(#f8f7ee, #e3e3da 10%, #c6c8c5 76%, #e2e2d9 85%, #888d8e 87%, #525c64);
+  }
+  soft-key::part(latched) {
+    padding: 2px 0 3px;
+    background: linear-gradient(#a85522, #ffab45 22%, #ffc261 88%, #b16626);
+    color: #271804;
+  }
+  ::part(latched),
+  ::part(key):active {
+    box-shadow:
+      0 0 0 1px #070e14,
+      inset 0 3px 3px #03080c9c,
+      inset 0 -1px #ffffff50;
+  }
+  .clock,
+  orb-bar::part(pace),
+  orb-bar::part(level) {
+    border-radius: 2px;
+  }
+  .meter::part(key) {
+    padding-block: 0;
+    background: none;
+    box-shadow: inset 0 0 0 1px #50606b;
+  }
+  @container (width < 380px) {
+    orb-bar::part(pace) {
+      padding-inline: 5px 3px;
+    }
+  }
+  .time {
+    text-shadow: none;
+  }
+  stream-fader {
+    --meter-bed: #080f17;
+    --meter-open: #5e6b77;
+  }
+  stream-fader::part(handle) {
+    border-radius: 2px;
+    background:
+      linear-gradient(
+        90deg,
+        transparent 43%,
+        #222b33 43% 46%,
+        #ff6c23 46% 54%,
+        #222b33 54% 57%,
+        transparent 57%
+      ),
+      repeating-linear-gradient(90deg, #fff5 0 1px, #0716264d 1px 2px, transparent 2px 4px),
+      linear-gradient(#eef2f1, #a7b3ba 8%, #edf0ee 48%, #9ba5ad 86%, #515d69 89%);
+    box-shadow:
+      0 0 0 1px #081019,
+      0 2px #0c141d,
+      inset 0 1px white;
+  }
+  orb-bar::part(panel) {
+    background: #2b3641;
+    border-radius: 3px;
+    box-shadow:
+      0 0 0 1px #98a6b2,
+      0 0 0 4px #19232d,
+      3px 5px #07132088;
+  }
+  .timing :is(select, music-dropdown) {
+    background: #121b24;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::part(key) {
     transition: none;
