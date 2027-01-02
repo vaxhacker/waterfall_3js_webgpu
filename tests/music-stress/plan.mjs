@@ -21,6 +21,7 @@ export const usage = `npm run test:music-stress -- [options]
   --channel 1..16                   target one installed channel in midi mode
   --midi-step pan|volume|repeat     change by one or write the current volume in midi mode
   --settle-ms 0 --gap-ms 0 --drain-ms 0   measured waits before edits, after each round and at the end
+  --cadence-ms 100                  schedule bursts by wall time, independent of frame delivery
   --instruments 1..32 --depth 1..8 --rounds 1..10000 --burst 1..128
   --live-rack                       exercise both Wasm rack windows (18..32 instruments, default 32)
   --omit-insert ${omissions.join('|')}   exclude a strip class at setup (except storm and mix)
@@ -47,7 +48,7 @@ function integer(name, value, low, high) {
 }
 
 export function plan(args) {
-  const strings = 'browsers preset count seed shard family mode channel midi-step instruments depth rounds burst viewport timeout max-p95 max-gap-ms min-clock-percent max-underruns settle-ms gap-ms drain-ms out'
+  const strings = 'browsers preset count seed shard family mode channel midi-step instruments depth rounds burst viewport timeout max-p95 max-gap-ms min-clock-percent max-underruns settle-ms gap-ms cadence-ms drain-ms out'
   const flags = 'debug profile list resume help live-rack'
   const { values: v } = parseArgs({ args, options: Object.fromEntries([
     ...strings.split(' ').map(key => [key, { type: 'string' }]),
@@ -78,6 +79,8 @@ export function plan(args) {
   const midiStep = v['midi-step'] === undefined ? undefined : choice('midi-step', v['midi-step'], ['pan', 'volume', 'repeat'])
   const settleMs = integer('settle-ms', v['settle-ms'] ?? 0, 0, 60000)
   const gapMs = integer('gap-ms', v['gap-ms'] ?? 0, 0, 60000)
+  const cadenceMs = v['cadence-ms'] === undefined ? undefined : integer('cadence-ms', v['cadence-ms'], 1, 60000)
+  if (cadenceMs && gapMs) throw Error('Use either --cadence-ms or --gap-ms')
   const drainMs = integer('drain-ms', v['drain-ms'] ?? 0, 0, 60000)
   const maxGapMs = v['max-gap-ms'] === undefined ? undefined : integer('max-gap-ms', v['max-gap-ms'], 1, 60000)
   const minClockPercent = v['min-clock-percent'] === undefined ? undefined : integer('min-clock-percent', v['min-clock-percent'], 1, 100)
@@ -100,7 +103,7 @@ export function plan(args) {
     const rounds = integer('rounds', v.rounds ?? defaults.rounds, 1, 10000)
     const burst = integer('burst', v.burst ?? defaults.burst, 1, 128)
     const timeout = integer('timeout', v.timeout ?? ({ smoke: 120, stress: 300, soak: 900 })[preset], 1, 3600)
-    if (settleMs + gapMs * rounds + drainMs >= timeout * 1000)
+    if (settleMs + (cadenceMs ? cadenceMs * (rounds - 1) : gapMs * rounds) + drainMs >= timeout * 1000)
       throw Error('Requested waits must fit within --timeout')
     const maxP95 = v['max-p95'] === undefined ? null : integer('max-p95', v['max-p95'], 1, 60000)
     const maxUnderruns = v['max-underruns'] === undefined ? null : integer('max-underruns', v['max-underruns'], 0, 1000000)
@@ -113,13 +116,14 @@ export function plan(args) {
     if (midiStep) config.midiStep = midiStep
     if (settleMs) config.settleMs = settleMs
     if (gapMs) config.gapMs = gapMs
+    if (cadenceMs) config.cadenceMs = cadenceMs
     if (drainMs) config.drainMs = drainMs
     if (minClockPercent) config.minClockPercent = minClockPercent
     if (maxGapMs) config.maxGapMs = maxGapMs
     for (const browser of browsers) {
       const id = [browser, config.seed, family, mode, viewport].join('-') +
         (liveRack ? '-live' : '') + (channel ? '-ch' + channel : '') + (midiStep ? '-' + midiStep : '') +
-        (omitInsert ? '-without-' + omitInsert : '')
+        (omitInsert ? '-without-' + omitInsert : '') + (cadenceMs ? '-every-' + cadenceMs : '')
       const replay = [
         'node tests/music-stress/run.mjs', '--browsers', browser, '--seed', config.seed, '--family', family,
         '--mode', mode, '--viewport', viewport, '--instruments', instruments, '--depth', depth, '--rounds', rounds,
@@ -128,7 +132,7 @@ export function plan(args) {
         ...(maxGapMs ? ['--max-gap-ms', maxGapMs] : []),
         ...(channel ? ['--channel', channel] : []), ...(midiStep ? ['--midi-step', midiStep] : []),
         ...(settleMs ? ['--settle-ms', settleMs] : []), ...(gapMs ? ['--gap-ms', gapMs] : []),
-        ...(drainMs ? ['--drain-ms', drainMs] : []),
+        ...(cadenceMs ? ['--cadence-ms', cadenceMs] : []), ...(drainMs ? ['--drain-ms', drainMs] : []),
         ...(maxUnderruns === null ? [] : ['--max-underruns', maxUnderruns]),
         ...(liveRack ? ['--live-rack'] : []),
         ...(omitInsert ? ['--omit-insert', omitInsert] : []),
