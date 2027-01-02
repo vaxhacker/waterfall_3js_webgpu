@@ -1569,6 +1569,7 @@ export class MusicTransport extends EventTarget {
       !sequence.hasPlayedBars() &&
       current.attacks.score.seconds === sequence.seconds
     let prepared = false
+    let checked: RenderedPart[] | undefined
     if (independent && this.channels.available) {
       let revision = sequence.performanceVersion
       // Only level and pan may have changed since the last installed pass.
@@ -1591,8 +1592,22 @@ export class MusicTransport extends EventTarget {
         // transport still renders the opening and checks each pass's key.
         loop ? (current.singles ?? []) : undefined,
       )
-      const { jobs, cached } = plan()
+      const { jobs, cached, matched } = plan()
       prepared = cached && channels.length > 0 && !this.bounce && !this.fitted
+      // A complete match on a plain mix has the same layout and attacks.
+      // Keep those freshly validated voices for this synchronous turn.
+      if (
+        prepared &&
+        mixOnly &&
+        !current.last &&
+        !current.returning.size &&
+        matched?.length === current.voices.length &&
+        matched.every((part, i) => {
+          const old = current.voices[i]!
+          return old.channel === part.channel && old.source === part.source
+        })
+      )
+        checked = matched
       const finish = (parts: RenderedPart[]) => {
         // Replace only completed channels. Recalculate signatures on return
         // before accepting any of them, even after an undo or a second edit.
@@ -1702,7 +1717,10 @@ export class MusicTransport extends EventTarget {
     const before = ctx.currentTime
     const lap = this.firstLap(Math.max(before, clock.start))
     const started = performance.now()
-    const parts = this.renderFrom(lap, voice ? [voice, ...channels] : channels, prepared)
+    const parts =
+      checked && current && current.from === lap && !voice
+        ? { ...current, voices: checked, revision: sequence.performanceVersion, returning: new Map<number, number[]>() }
+        : this.renderFrom(lap, voice ? [voice, ...channels] : channels, prepared)
     // Firefox can expose one audio time for the whole task, even when
     // rendering the edit took seconds. Give the device a turn to publish
     // its new time. Wall time only detects a stall, it never dates a note.

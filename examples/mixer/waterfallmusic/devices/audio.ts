@@ -778,13 +778,19 @@ export function channelEditPlanner(...inputs: EditInputs) {
   const notes = sequence.noteVersion
   const tuning = receiver.tuning
   const plans = liveMix && new Map<number, PlannedChannel>()
+  // Only a fresh validation can supply the parts for a handover. A
+  // refresh inside a running batch may use earlier score snapshots.
+  let first = true
   return () => {
     const valid =
       sequence === song.sequence &&
       sequence.noteVersion === notes &&
       song.receiver.tuning === tuning &&
       !song.receiver.channel
-    return collectEdits(inputs, valid ? plans : undefined)
+    const matched: RenderedPart[] | undefined = first && valid && plans && !inputs[5] ? [] : undefined
+    first = false
+    const result = collectEdits(inputs, valid ? plans : undefined, matched)
+    return { ...result, matched: result.cached ? matched : undefined }
   }
 }
 
@@ -793,6 +799,7 @@ export function channelEditPlanner(...inputs: EditInputs) {
 function collectEdits(
   [song, loop, previous, liveMix, repeating, retained]: EditInputs,
   plans?: Map<number, PlannedChannel>,
+  matched?: RenderedPart[],
 ) {
   const { sequence, receiver } = song
   // Only Play supplies a retention list. It can install the panel clock
@@ -855,7 +862,10 @@ function collectEdits(
     }
     const { plan, signature, monitored } = entry
     const match = reuse(candidates, channel, signature)
-    if (match && !retained) continue
+    if (match && !retained) {
+      matched?.push(match)
+      continue
+    }
     // During a Play replan, count still-valid channels against the same
     // transfer budget. Never retain removed voices or superseded versions.
     const output = (jobs.length + (retained?.length ?? 0) + 1) * bytes

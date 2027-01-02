@@ -737,8 +737,10 @@ async function staggeredFaders(t, warm) {
   assert.equal(transport.rendered.revision, before)
   assert.equal(voice(3), original)
   assert.equal(slow.jobs.length, 1)
+  const pending = copies()
   slow.complete()
   assert.equal(transport.rendered.revision, s.performanceVersion)
+  assert.deepEqual(copies(), pending.map(n => n + 1), 'validate each live channel just once at handover')
   for (const channel of [2, 3, 4]) verify(channel)
 }
 
