@@ -521,11 +521,12 @@ export class Players {
   book(next: Players, retiring: ReadonlySet<Player>) {
     for (const player of this.routes)
       if (!next.holds(player)) player.yield(next.swaps.get(player.strip) ?? next.exit)
-    // One that an edit just before that time still fades out goes too, or it would add up
-    // with the new one. Without a new one it goes on with its own fade.
+    // One that an edit just before that time still fades out goes in the same fade, or it
+    // would add up with the new one. If there is none, as the new one comes in at once or
+    // not at all, it goes on with its own.
     for (const player of retiring) {
       const swap = next.swaps.get(player.strip)
-      if (swap) player.yield(swap)
+      if (swap?.seconds) player.yield(swap)
     }
   }
   /** Go on after all. */
