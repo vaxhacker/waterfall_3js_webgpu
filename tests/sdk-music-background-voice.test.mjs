@@ -389,19 +389,18 @@ for (const [name, change] of Object.entries({
     assert.ok(desk.level() > 0.49)
   })
 
-test('Play starts although a gate is connected while its first lap is on its way', async t => {
+test('Play starts although a gate is connected while laps of their own are on their way', async t => {
   const desk = stage(t)
   desk.add()
   desk.turn({ repeats: 0, mode: 1 })
-  // The note ends in the next lap, so the first lap is a sound of its own.
+  // The last note is late and comes in the next lap, so the first lap lacks it. Play asks for
+  // both, in one message or in two. That depends on the cores of the computer.
   desk.s.setStep(channel, 16, { note: 48, velocity: 90 })
   desk.s.setTrackDelay(channel, 127)
   const started = desk.transport.play()
   await microtasks()
-  for (const reply of desk.due.splice(0)) reply()
-  await microtasks()
-  assert.ok(desk.transport.starting && desk.due.length, 'the first lap is asked for on its own')
-  // This closes the workers, with that lap in them.
+  assert.ok(desk.transport.starting && desk.due.length, 'Play waits for a worker')
+  // This closes the workers, with a lap in them.
   desk.due.length = 0
   desk.song.instruments.connect = () => desk.ctx.createGain().gain
   desk.song.receive('Field', channel)

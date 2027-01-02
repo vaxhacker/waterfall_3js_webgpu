@@ -9,7 +9,7 @@
 import {
   blockSize, clamp, combCents, combChords, combGain, combTones, combWobble, createDrift, device, driftRoutes,
   between, headPull, jumpFade, keyChanges, keyPitch, laneCount, laneMost, longestComb, lowestComb, mod, motionPoints,
-  motionRate, motionReturn, motionSegment, motionValue, noteHz, oscillatorLevel, protectRepeat, rememberPass,
+  motionRate, motionReturn, motionSegment, motionValue, noteHz, oscillatorLevel, protectRepeat,
   resonanceRoom, resonanceSteps, ringIntervals, ringNames, rooms, rootKeys, seam, strandRatio, strandSpread, take,
 } from '@waterfallmusic/sdk/devices/abyssal'
 import { finishRepeat } from '@waterfallmusic/sdk/devices/phasewell'
@@ -1412,7 +1412,6 @@ function renderAbyssal(p: Patch, f: AudioFrame) {
   // the panel does.
   const starts = (f.open && f.starts) || [0]
   const pass = starts[1] ?? size
-  rememberPass(p, f, starts.length)
   if ((p.mode && !changes.length) || !f.sources.length) return
   const drift = createDrift(p)
   const { octaves } = drift
