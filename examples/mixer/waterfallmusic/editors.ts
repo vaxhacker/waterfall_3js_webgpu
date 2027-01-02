@@ -7,6 +7,7 @@ import { numberInput } from '@waterfallsim/studio/ui/number-field'
 import '@waterfallsim/studio/ui/step-values'
 import type { StepEdit } from '@waterfallsim/studio/ui/step-values'
 import '@waterfallsim/studio/ui/wf33-studio'
+import { draftFrame } from '@waterfallsim/studio/scene/frames'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { channelHeading } from '@waterfallmusic/sdk/channel-title'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
@@ -283,6 +284,10 @@ export class MidiSteps extends SequencePanel {
     }
     const values = row.map(s => Math.round((s.velocity * 100) / 127))
     const engine = this.project.sequence
+    // PX reads the song clock and lane targets by key. Override just its
+    // track pattern without copying every Studio setting on a fader move.
+    const settings = draftFrame(this.project.settings)
+    settings.px24 = engine.pattern(t)
     // The chain can break this device out. Its own window has the full table.
     const compact = this.closest<HTMLElement & { brokenOut?: boolean }>('rack-device')?.brokenOut === false
     const add = html`<button class="add" title=${'Step ' + i + ' · MIDI note ' + (selected.note + pattern.baseNote - 60 + route.transpose)} @click=${() => set(i, { velocity: selected.velocity ? 0 : 100 })}>${selected.velocity ? 'Rest' : 'Add note'}</button>`
@@ -360,9 +365,7 @@ export class MidiSteps extends SequencePanel {
  </div></section>`
     return html`<px24-studio ?data-compact=${compact} model="PX-24XXL" .subtitle=${channelHeading(this.project, channel)} externalTransport .editVisit=${cursor} .running=${this.transport.playing && song.enabled(t)}
  .readTime=${this.readTime} .readTick=${this.readTick}
- .settings=${{ ...this.project.settings, px24: engine.pattern(t) }} @tune=${(
-   e: CustomEvent<Partial<Settings>>,
- ) => {
+ .settings=${settings} @tune=${(e: CustomEvent<Partial<Settings>>) => {
    e.stopPropagation()
    if (e.detail.px24) engine.setPattern(t, e.detail.px24)
    else this.project.tune(e.detail)

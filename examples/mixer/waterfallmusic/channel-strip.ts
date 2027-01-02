@@ -1,5 +1,6 @@
 import { rangeKey } from '@waterfallsim/studio/ui/knob-response'
 import { css, html, nothing, type PropertyValues } from 'lit'
+import { createRef, ref } from 'lit/directives/ref.js'
 import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
 import type { ChannelRename } from '@waterfallsim/studio/ui/channel-controls'
@@ -69,6 +70,8 @@ export class MusicChannelStrip extends SequencePanel {
   declare input?: MidiInputs | undefined
   private readonly rotary = new RotaryDrag()
   private levels?: MidiLevels
+  private readonly inputMeter = createRef<MusicNoteMeter>()
+  private readonly outputMeter = createRef<MusicNoteMeter>()
   private unsubscribe: (() => void) | undefined
 
   constructor() {
@@ -98,10 +101,11 @@ export class MusicChannelStrip extends SequencePanel {
   }
   private readonly meter = () => {
     if (!this.levels) return
-    const { transport } = this
-    const level = this.levels.read(transport?.elapsed)[this.channel - 1]!
-    for (const meter of this.renderRoot.querySelectorAll<MusicNoteMeter>('music-note-meter'))
-      meter.value = level[meter.tone === 'in' ? 'input' : 'output']
+    const { input, output } = this.levels.read(this.transport?.elapsed)[this.channel - 1]!
+    const before = this.inputMeter.value
+    const after = this.outputMeter.value
+    if (before && before.value !== input) before.value = input
+    if (after && after.value !== output) after.value = output
   }
 
   protected override render() {
@@ -143,8 +147,8 @@ export class MusicChannelStrip extends SequencePanel {
       })}<b>${digits(part.volume, 3)}</b></label>
       <div class="knobs">${knob('pan')}${this.program ? knob('program') : nothing}${knob('expression')}</div>
       <div class="levels">
-        <span aria-hidden="true">IN</span><music-note-meter .label=${label + ' notes in'} .tone=${'in'}></music-note-meter>
-        <span aria-hidden="true">OUT</span><music-note-meter .label=${label + ' notes out'} .tone=${'out'}></music-note-meter>
+        <span aria-hidden="true">IN</span><music-note-meter ${ref(this.inputMeter)} .label=${label + ' notes in'} .tone=${'in'}></music-note-meter>
+        <span aria-hidden="true">OUT</span><music-note-meter ${ref(this.outputMeter)} .label=${label + ' notes out'} .tone=${'out'}></music-note-meter>
       </div>
     </section>`
   }

@@ -3,7 +3,7 @@
 import { original } from '@waterfallmusic/sdk/explorer-collections'
 import { effectInfo } from '@waterfallmusic/sdk/strip-effects'
 import { availableEffects } from '@waterfallsim/studio/scene/effect-chains'
-import { insertOwners, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { deviceKeys, insertOwners, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import type { SongControl } from '@waterfallmusic/sdk/explorer-controls'
 import type { SongNode } from '@waterfallmusic/sdk/explorer-nodes'
 import { isField, settingEditor, settingLabel } from '@waterfallsim/studio/ui/catalog'
@@ -16,8 +16,15 @@ const normalize = (text: string) =>
     .replace(/[^\p{L}\p{N}.]+/gu, ' ')
     .trim()
 
-const descriptions = new WeakMap<SongControl, string>()
-function describe(field: SongControl) {
+// Keep the normalized words with the control snapshot across keystrokes.
+// A shortcut may have its own label, so its path still comes from the row.
+interface Description {
+  text: string
+  label: string
+  key?: string
+}
+const descriptions = new WeakMap<SongControl, Description>()
+function describe(field: SongControl): Description {
   const saved = descriptions.get(field)
   if (saved !== undefined) return saved
   const words = [field.key, field.key.replace(/([a-z])([A-Z])/g, '$1 $2'), field.label]
@@ -28,9 +35,9 @@ function describe(field: SongControl) {
   }
   const choices = field.choices
   if (choices?.length) words.push(choices.join(' '))
-  const text = normalize(words.join(' '))
-  descriptions.set(field, text)
-  return text
+  const description = { text: normalize(words.join(' ')), label: normalize(field.label) }
+  descriptions.set(field, description)
+  return description
 }
 
 function tagsById(nodes: readonly SongNode[]) {
@@ -53,11 +60,15 @@ function insertTerms(track: TrackId) {
   const saved = vocabulary.get(track)
   if (saved) return saved
   const bank = new Map<string, string[]>()
-  for (const [key, owner] of insertOwners) {
-    if (owner.id !== track || !isField(key)) continue
+  // The strip already owns an ordered index of its insert addresses.
+  for (const key of Object.values(deviceKeys(track))) {
+    if (!key || !isField(key)) continue
+    const owner = insertOwners.get(key)
+    if (!owner) continue
     const id = 'strip:' + owner.device
     const words = bank.get(id) ?? []
-    words.push(normalize(key + ' ' + settingLabel(key)))
+    const text = normalize(key + ' ' + settingLabel(key))
+    words.push(` ${text} `)
     bank.set(id, words)
   }
   vocabulary.set(track, bank)
@@ -128,37 +139,40 @@ export function findRows(
   }
 
   function visit(row: SongNode, path: string): SongNode[] {
-    const label = normalize(row.label)
-    const place = path + label + ' '
     const alias = row.id.startsWith('~')
     const field = row.field
     if (field) {
       const id = original(row)
-      const names = tags.get(id) ?? []
+      const names = tags.get(id)
       if (address.includes('#') && id.toLowerCase() === address) {
         consider(row, alias ? 10 : -4)
         return [row]
       }
       if (picked.size) {
-        if (!names.some(tag => picked.has(tag))) return []
+        if (!names?.some(tag => picked.has(tag))) return []
         consider(row, alias ? 1 : 0)
         return [row]
       }
       if (symbols) {
-        if (!names.some(name => name.includes(address))) return []
+        if (!names?.some(name => name.includes(address))) return []
         consider(row, alias ? 1 : 0)
         return [row]
       }
-      const own = place + describe(field) + ' '
-      const tagged = names.map(normalize)
-      if (!matches(own + tagged.join(' ') + ' ') && !tagged.includes(value)) return []
-      const wholeTag = tagged.some(tag => tag === value || tag.split(' ').includes(value))
-      const score = wholeTag ? -2 : rank(label, normalize(field.key), place, own)
+      const description = describe(field)
+      const label = row.label === field.label ? description.label : normalize(row.label)
+      const place = path + label + ' '
+      const own = place + description.text + ' '
+      const tagged = names?.map(normalize)
+      if (!matches(tagged ? own + tagged.join(' ') + ' ' : own) && !tagged?.includes(value)) return []
+      const wholeTag = tagged?.some(tag => tag === value || tag.split(' ').includes(value))
+      description.key ??= normalize(field.key)
+      const score = wholeTag ? -2 : rank(label, description.key, place, own)
       consider(row, score + (alias ? 10 : 0))
       return [row]
     }
 
-    const context = place + (row.app ? row.app + ' ' : '')
+    const label = normalize(row.label)
+    const context = path + label + ' ' + (row.app ? row.app + ' ' : '')
     const tag = row.id.startsWith('~tags/')
     const exact = symbols ? row.label.toLowerCase() === address : label === (tag ? value : phrase)
     const hit = !picked.size && (matches(context) || (tag && exact))
@@ -168,6 +182,7 @@ export function findRows(
       typeof row.place === 'string' &&
       row.place === row.id &&
       !picked.size &&
+      !symbols &&
       !hit &&
       value.length > 1 &&
       !address.includes('#')
@@ -180,7 +195,11 @@ export function findRows(
         const [title] = effectInfo[effect]
         if (present.has(key)) continue
         const names = context + normalize(title + ' ' + effect) + ' '
-        if (!matches(names) && !bank.get(key)?.some(term => matches(names + term + ' '))) continue
+        // Test the shared path once. Any remaining words must belong to
+        // one setting, even when this effect has hundreds of parameters.
+        const missing = terms.filter(term => !names.includes(term))
+        if (missing.length && !bank.get(key)?.some(text => missing.every(term => text.includes(term))))
+          continue
         const link: SongNode = {
           id: row.id + '/unused/' + key,
           place: row.place,

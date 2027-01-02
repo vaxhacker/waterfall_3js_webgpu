@@ -139,6 +139,11 @@ test('search ranks titles, reads every field and forgives a slip', t => {
   }
   assert.equal(look('pulse').near, false)
   assert.equal(api.nearly('wf4', 'wf33'), false, 'a short word has to be right')
+  assert.equal(api.nearly('wf3', 'wf33'), true)
+  assert.equal(api.nearly('plse', 'pulseforge'), true, 'an inserted letter at the prefix limit')
+  assert.equal(api.nearly('plsefrge', 'pulseforgeplus'), true, 'a long word permits two insertions')
+  assert.equal(api.nearly('pulsexy', 'pulse'), false, 'too many extra letters')
+  assert.equal(api.nearly('pulsedxy', 'pulsed'), true, 'two extra letters at the length limit')
   assert.deepEqual(keys('qqqqqq'), [])
 
   // Tags, folders and words narrow together, and the tags count what is left.
@@ -221,6 +226,60 @@ test('a search opens what it finds and starts from its best answer', async t => 
   assert.equal(places()[0][0], 'effect/Reverb', 'the folder of the best answer comes first')
   assert.ok(rows().every(id => tree().expanded.size && row(id)))
   assert.equal(tree().nodes[0].note, 'Audio effects')
+})
+
+test('browsing search results and changing track state skip the catalog search', async t => {
+  let reads = 0
+  // Count tag reads on an unselected result. Only the search needs those tags.
+  const watch = { ...strip('Meter', 'Dynamics'), help: 'Pulse', get tags() { reads++; return ['Meter'] } }
+  const { find, view, type, active, key, settle, rows } = await mount(t, {
+    entries: [...fixture(), watch],
+  })
+  await type('pulse')
+  const chips = find('tag-chips')
+  assert.equal(chips.counts.get('Meter'), 1)
+  reads = 0
+  await key(find('input'), 'ArrowDown')
+  assert.equal(active(), 'chain:orbitloom')
+  await key(find('input'), 'ArrowUp')
+  assert.equal(active(), 'chain:pulseforge')
+  view.present = new Set([active()])
+  await settle(140)
+  assert.ok(find('.add').disabled)
+  assert.equal(reads, 0)
+  await type('meter')
+  assert.deepEqual(rows(), [watch.key])
+  view.entries = fixture()
+  await settle()
+  assert.deepEqual(rows(), [])
+})
+
+test('arrow keys and a settled picture reuse the device tree until the track changes', async t => {
+  let checks = 0
+  const { find, view, tree, key, settle, row, type, active } = await mount(t, {
+    fit() { checks++ },
+  })
+  const nodes = tree().nodes
+  checks = 0
+  await key(find('input'), 'ArrowDown')
+  await key(find('input'), 'ArrowUp')
+  await settle(140)
+  assert.equal(tree().nodes, nodes)
+  assert.ok(checks < 10, 'two steps should only check the selected rows, got ' + checks)
+  const selected = active()
+  view.fit = id => id === selected ? { state: 'blocked', reason: 'Unavailable' } : undefined
+  await settle()
+  assert.equal(row(selected).getAttribute('aria-disabled'), 'true')
+  assert.equal(find('.add').title, 'Unavailable')
+  await type('pulse')
+  const results = tree().nodes
+  row('midi/Pattern makers').querySelector('.row').click()
+  await settle()
+  assert.equal(row('chain:orbitloom'), null)
+  await key(find('input'), 'ArrowDown')
+  assert.equal(tree().nodes, results)
+  assert.equal(active(), 'chain:orbitloom')
+  assert.equal(row(active()).getAttribute('aria-selected'), 'true', 'navigation reopens a folded result')
 })
 
 test('the keyboard finds, walks and adds without reaching the song', async t => {
@@ -549,6 +608,13 @@ test('devices that do not fit are greyed out, say why and stay in reach', async 
   assert.equal(row(drift.key).querySelector('.row').dataset.dim, undefined, 'the row follows the chosen preset')
   preset('Suspended rain').click()
   await settle()
+  assert.equal(row(drift.key).querySelector('.row').dataset.dim, 'soft')
+  // Reset the program while keeping this device selected.
+  preset('Suspended rain').click()
+  await settle()
+  assert.equal(row(drift.key).querySelector('.row').dataset.dim, undefined)
+  await type('drift')
+  assert.equal(active(), drift.key)
   assert.equal(row(drift.key).querySelector('.row').dataset.dim, 'soft')
   // The track gets notes while the picker is open.
   empty = false
