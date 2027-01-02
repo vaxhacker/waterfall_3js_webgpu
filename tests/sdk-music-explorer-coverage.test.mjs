@@ -61,7 +61,7 @@ async function explorer(t, setup) {
   rows()
   assert.equal(desk.documents.save(), before, 'Reading the tree must leave the saved song intact')
   assert.equal(desk.desktop.isOpen('midi'), false)
-  return { desk, p, api, window, settle, read, rows, choose, menu, move }
+  return { desk, p, api, window, view, settle, read, rows, choose, menu, move }
 }
 
 test('Explorer addresses installed processors and every fixed stage once without a second transport', async t => {
@@ -122,6 +122,52 @@ test('Explorer addresses installed processors and every fixed stage once without
   await settle()
   assert.equal(p.settings[stale.key], 0)
   assert.equal(p.settings[pan], 0)
+})
+
+test('Tape To shares Four inputs and keeps session assignments out of song history and resets', async t => {
+  const { desk, p, view, read, rows, choose, menu, settle } = await explorer(t, p => {
+    p.addAudioTrack()
+    p.addMidiTrack()
+  })
+  const main = 'Master#tape-to'
+  const bus = p.tracks.audio[0]
+  const strip = bus + '#tape-to'
+  assert.deepEqual([...rows().keys()].filter(id => id.endsWith('#tape-to')), [strip, main])
+  assert.equal(read(main).value, '0')
+  assert.equal(read(strip).value, '0')
+  const saved = desk.documents.save()
+  desk.history.look()
+  const size = desk.history.size
+  const before = read(main)
+  await choose(strip, '2')
+  assert.match(menu(main).read()[1].blocked, /In use by /)
+  before.restore('1')
+  await settle()
+  assert.equal(read(main).value, '0', 'an open menu cannot take an occupied stereo pair')
+  await choose(strip, '3')
+  await choose(main, '1')
+  assert.equal(menu(main).text, 'Tracks 1/2')
+  assert.deepEqual([...menu(strip).read()].filter(row => row.blocked).map(row => row.id), ['1', '2'])
+  await choose(strip, '2')
+  assert.equal(menu(strip).text, 'Track 3')
+  assert.equal(read(main).value, '1')
+  for (const id of [main, strip]) {
+    assert.equal(view.comparison.original(id, read(id)), undefined)
+    assert.ok(!view.comparison.changed.has(id))
+    assert.ok(!view.comparison.recipe.includes(id))
+    view.comparison.restore(id)
+  }
+  assert.equal(read(main).value, '1')
+  assert.equal(read(strip).value, '3')
+  desk.history.look()
+  assert.equal(desk.history.size, size)
+  assert.equal(desk.documents.save(), saved)
+  const stale = read(strip)
+  p.removeAudioTrack(bus)
+  assert.equal(p.addAudioTrack(), bus)
+  stale.restore('4')
+  await settle()
+  assert.equal(read(strip).value, '0', 'reusing a bus leaves its replacement disconnected')
 })
 
 test('Explorer preserves MIDI taps, rejects feedback and switches the active output with the instrument', async t => {

@@ -7,6 +7,8 @@ import type { DropRow } from '@waterfallmusic/sdk/dropdown'
 import { html } from 'lit'
 import '@waterfallmusic/sdk/dropdown'
 import { type SongControl, type SongValue, toggle } from '@waterfallmusic/sdk/explorer-controls'
+import { tapeLabel, tapeOptions } from '@waterfallmusic/sdk/audio-routing'
+import { fourRoutes, routeFour, type FourInput } from '@waterfallmusic/sdk/four-routing'
 import { audioRows } from '@waterfallmusic/sdk/midi-routing'
 import { type AudioDestination, audioTrackLimit, type MusicProject } from '@waterfallmusic/sdk/project'
 import type { ReturnId, ReturnMode } from '@waterfallmusic/sdk/returns'
@@ -39,6 +41,7 @@ export function menu(
     get choices() {
       if (key === 'source' || key === 'destination' || key.endsWith('-target')) return []
       if (key.endsWith('-from')) return ['No Input']
+      if (key === 'tape-to') return ['Waterfall Four', 'Tape Out', ...rows().map(row => row.label)]
       if (key === 'midi-to') return ['No Output']
       if (key === 'audio-to')
         return initial === 'off' ? ['No Output', 'New audio track'] : ['Main', 'Sends Only']
@@ -217,6 +220,29 @@ function midi(project: MusicProject, n: number, current: () => boolean) {
   return rows
 }
 
+function tape(project: MusicProject, bus: FourInput, current: () => boolean): SongControl {
+  return Object.assign(
+    menu(
+      'tape-to',
+      'Tape To',
+      String(fourRoutes(project).get(bus) ?? 0),
+      '0',
+      () => tapeOptions(project, bus),
+      id => {
+        if (current()) routeFour(project, bus, Number(id))
+      },
+      id => tapeLabel(bus, Number(id)),
+    ),
+    {
+      sessionOnly: true,
+      hint:
+        bus === 'Master'
+          ? 'Send a stereo copy of Main to tracks 1 and 2 on Waterfall Four. Both inputs must be free.'
+          : 'Send a mono copy of this channel after its fader to a free track on Waterfall Four.',
+    },
+  )
+}
+
 function audio(project: MusicProject, bus: Bus, current: () => boolean) {
   const feed = project.stripFeeds[bus]
   const strips = () => audioRows(project).filter(row => row.id !== bus)
@@ -281,6 +307,7 @@ function audio(project: MusicProject, bus: Bus, current: () => boolean) {
       },
       id => (id === 'main' ? main.label : id === 'sends' ? only.label : project.audioLabel(id as Bus)),
     ),
+    tape(project, bus, current),
   )
   return rows
 }
@@ -335,7 +362,7 @@ export function routingControls(project: MusicProject, place: ChainPlace): SongC
   const track = project.trackId(place)
   const current = () => project.trackId(place) === track && placeExists(project, place)
   if (typeof place === 'number') return midi(project, place, current)
-  if (place === 'Master') return []
+  if (place === 'Master') return [tape(project, place, current)]
   const id = project.returns.find(id => project.returnChannel(id) === place)
   return id ? returns(project, id, current) : audio(project, place as Bus, current)
 }

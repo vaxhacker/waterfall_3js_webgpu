@@ -24,7 +24,12 @@ const browse = 'browse'
  * hands over its saved preferences and listens to them for `change`. */
 export class AudioSettings extends LitElement {
   static override styles = [...foundation, styles]
-  static override properties = { preferences: { attribute: false }, audio: { attribute: false } }
+  static override properties = {
+    preferences: { attribute: false },
+    audio: { attribute: false },
+    speakerOnly: { type: Boolean, attribute: 'speaker-only' },
+  }
+  declare speakerOnly: boolean
   declare preferences: AudioPreferences
   declare audio: FallsAudio
   private speakers: readonly Speaker[] = []
@@ -37,7 +42,7 @@ export class AudioSettings extends LitElement {
   constructor() {
     super()
     // Four readings a second keep the latency and dropout figures current.
-    new VisibleMeter(this, 250, () => !!this.audio)
+    new VisibleMeter(this, 250, () => !this.speakerOnly && !!this.audio)
   }
 
   override connectedCallback() {
@@ -149,11 +154,13 @@ export class AudioSettings extends LitElement {
     const hz = timing?.rate ?? rate ?? 48000
     const number = (id: string) => (id ? Number(id) : undefined)
     const auto = { id: '', label: 'Auto' }
-    return html`
+    // The master strip shares the same saved output, list updates, browser
+    // chooser and retry behavior as the full Audio Settings panel.
+    const output = html`
       ${
         speaker || this.speakers.length || this.picker
           ? this.field(
-              'Output',
+              this.speakerOnly ? 'Audio Out' : 'Output',
               [
                 { id: '', label: 'System default' },
                 ...this.listed.map(({ id, label }) => ({ id, label: label || 'Chosen speaker' })),
@@ -162,9 +169,14 @@ export class AudioSettings extends LitElement {
               speaker?.id ?? '',
               id => void this.chooseSpeaker(id),
             )
-          : nothing
+          : this.speakerOnly
+            ? html`<div title="Output follows the system speaker"><span>Audio Out</span><output>System default</output></div>`
+            : nothing
       }
-      ${this.staleSpeaker ? html`<small role="alert">Speaker missing. Output unchanged.</small>` : nothing}
+      ${this.staleSpeaker ? html`<small role="alert">Speaker missing. Output unchanged.</small>` : nothing}`
+    if (this.speakerOnly) return output
+    return html`
+      ${output}
       ${
         this.buffers
           ? this.field(

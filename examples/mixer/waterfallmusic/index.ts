@@ -1,4 +1,4 @@
-import { pitches, typingKeys, Wf33Keys } from '@waterfallmusic/sdk/wf33-keys'
+import { pitches, typingKeys, PlayerKeys } from '@waterfallmusic/sdk/wf33-keys'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import {
   controls as parameters,
@@ -214,7 +214,7 @@ export function createMusicControllers<App extends string = MusicWindow>(
   apps: readonly { id: App; title: string }[] = [],
   transportActive: () => boolean = () => true,
 ) {
-  const keys = song && project ? new Wf33Keys(project) : undefined
+  const keys = song && project ? new PlayerKeys(project) : undefined
   const commands: Record<HostKey, string> = {}
   const dials: Record<HostKey, ControllerDial> = {}
   const actions = new Map<HostKey, Action>()
@@ -237,9 +237,9 @@ export function createMusicControllers<App extends string = MusicWindow>(
     add(`@open.${id}`, 'Open ' + title, () => open(id))
   }
   if (keys) {
-    add('@keys.lower', 'WF-33 preview · octave down', port => keys.shift(-1, port))
-    add('@keys.higher', 'WF-33 preview · octave up', port => keys.shift(1, port))
-    add('@keys.off', 'WF-33 preview · notes off', port => keys.release(port))
+    add('@keys.lower', 'Play notes · octave down', port => keys.shift(-1, port))
+    add('@keys.higher', 'Play notes · octave up', port => keys.shift(1, port))
+    add('@keys.off', 'Play notes · notes off', port => keys.release(port))
   }
   const midi = new Map<HostKey, { channel: number; field: MidiDial }>()
   // A mapped key or stick works the tracks on the desk. It never adds one.
@@ -400,7 +400,12 @@ export function createMusicControllers<App extends string = MusicWindow>(
     haptics: false,
     commands,
     dials,
-    ...(keys && { notes: pitches, playNote: keys.press, stopNotes: keys.stop, expression: keys.expression }),
+    ...(keys && {
+      notes: pitches,
+      playNote: (target, velocity, port, midi) => keys.press(target, velocity, midi ? `midi:${midi}` : port),
+      stopNotes: keys.stop,
+      expression: keys.expression,
+    }),
     perPad: target => target.startsWith('@keys.'),
     invoke(id, port) {
       if (id.startsWith('@transport.') && !transportActive()) return
@@ -422,13 +427,18 @@ export function createMusicControllers<App extends string = MusicWindow>(
       'key:2': [route('@midi2.mute')],
     }),
     get motionHint() {
-      return project && !project.receiver.channel
-        ? 'Pan and touch need a WF-33 input channel.'
-        : 'Pan tilts the WF-33 mixer channel. Slide horizontally for pan and vertically for volume.'
+      const port = devices.ports.motionPort
+      if (keys?.target(port) === 'preview')
+        return 'Preview supports Bend and Tone. Pan and touch need a track.'
+      const channel = keys?.channel(port)
+      return channel
+        ? `MIDI ${channel} · Slide horizontally for pan and vertically for volume.`
+        : 'Pan and touch need a MIDI track.'
     },
-    motion(input, sense, offsets) {
+    motion(input, sense, offsets, port = devices.ports.motionPort) {
       if (!song) return
-      const channel = project?.receiver.channel ?? 1
+      if (port === undefined && devices.ports.motionPads.length > 1) return
+      const channel = keys ? keys.channel(port) : 1
       if (!channel || !song.hasTrack(channel)) return
       const prefix = `@midi${channel}.` as const
       if (sense.motion && (!sense.noteMotion || sense.noteMotion === 'Pan') && Math.abs(input.bank) > 2)

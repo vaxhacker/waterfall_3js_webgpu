@@ -7,7 +7,7 @@ import { Router, route, shapes, isNote, hostKeys, type Command, type ControllerT
 import { ControllerPorts } from '@waterfallsim/studio/controls/controllers/ports'
 import type { Factory } from '@waterfallsim/studio/controls/controllers/presets'
 import { PadBook, readProgram, copyProgram, tuneLevels, type Program } from '@waterfallsim/studio/controls/controllers/profiles'
-import { keySource, padChannels, padSource, plainInput, sourceLabel } from '@waterfallsim/sdk/input/names'
+import { keySource, midiSource, padChannels, padSource, plainInput, sourceLabel } from '@waterfallsim/sdk/input/names'
 import { DualSenseTriggers } from '@waterfallsim/studio/controls/dualsense'
 import { sensePreferences } from '@waterfallsim/studio/controls/sense-types'
 import { mixFeedback } from '@waterfallsim/studio/controls/controllers/outputs'
@@ -81,12 +81,12 @@ export interface ControllerHost extends ControllerTargets {
   defaults: Routes
   presets: readonly Factory[]
   motionHint?: string
-  motion?(input: SenseInput, sense: SenseOptions, offsets: Map<HostKey, number>): void
+  motion?(input: SenseInput, sense: SenseOptions, offsets: Map<HostKey, number>, port?: number): void
   /** Live instrument expression also needs neutral frames on release. */
   expression?(input: SenseInput | undefined, sense: SenseOptions, port?: number): void
   feedback?(sense: SenseOptions): FeedbackFrame
   /** A note returns the release of that specific voice, even in unison. */
-  playNote?(target: NoteTarget, velocity: number, port?: number): () => void
+  playNote?(target: NoteTarget, velocity: number, port?: number, midiPort?: number): () => void
   /** Commands with a separate latch on each pad, like octave switches. */
   perPad?(target: Target): boolean
   stopNotes?(): void
@@ -122,7 +122,7 @@ export class Devices extends Router {
     const host = typeof handler === 'function' ? undefined : handler
     super(typeof handler === 'function' ? handler : () => { throw Error('Unexpected scene command') },
       (id, source) => host?.invoke(id, padPort(source)),
-      host?.playNote && ((target, velocity, source) => host.playNote!(target, velocity, padPort(source))))
+      host?.playNote && ((target, velocity, source) => host.playNote!(target, velocity, padPort(source), midiSource(source)?.port)))
     this.host = host
     this.ports = new ControllerPorts(host?.haptics)
     this.triggers = new DualSenseTriggers(host?.haptics)
@@ -187,7 +187,7 @@ export class Devices extends Router {
     if (host.expression)
       host.expression(blocked ? undefined : input, sense, input ? this.ports.motionPort : undefined)
     if (!blocked) {
-      if (input && host.motion) host.motion(input, sense, offsets)
+      if (input && host.motion) host.motion(input, sense, offsets, this.ports.motionPort)
       this.hostTake.perform(offsets, new Map(), dt)
     } else {
       changes.clear()

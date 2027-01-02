@@ -107,6 +107,8 @@ export type SongValue = number | string | boolean
  * poll live(). Restore writes through the same owner as the normal editor. */
 export interface SongControl {
   readonly studioKey?: Field
+  /** A live connection that is never part of a saved song or its comparison. */
+  readonly sessionOnly?: boolean
   readonly value: SongValue
   readonly initial: SongValue
   readonly hint?: string

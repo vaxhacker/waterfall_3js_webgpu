@@ -21,26 +21,31 @@ const taps = ['Pre FX', 'Post FX', 'Post Mixer']
 // Where each tap is measured. The last one is the strip's own meter.
 const probes = { pre: 'Source', post: 'Channel', mixer: undefined } as const
 
+export function tapeLabel(bus: FourInput, lane: number) {
+  return !lane ? 'Off' : bus === 'Master' ? 'Tracks 1/2' : `Track ${lane}`
+}
+
+// Both the mixer and Explorer show the same unavailable inputs and their owners.
+export function tapeOptions(project: MusicProject, bus: FourInput, routes = fourRoutes(project)): DropRow[] {
+  const stereo = bus === 'Master'
+  let names: ReadonlyMap<Bus, string> | undefined
+  const items: DropRow[] = [{ id: '0', label: tapeLabel(bus, 0) }]
+  for (const lane of stereo ? [1] : [1, 2, 3, 4]) {
+    const owner = fourOccupant(routes, bus, lane)
+    if (owner && owner !== 'Master') names ??= stripTitles(project)
+    items.push({
+      id: String(lane),
+      label: tapeLabel(bus, lane),
+      detail: stereo ? 'Four · stereo' : 'Four · mono',
+      blocked: owner && 'In use by ' + (owner === 'Master' ? 'Main' : names?.get(owner)),
+    })
+  }
+  return items
+}
+
 // A tap can change with the song stopped, between mixer renders.
 function tapeTo(project: MusicProject, bus: FourInput, here: string) {
-  const stereo = bus === 'Master'
   const track = project.trackId(bus)
-  const label = (lane: number) => (stereo ? 'Tracks 1/2' : `Track ${lane}`)
-  const rows = (routes: ReadonlyMap<FourInput, number>): DropRow[] => {
-    let names: ReadonlyMap<Bus, string> | undefined
-    const items: DropRow[] = [{ id: '0', label: 'Off' }]
-    for (const lane of stereo ? [1] : [1, 2, 3, 4]) {
-      const owner = fourOccupant(routes, bus, lane)
-      if (owner && owner !== 'Master') names ??= stripTitles(project)
-      items.push({
-        id: String(lane),
-        label: label(lane),
-        detail: stereo ? 'Four · stereo' : 'Four · mono',
-        blocked: owner && 'In use by ' + (owner === 'Master' ? 'Main' : names?.get(owner)),
-      })
-    }
-    return items
-  }
   let release: (() => void) | undefined
   const attach = (el?: Element) => {
     release?.()
@@ -50,9 +55,9 @@ function tapeTo(project: MusicProject, bus: FourInput, here: string) {
       const routes = fourRoutes(project)
       const lane = routes.get(bus)
       menu.value = String(lane ?? 0)
-      menu.text = lane ? label(lane) : 'Off'
+      menu.text = tapeLabel(bus, lane ?? 0)
       // Recheck occupancy in an already open dropdown on any other strip.
-      menu.rows = () => rows(routes)
+      menu.rows = () => tapeOptions(project, bus, routes)
       menu.style.setProperty('--drop-ink', lane ? '#ff9cc6' : '')
     }
     refresh()

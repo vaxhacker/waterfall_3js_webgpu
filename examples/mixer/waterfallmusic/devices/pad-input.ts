@@ -29,6 +29,9 @@ const queueLimit = 128
 // Only previews use this trim. Playback and exports keep their mix levels.
 const previewGain = 0.5
 
+type PadOutput = ReturnType<NonNullable<NonNullable<Face['audition']>['output']>>
+// Multiple pad faces can now share one context. Register the processor once.
+const loadPads = audioModule(() => document.getElementById('music-pad-processor')!.textContent!)
 type Light = (pad: number, slice: number) => void
 type Reply =
   | { type: 'error'; message: string }
@@ -52,6 +55,8 @@ function disconnect(node: AudioWorkletNode) {
 // Release the queued gestures only after a positive reply.
 async function padNode(
   ctx: AudioContext,
+  destination: AudioNode,
+  gain: number,
   root: number,
   turns: Uint32Array,
   loaded: Promise<{ error: unknown } | undefined>,
@@ -69,7 +74,7 @@ async function padNode(
     const live = new AudioWorkletNode(ctx, 'music-pad', {
       numberOfInputs: 0,
       outputChannelCount: [2],
-      processorOptions: { root, turns, gain: previewGain },
+      processorOptions: { root, turns, gain },
     })
     node = live
     return new Promise<AudioWorkletNode>((resolve, reject) => {
@@ -79,7 +84,7 @@ async function padNode(
         if (data.type === 'ready') resolve(live)
         else if (data.type === 'error') reject(Error(data.message))
       }
-      live.connect(ctx.destination)
+      live.connect(destination)
     })
   }
   try {
@@ -102,6 +107,8 @@ async function padNode(
 // page draws. A host that asks for it gets short blocks of the same player.
 export class PadInput {
   private context?: AudioContext
+  private desk?: PadOutput
+  private destination?: AudioNode
   private events?: EventTarget
   private player?: PadPlayer
   private node?: AudioWorkletNode
@@ -190,21 +197,22 @@ export class PadInput {
     if (!source && !bufferedHost(ctx)) return this.fail('pad processor script missing')
     if (source && (!ctx.audioWorklet || typeof AudioWorkletNode === 'undefined'))
       return this.fail('pad processor needs AudioWorklet')
-    this.opening = !!musicOutput.value.speaker || !!source
+    this.opening = !!this.desk || !!musicOutput.value.speaker || !!source
     // Resume inside the original gesture. Load in parallel with speaker selection.
-    const output = openOutput(ctx, active)
+    const output = this.desk ? this.desk.ready : openOutput(ctx, active).then(() => ctx.destination)
     const loaded =
       source &&
-      audioModule(() => source)(ctx).then(
+      loadPads(ctx).then(
         () => undefined,
         (error: unknown) => ({ error }),
       )
-    await output
+    const destination = await output
     if (!active()) return
+    this.destination = destination
     if (loaded) {
       let node: AudioWorkletNode | undefined
       try {
-        node = await padNode(ctx, root, this.turns, loaded, active)
+        node = await padNode(ctx, destination, this.desk ? 1 : previewGain, root, this.turns, loaded, active)
       } catch (cause) {
         if (active())
           this.fail('pad setup failed · ' + (cause instanceof Error ? cause.message : String(cause)), cause)
@@ -247,11 +255,21 @@ export class PadInput {
     if (!this.context) {
       let ctx: AudioContext
       try {
-        ctx = openPreview({ latencyHint: 'interactive' }, 'instrument')
+        const desk = face.audition.output?.(this.stop)
+        if (desk) {
+          void desk.ready.catch(() => {})
+          if (!desk.ctx) {
+            desk.close()
+            return this.fail('pad mixer unavailable')
+          }
+          this.desk = desk
+          ctx = desk.ctx
+        } else ctx = openPreview({ latencyHint: 'interactive' }, 'instrument')
       } catch {
         return
       }
-      const active = () => this.context === ctx
+      const desk = this.desk
+      const active = () => this.context === ctx && this.desk === desk
       this.context = ctx
       // The pads have no status line of their own. Close the preview and say why.
       this.releaseSpeaker = onSpeakerFailure(ctx, () =>
@@ -264,10 +282,10 @@ export class PadInput {
       }, startupTimeout)
       this.events = face.audition.events
       this.events.addEventListener('stop-preview', this.stop)
-      this.player = new PadPlayer(ctx.sampleRate, face.audition.root, this.turns, previewGain)
+      this.player = new PadPlayer(ctx.sampleRate, face.audition.root, this.turns, this.desk ? 1 : previewGain)
       this.next = ctx.currentTime
-      void this.open(ctx, face.audition.root, active).catch(() => {
-        if (active()) this.stop()
+      void this.open(ctx, face.audition.root, active).catch(cause => {
+        if (active()) this.fail('pad output unavailable', cause)
       })
       if (!active()) return
     }
@@ -414,7 +432,7 @@ export class PadInput {
       this.fresh.clear()
       const source = ctx.createBufferSource()
       source.buffer = block
-      source.connect(ctx.destination)
+      source.connect(this.destination ?? ctx.destination)
       source.onended = () => {
         source.disconnect()
         if (this.context !== ctx || !this.queued.delete(source)) return
@@ -451,7 +469,10 @@ export class PadInput {
         source.onended = null
         source.disconnect()
       }
-      closePreview(ctx)
+      if (this.desk) this.desk.close()
+      else closePreview(ctx)
+      delete this.desk
+      delete this.destination
     }
     this.queued.clear()
     this.firstBlock = false

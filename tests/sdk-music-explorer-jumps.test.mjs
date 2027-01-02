@@ -81,6 +81,49 @@ test('MIDI parameters, names and routing select the addressed channel and keyboa
   assert.equal(ring().label, 'MIDI channel 1 MIDI From')
 })
 
+test('Tape Out search reaches the single Main Tape To owner and follows live mixer assignments', async t => {
+  const { active, desk, desktop, explorer, frame, jump, ring, saved, shell, window } =
+    await workspace(t, p => p.addAudioTrack())
+  window.Element.prototype.checkVisibility ??= function () { return this.isConnected }
+  const root = explorer.shadowRoot
+  const input = root.querySelector('search-field').shadowRoot.querySelector('input')
+  input.value = 'Main Tape Out Four'
+  input.dispatchEvent(new window.Event('input', { bubbles: true, composed: true }))
+  await explorer.updateComplete
+  const tree = root.querySelector('tree-view')
+  await tree.updateComplete
+  const row = await tree.showNode('Master#tape-to')
+  const links = row.querySelectorAll('.action button')
+  assert.equal(links.length, 1)
+  links[0].click()
+  for (let i = 0; i < 12 && !ring(); i++) await frame()
+  assert.equal(desktop.active, 'mixer')
+  const main = shell.shadowRoot.querySelector('sound-mixer [slot="main-routing"] music-route-menu')
+  assert.equal(ring(), main.choice(false))
+  assert.equal(ring().label, 'Main Tape To')
+  assert.equal(active(), ring().shadowRoot.querySelector('[role=combobox]'))
+  assert.equal(desktop.isOpen('four'), false)
+  explorer.width = 1100
+  await explorer.go('Master#tape-to')
+  main.dispatchEvent(new window.CustomEvent('route-choose', { detail: { id: '1' } }))
+  await explorer.updateComplete
+  const info = root.querySelector('.song-details[data-control="Master#tape-to"]')
+  assert.equal(info.querySelector('[data-value="session"]').textContent, 'Tracks 1/2')
+  assert.equal(info.querySelector('.restore, [data-value="song"], [data-value="default"], [data-value="origin"]'), null)
+  const editor = root.querySelector('.control[data-id="Master#tape-to"] music-dropdown')
+  assert.equal(editor.value, '1')
+  editor.dispatchEvent(new window.CustomEvent('drop-choose', { detail: '0', bubbles: true, composed: true }))
+  await explorer.updateComplete
+  assert.equal(main.value, '0')
+  assert.ok(!explorer.library.ids('~recent').includes('Master#tape-to'))
+  assert.equal(desk.documents.save(), saved)
+  const bus = desk.project.tracks.audio[0]
+  await jump(bus, undefined, undefined, undefined, 'tape-to')
+  assert.equal(ring().label, desk.project.audioLabel(bus) + ' Tape To')
+  assert.equal(active(), ring().shadowRoot.querySelector('[role=combobox]'))
+  assert.equal(desktop.isOpen('four'), false)
+})
+
 test('Audio routing, LFO, Sens0R processor, matrix and power each get their own spotlight', async t => {
   const { jump, shell, desktop, ring } = await workspace(t, p => {
     p.addAudioTrack()

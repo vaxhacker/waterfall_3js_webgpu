@@ -184,6 +184,42 @@ function playable(t) {
   return { ...store, project, controls, keys, devices, pads, poll, strikes, held, reopen: open }
 }
 
+test('keyboard and gamepads follow the selection while pinned players keep their own track identity', t => {
+  const { project, keys, poll, pads, devices } = playable(t)
+  devices.host.playNote = keys.press
+  pads[1].id = 'DualSense Wireless Controller'
+  poll()
+  assert.equal(keys.speakers.get(1).source, 'Main mix')
+  assert.equal(keys.target(), 'selected')
+  assert.equal(keys.channel(), undefined)
+  assert.equal(keys.channel(0), undefined)
+  poll([0, 0, 1])
+  assert.equal(keys.status(0), 'No MIDI track selected')
+  assert.equal(keys.held.size, 0)
+  assert.deepEqual(project.tracks.midi, [])
+  assert.deepEqual(project.tracks.audio, [])
+  poll([0, 0, 0])
+  const first = project.addMidiTrack()
+  const second = project.addMidiTrack()
+  keys.setTarget(first, 0)
+  assert.equal(keys.channel(0), first)
+  assert.equal(keys.channel(1), second)
+  assert.equal(keys.channel(), second)
+  project.sequence.selectChannel(first)
+  assert.equal(keys.channel(1), first)
+  assert.equal(keys.channel(), first)
+  project.removeMidiTrack(first)
+  assert.equal(project.addMidiTrack(), first)
+  assert.equal(keys.channel(0), undefined, 'a new track cannot inherit a player by reusing its number')
+  assert.ok(keys.reason(0))
+  keys.setTarget(first, 0)
+  assert.equal(keys.channel(0), first)
+  keys.setTarget('preview')
+  assert.equal(keys.target(1), 'preview')
+  assert.equal(keys.channel(1), undefined)
+  assert.equal(keys.channel(0), first)
+})
+
 test('two controllers sharing Play notes own their unisons, octave switches and releases', t => {
   const { project, keys, devices, pads, poll, held, strikes } = playable(t)
   assert.equal(devices.program().title, 'Play notes')
@@ -300,6 +336,7 @@ test('the live preview renders a tap during startup and cancels a pending output
       else globalThis[k] = v
     }
   })
+  keys.setTarget('preview')
   devices.host.playNote = keys.press
   poll()
   poll([0, 0, 1])
@@ -401,6 +438,7 @@ test('saved mixer layouts and unbound inputs survive opening the playable desk',
 
 test('gyro bends only its paired port and springs back when reports expire or Test starts', t => {
   const { keys, pads, poll, devices, project } = playable(t)
+  keys.setTarget('preview')
   pads[1].id = 'DualSense Wireless Controller'
   let input = { bank: 32, yaw: 0 }
   Object.defineProperty(devices.triggers, 'input', { get: () => input })
@@ -436,6 +474,7 @@ test('gyro bends only its paired port and springs back when reports expire or Te
 function speakerDesk(t) {
   const desk = playable(t)
   const { devices, pads, poll, keys } = desk
+  keys.setTarget('preview')
   pads[1].id = 'DualSense Wireless Controller'
   poll()
   assert.deepEqual([...keys.speakers.keys()], [1])
@@ -567,4 +606,38 @@ test('Main monitor reattaches only when output changes and releases its own taps
   assert.ok(channel.notes)
   assert.deepEqual([taps, stopped, detached], [2,2,2])
   context = undefined
+})
+
+test('two MIDI ports can play different tracks while keyboard follows selection', t => {
+  const { project, keys } = playable(t)
+  const first = project.addMidiTrack()
+  const second = project.addMidiTrack()
+  const third = project.addMidiTrack()
+  keys.setTarget(first, 'midi:1')
+  keys.setTarget(second, 'midi:2')
+  assert.equal(keys.channel(), third)
+  assert.equal(keys.channel('midi:1'), first)
+  assert.equal(keys.channel('midi:2'), second)
+  assert.equal(keys.channel(1), third)
+  keys.setTarget('preview', 'midi:2')
+  assert.equal(keys.channel('midi:1'), first)
+  assert.equal(keys.channel('midi:2'), undefined)
+  assert.equal(keys.target(), 'selected')
+})
+
+test('a MIDI-only sender follows its receiver, including mute and Audio To Off', t => {
+  const { project, keys } = playable(t)
+  const source = project.addMidiTrack()
+  const target = project.addMidiTrack()
+  keys.setTarget(source)
+  assert.match(keys.reason(), /instrument/i)
+  addDevice(project, target, 'chain:glassfin')
+  project.sequence.setTrack(source, { channel: target })
+  project.routeAudio(source, 'off')
+  assert.equal(keys.reason(), '')
+  project.sequence.setChannel(target, { mute: true })
+  assert.match(keys.reason(), /muted/)
+  project.sequence.setChannel(target, { mute: false })
+  project.routeAudio(target, 'off')
+  assert.match(keys.reason(), /Audio To is Off/)
 })

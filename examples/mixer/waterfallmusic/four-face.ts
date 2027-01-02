@@ -498,7 +498,7 @@ export const fourFace = `
     border-radius:50%; margin-right:6px; box-shadow:inset 0 1px 2px #430720 }
   #capture[aria-pressed=true] { color:#fff7df; background:#b61a35; opacity:1 }
   #capture[aria-pressed=true]:before { background:#fff7cd; box-shadow:0 0 7px #ffcf67 }
-  @media (pointer:coarse) { #cancelCapture { min-height:44px } }
+  @media (pointer:coarse) { #recordLive, #cancelCapture { min-height:44px } }
   @container four (max-width:924px) {
     .crown { display:block; padding-bottom:10px }
     .brand { min-height:84px }
@@ -588,6 +588,7 @@ export const fourFace = `
       </div>
       <div class="capture-keys">
         <button type="button" id="capture" aria-pressed="false">Record</button>
+        <button type="button" id="recordLive" title="Record the armed inputs now, without starting the song">Record live</button>
         <button type="button" id="cancelCapture" hidden>Cancel</button>
       </div>
       <div class="monitorRow">

@@ -5,6 +5,7 @@ import type { DesktopWindow } from '@waterfallsim/studio/ui/desktop-window'
 import type { Desktop, DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import type { ExplorerKeys } from '@waterfallsim/studio/controls/explorer-keys'
 import { editorKey, songNodes, songRow, type SongNode } from '@waterfallmusic/sdk/explorer-nodes'
+import { onFourRoutes } from '@waterfallmusic/sdk/four-routing'
 import { ExplorerCollections, original, placed } from '@waterfallmusic/sdk/explorer-collections'
 import { html, css, LitElement, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
@@ -136,6 +137,7 @@ class MusicFolderPanel extends LitElement {
             frame.restorePosition(position.x, position.y)
         })
     }
+    signal.addEventListener('abort', onFourRoutes(this.project, refresh), { once: true })
     for (const event of ['change', 'tracks', 'audio-name'])
       this.project.addEventListener(event, refresh, { signal })
     for (const event of ['channel-name', 'generator-patch', 'pattern-edit', 'pattern-select'])

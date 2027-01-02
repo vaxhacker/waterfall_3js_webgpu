@@ -893,6 +893,51 @@ function kit() {
   return rackSounds
 }
 
+/** One live attack, with no loop, preroll, transport cache or panel writes.
+ * As in mixChannel, inserts hear a separate signal for the receiver and for
+ * the sum of the instruments ahead of them. The host owns the strip faders. */
+export function renderStrike(
+  chain: MidiChain,
+  score: Score,
+  seconds: number,
+  root: number,
+  receive?: (frame: AudioFrame) => void,
+) {
+  const size = Math.ceil(seconds * rate)
+  const processors = processorsOf(chain)
+  const frame = {
+    ...score,
+    rate,
+    root,
+    scheduled: true,
+    loop: false,
+    sources: processors.length ? kit() : [],
+  }
+  const blank = (): Stereo => ({ left: new Float32Array(size), right: new Float32Array(size) })
+  const receiver = receive && blank()
+  if (receive && receiver) receive({ ...frame, ...receiver })
+  let synth: Stereo | undefined
+  for (const id of processors) {
+    const device = chainDevice(id)!
+    const patch = patchOf(chain, id)
+    const render = (part: Stereo) => device.render!(patch, { ...frame, ...part, copy: copyOf(id) })
+    if (device.kind === 'effect') {
+      if (receiver) render(receiver)
+      if (synth) render(synth)
+    } else {
+      const part = blank()
+      render(part)
+      if (synth) addVoice(synth, part, 1, midiPan(64), false)
+      else synth = part
+    }
+  }
+  if (receiver && synth) addVoice(synth, receiver, 1, midiPan(64), false)
+  const sound = synth ?? receiver
+  if (!sound) return
+  fadeOut(sound)
+  return { channel: score.channel, rate, ...sound }
+}
+
 function renderChannel(
   song: MusicProject,
   channel: number,

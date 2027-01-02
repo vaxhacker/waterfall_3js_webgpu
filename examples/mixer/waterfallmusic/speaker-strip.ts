@@ -5,7 +5,10 @@ import { peakDb, VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import { rowMenu } from '@waterfallmusic/sdk/choice'
 import type { ControllerSpeaker } from '@waterfallmusic/sdk/controller-speaker'
 
-const sources = ['Pad notes', 'Main mix'].map(label => ({ id: label, label }))
+const sources = [
+  { id: 'Main mix', label: 'Main mix' },
+  { id: 'Pad notes', label: 'WF-33 preview' },
+]
 const scale = html`<div class="marks" aria-hidden="true">
   ${decibelMarks.map(
     db => html`<span class=${db === 0 ? 'unity' : ''} style=${`top:${(-db * 100) / 60}%`}>

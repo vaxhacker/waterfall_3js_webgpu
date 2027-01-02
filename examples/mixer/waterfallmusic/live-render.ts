@@ -1,0 +1,265 @@
+import { blendSeam, renderStrike } from '@waterfallmusic/sdk/devices/audio'
+import { chainDevice } from '@waterfallmusic/sdk/devices/bank'
+import type { AudioFrame, Hit, Score, Stereo } from '@waterfallmusic/sdk/devices/types'
+import { applyMidiEffects, processChain, type MidiChain } from '@waterfallmusic/sdk/midi-effects'
+import type { MusicProject } from '@waterfallmusic/sdk/project'
+import { wf33Frame, wf33Kernel, wf33Rows, wf33Shape } from '@waterfallsim/studio/scene/wf33-kernel'
+import { wf33Blend, wf33Way } from '@waterfallsim/studio/scene/wf33-path'
+import { tableNames, wf33Table } from '@waterfallsim/studio/scene/wf33-tables'
+
+type Stages = { pre: Score; post: Score }
+type Voice = { channel: number; rate: number; sustain?: { start: number; end: number } } & Stereo
+
+// A sustained, single gate can outlast the finite renderer. Keep its attack
+// intact and join the settled section with the device renderer's crossfade.
+// Never repeat a sequence, a drum sample or a tail fading into silence.
+function sustain(voice: Voice, score: Score, chain: MidiChain) {
+  const { left, right, rate } = voice
+  const [note] = score.notes
+  if (
+    !note ||
+    score.notes.length !== 1 ||
+    note.at ||
+    (note.length * 15 * rate) / score.tempo < left.length - 1
+  )
+    return
+  if (chain.order.some(id => chainDevice(id)?.id === 'legowelt')) return
+  const end = left.length - Math.round(0.025 * rate)
+  const start = Math.floor(end / 2)
+  const step = Math.floor((end - start) / 8)
+  if (step < 0.04 * rate) return
+  let floor = Infinity
+  let peak = 0
+  for (let block = 0; block < 8; block++) {
+    const at = start + block * step
+    let power = 0
+    for (let i = at; i < at + step; i++) power += left[i]! ** 2 + right[i]! ** 2
+    peak = Math.max(peak, power)
+    floor = Math.min(floor, power)
+  }
+  if (floor < step * 1e-9 || floor < peak / 4) return
+  const prefix = (n: number) => ({ left: left.subarray(0, n), right: right.subarray(0, n) })
+  blendSeam(prefix(start), prefix(end), Math.round(0.045 * rate))
+  voice.sustain = { start: start / rate, end: end / rate }
+}
+
+/** Inject one attack at the track input. A connected stage with no notes is
+ * distinct from a disconnected one. This also lets the routing display use
+ * the same walk without cloning patches, running processors or reading a song. */
+function livePath(project: MusicProject, track: number, hit?: Hit) {
+  const { sequence, tracks } = project
+  const { tempo, length: bar } = sequence
+  const tick = 15 / tempo
+  const bars = hit ? Math.ceil(hit.length / bar) : 1
+  const length = bars * bar
+  const seed: Score = {
+    channel: track,
+    tempo,
+    length,
+    bars,
+    notes: hit ? [hit] : [],
+    controls: [],
+    first: true,
+  }
+  const lanes = new Map<number, Stages | undefined>()
+  const channels = new Map<number, Stages | undefined>()
+  const chains = new Map<number, MidiChain>()
+
+  function lane(n: number): Stages | undefined {
+    if (lanes.has(n)) return lanes.get(n)
+    lanes.set(n, undefined)
+    if (!sequence.enabled(n, true)) return
+    let input: Score | undefined
+    if (n === track) input = seed
+    else if (sequence.hearsInput(n)) {
+      const { source, stage } = sequence.routeSummary(n).feed!
+      if (stage === 'pre' || stage === 'post') input = lane(source)?.[stage]
+      else if (stage === 'channel-pre') input = channel(source)?.pre
+      else if (!sequence.channel(source).mute) input = channel(source)?.post
+    }
+    if (!input) return
+    const { transpose, velocityScale } = sequence.track(n)
+    const effects = sequence.effects(n)
+    const pre = {
+      ...input,
+      notes: input.notes.flatMap(h => {
+        const note = h.note + transpose
+        const velocity = Math.min(127, Math.round((h.velocity * velocityScale) / 100))
+        return velocity && note >= 0 && note <= 127 ? [{ ...h, note, velocity }] : []
+      }),
+    }
+    const post = {
+      ...pre,
+      notes: pre.notes.flatMap(h => {
+        const start = h.at * tick
+        const end = (h.at + h.length) * tick
+        const out = applyMidiEffects(
+          effects,
+          { start, end, note: h.note, velocity: h.velocity },
+          length * tick,
+        )
+        if (!out) return []
+        const { note, velocity } = out
+        return [{ ...h, note, velocity, at: out.start / tick, length: (out.end - out.start) / tick }]
+      }),
+    }
+    const stages = { pre, post }
+    lanes.set(n, stages)
+    return stages
+  }
+
+  function channel(n: number): Stages | undefined {
+    if (channels.has(n)) return channels.get(n)
+    channels.set(n, undefined)
+    const inputs: Score[] = []
+    const shared = sequence.sharedInput(n)
+    for (const source of tracks.midi) {
+      if (sequence.playsInto(source, n)) {
+        const input = lane(source)
+        if (input) inputs.push(input.post)
+      }
+      // MIDI From and MIDI To can name the very same Post FX connection.
+      if (source !== shared && sequence.sendTo(source) === n) {
+        const sent = channel(source)
+        if (sent) inputs.push(sent.post)
+      }
+    }
+    if (!inputs.length) return
+    const pre: Score = {
+      ...seed,
+      channel: n,
+      expression: sequence.channel(n).expression,
+      notes: inputs.flatMap(s => s.notes),
+      controls: inputs.flatMap(s => s.controls),
+    }
+    let post = pre
+    if (hit && pre.notes.length) {
+      const chain = sequence.chain(n)
+      chains.set(n, chain)
+      // A press replaces pattern sources, including the internal sequence
+      // of a playing instrument. Its actual renderer still runs below.
+      const order = chain.order.filter(id => chainDevice(id)?.kind !== 'generator')
+      post = processChain({ ...chain, order }, pre)
+    }
+    const stages = { pre, post }
+    channels.set(n, stages)
+    return stages
+  }
+
+  const targets: Score[] = []
+  if (!tracks.midi.includes(track)) return { targets, chains, reason: 'Select a MIDI track' }
+  if (!sequence.enabled(track, true))
+    return { targets, chains, reason: 'MIDI track is muted or excluded by solo' }
+  const gates = [...project.gateRouting()]
+  const instruments = project.constellationReceivers()
+  let reason = 'Add an instrument or route MIDI to one'
+  for (const n of tracks.midi) {
+    const output = channel(n)
+    if (!output) continue
+    const { order, bypassed } = sequence.chainLayout(n)
+    const attached = order.filter(id => {
+      const d = chainDevice(id)
+      return d?.render && d.kind !== 'effect'
+    })
+    const rack = instruments.find(d => d.channel === n)
+    const gate = gates.find(([, receiver]) => receiver === n)
+    const active = attached.filter(id => !bypassed.includes(id))
+    if (!rack && !gate && project.receiver.channel !== n && !active.length) {
+      if (attached.length) reason = 'Instrument bypassed'
+      continue
+    }
+    if (!sequence.channelAudible(n)) {
+      reason = 'Instrument channel is muted or excluded by solo'
+      continue
+    }
+    if (!project.destination(n)) {
+      reason = 'Audio To is Off'
+      continue
+    }
+    if (rack || gate) {
+      reason = (rack?.title ?? gate?.[0]) + ' does not support live keys'
+      return { targets: [], chains, reason }
+    }
+    // Never start another copy of a free-running pattern on every press.
+    const continuous = active.find(id => sequence.runsWithoutKeys(n, id))
+    if (continuous) {
+      reason = chainDevice(continuous)!.title + ' runs continuously · choose a MIDI-triggered instrument'
+      return { targets: [], chains, reason }
+    }
+    targets.push(output.post)
+  }
+  return { targets, chains, reason: targets.length ? '' : reason }
+}
+
+export function liveReason(project: MusicProject, channel: number): string {
+  return livePath(project, channel).reason
+}
+
+/** WF-33 uses the same program, tuning and 32-sample clock as the receiver.
+ * Only its own level belongs here. The mixer applies the track and Main. */
+function playReceiver(project: MusicProject, frame: AudioFrame, bend: number, tone: number) {
+  const { rate, tempo, root, notes, left, right } = frame
+  const settings = project.settings
+  const patch = wf33Frame(settings)
+  patch.root = ((root * settings.audioRoot) / 110) * 2 ** (bend / 12)
+  patch.bright += tone * 2.5
+  patch.x = Math.max(-1, Math.min(1, patch.x + tone))
+  const synth = wf33Kernel(rate, wf33Shape, wf33Rows(), patch, tableNames.map(wf33Table), wf33Way, wf33Blend)
+  const tick = 15 / tempo
+  synth.time(0, 1 / (16 * patch.bars * tick))
+  const block = 32
+  const l = new Float32Array(block)
+  const r = new Float32Array(block)
+  const gain = settings.audioWf33 / 100
+  let next = 0
+  for (let i = 0; i < left.length; i += block) {
+    while (next < notes.length && Math.round((notes[next]!.at * tick * rate) / block) * block <= i) {
+      const h = notes[next++]!
+      synth.notes([[h.note - 69, h.velocity / 127, h.length]], tick, 0.015)
+    }
+    synth.process(l, r)
+    for (let k = 0; k < block && i + k < left.length; k++) {
+      left[i + k] = l[k]! * gain
+      right[i + k] = r[k]! * gain
+    }
+  }
+}
+
+/** A finite live voice per destination channel. No song edits, scheduled
+ * backing notes or fallback synth. A filter or an unmapped pad may be silent. */
+export function renderLive(
+  project: MusicProject,
+  channel: number,
+  pitch: number,
+  velocity: number,
+  seconds: number,
+  bend = 0,
+  tone = 0,
+): Voice[] {
+  if (!Number.isInteger(pitch) || pitch < 0 || pitch > 127 || !Number.isFinite(velocity) || velocity <= 0)
+    return []
+  if (!Number.isFinite(seconds) || seconds <= 0 || !Number.isFinite(bend) || !Number.isFinite(tone)) return []
+  const { targets, chains } = livePath(project, channel, {
+    at: 0,
+    length: (seconds * project.sequence.tempo) / 15,
+    note: pitch,
+    velocity: Math.min(127, Math.max(1, Math.round(velocity))),
+    ...(bend && { bend }),
+    ...(tone && { timbre: Math.round(Math.max(0, Math.min(127, 64 + tone * 64))) }),
+  })
+  const voices: Voice[] = []
+  for (const score of targets) {
+    if (!score.notes.length) continue
+    const receive =
+      project.receiver.channel === score.channel
+        ? (frame: AudioFrame) => playReceiver(project, frame, bend, tone)
+        : undefined
+    const chain = chains.get(score.channel)!
+    const voice = renderStrike(chain, score, seconds, project.receiver.tuning, receive)
+    if (voice && (voice.left.some(Boolean) || voice.right.some(Boolean))) {
+      sustain(voice, score, chain)
+      voices.push(voice)
+    }
+  }
+  return voices
+}

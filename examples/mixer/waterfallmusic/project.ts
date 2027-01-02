@@ -2,6 +2,7 @@ import { holeName } from '@waterfallsim/studio/scene/blkhole'
 import { holdsSound, retireHeldSounds, returnHeldSounds } from '@waterfallsim/studio/scene/held-sound'
 import { captureName, freezeName } from '@waterfallsim/studio/scene/ir-lab'
 import { InstrumentInputs, musicInputs, type InputId } from '@waterfallmusic/sdk/gates'
+import { closeLiveMonitor } from '@waterfallmusic/sdk/live-monitor'
 import {
   devices as constellationDevices,
   fresh,
@@ -1898,6 +1899,7 @@ export class MusicProject extends EventTarget {
     this.chain.removeEventListener('status', this.changed)
     this.chain.disconnect()
     this.clips.stop()
+    closeLiveMonitor(this)
     this.audio.close()
   }
 }
