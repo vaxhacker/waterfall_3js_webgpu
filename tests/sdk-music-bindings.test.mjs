@@ -680,15 +680,22 @@ function liveDesk(t, cost = 0) {
     state: { configurable: true, get: () => 'running' },
     input: { configurable: true, value: () => strip },
   })
-  // Long enough for the 12 ms that a ring waits behind the next key.
-  const wait = () => new Promise(done => setTimeout(done, 60))
-  return { project, channel, ctx, sources, live: liveInput(project), wait }
+  // Until something is done, however slow the machine renders, and two turns more: one
+  // for a start put off to the next task, one for anything that should not follow.
+  const wait = async (done = () => true) => {
+    const turn = () => new Promise(next => setTimeout(next, 25))
+    for (let i = 0; i < 400 && !done(); i++) await turn()
+    await turn()
+    await turn()
+  }
+  const sound = count => wait(() => sources.length >= count)
+  return { project, channel, ctx, sources, live: liveInput(project), wait, sound }
 }
 
 test('notes pressed together start together, however long each of them renders', async t => {
-  const { ctx, channel, sources, live, wait } = liveDesk(t, .04)
+  const { ctx, channel, sources, live, sound } = liveDesk(t, .04)
   for (const pitch of [60, 64, 67]) live.press(channel, pitch, 100, 0)
-  await wait()
+  await sound(3)
   assert.equal(live.error, '')
   assert.equal(sources.length, 3)
   assert.ok(sources.every(({ at }) => at === sources[0].at), 'a chord, not a strum')
@@ -697,15 +704,15 @@ test('notes pressed together start together, however long each of them renders',
 })
 
 test('a short tap goes on from the same place and rings as that note does in a song', async t => {
-  const { ctx, channel, sources, live, wait } = liveDesk(t)
+  const { ctx, channel, sources, live, sound } = liveDesk(t)
   const up = live.press(channel, 60, 100, 0)
-  await wait()
+  await sound(1)
   const [held] = sources
   ctx.currentTime = held.at + .1
   up()
   assert.equal(sources.length, 1, 'a key pressed right now goes before the ring')
   ctx.currentTime += .03
-  await wait()
+  await sound(2)
   assert.equal(sources.length, 2)
   const [, ring] = sources
   assert.ok(Math.abs(ring.offset - (ring.at - held.at)) < 1e-6, 'the ring starts where the held note is')
@@ -726,9 +733,9 @@ test('a short tap goes on from the same place and rings as that note does in a s
 })
 
 test('a tap that is over before the mixer is ready renders once, with its real length', async t => {
-  const { channel, sources, live, wait } = liveDesk(t)
+  const { channel, sources, live, sound } = liveDesk(t)
   live.press(channel, 60, 100, 0)()
-  await wait()
+  await sound(1)
   assert.equal(sources.length, 1)
   const [{ buffer, loop, offset }] = sources
   assert.ok(!loop)
@@ -763,7 +770,7 @@ test('silent pads leave the mixer open for the tails of their sends until All no
 })
 
 test('a device that plays at key-up starts there, from its attack', async t => {
-  const { project, ctx, channel, sources, live, wait } = liveDesk(t)
+  const { project, ctx, channel, sources, live, wait, sound } = liveDesk(t)
   project.sequence.editChain(channel, { add: 'reedgate' })
   project.sequence.editChain(channel, { configure: 'reedgate', patch: { trigger: 1 } })
   const up = live.press(channel, 60, 100, 0)
@@ -771,25 +778,25 @@ test('a device that plays at key-up starts there, from its attack', async t => {
   assert.equal(sources.length, 0, 'Reed Gate is silent while the key is down')
   ctx.currentTime += .5
   up()
-  await wait()
+  await sound(1)
   assert.equal(sources.length, 1)
   const [{ offset, buffer }] = sources
   assert.ok(Math.abs(offset - .5) < .01, 'the whole attack is heard, however late the render is')
-  const sound = buffer.getChannelData(0)
-  assert.ok(sound.subarray(0, .49 * buffer.sampleRate).every(x => !x))
-  assert.ok(sound.subarray(.5 * buffer.sampleRate).some(x => Math.abs(x) > 1e-3))
+  const pcm = buffer.getChannelData(0)
+  assert.ok(pcm.subarray(0, .49 * buffer.sampleRate).every(x => !x))
+  assert.ok(pcm.subarray(.5 * buffer.sampleRate).some(x => Math.abs(x) > 1e-3))
   live.stop()
 })
 
 test('a ring that is another sound than the held note is not joined to it', async t => {
-  const { project, ctx, channel, sources, live, wait } = liveDesk(t)
+  const { project, ctx, channel, sources, live, wait, sound } = liveDesk(t)
   const up = live.press(channel, 60, 100, 0)
-  await wait()
+  await sound(1)
   // The chain changes under the held note, as an effect that follows its length would.
   project.sequence.setTrack(channel, { transpose: 7 })
   ctx.currentTime = sources[0].at + .3
   up()
-  await wait()
+  await wait(() => sources[0].end)
   assert.equal(sources.length, 1, 'the held note fades out by itself')
   assert.ok(sources[0].end > ctx.currentTime && sources[0].end < ctx.currentTime + .06)
   live.stop()
@@ -810,4 +817,25 @@ test('a beat effect cuts a live note on the beat at any tempo', t => {
   }
   assert.ok(sum > 0)
   assert.ok(apart < sum / 100, 'the cuts fall at the same times')
+})
+
+test('a clock that stands still while a note renders does not date its start in the past', async t => {
+  const { ctx, channel, sources, live, sound } = liveDesk(t)
+  const { createBuffer } = ctx
+  ctx.createBuffer = (...args) => {
+    ctx.createBuffer = createBuffer
+    // Firefox shows one time for the whole task and the new one in the next.
+    const until = performance.now() + 10
+    while (performance.now() < until);
+    setTimeout(() => { ctx.currentTime += .05 }, 0)
+    // The key comes up after the render and before the start.
+    queueMicrotask(up)
+    return createBuffer(...args)
+  }
+  const up = live.press(channel, 60, 100, 0)
+  await sound(2)
+  assert.ok(sources[0].at > 1.05, 'the new time counts')
+  assert.equal(sources.length, 2, 'the note that came up in between still gets its ring')
+  assert.ok(sources[0].end, 'and does not stay down')
+  live.stop()
 })
