@@ -168,6 +168,8 @@ export function workletFourier(_reference: typeof fourier, report?: (stage: stri
     if (cached) return cached
     if (!WebAssembly.Module.exports(module).some(({ kind, name }) => kind === 'function' && name === 'fft'))
       throw Error('Fourier WebAssembly module has no fft export')
+    if (!WebAssembly.Module.imports(module).every(({ module, name }) => module === 'env' && name === 'memory'))
+      throw Error('Fourier WebAssembly module needs more than its memory')
     // This processor keeps what it got, including a failure.
     const own = new Map<number, Transform | Fault>()
     const select: typeof fourier = size => {
