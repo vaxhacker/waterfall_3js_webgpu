@@ -1400,12 +1400,7 @@ test('Octopus offers only what a song has: no scene sources, no example with rai
   await music.openInstrument('octopus')
   await settle()
   const words = (selector, within) => deep(selector, deep('octopus-studio')[0]).flatMap(el => [...el.shadowRoot.querySelectorAll(within)])
-  // JSDOM draws nothing, so leave out the words that only WaterfallSim shows.
-  const said = el => {
-    const copy = el.cloneNode(true)
-    for (const flat of copy.querySelectorAll('.flat')) flat.remove()
-    return copy.textContent.trim()
-  }
+  const said = el => el.textContent.trim()
   const named = (selector, within = 'button') => words(selector, within).map(said)
   const press = async (selector, name) => {
     words(selector, 'button').find(el => said(el) === name).click()

@@ -1,10 +1,10 @@
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
-import { html, nothing, type TemplateResult } from 'lit'
+import { html, nothing } from 'lit'
 
 /** Native validation and identical keyboard behaviour for numeric mapping
  * fields. The value is committed once, so undoing a draft is always safe. */
 export function numberField(
-  label: string | TemplateResult,
+  label: string,
   value: number,
   min: number,
   max: number,

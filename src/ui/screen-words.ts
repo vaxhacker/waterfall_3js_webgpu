@@ -1,7 +1,15 @@
-import { html } from 'lit'
+import type { LitElement } from 'lit'
+import { hostCapability } from '@waterfallsim/studio/ui/events'
 
-/** A label with other words on the green screen of signal-terminal.css, which
- * has room to write them out. The one that is out of sight is not part of a
- * control's name either. */
-export const words = (flat: string, screen: string) =>
-  html`<span class="flat">${flat}</span><span class="screen">${screen}</span>`
+const request = 'check-short-labels'
+
+/** Call before mounting controls in a place with room for whole words. */
+export function spellOut(host: HTMLElement) {
+  host.addEventListener(request, event => event.preventDefault())
+}
+
+/** Labels are short, unless the enclosing host has room to write them out. */
+export function labelWords(host: LitElement) {
+  const short = hostCapability(host, request)
+  return (brief: string, whole: string) => short() ? brief : whole
+}

@@ -60,8 +60,8 @@ export class ParameterPicker<Key extends Field = Parameter> extends LitElement {
   /** What is in use comes up alone. Anything else is found when that has no match. */
   private found(query: string) {
     const all = searchSettings(query, this.scene), typed = query.toLowerCase()
-    const used = all.filter(key => this.places.has(key) || key.toLowerCase() === typed)
-    return used.length ? used : all
+    // An exact registry key is found wherever it belongs.
+    return all.some(key => this.places.has(key)) ? all.filter(key => this.places.has(key) || key.toLowerCase() === typed) : all
   }
 
   private search(text: string) {

@@ -3,7 +3,7 @@ import { macroScales, type MacroScale, type MacroTarget } from '@waterfallsim/st
 import { settingScale } from '@waterfallsim/studio/scene/value-scale'
 import { display } from '@waterfallsim/studio/ui/input-routing'
 import { numberField } from '@waterfallsim/studio/ui/number-field'
-import { words } from '@waterfallsim/studio/ui/screen-words'
+import { labelWords } from '@waterfallsim/studio/ui/screen-words'
 import shared from './styles/signal-controls.css'
 import terminal from './styles/signal-terminal.css'
 import styles from './styles/modulation-destination.css'
@@ -37,16 +37,17 @@ export class ModulationDestination extends LitElement {
   private change(patch: Partial<MacroTarget> | null) {
     this.dispatchEvent(new CustomEvent('target-edit', { detail: patch ? { ...this.target, ...patch } : null }))
   }
+  private readonly words = labelWords(this)
   protected override render() {
     const { target: t, value, label } = this
     const { min, max, to } = settingScale(t.key)
-    const endpoint = (key: 'low' | 'high', at: number) => numberField(words('At ' + at + '%', at ? 'To' : 'From'), t[key], min, max,
+    const endpoint = (key: 'low' | 'high', at: number) => numberField(this.words('At ' + at + '%', at ? 'To' : 'From'), t[key], min, max,
       label + ' when the signal is at ' + at + '%', n => this.change({ [key]: n }), false, undefined, true)
     return html`<div class="row" role="group" aria-label=${label}>
       <div class="name">
         <strong>${label}</strong>
         ${this.driver === undefined ? nothing : html`<button aria-label="Sidechain for ${label}" aria-expanded=${this.expanded}
-          @click=${() => this.dispatchEvent(new Event('toggle-driver'))}>${this.driver || words('+ SC', 'Sidechain')}</button>`}
+          @click=${() => this.dispatchEvent(new Event('toggle-driver'))}>${this.driver || this.words('+ SC', 'Sidechain')}</button>`}
       </div>
       <div class="ends">${endpoint('low', 0)}
         <button class="reverse" aria-label="Reverse ${label}" @click=${() => this.change({ low: t.high, high: t.low })}>⇄</button>

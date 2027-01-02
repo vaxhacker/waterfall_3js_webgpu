@@ -62,12 +62,6 @@
 	button.mute[aria-pressed="true"] {
 		background: linear-gradient(#ffb0a6, #ff6a59);
 	}
-	.flat {
-		display: none;
-	}
-	.screen {
-		display: inline;
-	}
 
 	/* A key that is on stays told apart from one that only has the focus. */
 	button[aria-pressed="true"]:enabled:is(:hover, :focus-visible) {

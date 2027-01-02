@@ -23,7 +23,7 @@ import { overtaken } from '@waterfallsim/studio/ui/jump-line'
 import type { MacroAssignment } from '@waterfallsim/studio/ui/macro-target'
 import '@waterfallsim/studio/ui/macro-target'
 import '@waterfallsim/studio/ui/parameter-picker'
-import { words } from '@waterfallsim/studio/ui/screen-words'
+import { labelWords } from '@waterfallsim/studio/ui/screen-words'
 import { displayValue } from '@waterfallsim/studio/ui/parameter-help'
 // The California two-spot octopus rendered by the Tidepool WebGPU scene.
 // Source frame ff2feaf5e, docs/reviews/tidepool/octopus.webp.
@@ -73,6 +73,7 @@ export class OctopusStudio extends SettingsPanel {
   declare private editingArm: Parameter | undefined
   private chain: Sidechain | undefined
   private readonly simulation = simulationSources(this)
+  private readonly words = labelWords(this)
   private preview: ReturnType<typeof projection> | undefined
   private readonly refresh = () => this.requestUpdate()
   private pending: {
@@ -345,7 +346,7 @@ export class OctopusStudio extends SettingsPanel {
       <button type="button" ?data-connected=${own} aria-label=${'Sidechain for ' + sliderLabel(key)}
         aria-expanded=${open} data-tip=${'Edit a separate sidechain for ' + sliderLabel(key)}
         @click=${() => { this.editingArm = open ? undefined : key }}>${open ? 'Close SC' : own
-          ? 'SC · ' + signalName(s.chainLanes[key] ?? 0, this.chain?.mode) : words('+ SC', 'Sidechain')}</button>
+          ? 'SC · ' + signalName(s.chainLanes[key] ?? 0, this.chain?.mode) : this.words('+ SC', 'Sidechain')}</button>
       ${replaces ? html`<small>Full SC range overrides this arm. Lower its amount to blend.</small>` : nothing}
     </div>
     ${open ? this.armEditor(key) : nothing}`

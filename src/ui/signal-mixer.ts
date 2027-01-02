@@ -9,7 +9,7 @@ import { controlAvailable, keepsFocus } from '@waterfallsim/studio/ui/concealed'
 import { closeOutside } from '@waterfallsim/studio/ui/floating-choice'
 import { signalName, simulationSources } from '@waterfallsim/studio/ui/input-routing'
 import { levelText, type MixSourceRow } from '@waterfallsim/studio/ui/mix-source'
-import { words } from '@waterfallsim/studio/ui/screen-words'
+import { labelWords } from '@waterfallsim/studio/ui/screen-words'
 import '@waterfallsim/studio/ui/route-sources'
 import shared from './styles/signal-controls.css'
 import terminal from './styles/signal-terminal.css'
@@ -41,6 +41,7 @@ export class SignalMixer extends LitElement {
   declare private choosing: number | undefined
   declare private frozen: MixReading | undefined
   private readonly simulation = simulationSources(this)
+  private readonly words = labelWords(this)
 
   constructor() {
     super()
@@ -90,14 +91,14 @@ export class SignalMixer extends LitElement {
       if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); this.cancel() }
     })}>
       <div class="tools">
-        <strong>${before ? words('Replace ' + letters[index], 'Replace ' + this.label(before.lane)) : words('Add ' + letters[index], 'Add source')}</strong>
+        <strong>${before ? this.words('Replace ' + letters[index], 'Replace ' + this.label(before.lane)) : this.words('Add ' + letters[index], 'Add source')}</strong>
         <button @click=${this.cancel}>Cancel</button>
       </div>
       <route-sources .pickOnly=${true} .mode=${this.mode}
         .lane=${typeof before?.lane === 'number' ? before.lane : undefined}
         @lane-change=${(event: CustomEvent<MixLane>) => pick(event.detail)}></route-sources>
       <div class="tools internal">
-        <small>${words('Internal', 'LFOs')}</small>
+        <small>${this.words('Internal', 'LFOs')}</small>
         ${[...channels, 'Manual' as const].map(lane => html`<button aria-pressed=${before?.lane === lane}
           @click=${() => pick(lane)}>${this.label(lane)}</button>`)}
       </div>

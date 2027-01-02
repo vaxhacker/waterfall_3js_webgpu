@@ -14,7 +14,7 @@ import type { ModulationDestination } from '@waterfallsim/studio/ui/modulation-d
 import '@waterfallsim/studio/ui/modulation-destination'
 import { octopusMark } from '@waterfallsim/studio/ui/octopus-mark'
 import { closeOutside } from '@waterfallsim/studio/ui/floating-choice'
-import { words } from '@waterfallsim/studio/ui/screen-words'
+import { labelWords } from '@waterfallsim/studio/ui/screen-words'
 import '@waterfallsim/studio/ui/signal-mixer'
 import '@waterfallsim/studio/ui/parameter-picker'
 import shared from './styles/signal-controls.css'
@@ -38,6 +38,7 @@ export class OctopusMix extends LitElement {
   declare editing?: Parameter
   declare private picking: boolean
   private readonly simulation = simulationSources(this)
+  private readonly words = labelWords(this)
 
   constructor() {
     super()
@@ -147,9 +148,9 @@ export class OctopusMix extends LitElement {
       <signal-mixer .mix=${inputs} .reading=${mixReading(this.live)} .mode=${this.mode} .device=${this.device}
         @mix-edit=${(e: CustomEvent<SignalMix>) => this.save({ octopus: { ...this.base.octopus, mix: e.detail } })}></signal-mixer>
       <section class="sheet" aria-label="Destinations">
-        <div class="rail"><b>03</b><strong>${words('Destinations', 'Assigned parameters')}</strong><small>${targets.length} / ${octopusLimit}</small>
+        <div class="rail"><b>03</b><strong>${this.words('Destinations', 'Assigned parameters')}</strong><small>${targets.length} / ${octopusLimit}</small>
           <button class="add" ?disabled=${!count || targets.length >= octopusLimit} aria-expanded=${!!this.picking}
-            @click=${() => this.showPicker(!this.picking)}>${this.picking ? 'Cancel' : words('+ Map control', '+ Add parameter')}</button>
+            @click=${() => this.showPicker(!this.picking)}>${this.picking ? 'Cancel' : this.words('+ Map control', '+ Add parameter')}</button>
         </div>
         <div class="list">${mix ? repeat(targets, t => t.key, t => this.destination(t)) : nothing}</div>
         ${this.picking && count ? this.pick() : !targets.length ? html`<p>${count ? 'Map the result to a ' + (scene ? 'scene or ' : '') + 'sound control.' :

@@ -1,5 +1,6 @@
 import { css, html, LitElement } from 'lit'
 import { registerRackMount } from '@waterfallmusic/sdk/rack-mount'
+import { spellOut } from '@waterfallsim/studio/ui/screen-words'
 
 registerRackMount()
 
@@ -28,6 +29,12 @@ export class SignalRack extends LitElement {
     .name { font:800 18px/1 Arial,sans-serif; letter-spacing:-.045em; white-space:nowrap }
     ::slotted([slot=title]) { display:flex; align-items:center; gap:7px }
   `
+
+  constructor() {
+    super()
+    // A screen of its own has room for Mute where a narrow panel says M.
+    spellOut(this)
+  }
 
   protected override render() {
     return html`<music-rack-mount>
