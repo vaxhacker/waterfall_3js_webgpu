@@ -93,7 +93,7 @@ for (const cause of ['missing', 'denied', 'clone', 'late']) {
     const unit = h.activate()
     const first = unit.ready
     if (cause === 'late') {
-      // The compile has longer than the start of a processor, which the cases below let run out.
+      // The compile and, in the cases below, the start of a processor have the same limit.
       h.expire(30_000)
       h.complete()
     }
@@ -131,7 +131,7 @@ test('a live SPACEDUB insert waits for its instance and rejects a late acknowled
   const [node] = h.nodes
   assert.equal(node.options.confirm, true)
   const waiting = unit.ready
-  h.expire(5000)
+  h.expire(30_000)
   node.send({ activated: true })
   await assert.rejects(waiting, /timed out/)
   assert.equal(unit.processing, false)
@@ -149,7 +149,7 @@ test('SPACEDUB switched on during play keeps the direct sound until its processo
     await turn()
     assert.deepEqual([dry.value, wet.value], [1, 0])
     if (late) {
-      h.expire(5000)
+      h.expire(30_000)
       await assert.rejects(unit.ready, /timed out/)
     } else {
       h.nodes[0].send({ activated: true })
