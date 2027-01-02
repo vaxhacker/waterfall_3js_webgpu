@@ -204,11 +204,11 @@ const cpuCosts = new Map([
   [42, ['audio']],
   [15, ['scene-effects']],
   [14, ['resort']],
-  [2, ['stacks']],
   [12, ['lake-cliff', 'sdk-music-held-sound']],
-  [10, ['palm-grove']],
+  [10, ['palm-grove', 'palm-room']],
   [6, ['sdk-music-chosen-bars', 'sdk-music-devices']],
   [5, ['moving-path', 'sdk-music-running-edit', 'sdk-music-inserts']],
+  [2, ['stacks']],
 ].flatMap(([weight, names]) => names.map(name => [name + '.test.mjs', weight])))
 function weight({ files, pattern }) {
   const first = files[0]
