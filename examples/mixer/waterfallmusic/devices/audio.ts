@@ -731,7 +731,7 @@ export function channelJobs(
   previous: readonly RenderedPart[],
   retained?: RenderedPart[],
 ) {
-  return collectEdits([song, loop, previous, undefined, undefined, retained], undefined, !!retained).jobs
+  return planChannelEdits(song, loop, previous, undefined, undefined, retained).jobs
 }
 
 type EditInputs = [
@@ -771,9 +771,11 @@ export function channelEditPlanner(...inputs: EditInputs) {
 function collectEdits(
   [song, loop, previous, liveMix, repeating, retained]: EditInputs,
   plans?: Map<number, PlannedChannel>,
-  starting = false,
 ) {
   const { sequence, receiver } = song
+  // Only Play supplies a retention list. It can install the panel clock
+  // after its ticket is checked. Ordinary live edits keep their current one.
+  const starting = !!retained
   let cached = !receiver.channel
   const jobs: ChannelJob[] = []
   // Allow space for an opening and the repeating stereo pass. Avoid
@@ -1167,7 +1169,22 @@ function channelTiming(plan: ChannelPlan, player?: EventTarget) {
   // Every lap starts on a whole frame, the same one as in playback.
   const starts = Array.from({ length: once + 1 }, (_, i) => Math.round(i * seconds * rate))
   const ownPasses = (id: string, seam: number) => scores.length - 1 + heardIn(due(id), seam)
-  return { several, cut, length, cyclic, frames, pressed, frame, seamOf, flows, ringsOn, rings, cycleFrame, starts, ownPasses }
+  return {
+    several,
+    cut,
+    length,
+    cyclic,
+    frames,
+    pressed,
+    frame,
+    seamOf,
+    flows,
+    ringsOn,
+    rings,
+    cycleFrame,
+    starts,
+    ownPasses,
+  }
 }
 
 /** The worker keeps its dry audio. The desk can recover score-only panels
@@ -1212,8 +1229,22 @@ function mixChannel<B extends Channels>(
   lap?: Lap,
 ) {
   const { channel, patches, processors, scores, loop, seconds, rounds, gain, pan, settings, all } = plan
-  const { several, cut, length, cyclic, frames, pressed, frame, seamOf, flows, ringsOn, rings, cycleFrame, starts, ownPasses } =
-    channelTiming(plan, player)
+  const {
+    several,
+    cut,
+    length,
+    cyclic,
+    frames,
+    pressed,
+    frame,
+    seamOf,
+    flows,
+    ringsOn,
+    rings,
+    cycleFrame,
+    starts,
+    ownPasses,
+  } = channelTiming(plan, player)
   const placed = midiPan(pan)
   const moved = pan !== 64
   const signals = new Map<Bus, { buffer: B; passes: Stereo[]; lead: number }>()
