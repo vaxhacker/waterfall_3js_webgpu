@@ -1564,6 +1564,7 @@ export class MusicTransport extends EventTarget {
           loop,
           [...channels, ...current.voices],
           mixOnly ? current.voices : undefined,
+          current.last && loop ? (current.singles ?? []) : undefined,
         )
       const { jobs, cached } = plan()
       prepared = cached && channels.length > 0 && !this.bounce && !this.fitted
@@ -1609,6 +1610,7 @@ export class MusicTransport extends EventTarget {
         const turn = channels[0]
         if (
           turn &&
+          !current.last &&
           channels.length === 1 &&
           jobs.length === 1 &&
           jobs[0]!.channel === turn.channel &&
