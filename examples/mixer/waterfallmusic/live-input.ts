@@ -52,22 +52,36 @@ const rest = 8000
 // this one came up goes first.
 const ringDelay = 12
 
-/** Whether two sounds are the same up to a place in them. Some effects shape a note by
- * its length, a gate at half of it or a roll over all of it. The ring is then another
- * sound, and going over to it would jump. A tenth of the energy may differ. */
+/** Whether two sounds are the same just before a place in them. Some effects shape a
+ * note by its length, a gate at half of it or a roll over all of it. The ring is then
+ * another sound or another level, and going over to it would jump. A tenth of the
+ * energy may differ. 40 ms hold at least one wave of 25 Hz. */
 function alike(held: Sound, ring: Sound, seconds: number) {
   const count = Math.min(held.left.length, ring.left.length, Math.round(seconds * held.rate))
+  const first = Math.max(0, count - Math.round(0.04 * held.rate))
   let sum = 0
   let apart = 0
   for (const side of ['left', 'right'] as const) {
     const a = held[side]
     const b = ring[side]
-    for (let i = 0; i < count; i++) {
+    for (let i = first; i < count; i++) {
       sum += a[i]! ** 2
       apart += (a[i]! - b[i]!) ** 2
     }
   }
   return apart <= sum / 10
+}
+
+/** Render, then start what is ready. Firefox can show one audio time for a whole task,
+ * however long the render took. The start would then lie in the past, so the
+ * device first gets a turn to publish its new time. */
+function renderThenStart(ctx: AudioContext, render: () => void, start: (at: number) => void) {
+  const before = ctx.currentTime
+  const began = performance.now()
+  render()
+  const go = () => start(ctx.currentTime + lead)
+  if (ctx.currentTime === before && performance.now() - began >= lead * 1000) window.setTimeout(go, 0)
+  else go()
 }
 
 /** One source on its way to its channel. It knows its place in the buffer,
@@ -371,16 +385,20 @@ class LiveInput extends EventTarget {
       if (voice.held !== undefined) return
       voice.held = Math.max(shortest, (performance.now() - voice.pressed) / 1000)
       // Still opening. The first render then gets the real length.
-      if (!voice.up || !this.monitor) return
-      // Key-up can come in the few milliseconds before the note starts.
-      const start = voice.up
-      const [part] = voice.parts
-      voice.up = Math.max(start, this.monitor.ctx.currentTime)
-      voice.place = part ? part.place(voice.up) : Math.min(heldLength, voice.up - start)
-      voice.held = Math.max(shortest, voice.place)
-      this.lifted.push(voice)
-      this.lifting ??= window.setTimeout(this.lift, ringDelay)
+      if (voice.up) this.letGo(voice)
     }
+  }
+
+  private letGo(voice: Voice) {
+    if (!this.monitor) return
+    // Key-up can come in the few milliseconds before the note starts.
+    const start = voice.up
+    const [part] = voice.parts
+    voice.up = Math.max(start, this.monitor.ctx.currentTime)
+    voice.place = part ? part.place(voice.up) : Math.min(heldLength, voice.up - start)
+    voice.held = Math.max(shortest, voice.place)
+    this.lifted.push(voice)
+    this.lifting ??= window.setTimeout(this.lift, ringDelay)
   }
 
   private fail(voice: Voice, error: unknown) {
@@ -421,25 +439,32 @@ class LiveInput extends EventTarget {
       const { monitor } = this
       if (!monitor) return
       this.report('')
-      for (const voice of voices) {
-        if (!this.voices.has(voice)) continue
-        try {
-          const unavailable = this.reason(voice.channel)
-          if (unavailable) throw Error(unavailable)
-          const sounds = this.sounds(voice)
-          // Reed Gate can play at key-up only. Such a note waits in silence.
-          if (!sounds.length && voice.held !== undefined) voice.cancel()
-          for (const sound of sounds) this.add(voice, monitor.ctx, sound, this.route(voice, monitor, sound))
-        } catch (error) {
-          this.fail(voice, error)
+      const down = voices.filter(voice => voice.held === undefined)
+      const render = () => {
+        for (const voice of voices) if (this.voices.has(voice)) this.prepare(voice, monitor)
+      }
+      renderThenStart(monitor.ctx, render, at => {
+        for (const voice of voices) {
+          voice.up = at
+          for (const part of voice.parts) part.start(at)
         }
-      }
-      const at = monitor.ctx.currentTime + lead
-      for (const voice of voices) {
-        voice.up = at
-        for (const part of voice.parts) part.start(at)
-      }
+        // A key that came up since then has sounded as if it stayed down.
+        for (const voice of down) if (voice.held !== undefined && this.voices.has(voice)) this.letGo(voice)
+      })
     })
+  }
+
+  private prepare(voice: Voice, monitor: LiveMonitor) {
+    try {
+      const unavailable = this.reason(voice.channel)
+      if (unavailable) throw Error(unavailable)
+      const sounds = this.sounds(voice)
+      // Reed Gate can play at key-up only. Such a note waits in silence.
+      if (!sounds.length && voice.held !== undefined) voice.cancel()
+      for (const sound of sounds) this.add(voice, monitor.ctx, sound, this.route(voice, monitor, sound))
+    } catch (error) {
+      this.fail(voice, error)
+    }
   }
 
   // One ring in a task of its own, so that a key pressed meanwhile goes first.
@@ -454,10 +479,22 @@ class LiveInput extends EventTarget {
   private ring(voice: Voice) {
     const { monitor } = this
     if (!monitor) return
+    let sounds: Sound[] = []
+    const render = () => {
+      try {
+        if (!this.reason(voice.channel)) sounds = this.sounds(voice)
+      } catch (error) {
+        this.fail(voice, error)
+      }
+    }
+    renderThenStart(monitor.ctx, render, at => {
+      if (this.voices.has(voice)) this.takeOver(voice, monitor, sounds, at)
+    })
+  }
+
+  private takeOver(voice: Voice, monitor: LiveMonitor, sounds: Sound[], at: number) {
     try {
-      const sounds = this.reason(voice.channel) ? [] : this.sounds(voice)
       const { ctx } = monitor
-      const at = ctx.currentTime + lead
       const { bend } = this.motion.get(voice.port) ?? neutral
       const offset = voice.place + (at - voice.up) * 2 ** (bend / 12)
       // A channel that was silent until now starts with what key-up plays on it.
