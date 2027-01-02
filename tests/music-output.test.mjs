@@ -2803,3 +2803,35 @@ for (const device of [44100, 48000, 96000]) {
     assert.ok(difference >= device * .03 && difference < device * .06, difference)
   })
 }
+
+test('a ready pad that never plays the first strike releases its speaker and permits a fresh press', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const w = padWorklet(t)
+  w.down('first')
+  await settle()
+  const [first] = w.nodes
+  const stale = first.port.onmessage
+  assert.equal(first.messages[0].type, 'down')
+  t.mock.timers.tick(4999)
+  w.down('again')
+  assert.deepEqual(w.faults, [])
+  t.mock.timers.tick(1)
+  await settle()
+  assert.equal(first.closed, true)
+  assert.equal(first.ctx.state, 'closed')
+  assert.equal(w.faults.length, 1)
+  assert.match(w.faults[0], /Drumwelt.*first strike/)
+  w.down('new')
+  await settle()
+  const second = w.nodes[1]
+  assert.deepEqual(second.messages.map(m => m.type), ['down'])
+  const { rev } = second.messages[0]
+  stale({ data: { type: 'error', message: 'old node' } })
+  second.emit({ type: 'light', rev, pad: 0, slice: 0, turn: 1 })
+  second.emit({ type: 'ack', rev })
+  t.mock.timers.tick(6000)
+  assert.equal(second.ctx.state, 'running')
+  assert.deepEqual(w.lights, [['new', 0, 0]])
+  assert.equal(w.faults.length, 1)
+  w.input.stop()
+})
