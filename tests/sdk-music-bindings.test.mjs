@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
+import { getEventListeners } from 'node:events'
 import { test } from 'node:test'
-import { addDevice, createMusicControllers, MusicProject, MusicScript, MusicTransport, songHistory, StepSequence } from './midi/workstation.mjs'
+import { addDevice, createMusicControllers, liveInput, MusicProject, MusicScript, MusicTransport, padOutput, songHistory, StepSequence } from './midi/workstation.mjs'
 
 const key = 'waterfallmusic.bindings.v1'
 const sceneKey = 'waterfallsim.bindings.v2'
@@ -643,4 +644,120 @@ test('a MIDI-only sender follows its receiver, including mute and Audio To Off',
   project.sequence.setChannel(target, { mute: false })
   project.routeAudio(target, 'off')
   assert.match(keys.reason(), /Audio To is Off/)
+})
+
+/** One track with a plucked instrument on a mixer that already runs. The test
+ * moves the audio clock. `cost` is how many seconds pass while a note renders. */
+function liveDesk(t, cost = 0) {
+  const { window } = globalThis
+  globalThis.window = globalThis
+  const { project } = playable(t)
+  t.after(() => {
+    if (window === undefined) delete globalThis.window
+    else globalThis.window = window
+  })
+  const channel = project.addMidiTrack()
+  addDevice(project, channel, 'chain:glassfin')
+  const sources = []
+  const param = () => ({ value: 1, cancelScheduledValues() {}, linearRampToValueAtTime() {}, setTargetAtTime() {}, setValueAtTime() {} })
+  const node = () => ({ context: ctx, detune: param(), frequency: param(), gain: param(), pan: param(), connect: to => to, disconnect() {} })
+  const ctx = Object.assign(new EventTarget(), {
+    state: 'running', currentTime: 1, sampleRate: 48000,
+    createBiquadFilter: node, createGain: node, createStereoPanner: node,
+    createBuffer(count, length, sampleRate) {
+      ctx.currentTime += cost
+      const channels = Array.from({ length: count }, () => new Float32Array(length))
+      return { length, sampleRate, duration: length / sampleRate, getChannelData: n => channels[n] }
+    },
+    createBufferSource: () => Object.assign(node(), {
+      start(at, offset = 0) { Object.assign(this, { at, offset }); sources.push(this) },
+      stop(at) { this.end = at },
+    }),
+  })
+  const strip = node()
+  Object.defineProperties(project.audio, {
+    context: { configurable: true, get: () => ctx },
+    state: { configurable: true, get: () => 'running' },
+    input: { configurable: true, value: () => strip },
+  })
+  // Long enough for the 12 ms that a ring waits behind the next key.
+  const wait = () => new Promise(done => setTimeout(done, 60))
+  return { project, channel, ctx, sources, live: liveInput(project), wait }
+}
+
+test('notes pressed together start together, however long each of them renders', async t => {
+  const { ctx, channel, sources, live, wait } = liveDesk(t, .04)
+  for (const pitch of [60, 64, 67]) live.press(channel, pitch, 100, 0)
+  await wait()
+  assert.equal(live.error, '')
+  assert.equal(sources.length, 3)
+  assert.ok(sources.every(({ at }) => at === sources[0].at), 'a chord, not a strum')
+  assert.ok(sources[0].at >= ctx.currentTime, 'the clock has not passed the start of the first note')
+  live.stop()
+})
+
+test('a short tap goes on from the same place and rings as that note does in a song', async t => {
+  const { ctx, channel, sources, live, wait } = liveDesk(t)
+  const up = live.press(channel, 60, 100, 0)
+  await wait()
+  const [held] = sources
+  ctx.currentTime = held.at + .1
+  up()
+  assert.equal(sources.length, 1, 'a key pressed right now goes before the ring')
+  ctx.currentTime += .03
+  await wait()
+  assert.equal(sources.length, 2)
+  const [, ring] = sources
+  assert.ok(Math.abs(ring.offset - (ring.at - held.at)) < 1e-6, 'the ring starts where the held note is')
+  assert.ok(held.end > ring.at && held.end < ring.at + .05, 'the held note fades out under it')
+  const { sampleRate } = ring.buffer
+  const [before, after] = [held, ring].map(({ buffer }) => buffer.getChannelData(0))
+  let sum = 0, apart = 0
+  for (let i = 0; i < .1 * sampleRate; i++) {
+    sum += before[i] ** 2
+    apart += (before[i] - after[i]) ** 2
+  }
+  assert.ok(sum > 0 && apart < sum / 100, 'both are one sound until the key comes up')
+  assert.ok(after.subarray(.2 * sampleRate, .5 * sampleRate).some(x => Math.abs(x) > 1e-3), 'it still rings')
+  assert.equal(after.at(-1), 0, 'and has faded where it ends')
+  held.onended()
+  ring.onended()
+  live.stop()
+})
+
+test('a tap that is over before the mixer is ready renders once, with its real length', async t => {
+  const { channel, sources, live, wait } = liveDesk(t)
+  live.press(channel, 60, 100, 0)()
+  await wait()
+  assert.equal(sources.length, 1)
+  const [{ buffer, loop, offset }] = sources
+  assert.ok(!loop)
+  assert.equal(offset, 0)
+  // 32 ms for the attack, longer only if this test itself was held up, and 1.5 s to ring.
+  assert.ok(buffer.duration > 1.53 && buffer.duration < 1.8, String(buffer.duration))
+  live.stop()
+})
+
+test('silent pads leave the mixer open for the tails of their sends until All notes off', async t => {
+  const { project, channel, ctx, live } = liveDesk(t)
+  const pad = padOutput(project, channel, () => {})
+  await pad.ready
+  assert.equal(getEventListeners(ctx, 'statechange').length, 0)
+  pad.close()
+  assert.equal(getEventListeners(ctx, 'statechange').length, 1, 'the keys have taken over the mixer')
+  live.stop()
+  assert.equal(getEventListeners(ctx, 'statechange').length, 0)
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  let closed = 0
+  const hold = () => ({ ctx, input() {}, close() { closed++ } })
+  live.keep(hold())
+  t.mock.timers.tick(7999)
+  assert.equal(closed, 0)
+  t.mock.timers.tick(1)
+  assert.equal(closed, 1)
+  live.keep(hold())
+  live.keep(hold())
+  assert.equal(closed, 2, 'two pad players share one hold')
+  live.stop()
+  assert.equal(closed, 3)
 })

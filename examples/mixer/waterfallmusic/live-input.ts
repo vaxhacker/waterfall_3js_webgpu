@@ -6,17 +6,124 @@ import { routedOutput } from '@waterfallmusic/sdk/routed-output'
 export type PlayerPort = number | `midi:${number}`
 type Port = PlayerPort | undefined
 type Motion = { bend: number; tone: number }
+type Sound = ReturnType<typeof renderLive>[number]
+type Part = ReturnType<typeof playPart>
 type Voice = {
   port: Port
-  released: boolean
-  ends: Set<() => void>
-  moves: Set<(motion: Motion) => void>
+  channel: number
+  pitch: number
+  velocity: number
+  pressed: number
+  /** Seconds the key was down, once it is up. */
+  held?: number
+  /** Place in the sound at key-up, and that time on the audio clock. Until
+   * then `up` is the start of the note. */
+  place: number
+  up: number
+  /** What sounds now. Empty while the mixer still opens. */
+  parts: Set<Part>
+  clean: Set<() => void>
   cancel: () => void
 }
 
 const neutral = { bend: 0, tone: 0 }
 const silent = () => {}
 const trim = (value: number, limit: number) => Math.min(limit, Math.max(-limit, value || 0))
+
+// Seconds. A held key renders this much, and a steady sound repeats in it.
+const heldLength = 2
+// After key-up a sound rings for up to this long. At 120 BPM the longest of our
+// plucked instruments needs 1.05 s to fall 40 dB.
+const ringLength = 1.5
+// Key-up can arrive in the same poll as down. The attack still sounds.
+const shortest = 0.032
+// Notes that are ready start this far ahead, so all of them make the same block.
+const lead = 0.005
+// The held sound and its ring are one waveform up to key-up, so the cross-fade
+// can be short. Without a ring the longer fade ends the note without a click.
+const join = 0.02
+const fadeLength = 0.04
+// Milliseconds. A mixer without notes stays open for send tails and the next gesture.
+const rest = 8000
+// A ring costs as much time on the page as a press. A key pressed right after
+// this one came up goes first.
+const ringDelay = 12
+
+/** One source on its way to its channel. It knows its place in the buffer,
+ * which follows pitch bend and the repeat of a steady sound. */
+function playPart(
+  ctx: AudioContext,
+  sound: Sound,
+  destination: AudioNode,
+  { bend, tone }: Motion,
+  ended: () => void,
+) {
+  const { channel, left, right, rate, sustain } = sound
+  const buffer = ctx.createBuffer(2, left.length, rate)
+  buffer.getChannelData(0).set(left)
+  buffer.getChannelData(1).set(right)
+  const source = ctx.createBufferSource()
+  source.buffer = buffer
+  if (sustain) {
+    source.loopStart = sustain.start
+    source.loopEnd = sustain.end
+    source.loop = true
+  }
+  const color = ctx.createBiquadFilter()
+  color.type = 'highshelf'
+  color.frequency.value = 1400
+  const gate = ctx.createGain()
+  source.connect(color).connect(gate).connect(destination)
+  source.detune.value = 100 * bend
+  color.gain.value = 12 * tone
+  let speed = 2 ** (bend / 12)
+  // The place `from` was reached at the time `since`. Not started yet.
+  let since = Infinity
+  let from = 0
+  const place = (time: number) => {
+    const at = from + Math.max(0, time - since) * speed
+    return sustain && at >= sustain.end
+      ? sustain.start + ((at - sustain.start) % (sustain.end - sustain.start))
+      : at
+  }
+  source.onended = ended
+  return {
+    channel,
+    destination,
+    place,
+    /** With an offset this takes over from a sound that fades out. */
+    start(time: number, offset = 0) {
+      since = time
+      from = offset
+      if (offset) {
+        gate.gain.setValueAtTime(0, time)
+        gate.gain.linearRampToValueAtTime(1, time + join)
+      }
+      source.start(time, offset)
+    },
+    move(next: Motion) {
+      const now = ctx.currentTime
+      from = place(now)
+      since = Math.max(since, now)
+      speed = 2 ** (next.bend / 12)
+      source.detune.setTargetAtTime(100 * next.bend, now, 0.004)
+      color.gain.setTargetAtTime(12 * next.tone, now, 0.006)
+    },
+    fade(time: number, seconds: number) {
+      gate.gain.setValueAtTime(1, time)
+      gate.gain.linearRampToValueAtTime(0, time + seconds)
+      source.stop(time + seconds + 0.002)
+    },
+    close() {
+      source.onended = null
+      // A chord can fail before any of its notes has started.
+      if (since !== Infinity) source.stop()
+      source.disconnect()
+      color.disconnect()
+      gate.disconnect()
+    },
+  }
+}
 
 // Both the pad worklet and a rendered instrument enter before Audio To.
 // The desk owns inserts, sends, Main, monitoring and the tape copies.
@@ -62,7 +169,8 @@ function channelInput(project: MusicProject, monitor: LiveMonitor, channel: numb
 }
 
 /** A device with its own real-time player keeps that player, including
- * choke groups, slice state and edits. It borrows only the desk inlet. */
+ * choke groups, slice state and edits. It borrows only the desk inlet, and
+ * leaves the mixer open behind it for the tails of its sends. */
 export function padOutput(project: MusicProject, channel: number, stop: () => void) {
   const owner = project.trackId(channel)
   const opening = openLiveMonitor(project)
@@ -76,7 +184,7 @@ export function padOutput(project: MusicProject, channel: number, stop: () => vo
       const path = channelInput(project, monitor, channel, stop)
       release = () => {
         path.close()
-        monitor.close()
+        liveInput(project).keep(monitor)
       }
       return path.input
     } catch (error) {
@@ -97,6 +205,10 @@ export function padOutput(project: MusicProject, channel: number, stop: () => vo
 class LiveInput extends EventTarget {
   private readonly voices = new Set<Voice>()
   private readonly motion = new Map<Port, Motion>()
+  // Pressed in this turn of the page, and waiting for their ring.
+  private readonly chord: Voice[] = []
+  private readonly lifted: Voice[] = []
+  private lifting: number | undefined
   private monitor: LiveMonitor | undefined
   private idle: number | undefined
   private problem = ''
@@ -124,7 +236,8 @@ class LiveInput extends EventTarget {
     const change = { bend: trim(bend, 2), tone: trim(tone, 1) }
     if (bend || tone) this.motion.set(port, change)
     else this.motion.delete(port)
-    for (const voice of this.voices) if (voice.port === port) for (const move of voice.moves) move(change)
+    for (const voice of this.voices)
+      if (voice.port === port) for (const part of voice.parts) part.move(change)
   }
 
   private readonly closed = () => {
@@ -139,10 +252,35 @@ class LiveInput extends EventTarget {
     monitor?.close()
   }
 
+  /** Share one hold on the mixer. False when its device is no longer the song's. */
+  private adopt(monitor: LiveMonitor) {
+    if (!this.monitor) {
+      this.monitor = monitor
+      monitor.ctx.addEventListener('statechange', this.closed)
+    } else if (this.monitor !== monitor) monitor.close()
+    return this.monitor.ctx === monitor.ctx && monitor.ctx === this.project.audio.context
+  }
+
+  // Leave space for send tails and the next gesture. Four has its own
+  // hold on a stopped mixer for as long as a take is running.
+  private settle() {
+    clearTimeout(this.idle)
+    if (!this.voices.size) this.idle = window.setTimeout(() => this.disconnect(), rest)
+  }
+
+  /** Take over the hold of a pad player that fell silent. All notes off and
+   * a closed device then end it as they do for the keys. */
+  keep(monitor: LiveMonitor) {
+    if (monitor.ctx !== this.project.audio.context || monitor.ctx.state === 'closed') return monitor.close()
+    if (this.monitor && this.monitor.ctx !== monitor.ctx) this.stop()
+    this.adopt(monitor)
+    this.settle()
+  }
+
   // A layout change can arrive after key-up but before a cold open
   // delivers the tap. Never cancel another player's pending unison.
   cancelPending(affected: (port: Port) => boolean) {
-    for (const voice of this.voices) if (!voice.ends.size && affected(voice.port)) voice.cancel()
+    for (const voice of this.voices) if (!voice.parts.size && affected(voice.port)) voice.cancel()
   }
 
   stop(port?: PlayerPort) {
@@ -171,22 +309,29 @@ class LiveInput extends EventTarget {
     clearTimeout(this.idle)
     if (this.voices.size >= 32) this.voices.values().next().value?.cancel()
     const owner = project.trackId(channel)
-    const clean = new Set<() => void>()
-    const cancel = () => {
-      if (!this.voices.delete(voice)) return
-      project.removeEventListener('tracks', check)
-      for (const dispose of clean) dispose()
-      clean.clear()
-      voice.moves.clear()
-      voice.ends.clear()
-      // Leave space for send tails and the next gesture. Four has its own
-      // hold on a stopped mixer for as long as a take is running.
-      if (!this.voices.size) this.idle = window.setTimeout(() => this.disconnect(), 8000)
-    }
     const check = () => {
-      if (!project.tracks.midi.includes(channel) || project.trackId(channel) !== owner) cancel()
+      if (!project.tracks.midi.includes(channel) || project.trackId(channel) !== owner) voice.cancel()
     }
-    const voice: Voice = { port, released: false, ends: new Set(), moves: new Set(), cancel }
+    const voice: Voice = {
+      port,
+      channel,
+      pitch,
+      velocity: Math.min(127, velocity),
+      pressed: performance.now(),
+      place: 0,
+      up: 0,
+      parts: new Set(),
+      clean: new Set(),
+      cancel: () => {
+        if (!this.voices.delete(voice)) return
+        project.removeEventListener('tracks', check)
+        for (const part of voice.parts) part.close()
+        for (const dispose of voice.clean) dispose()
+        voice.parts.clear()
+        voice.clean.clear()
+        this.settle()
+      },
+    }
     this.voices.add(voice)
     project.addEventListener('tracks', check)
     const opening = this.monitor ? Promise.resolve(this.monitor) : openLiveMonitor(project)
@@ -194,79 +339,105 @@ class LiveInput extends EventTarget {
       .then(monitor => {
         if (!this.voices.has(voice)) {
           if (monitor !== this.monitor) monitor.close()
-          return
-        }
-        if (!this.monitor) {
-          this.monitor = monitor
-          monitor.ctx.addEventListener('statechange', this.closed)
-        } else if (this.monitor !== monitor) monitor.close()
-        const current = this.monitor
-        if (current.ctx !== monitor.ctx || current.ctx !== project.audio.context) return cancel()
-        const unavailable = this.reason(channel)
-        if (unavailable) throw Error(unavailable)
-        const parts = renderLive(project, channel, pitch, Math.min(127, velocity), 2)
-        if (!parts.length) return cancel()
-        for (const part of parts) {
-          const path = channelInput(project, current, part.channel, cancel)
-          clean.add(path.close)
-          const { ctx } = current
-          const buffer = ctx.createBuffer(2, part.left.length, part.rate)
-          buffer.getChannelData(0).set(part.left)
-          buffer.getChannelData(1).set(part.right)
-          const source = ctx.createBufferSource()
-          source.buffer = buffer
-          if (part.sustain) {
-            source.loopStart = part.sustain.start
-            source.loopEnd = part.sustain.end
-            source.loop = true
-          }
-          const color = ctx.createBiquadFilter()
-          color.type = 'highshelf'
-          color.frequency.value = 1400
-          const gate = ctx.createGain()
-          source.connect(color).connect(gate).connect(path.input)
-          const move = ({ bend, tone }: Motion) => {
-            source.detune.setTargetAtTime(100 * bend, ctx.currentTime, 0.004)
-            color.gain.setTargetAtTime(12 * tone, ctx.currentTime, 0.006)
-          }
-          voice.moves.add(move)
-          const first = this.motion.get(port) ?? neutral
-          source.detune.value = 100 * first.bend
-          color.gain.value = 12 * first.tone
-          const start = ctx.currentTime
-          const release = () => {
-            // Key-up can arrive in the same poll as down or during a cold open.
-            const at = Math.max(start + 0.032, ctx.currentTime)
-            gate.gain.setValueAtTime(1, at)
-            gate.gain.linearRampToValueAtTime(0, at + 0.04)
-            source.stop(at + 0.042)
-          }
-          voice.ends.add(release)
-          source.onended = () => {
-            voice.ends.delete(release)
-            if (!voice.ends.size) cancel()
-          }
-          source.start(start)
-          clean.add(() => {
-            source.onended = null
-            source.stop()
-            source.disconnect()
-            color.disconnect()
-            gate.disconnect()
-          })
-          if (voice.released) release()
-        }
-        this.report('')
+        } else if (this.adopt(monitor)) this.gather(voice)
+        else voice.cancel()
       })
-      .catch(error => {
-        if (!this.voices.has(voice)) return
-        cancel()
-        this.report(error instanceof Error ? error.message : 'Could not play this MIDI input')
-      })
+      .catch(error => this.fail(voice, error))
     return () => {
-      if (voice.released) return
-      voice.released = true
-      for (const end of voice.ends) end()
+      if (voice.held !== undefined) return
+      voice.held = Math.max(shortest, (performance.now() - voice.pressed) / 1000)
+      // Still opening. The first render then gets the real length.
+      const [part] = voice.parts
+      if (!part || !this.monitor) return
+      // Key-up can come in the few milliseconds before the note starts.
+      voice.up = Math.max(voice.up, this.monitor.ctx.currentTime)
+      voice.place = part.place(voice.up)
+      voice.held = Math.max(shortest, voice.place)
+      this.lifted.push(voice)
+      this.lifting ??= window.setTimeout(this.lift, ringDelay)
+    }
+  }
+
+  private fail(voice: Voice, error: unknown) {
+    if (!this.voices.has(voice)) return
+    voice.cancel()
+    this.report(error instanceof Error ? error.message : 'Could not play this MIDI input')
+  }
+
+  private sounds({ channel, pitch, velocity, held }: Voice) {
+    return held === undefined
+      ? renderLive(this.project, channel, pitch, velocity, heldLength)
+      : renderLive(this.project, channel, pitch, velocity, held + ringLength, 0, 0, held)
+  }
+
+  private add(voice: Voice, ctx: AudioContext, sound: Sound, destination: AudioNode) {
+    const part: Part = playPart(ctx, sound, destination, this.motion.get(voice.port) ?? neutral, () => {
+      part.close()
+      voice.parts.delete(part)
+      if (!voice.parts.size) voice.cancel()
+    })
+    voice.parts.add(part)
+    return part
+  }
+
+  /** Every note takes 20 to 55 ms of the page to render. Notes of one pad or one
+   * MIDI poll therefore wait for each other and start as a chord, not a strum. */
+  private gather(note: Voice) {
+    if (this.chord.push(note) > 1) return
+    queueMicrotask(() => {
+      const voices = this.chord.splice(0)
+      const { monitor } = this
+      if (!monitor) return
+      this.report('')
+      for (const voice of voices) {
+        if (!this.voices.has(voice)) continue
+        try {
+          const unavailable = this.reason(voice.channel)
+          if (unavailable) throw Error(unavailable)
+          const sounds = this.sounds(voice)
+          if (!sounds.length) voice.cancel()
+          for (const sound of sounds) {
+            const path = channelInput(this.project, monitor, sound.channel, voice.cancel)
+            voice.clean.add(path.close)
+            this.add(voice, monitor.ctx, sound, path.input)
+          }
+        } catch (error) {
+          this.fail(voice, error)
+        }
+      }
+      const at = monitor.ctx.currentTime + lead
+      for (const voice of voices) {
+        voice.up = at
+        for (const part of voice.parts) part.start(at)
+      }
+    })
+  }
+
+  // One ring in a task of its own, so that a key pressed meanwhile goes first.
+  private readonly lift = () => {
+    const voice = this.lifted.shift()
+    this.lifting = this.lifted.length ? window.setTimeout(this.lift, 0) : undefined
+    if (voice && this.voices.has(voice)) this.ring(voice)
+  }
+
+  /** Render the note again with its real length, as the song would play it, and
+   * go on from the same place. */
+  private ring(voice: Voice) {
+    const { monitor } = this
+    if (!monitor) return
+    try {
+      const sounds = this.reason(voice.channel) ? [] : this.sounds(voice)
+      const { ctx } = monitor
+      const at = ctx.currentTime + lead
+      const { bend } = this.motion.get(voice.port) ?? neutral
+      const offset = voice.place + (at - voice.up) * 2 ** (bend / 12)
+      for (const part of [...voice.parts]) {
+        const sound = sounds.find(({ channel }) => channel === part.channel)
+        part.fade(at, sound ? join : fadeLength)
+        if (sound) this.add(voice, ctx, sound, part.destination).start(at, offset)
+      }
+    } catch (error) {
+      this.fail(voice, error)
     }
   }
 }
