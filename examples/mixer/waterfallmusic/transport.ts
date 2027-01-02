@@ -691,6 +691,11 @@ export class MusicTransport extends EventTarget {
   // before that stops it here, also after an edit or a jump in the meantime.
   private resuming = false
   private start = 0
+  /** Device clock shared with a recorder waiting for the next Play. */
+  get playbackStart() {
+    return this.clock?.start
+  }
+  prepareRecording?: (ctx: AudioContext) => Promise<void>
   private ticket = 0
   // Restarting the same pending Play on another clock or output keeps
   // the caller's right to cancel until playback actually starts.
@@ -1675,7 +1680,11 @@ export class MusicTransport extends EventTarget {
       // settings that a route or lane has at this place in the song.
       const plans = () => movingEQCandidates(this.project.frame(this.offset, false, true))
       const eqs = () => processors(plans()) > 0 && bandsReady(ctx, plans)
-      const loadedEQ = await eqs()
+      // Only a pending recording needs a processor ready before the cue.
+      // The recorder owns its errors. Ordinary playback does no extra work.
+      const loadedEQ = this.prepareRecording
+        ? (await Promise.all([eqs(), this.prepareRecording(ctx)]))[0]
+        : await eqs()
       if (ticket !== this.ticket) return
       const { sequence } = this.project
       const { reopening } = this

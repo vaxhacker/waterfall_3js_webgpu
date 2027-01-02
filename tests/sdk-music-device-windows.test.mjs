@@ -4131,6 +4131,61 @@ function captureSession(deck, lane, level) {
   return taps
 }
 
+test('Four waits for the mixer cue and takes the current free-running position', async t => {
+  const host = await fourDesk(t)
+  const { deck, project, el, window, settle, fill } = host
+  const bus = project.addAudioTrack()
+  const { choose } = await tapeInputs(host)
+  fill()
+  await choose(bus, 1)
+  el('arm0').click()
+  const clock = Object.assign(new window.EventTarget(), { starting: false, playing: false })
+  deck.transport = clock
+  deck.playing = true
+  deck.tape.head = .1
+  captureSession(deck, 0, .75)
+  const record = deck.startRecording
+  let cue
+  deck.startRecording = (...args) => {
+    cue = args[5]
+    return record(...args)
+  }
+  el('capture').click()
+  await settle()
+  assert.equal(typeof clock.prepareRecording, 'function')
+  deck.tape.head = .6
+  clock.playbackStart = 3.055
+  clock.playing = true
+  clock.dispatchEvent(new window.Event('change'))
+  await settle()
+  el('stop').click()
+  await settle()
+  assert.equal(cue, clock.playbackStart)
+  assert.equal(clock.prepareRecording, undefined)
+  assert.equal(deck.tape.data[0][7200], .25)
+  assert.equal(deck.tape.data[0][31200], .75)
+})
+
+test('Four cancels a waiting take when the page is cached', async t => {
+  const host = await fourDesk(t)
+  const { deck, project, el, window, settle, fill } = host
+  const bus = project.addAudioTrack()
+  const { choose } = await tapeInputs(host)
+  fill()
+  await choose(bus, 1)
+  el('arm0').click()
+  el('capture').click()
+  await settle()
+  const waiting = deck.pending
+  window.dispatchEvent(new window.PageTransitionEvent('pagehide', { persisted: true }))
+  window.dispatchEvent(new window.PageTransitionEvent('pageshow', { persisted: true }))
+  await settle()
+  assert.ok(waiting.signal.aborted)
+  assert.equal(deck.pending, undefined)
+  assert.equal(deck.transport.prepareRecording, undefined)
+  assert.match(el('captureState').textContent, /Cancelled/)
+})
+
 test('Four Stop writes a partial take at the parked head on only the armed input', async t => {
   const host = await fourDesk(t)
   const { deck, project, el, window, settle, fill } = host

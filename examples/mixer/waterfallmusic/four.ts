@@ -7,7 +7,7 @@ import { FourAudio } from '@waterfallmusic/sdk/four-audio'
 import { html, render } from 'lit'
 import type { MusicLcdRange } from '@waterfallmusic/sdk/lcd-range'
 import { listenKeys, mixerSync, tapeMonitor } from '@waterfallmusic/sdk/four-output'
-import { startFour, fourRoutes, onFourRoutes, type FourInput } from '@waterfallmusic/sdk/four-routing'
+import { prepareFour, startFour, fourRoutes, onFourRoutes, type FourInput } from '@waterfallmusic/sdk/four-routing'
 import { tapeTransport } from '@waterfallmusic/sdk/tape-panel'
 import { tapeMotion } from '@waterfallmusic/sdk/four-motion'
 import {
@@ -532,6 +532,12 @@ export class MusicFour extends HTMLElement {
   stop() {
     this.setRunning(false, false)
   }
+  parkForCache() {
+    // Never let a later Play after browser Back commit an old record request.
+    if (this.recorder) this.recorder.stop()
+    else this.pending?.abort()
+    this.stop()
+  }
   private setRunning(run: boolean, rewind: boolean) {
     const turn = ++this.turn
     this.playing = run
@@ -592,6 +598,21 @@ export class MusicFour extends HTMLElement {
     const transport = this.transport
     let starting = false
     return new Promise<void>((resolve, reject) => {
+      const release = () => {
+        transport.removeEventListener('change', change)
+        signal.removeEventListener('abort', change)
+        if (transport.prepareRecording === prepare) delete transport.prepareRecording
+      }
+      const prepare = async (ctx: AudioContext) => {
+        try {
+          await prepareFour(ctx, signal)
+        } catch (error) {
+          // A same-turn Rewind can already be preparing a different output.
+          if (ctx !== this.project.audio.context || signal.aborted) return
+          release()
+          reject(error)
+        }
+      }
       const change = () => {
         if (!transport.playing && !signal.aborted) {
           // Starting can be cancelled before the first playing event. Never
@@ -608,12 +629,12 @@ export class MusicFour extends HTMLElement {
             return
           }
         }
-        transport.removeEventListener('change', change)
-        signal.removeEventListener('abort', change)
+        release()
         if (signal.aborted) reject(signal.reason)
         else if (!transport.playing) reject(Error(transport.error))
         else resolve()
       }
+      transport.prepareRecording = prepare
       transport.addEventListener('change', change)
       signal.addEventListener('abort', change)
       change()
@@ -644,10 +665,12 @@ export class MusicFour extends HTMLElement {
     }
     const status = this.el('captureState')
     const length = tape.data[0]?.length ?? 0
-    const head = Math.round(tape.head * RATE)
-    const start = mark?.start ?? (head >= length - 1 ? length : Math.max(0, head))
-    const end = mark && mark.end > start ? mark.end : mode === 'take' ? 120 * RATE : length
-    if (end <= start) {
+    const position = () => {
+      const head = Math.round(tape.head * RATE)
+      return mark?.start ?? (head >= length - 1 ? length : Math.max(0, head))
+    }
+    const end = mark && mark.end > mark.start ? mark.end : mode === 'take' ? 120 * RATE : length
+    if (end <= position()) {
       status.textContent = 'End of tape · rewind to record'
       return
     }
@@ -662,14 +685,29 @@ export class MusicFour extends HTMLElement {
         await this.waitForPlay(controller)
       }
       signal.throwIfAborted()
+      // A free-running cassette can move while waiting for mixer Play.
+      // Only a marked edit stays pinned to the position chosen earlier.
+      const start = position()
+      if (end <= start) {
+        status.textContent = 'End of tape · rewind to record'
+        return
+      }
       status.textContent = 'Recording · 0.0 s'
       let last = 0
-      const input = await this.startRecording(this.project, routes, (end - start) / RATE, signal, elapsed => {
+      const progress = (elapsed: number) => {
         const tenth = Math.floor(elapsed * 10)
         if (tenth === last || signal.aborted) return
         last = tenth
         status.textContent = 'Recording · ' + (tenth / 10).toFixed(1) + ' s'
-      })
+      }
+      const input = await this.startRecording(
+        this.project,
+        routes,
+        (end - start) / RATE,
+        signal,
+        progress,
+        this.transport.playbackStart,
+      )
       this.recorder = input
       const data = await input.done
       signal.throwIfAborted()

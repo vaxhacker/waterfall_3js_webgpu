@@ -90,6 +90,7 @@ registerProcessor('${recorder}', class extends AudioWorkletProcessor {
     this.remaining = processorOptions.frames
     this.channels = processorOptions.channels
     this.quantum = processorOptions.quantum
+    this.cue = processorOptions.cue
     this.startPage()
     this.port.onmessage = ({data}) => {
       if (data === 'stop' && this.remaining) this.send(true)
@@ -110,7 +111,12 @@ registerProcessor('${recorder}', class extends AudioWorkletProcessor {
     if (!this.remaining) return false
     // A disconnected quantum is a rest. Leave those frames zeroed on the page.
     const length = input[0]?.length || this.quantum
-    for (let at = 0; at < length && this.remaining;) {
+    // Do not spend a short punch on the silent lead before mixer Play.
+    // The first audible sample can fall anywhere inside a device quantum.
+    let at = this.cue ? Math.max(0, this.cue - currentFrame) : 0
+    if (at >= length) return true
+    this.cue = 0
+    while (at < length && this.remaining) {
       const count = Math.min(length - at, 1024 - this.used, this.remaining)
       for (let i = 0; i < this.channels; i++) {
         const channel = input[i]
@@ -171,34 +177,10 @@ async function take(
   return data
 }
 
-/** Record the armed subset of the live mixer. Stop commits the partial
- * take, abort discards it. An empty assignment never implies Main. */
-export async function startFour(
-  project: MusicProject,
-  routes: ReadonlyMap<FourInput, number>,
-  seconds: number,
-  signal: AbortSignal,
-  progress: (seconds: number) => void,
-) {
+/** A waiting take loads the same per-context recorder before the mixer
+ * chooses its start time. A take started during playback loads it here too. */
+export async function prepareFour(ctx: AudioContext, signal: AbortSignal) {
   signal.throwIfAborted()
-  if (!Number.isFinite(seconds) || seconds < 1 / RATE || seconds > 120)
-    throw RangeError('Record up to 120 seconds per cassette')
-  const inputs = [...routes]
-  const lanes = inputs.flatMap(([bus, lane]) => (bus === 'Master' ? [1, 2] : [lane]))
-  const valid = () => {
-    const patch = fourRoutes(project)
-    return inputs.length > 0 && inputs.every(([bus, lane]) => patch.get(bus) === lane)
-  }
-  if (!valid()) throw Error('Arm a connected Tape To input')
-  const { audio } = project
-  const ctx = audio.context
-  if (!ctx || ctx.state !== 'running') throw Error('Start the mixer to record')
-  const rate = ctx.sampleRate
-  // A complete punch needs enough device frames to reach the last tape frame.
-  const limit = Math.round(seconds * RATE)
-  const frames = Math.ceil((limit * rate) / RATE)
-  const quantum =
-    'renderQuantumSize' in ctx && typeof ctx.renderQuantumSize === 'number' ? ctx.renderQuantumSize : BLOCK
   if (!ctx.audioWorklet || typeof AudioWorkletNode !== 'function')
     throw Error('Four requires AudioWorklet. Open Music in a supported browser.')
   await new Promise<void>((resolve, reject) => {
@@ -219,6 +201,38 @@ export async function startFour(
       error => finish(Error('Four input failed to load · ' + String(error))),
     )
   })
+}
+
+/** Record the armed subset of the live mixer. Stop commits the partial
+ * take, abort discards it. An empty assignment never implies Main. */
+export async function startFour(
+  project: MusicProject,
+  routes: ReadonlyMap<FourInput, number>,
+  seconds: number,
+  signal: AbortSignal,
+  progress: (seconds: number) => void,
+  startTime = 0,
+) {
+  signal.throwIfAborted()
+  if (!Number.isFinite(seconds) || seconds < 1 / RATE || seconds > 120)
+    throw RangeError('Record up to 120 seconds per cassette')
+  const inputs = [...routes]
+  const lanes = inputs.flatMap(([bus, lane]) => (bus === 'Master' ? [1, 2] : [lane]))
+  const valid = () => {
+    const patch = fourRoutes(project)
+    return inputs.length > 0 && inputs.every(([bus, lane]) => patch.get(bus) === lane)
+  }
+  if (!valid()) throw Error('Arm a connected Tape To input')
+  const { audio } = project
+  const ctx = audio.context
+  if (!ctx || ctx.state !== 'running') throw Error('Start the mixer to record')
+  const rate = ctx.sampleRate
+  // A complete punch needs enough device frames to reach the last tape frame.
+  const limit = Math.round(seconds * RATE)
+  const frames = Math.ceil((limit * rate) / RATE)
+  const quantum =
+    'renderQuantumSize' in ctx && typeof ctx.renderQuantumSize === 'number' ? ctx.renderQuantumSize : BLOCK
+  await prepareFour(ctx, signal)
   signal.throwIfAborted()
   if (ctx !== audio.context || ctx.state !== 'running' || !valid()) throw Error('Mixer input changed')
   const merger = ctx.createChannelMerger(lanes.length)
@@ -281,7 +295,7 @@ export async function startFour(
         channelCount: lanes.length,
         channelCountMode: 'explicit',
         channelInterpretation: 'discrete',
-        processorOptions: { frames, channels: lanes.length, quantum },
+        processorOptions: { frames, channels: lanes.length, quantum, cue: Math.round(startTime * rate) },
       })
       release.push(() => {
         node.onprocessorerror = null
