@@ -1185,6 +1185,66 @@ function padWorklet(t, worklet = true) {
   return { ...w, nodes, input, face, events, lights, down, faults }
 }
 
+test('All Notes Off retires a stalled keyboard open before an immediate retry', async t => {
+  const w = world(t)
+  const channel = w.project.addMidiTrack()
+  w.project.receive('Wf33', channel)
+  w.project.routeAudio(channel, w.project.addAudioTrack())
+  const live = w.liveInput(w.project)
+  t.after(() => live.stop())
+  const resume = Promise.withResolvers()
+  w.page.starting = resume.promise
+  live.press(channel, 60, 100, 1)
+  live.press(channel, 64, 100, 2)
+  await settle()
+  const first = w.ctx
+  live.stop(1)
+  assert.notEqual(first.state, 'closed')
+  live.stop()
+  assert.equal(w.project.audio.state, 'off')
+  w.page.starting = undefined
+  const retry = await w.openLiveMonitor(w.project)
+  assert.notEqual(retry.ctx, first)
+  resume.resolve()
+  await settle()
+  assert.equal(first.state, 'closed')
+  assert.equal(retry.ctx.state, 'running')
+  assert.equal(first.sources.length, 0)
+  retry.close()
+})
+
+test('a timed out pad releases its stalled parked output and a fresh hit can start', async t => {
+  const w = padWorklet(t)
+  const channel = w.project.addMidiTrack()
+  w.project.routeAudio(channel, w.project.addAudioTrack())
+  w.face.audition.output = stop => w.padOutput(w.project, channel, stop)
+  t.after(() => w.input.stop())
+  let expire
+  const later = w.context.window.setTimeout
+  w.context.window.setTimeout = (fn, ms) => {
+    if (ms === 5000) { expire = fn; return 0 }
+    return later(fn, ms)
+  }
+  const resume = Promise.withResolvers()
+  w.page.starting = resume.promise
+  w.down()
+  await settle()
+  const first = w.made.at(-1)
+  expire()
+  await settle()
+  assert.equal(first.state, 'closed')
+  assert.equal(w.project.audio.state, 'off')
+  w.page.starting = undefined
+  w.down('retry')
+  await settle()
+  assert.equal(w.nodes.length, 1, w.faults.join(', '))
+  assert.notEqual(w.nodes[0].ctx, first)
+  resume.resolve()
+  await settle()
+  assert.equal(w.nodes.length, 1)
+  assert.equal(w.nodes[0].ctx.state, 'running')
+})
+
 test('a parked keyboard failure cancels an active take and leaves the desk available', async t => {
   const w = world(t)
   const channel = w.project.addMidiTrack()
