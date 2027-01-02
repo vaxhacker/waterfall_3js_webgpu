@@ -326,7 +326,7 @@ test('the live preview renders a tap during startup and cancels a pending output
     async close() { this.state = 'closed'; this.dispatchEvent(new Event('statechange')) }
     createBuffer(count, length, rate) {
       const channels = Array.from({ length: count }, () => new Float32Array(length))
-      return { duration: length / rate, getChannelData: n => channels[n] }
+      return { numberOfChannels: count, length, sampleRate: rate, duration: length / rate, getChannelData: n => channels[n] }
     }
     createBufferSource() { return { connect() {}, disconnect() {}, start(at) { this.at = at; started.push(this) } } }
   }
@@ -505,7 +505,7 @@ function speakerDesk(t) {
     createGain() { return Object.assign(new Node(), { gain: { setTargetAtTime(x) { this.value = x } } }) }
     createBuffer(n, frames, rate) {
       const channels = Array.from({ length: n }, () => new Float32Array(frames))
-      return { duration: frames / rate, getChannelData: i => channels[i] }
+      return { numberOfChannels: n, length: frames, sampleRate: rate, duration: frames / rate, getChannelData: i => channels[i] }
     }
     createBufferSource() { return Object.assign(new Node(), { ctx: this, start() { buffers.push(this) } }) }
     createMediaStreamSource(stream) { return Object.assign(new Node(), { stream }) }

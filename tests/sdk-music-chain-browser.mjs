@@ -922,8 +922,10 @@ async function audioSide() {
   assert.equal(await row('EQ').locator('music-note-meter').count(), 0, 'Audio has no note meter')
   // Release over the next device before another move or animation frame.
   const grip = row('Glue').locator('.grip')
+  await grip.scrollIntoViewIfNeeded()
+  await settle(tab)
   const start = await grip.boundingBox()
-  const target = await row('EQ').locator('header').boundingBox()
+  const target = await row('EQ').locator('header.bar').boundingBox()
   await tab.mouse.move(start.x + start.width / 2, start.y + start.height / 2)
   await tab.mouse.down()
   await grip.evaluate((el, y) => {
