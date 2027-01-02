@@ -885,31 +885,63 @@ test('explicitly starting a new song during a slow read keeps the old song untou
   assert.equal((await open()).song(), song)
 })
 
-// The audio engine can be blocked. Such a page keeps its error on screen until a reload.
-for (const late of [false, true]) {
-  test('a page that cannot start leaves its song to another tab, ' + (late ? 'during' : 'after') + ' the read', async t => {
-    const { open, disk } = browser(t), a = await open()
-    a.note(5)
-    await a.second()
-    const song = a.song(), lock = 'waterfallmusic.songs:' + a.stored.id
-    a.crash()
-    const { page } = await open(new Map(), { bare: true })
-    const keeper = new api.SongKeeper(page)
-    let answer = () => {}
-    if (late) disk.turn = disk.turn.then(() => new Promise(resolve => { answer = resolve }))
-    const search = keeper.find()
-    if (!late) {
-      await search
-      assert.ok(disk.locks.has(lock), 'the page has found the song')
-    }
-    keeper.letGo()
-    answer()
-    await search
-    await settled(disk)
-    assert.ok(!disk.locks.has(lock))
-    assert.equal((await open()).song(), song)
-  })
+/** A page that reads the song of a closed tab, and an audio engine that the test settles. */
+async function starting(t, impatient = true) {
+  const { open, disk } = browser(t), a = await open()
+  a.note(5)
+  await a.second()
+  const song = a.song(), lock = 'waterfallmusic.songs:' + a.stored.id
+  a.crash()
+  const { page } = await open(a.memory, { bare: true, impatient })
+  const engine = Promise.withResolvers()
+  return { open, disk, song, lock, engine, keeper: new api.SongKeeper(page) }
 }
+/** Hold the disk with the song found and locked, and its text still unread. */
+async function stalled({ disk, lock }, find) {
+  const read = Promise.withResolvers()
+  disk.turn = disk.turn.then(() => read.promise)
+  const search = find()
+  for (let i = 0; i < 200 && !disk.locks.has(lock); i++) await new Promise(next => setTimeout(next, 1))
+  assert.ok(disk.locks.has(lock), 'the page has found the song')
+  return { read, search }
+}
+
+test('a page whose audio engine fails leaves the song it has read to another tab', async t => {
+  const { open, disk, song, lock, engine, keeper } = await starting(t, false)
+  await keeper.find(undefined, engine.promise)
+  assert.ok(disk.locks.has(lock), 'the page has found the song')
+  engine.reject(Error('blocked'))
+  await settled(disk)
+  assert.ok(!disk.locks.has(lock))
+  assert.equal((await open()).song(), song)
+})
+
+test('a page whose audio engine fails during a slow read offers nothing and keeps no song', async t => {
+  const page = await starting(t), { open, disk, song, lock, engine, keeper } = page
+  let offers = 0
+  const { read, search } = await stalled(page, () => keeper.find(async () => { offers++ }, engine.promise))
+  engine.reject(Error('blocked'))
+  await assert.rejects(search, /blocked/)
+  assert.equal(offers, 0, 'the error of the engine stays on screen')
+  read.resolve()
+  await settled(disk)
+  assert.ok(!disk.locks.has(lock))
+  assert.equal((await open()).song(), song)
+})
+
+test('a song that arrives before the audio engine is ready is not followed by the offer for a slow disk', async t => {
+  const page = await starting(t), { disk, lock, engine, keeper } = page
+  let offers = 0
+  const { read, search } = await stalled(page, () => keeper.find(async () => { offers++ }, engine.promise))
+  // Well past the patience of this page, which is 20 ms.
+  await new Promise(next => setTimeout(next, 60))
+  read.resolve()
+  await search
+  engine.resolve()
+  await settled(disk)
+  assert.equal(offers, 0)
+  assert.ok(disk.locks.has(lock), 'the page keeps the song it opens')
+})
 
 test('a browser without storage opens the page and never complains', async t => {
   const refuse = () => { throw new DOMException('denied', 'SecurityError') }

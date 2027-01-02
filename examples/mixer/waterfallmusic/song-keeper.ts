@@ -228,8 +228,15 @@ export class SongKeeper {
 
   /** Look for this tab's song, or a closed tab's on a fresh visit. While the
    * disk is slow, resolve startNew only on an explicit choice. The signal
-   * closes that offer if the song arrives first. */
-  async find(startNew?: (signal: AbortSignal) => Promise<void>) {
+   * closes that offer if the song arrives first.
+   *
+   * `engine` is what the page cannot open without. Its error stays on screen until a
+   * reload, so no offer may cover it, and another tab can have the song meanwhile. */
+  async find(
+    startNew?: (signal: AbortSignal) => Promise<void>,
+    engine: Promise<unknown> = Promise.resolve(),
+  ) {
+    engine.catch(() => this.letGo())
     const { mine, copies, visited } = this.drafts()
     const search = this.search(mine, copies).then(
       () => 'done' as const,
@@ -243,7 +250,13 @@ export class SongKeeper {
     const available = () => this.found.some(item => item.copies.length)
     if (result === 'slow' && expected && !available() && startNew) {
       const offer = new AbortController()
-      const answer = await Promise.race([search, startNew(offer.signal).then(() => 'new' as const)])
+      const ask = async () => {
+        await engine
+        // The song can arrive while the engine still compiles.
+        if (!offer.signal.aborted) await startNew(offer.signal)
+        return 'new' as const
+      }
+      const answer = await Promise.race([search, ask()])
       offer.abort()
       if (answer === 'new') return this.letGo()
       result = answer
@@ -254,7 +267,7 @@ export class SongKeeper {
   }
   /** This page opens no saved song. A late read must never replace a new desk, and
    * without the locks another tab can open what this one has found. */
-  letGo() {
+  private letGo() {
     this.started = true
     for (const song of this.found.splice(0)) song.release?.()
   }

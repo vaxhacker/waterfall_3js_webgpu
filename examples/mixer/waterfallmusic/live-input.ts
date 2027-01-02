@@ -524,17 +524,19 @@ class LiveInput extends EventTarget {
       const { ctx } = monitor
       const [first] = voice.parts
       const offset = voice.place + (first ? first.reach(at) - voice.run : 0)
-      // A channel that was silent until now starts with what key-up plays on it.
-      const late = sounds.filter(({ channel }) => !voice.sounded.has(channel))
-      // Past its time a held sound is already fading, and stays alone.
-      const held = at < voice.up + patience ? [...voice.parts] : []
-      for (const part of held) {
+      // Past its time a note that has sounded is already fading, and only ends. One
+      // that was silent until now can begin however late it is.
+      const timely = at < voice.up + patience
+      // A channel without a sound so far starts with what key-up plays on it.
+      const fresh =
+        timely || !voice.sounded.size ? sounds.filter(({ channel }) => !voice.sounded.has(channel)) : []
+      for (const part of timely ? [...voice.parts] : []) {
         const sound = sounds.find(({ channel }) => channel === part.sound.channel)
         const joins = !!sound && alike(part.sound, sound, voice.place)
         part.fade(at, joins ? join : fadeLength)
         if (joins) this.add(voice, ctx, sound, part.destination).start(at, offset, true)
       }
-      for (const sound of late)
+      for (const sound of fresh)
         this.add(voice, ctx, sound, this.route(voice, monitor, sound)).start(at, voice.place)
       voice.waits = false
       if (!voice.parts.size) voice.cancel()

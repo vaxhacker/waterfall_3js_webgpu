@@ -862,8 +862,53 @@ test('octave and notes off on a MIDI control work on that input, not on the keyb
   assert.deepEqual(released, ['midi:1'])
 })
 
+/** A second track that plays the same notes, but only when the key comes up. */
+function layerAtKeyUp({ project, channel }) {
+  const layer = project.addMidiTrack()
+  addDevice(project, layer, 'chain:glassfin')
+  project.sequence.editChain(layer, { add: 'reedgate' })
+  project.sequence.editChain(layer, { configure: 'reedgate', patch: { trigger: 1 } })
+  project.sequence.setLayers(channel, [layer])
+}
+
+test('a layer that plays at key-up starts there, under the ring of the other', async t => {
+  const desk = liveDesk(t), { ctx, channel, sources, live, sound } = desk
+  layerAtKeyUp(desk)
+  const up = live.press(channel, 60, 100, 0)
+  await sound(1)
+  assert.equal(sources.length, 1, 'one of the two is silent while the key is down')
+  ctx.currentTime = sources[0].at + .1
+  up()
+  await sound(3)
+  assert.equal(sources.length, 3, 'the ring of the first and the attack of the second')
+  live.stop()
+})
+
+test('a ring that is rendered in time but ends too late starts no layer either', async t => {
+  const desk = liveDesk(t), { ctx, channel, sources, live, wait, sound } = desk
+  layerAtKeyUp(desk)
+  const up = live.press(channel, 60, 100, 0)
+  await sound(1)
+  ctx.currentTime = sources[0].at + .1
+  up()
+  const { end } = sources[0]
+  // This render begins in time and takes the page past the end of the held note.
+  const { sequence } = desk.project, { chain } = sequence
+  let renders = 0
+  sequence.chain = n => {
+    if (!renders++) ctx.currentTime += .26
+    return chain.call(sequence, n)
+  }
+  await wait(() => renders)
+  assert.ok(renders)
+  assert.equal(sources.length, 1)
+  assert.equal(sources[0].end, end)
+  live.stop()
+})
+
 test('a ring that is ready too late leaves the note to its own end', async t => {
-  const { project, ctx, channel, sources, live, wait, sound } = liveDesk(t)
+  const desk = liveDesk(t), { project, ctx, channel, sources, live, wait, sound } = desk
+  layerAtKeyUp(desk)
   const up = live.press(channel, 60, 100, 0)
   await sound(1)
   // Only a render reads the whole chain.

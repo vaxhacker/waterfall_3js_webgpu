@@ -82,16 +82,11 @@ function recover(failure: 'read' | 'open' | 'recordings' | 'slow', earlier?: num
 // Compile in parallel with storage. The opening screen is the only
 // loading UI. It also owns the error and reload action if Wasm is blocked.
 const buffering = prepareBuffering()
-// Such a page stays shut until its reload. Another tab can have the song meanwhile.
-buffering.catch(() => keeper.letGo())
 const restoring = keeper.waiting
 const song = restoring
   ? keeper.find(async ready => {
-      // A blocked Wasm module owns the opening screen and its Reload button. The
-      // song can also arrive while the module still compiles.
-      await buffering
-      if (!ready.aborted) await recover('slow', undefined, ready)
-    })
+      await recover('slow', undefined, ready)
+    }, buffering)
   : undefined
 const opening = Promise.all([buffering, song])
   .then(() => (restoring ? keeper.first(mount, recover) : mount()))
