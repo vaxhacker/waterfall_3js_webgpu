@@ -35,10 +35,12 @@ const engine = [0, 4] as const
 const warmer = [0, 4] as const
 // The phaser follows the six delay and chorus circuits.
 const echo = [0, 6] as const
+// The six cassette decks follow the seven recorders.
+const recorder = [0, 6] as const
 const trim = [-24, 6] as const
 /** Lists that have grown since. Several full routes to the old last entry can
  * add up to a hair more than it, and still do not ask for a newer one. */
-const grown = new Set<readonly number[]>([steeperShape, engine, warmer, echo])
+const grown = new Set<readonly number[]>([steeperShape, engine, warmer, echo, recorder])
 
 const fieldOf = (key: string): string => insertOwners.get(key)?.key ?? key
 function eqField(key: string) {
@@ -47,11 +49,12 @@ function eqField(key: string) {
 }
 
 /** The part of a dial that a saved assignment measures its travel against.
- * EQ shapes, engines, warmers and echo circuits grow at the end of their lists. A knob, a pad or an
+ * EQ shapes, engines, warmers, echo circuits and recorders grow at the end of their lists. A knob, a pad or an
  * Octopus input set up on a shorter list must still pick the same entry. */
 export function assignedRange(key: Parameter): readonly [min: number, max: number] {
   if (fieldOf(key) === 'audioWarmModel') return warmer
   if (fieldOf(key) === 'audioEchoMachine') return echo
+  if (fieldOf(key) === 'audioTapeMachine') return recorder
   const field = eqField(key)
   if (field?.endsWith('Type')) return steeperShape
   if (field?.endsWith('Engine')) return engine
@@ -62,6 +65,7 @@ export function assignedRange(key: Parameter): readonly [min: number, max: numbe
 function olderTravel(key: string, origin: number) {
   if (fieldOf(key) === 'audioWarmModel') return warmer
   if (fieldOf(key) === 'audioEchoMachine') return echo
+  if (fieldOf(key) === 'audioTapeMachine') return recorder
   const field = eqField(key)
   if (!field) return
   if (field === 'audioEqTrim') return trim

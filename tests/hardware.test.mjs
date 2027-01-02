@@ -273,18 +273,18 @@ test('analog to DAT primes the new clock before fading up on inserts and wet ret
   }
 })
 
-test('saved relative sweeps keep every delay circuit and explicit ranges reach the phaser', () => {
+for (const [field, newest] of [['audioEchoMachine', 7], ['audioTapeMachine', 12]]) test(`saved relative sweeps keep the first seven of ${field} and explicit ranges reach the last`, () => {
   for (const id of [...m.channelIds, 'Master']) {
-    const key = m.deviceKeys(id).audioEchoMachine
+    const key = m.deviceKeys(id)[field]
     assert.deepEqual(m.assignedRange(key), [0, 6])
-    assert.equal(m.controls[key][2], 7)
+    assert.equal(m.controls[key][2], newest)
     for (let start = 0; start <= 6; start++) {
       for (const delta of [-1, -.75, -.25, 0, .25, .75, 1]) {
         const old = Math.max(0, Math.min(6, Math.round(start + 6 * delta)))
         assert.equal(m.combineRoutes(key, start, 0, 0, delta, false), old)
       }
     }
-    assert.equal(m.combineRoutes(key, 2, 7, 1, 0, true), 7)
-    assert.equal(m.combineRoutes(key, 7, 0, 0, -.5, false), 4)
+    assert.equal(m.combineRoutes(key, 2, newest, 1, 0, true), newest)
+    assert.equal(m.combineRoutes(key, newest, 0, 0, -.5, false), Math.round(newest / 2))
   }
 })
