@@ -523,10 +523,37 @@ test('undoing a patch while its worker is busy retains the original playing buff
   change(64)
   advance()
   s.setChain(2, chain)
+  const allocations = []
+  globalThis.AudioBuffer = class extends Sound {
+    constructor(options) { super(options); allocations.push(this) }
+  }
   worker.complete()
   assert.equal(voice() === old, true)
   assert.equal(worker.jobs.length, 0)
+  assert.equal(allocations.length, 0, 'undo discarded the stereo pair without copying it')
+  change(48)
+  advance()
+  worker.complete()
+  assert.equal(allocations.length, 1)
+  assert.equal(voice() === allocations[0], true)
   verify()
+})
+
+test('an obsolete channel reply still has to contain valid PCM', async t => {
+  const { play, change, advance, s, transport } = backgroundDesk(t)
+  const worker = await play()
+  const old = s.chain(2)
+  change(64)
+  advance()
+  s.setChain(2, old)
+  const { id, jobs } = worker.jobs.shift()
+  const parts = jobs.map(worker.render)
+  parts[0].left = new Uint32Array(parts[0].left.length)
+  worker.onmessage({ data: { id, parts } })
+  assert.equal(worker.closed, true)
+  assert.equal(transport.playing, false)
+  assert.match(transport.error, /instruments worker failed.*invalid audio/)
+  assert.deepEqual(s.chain(2), old)
 })
 
 test('a refused second channel job cannot install the prior dial turn on a retired clock', async t => {

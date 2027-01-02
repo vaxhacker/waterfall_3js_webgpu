@@ -680,7 +680,10 @@ function identity({ settings, scores, root, loop, seconds, rounds, gain, pan }: 
 
 function reuse(previous: readonly RenderedPart[], channel: number, signature: string) {
   return previous.find(
-    p => p.channel === channel && p.source === 'Synth' && playbackKeys.get(p.buffer) === signature,
+    p =>
+      p.channel === channel &&
+      p.source === 'Synth' &&
+      (pendingChannels.get(p)?.signature ?? playbackKeys.get(p.buffer)) === signature,
   )
 }
 
@@ -759,7 +762,7 @@ export function channelRenderer() {
 // whole frame, including tiled channels. Preserve tile's multiplication order.
 export function matchesChannel(job: ChannelJob, part: ChannelResult | undefined) {
   if (!part || part.channel !== job.channel || part.signature !== job.signature) return false
-  const { opening, prefix, left, right } = part
+  const { opening, prefix, left } = part
   if (prefix !== undefined && (!Number.isSafeInteger(prefix) || prefix < 1 || opening === undefined))
     return false
   const cycles = opening === undefined ? 0 : 1 + (prefix ?? 0)
@@ -767,19 +770,46 @@ export function matchesChannel(job: ChannelJob, part: ChannelResult | undefined)
   const lead = frame(cycles)
   if (cycles && (!job.loop || opening !== (lead - frame(cycles - 1)) / rate)) return false
   const length = lead + Math.ceil(job.rounds * job.seconds * rate)
-  return left?.length === length && right?.length === length
+  return validSamples(part) && left.length === length
+}
+
+function validSamples({ left, right }: ChannelResult) {
+  return (
+    left instanceof Float32Array &&
+    right instanceof Float32Array &&
+    left.length > 0 &&
+    left.length === right.length
+  )
+}
+
+// A worker may finish after Undo or during another edit. Keep the transferred
+// arrays until playback or a live dial preview actually selects this voice.
+const pendingChannels = new WeakMap<RenderedPart, ChannelResult>()
+export function pendingChannel(result: ChannelResult): RenderedPart {
+  const { channel, opening, prefix } = result
+  let audio: AudioBuffer | undefined
+  const part: RenderedPart = {
+    channel,
+    source: 'Synth',
+    ...(opening && { opening }),
+    ...(prefix && { prefix }),
+    get buffer() {
+      if (!audio) {
+        audio = acceptChannel(pendingChannels.get(part)!).buffer
+        pendingChannels.delete(part)
+      }
+      return audio
+    },
+  }
+  pendingChannels.set(part, result)
+  return part
 }
 
 /** Submit the result to the same signature check as a previous live voice.
  * It can never displace an edit made while this sound was being rendered. */
 export function acceptChannel(result: ChannelResult): RenderedPart {
   const { channel, signature, left, right, opening, prefix } = result
-  if (
-    !(left instanceof Float32Array && right instanceof Float32Array) ||
-    !left.length ||
-    left.length !== right.length
-  )
-    throw RangeError('Invalid channel samples')
+  if (!validSamples(result)) throw RangeError('Invalid channel samples')
   const buffer = liveBuffer(left.length)
   buffer.getChannelData(0).set(left)
   buffer.getChannelData(1).set(right)
