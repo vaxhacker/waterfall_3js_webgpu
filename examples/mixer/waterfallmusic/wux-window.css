@@ -12,7 +12,7 @@
   --wux-rim: inset 1px 1px #a0aab6, inset -1px -1px #333f51;
   --wux-hit: 25px;
 }
-:host([data-wux=platinum]) {
+:host([data-wux="platinum"]) {
   --wux-face: #d0d1d4;
   --wux-idle: #c4c7ca;
   --wux-panel: #d4d6d8;
@@ -38,14 +38,20 @@
   background: var(--wux-bar);
   border: 1px solid var(--wux-rule);
   border-radius: 0;
-  box-shadow: var(--wux-rim), 2px 2px #08142685;
+  box-shadow:
+    var(--wux-rim),
+    2px 2px #08142685;
   backdrop-filter: none;
   padding: 0 2px 2px;
 }
 :host([data-wux]) :is(desktop-window, studio-window)[front]::part(frame) {
-  box-shadow: var(--wux-rim), 3px 3px #071526ba;
+  box-shadow:
+    var(--wux-rim),
+    3px 3px #071526ba;
 }
-:host([data-wux]) :is(desktop-window, studio-window)[folded]::part(frame) { padding-bottom: 0; }
+:host([data-wux]) :is(desktop-window, studio-window)[folded]::part(frame) {
+  padding-bottom: 0;
+}
 :host([data-wux]) :is(desktop-window, studio-window)::part(content) {
   background: var(--desk-panel, #23333f);
   scrollbar-color: var(--wux-face) var(--wux-shadow);
@@ -65,7 +71,9 @@
 }
 :host([data-wux]) :is(desktop-window, studio-window)::part(caption) {
   padding: 0;
-  font: 700 13px/1.2 Arial, sans-serif;
+  font:
+    700 13px / 1.2 Arial,
+    sans-serif;
   letter-spacing: 0;
   color: var(--wux-title);
   text-shadow: none;
@@ -75,17 +83,27 @@
   min-height: var(--wux-hit);
   gap: 6px;
 }
-:host([data-wux=steel]) :is(desktop-window, studio-window)::part(handle) { text-shadow: 0 1px #1b2834; }
+:host([data-wux="steel"]) :is(desktop-window, studio-window)::part(handle) {
+  text-shadow: 0 1px #1b2834;
+}
 :host([data-wux]) :is(desktop-window, studio-window)::part(grip),
-:host([data-wux]) :is(desktop-window, studio-window)::part(subtitle) { display: none; }
-:host([data-wux]) :is(desktop-window, studio-window) [slot=wordmark] {
+:host([data-wux]) :is(desktop-window, studio-window)::part(subtitle) {
+  display: none;
+}
+:host([data-wux]) :is(desktop-window, studio-window) [slot="wordmark"] {
   min-width: 0;
   max-width: 100%;
   gap: 5px;
   overflow: hidden;
 }
-:host([data-wux]) :is(desktop-window, studio-window) [slot=wordmark] svg { width: 15px; height: 15px; flex: none; }
-:host([data-wux]) :is(desktop-window, studio-window) [slot=titlebar] { padding-block: 3px; }
+:host([data-wux]) :is(desktop-window, studio-window) [slot="wordmark"] svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+:host([data-wux]) :is(desktop-window, studio-window) [slot="titlebar"] {
+  padding-block: 3px;
+}
 
 /* The bands occupy a fixed-height strip. Only their width follows a drag. */
 :host([data-wux]) :is(desktop-window, studio-window)::part(handle)::before,
@@ -103,12 +121,16 @@
 
 @media (forced-colors: active) {
   :host([data-wux]) :is(desktop-window, studio-window)[front]::part(handle)::before,
-  :host([data-wux]) :is(desktop-window, studio-window)[front]::part(handle)::after { background: none; }
+  :host([data-wux]) :is(desktop-window, studio-window)[front]::part(handle)::after {
+    background: none;
+  }
 }
 
 /* Keep the existing actions, hit areas and high-contrast icons. The two
    masks meet in square corners. A press reverses their light, hover is inert. */
-:host([data-wux]) :is(desktop-window, studio-window)::part(close) { order: -1; }
+:host([data-wux]) :is(desktop-window, studio-window)::part(close) {
+  order: -1;
+}
 :host([data-wux]) :is(desktop-window, studio-window)::part(window-button) {
   position: relative;
   width: var(--wux-hit);
@@ -178,10 +200,17 @@
   background: var(--wux-bar);
   border: 1px solid var(--wux-rule);
 }
-:host([data-wux]) :is(desktop-window, studio-window)[folded] size-grip { display: none; }
+:host([data-wux]) :is(desktop-window, studio-window)[folded] size-grip {
+  display: none;
+}
 @media (pointer: coarse) {
-  :host([data-wux]) { --wux-hit: 40px; --wux-key-inset: 10px; }
+  :host([data-wux]) {
+    --wux-hit: 40px;
+    --wux-key-inset: 10px;
+  }
 }
 @media (width < 425px) {
-  :host([data-wux]) :is(desktop-window, studio-window)::part(handle) { gap: 3px; }
+  :host([data-wux]) :is(desktop-window, studio-window)::part(handle) {
+    gap: 3px;
+  }
 }

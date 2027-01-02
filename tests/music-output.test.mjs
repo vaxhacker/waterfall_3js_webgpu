@@ -31,7 +31,7 @@ const { outputFiles } = await build({
     export { playbackContext } from '@waterfallsim/studio/scene/audio-playback'
     export { bufferSizes, sampleRates } from '@waterfallsim/studio/scene/audio-preferences'
     export { choosePlayback, chooseSpeaker, onSpeakerFailure } from '@waterfallsim/studio/scene/audio-output'
-    export { openLiveMonitor } from '@waterfallmusic/sdk/live-monitor'
+    export { failLiveTakes, openLiveMonitor } from '@waterfallmusic/sdk/live-monitor'
     export { liveInput, padOutput } from '@waterfallmusic/sdk/live-input'
     export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
     export { Wf33Keys } from '@waterfallmusic/sdk/wf33-keys'
@@ -1202,6 +1202,21 @@ test('a parked keyboard failure cancels an active take and leaves the desk avail
   assert.equal(take.signal.aborted, true)
   assert.match(take.signal.reason, /live buffer unavailable/)
   assert.equal(recorder.ctx.state, 'running')
+})
+
+test('a complete take outlives a later keyboard failure, but not one that came first', async t => {
+  const w = world(t)
+  const first = new AbortController(), second = new AbortController()
+  const done = await w.openLiveMonitor(w.project, first)
+  const open = await w.openLiveMonitor(w.project, second)
+  t.after(() => { done.close(); open.close() })
+  done.captured()
+  w.failLiveTakes(w.project, done.ctx, 'key failed')
+  assert.equal(first.signal.aborted, false)
+  assert.equal(second.signal.aborted, true)
+  open.captured()
+  assert.equal(second.signal.reason, 'key failed')
+  assert.equal(done.ctx.state, 'running')
 })
 
 test('a parked pad processor fault cancels the live take without retiring the other keys', async t => {

@@ -711,6 +711,28 @@ test('notes pressed together start together, however long each of them renders',
   live.stop()
 })
 
+test('a note that cannot start leaves the rest of its chord playing, and ending', async t => {
+  const { ctx, channel, sources, live, sound } = liveDesk(t, .04)
+  const { createBufferSource } = ctx
+  let made = 0
+  ctx.createBufferSource = () => {
+    const source = createBufferSource()
+    if (++made !== 2) return source
+    // As in a browser, a source that never started cannot be stopped.
+    return Object.assign(source, {
+      start() { throw Error('no voice left') },
+      stop() { throw Error('cannot stop before start') },
+    })
+  }
+  const keys = [60, 64, 67].map(pitch => live.press(channel, pitch, 100, 0))
+  await sound(2)
+  assert.equal(sources.length, 2)
+  assert.match(live.error, /no voice left/)
+  for (const up of keys) up()
+  assert.ok(sources.every(({ end }) => end > ctx.currentTime), 'both of them end')
+  live.stop()
+})
+
 test('a short tap goes on from the same place and rings as that note does in a song', async t => {
   const { ctx, channel, sources, live, sound } = liveDesk(t)
   const up = live.press(channel, 60, 100, 0)

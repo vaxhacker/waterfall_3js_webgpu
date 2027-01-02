@@ -136,13 +136,14 @@ function playPart(
     place,
     /** `joins` takes over from a sound that fades out at the same time. */
     start(time: number, offset = 0, joins = false) {
-      since = time
-      from = offset
       if (joins) {
         gate.gain.setValueAtTime(0, time)
         gate.gain.linearRampToValueAtTime(1, time + join)
       }
       source.start(time, offset)
+      // A start that fails leaves nothing to stop.
+      since = time
+      from = offset
     },
     move(next: Motion) {
       const now = ctx.currentTime

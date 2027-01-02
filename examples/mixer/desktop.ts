@@ -1,6 +1,6 @@
 import { css, html, LitElement, type TemplateResult } from 'lit'
 import { appsButton, appsButtonStyles, Desktop, type DesktopReady } from '@waterfallsim/studio/ui/desktop'
-import { wuxWindowStyles } from '@waterfallsim/studio/ui/wux-window'
+import { wuxWindowStyles } from '@waterfallmusic/sdk/wux-window'
 import { foundation, mappingStyles } from '@waterfallsim/studio/ui/foundation'
 import { icon } from '@waterfallsim/studio/ui/icons'
 import { requiredElements } from '@waterfallsim/sdk/dom'

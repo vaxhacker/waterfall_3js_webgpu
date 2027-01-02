@@ -12,7 +12,7 @@ import { appDirectory } from '@waterfallsim/studio/ui/app-directory'
 import { icon } from '@waterfallsim/studio/ui/icons'
 import '@waterfallsim/studio/ui/interface-studio'
 import '@waterfallsim/studio/ui/tip'
-import { wuxWindows } from '@waterfallsim/studio/ui/wux-window'
+import { wuxWindows } from '@waterfallmusic/sdk/wux-window'
 import { updateWindowStyle } from '@waterfallsim/studio/ui/window-theme'
 
 export type DesktopPictures = Record<string, string | { src: string; preview: string }>

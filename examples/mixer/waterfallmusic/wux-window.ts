@@ -1,4 +1,4 @@
-export { default as wuxWindowStyles } from './styles/wux-window.css'
+export { default as wuxWindowStyles } from './wux-window.css'
 
 type Finish = 'steel' | 'platinum'
 
@@ -40,7 +40,7 @@ function bands(look: Finish, canvas: number, line: number) {
   const pitch = light + line
   const pairs = Math.max(1, Math.min(6, Math.floor((canvas - 2) / pitch)))
   const top = Math.floor((canvas - pairs * pitch) / 2)
-  const pct = (px: number) => 100 * px / canvas
+  const pct = (px: number) => (100 * px) / canvas
   const rect = (y: number, h: number, ink: string) =>
     `<rect x="1" y="${pct(y)}%" style="width:calc(100% - 2px)" height="${pct(h)}%" fill="${ink}"/>`
   let rows = rect(top, pairs * pitch, low)

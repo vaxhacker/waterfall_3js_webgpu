@@ -1059,7 +1059,8 @@ test('Waterfall Four takes only armed live inputs, preserves Main stereo and rel
     }
   }
   const abort = new AbortController()
-  const capture = routes => four.startFour(song, routes, 1, abort.signal, () => {})
+  let captured = 0
+  const capture = routes => four.startFour(song, routes, 1, abort.signal, () => {}, 0, () => captured++)
   await assert.rejects(capture(four.fourRoutes(song)), /Tape To/)
   assert.deepEqual(connected, [])
   four.routeFour(song, a, 3)
@@ -1078,7 +1079,9 @@ test('Waterfall Four takes only armed live inputs, preserves Main stereo and rel
   })
   packet([.25, .5, -.5])
   packet([.125, -.25, .75])
+  assert.equal(captured, 0)
   take.stop()
+  assert.equal(captured, 1, 'announced at once, before the tape is made')
   const lanes = await take.done
   assert.deepEqual(lanes.map(x => x.length), Array(4).fill(2 * length))
   assert.deepEqual(lanes.map(x => x[0]), [.5, -.5, 0, .25])
@@ -1096,6 +1099,7 @@ test('Waterfall Four takes only armed live inputs, preserves Main stereo and rel
     assert.equal(recorder.port.onmessage, null)
   }
 
+  assert.equal(captured, 1, 'a failed take is never complete')
   const cancelled = await capture(armed)
   packet([.25, .5, -.5])
   abort.abort()

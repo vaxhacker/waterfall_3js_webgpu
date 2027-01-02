@@ -4441,9 +4441,9 @@ function captureSession(deck, lane, level) {
   const take = deferred()
   const data = Array.from({ length: 4 }, (_, i) => new Float32Array(4800).fill(i === lane ? level : 0))
   const taps = []
-  deck.startRecording = async (_project, routes) => {
+  deck.startRecording = async (_project, routes, _seconds, _signal, _progress, _cue, captured) => {
     for (const [bus, input] of routes) taps.push([bus, input])
-    return { done: take.promise, stop: () => take.resolve(data) }
+    return { done: take.promise, stop() { captured(); take.resolve(data) } }
   }
   return taps
 }
@@ -4941,6 +4941,46 @@ for (const stage of ['opening', 'scene', 'stop']) {
     assert.equal(audio.resume.mock.callCount(), 1)
   })
 }
+
+test('Four keeps a live take when the limiter fails while that take is converted', async t => {
+  const { deck, el, settle, opening, audio, project, fault, window } = await liveDesk(t)
+  const converted = deferred()
+  deck.startRecording = async (...args) => ({ done: converted.promise, stop: args[6] })
+  opening.resolve()
+  el('recordLive').click()
+  await settle()
+  const { signal } = deck.pending
+  deck.recorder.stop()
+  fault()
+  project.dispatchEvent(new window.Event('change'))
+  assert.equal(audio.context, undefined, 'the live desk has closed')
+  assert.equal(signal.aborted, false)
+  converted.resolve(Array.from({ length: 4 }, (_, i) => new Float32Array(4800).fill(i ? 0 : .75)))
+  await settle()
+  assert.match(el('captureState').textContent, /^Recorded/)
+  assert.equal(deck.tape.data[0][2400], .75)
+  assert.equal(deck.pending, undefined)
+})
+
+test('a Four scrub that is still held does not move the next cassette', async t => {
+  const { deck, el, window, fill } = await fourDesk(t)
+  fill()
+  const jog = el('jog0')
+  jog.setPointerCapture = () => {}
+  const send = (type, clientX) => jog['onpointer' + type](Object.assign(
+    new window.MouseEvent('pointer' + type, { clientX, clientY: 20 }), { pointerId: 1 },
+  ))
+  send('down', 100)
+  send('move', 101)
+  const moved = deck.cfg.delay[0]
+  assert.notEqual(moved, 0, 'the drag moves its own track')
+  el('shelf').querySelectorAll('button')[1].click()
+  assert.equal(deck.cfg.delay[0], 0)
+  send('up', 103)
+  assert.equal(deck.cfg.delay[0], 0)
+  el('shelf').querySelectorAll('button')[0].click()
+  assert.equal(deck.cfg.delay[0], moved)
+})
 
 test('Four distinguishes a real mixer seek from Stop and immediate Play while opening audio', async t => {
   const host = await fourDesk(t)

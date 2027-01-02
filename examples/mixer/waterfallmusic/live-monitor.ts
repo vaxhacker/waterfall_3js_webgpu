@@ -8,6 +8,9 @@ export interface LiveMonitor {
   /** Reacquire after an Audio To change. The caller owns its notes and MIDI gain and pan. */
   input(channel: number): GainNode | undefined
   check(): void
+  /** The last sample of the take is here. What fails on the desk from now on, while
+   * the take is converted to the rate of the tape, cannot cancel it. */
+  captured(): void
   close(): void
 }
 
@@ -23,6 +26,11 @@ function listen(
     ctx,
     check() {
       if (!closed) mixer?.check()
+    },
+    captured() {
+      if (closed) return
+      mixer?.check()
+      if (take) mixer?.keep(take)
     },
     input(channel) {
       if (
@@ -123,6 +131,9 @@ class ParkedMixer {
     // Closing the device alone lets the recorder accept its earlier pages.
     this.abortTakes(this.fault.message)
     this.close()
+  }
+  keep(take: AbortController) {
+    this.takes.delete(take)
   }
   abortTakes(reason: string) {
     for (const take of this.takes) take.abort(reason)
