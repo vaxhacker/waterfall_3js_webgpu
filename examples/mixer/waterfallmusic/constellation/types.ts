@@ -70,6 +70,11 @@ export interface Processor {
   readonly unavailable?: boolean
   /** The strip feeds this node from the preceding stage. */
   input?: AudioNode
+  /** Where the channel that the effect listens to comes in, for a module with a `sidechain`. */
+  key?: AudioNode
+  /** Whether another channel is connected to `key`. Nothing in an input can also mean a
+   * channel that rests, and then the effect must rest too. */
+  keyed?(outside: boolean): void
   /** `duration` reaches a device that sustains. It is missing when the host
    * does not know the note-off, and the device then ends the note itself. */
   trigger?(patch: Patch, frame: Frame, note: number, velocity: number, duration?: number): void
@@ -137,6 +142,8 @@ export interface Module {
    * than six. The export of a loop listens that long for the end. It does not know the bar
    * here, so take the longest one, 24 sixteenths. */
   longestEcho?: (patch: Patch, tempo: number) => number
+  /** It can listen to another strip. The slot of the effect names that strip. */
+  sidechain?: boolean
   /** Wet signal percentage for a newly inserted effect. */
   initialMix?: number
   /** An effect that also sounds with nothing coming in, such as a recorded take or a

@@ -15,6 +15,7 @@ import { surface as junglegym } from '@waterfallmusic/sdk/constellation/faces/ju
 import { surface as notemotel } from '@waterfallmusic/sdk/constellation/faces/notemotel'
 import { surface as chopmarina } from '@waterfallmusic/sdk/constellation/faces/chopmarina'
 import { surface as wetheaven } from '@waterfallmusic/sdk/constellation/faces/wetheaven'
+import { surface as pumphouse } from '@waterfallmusic/sdk/constellation/faces/pumphouse'
 const layouts: Record<string, Surface> = {
   rifflelive: ({ power, programs, art, notice, dials }) => html`
     <section class="riffle-deck">
@@ -28,6 +29,7 @@ const layouts: Record<string, Surface> = {
   notemotelbox: notemotel,
   chopmarina,
   wetheaven,
+  pumphouse,
 
   ...s01,
   ...s02,

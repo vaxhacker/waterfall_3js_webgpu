@@ -1,13 +1,13 @@
-:host { display: grid; gap: 1px; width: 112px; }
-div { position: relative; height: 18px; }
+:host { --wide: var(--tape-scale, 1); display: grid; gap: 1px; width: calc(112px * var(--wide)); }
+div { position: relative; height: calc(18px * var(--wide)); }
 /* The picture is a little larger than the strip, for its shadow. */
-canvas { position: absolute; inset: -3px; width: 118px; height: 24px; }
+canvas { position: absolute; inset: calc(-3px * var(--wide)); width: calc(118px * var(--wide)); height: calc(24px * var(--wide)); }
 span {
   position: absolute;
-  inset: 0 6px;
+  inset: 0 calc(6px * var(--wide));
   overflow: hidden;
   color: #1b1c20;
-  font: 700 11px/18px 'Comic Neue', 'Segoe Print', 'Marker Felt', sans-serif;
+  font: 700 calc(11px * var(--wide))/calc(18px * var(--wide)) 'Comic Neue', 'Segoe Print', 'Marker Felt', sans-serif;
   text-align: center;
   text-overflow: ellipsis;
   text-transform: uppercase;

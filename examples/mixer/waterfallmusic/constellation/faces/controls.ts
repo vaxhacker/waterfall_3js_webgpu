@@ -212,6 +212,7 @@ const finishes = [
   ['#2f1932', '8px', '7px', 'Georgia', 'notemotel notemotelbox'],
   ['#142936', '4px', '4px', 'monospace', 'chopmarina'],
   ['#292442', '5px', '7px', 'system-ui', 'wetheaven'],
+  ['#0d1013', '3px', '2px', 'system-ui', 'pumphouse'],
   [
     '#0d3538',
     '6px',

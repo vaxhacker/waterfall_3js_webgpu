@@ -9,10 +9,25 @@ import { isSilenced, type StreamPlayer } from '@waterfallmusic/sdk/constellation
 import type { HostedChains, HostedInsert, HostedProcessor } from '@waterfallsim/studio/scene/effect-chains'
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import type { Copies, NativeCopy } from '@waterfallmusic/sdk/effect-copies'
+import type { Bus } from '@waterfallsim/studio/scene/strip-catalog'
 
 const emptyCopies: Copies = Object.freeze({})
 type Monitor = () => { root: number; tempo: number }
 type Patches = Partial<Record<string, Patch>>
+/** The way from a strip to an effect elsewhere that listens to it. */
+export interface Sidechain {
+  /** Called with every mixer frame, as the mixer can build its strips anew. */
+  follow(): void
+  close(): void
+}
+/** Connects a strip to the `key` of an effect on the strip `listener`. `late` tells by how many
+ * seconds to hold it back, so that both reach the effect together. */
+export type SidechainPatch = (
+  from: Bus,
+  to: AudioNode,
+  listener: () => TrackId | undefined,
+  late: () => number,
+) => Sidechain
 type Beat = { frame: Frame; patches: Patches }
 type Listener = {
   check?(): void
@@ -49,6 +64,8 @@ export class InsertClock {
   /** Whether this file of an export only takes what passes through a strip. The sound
    * that the effects there make by themselves is in another file. */
   passes: (strip: TrackId) => boolean = () => false
+  /** How an effect gets to hear another strip. Without a mixer there are none. */
+  sidechain: SidechainPatch | undefined
 
   /** An offline probe must check for processor errors after rendering too. */
   check() {
@@ -107,12 +124,15 @@ export class StripProcessors {
     protected readonly monitor?: Monitor,
     /** The object that stands for the open song. A recording is kept under it. */
     private readonly song: () => object = () => this,
+    /** The strips of the live mixer. An export has strips of its own, see InsertClock. */
+    private readonly sidechain?: SidechainPatch,
   ) {}
 
   clock(ctx: BaseAudioContext) {
     let clock = this.clocks.get(ctx)
     if (!clock) {
       clock = new InsertClock()
+      clock.sidechain = this.sidechain
       this.clocks.set(ctx, clock)
     }
     return clock
@@ -272,6 +292,29 @@ function mount(
     heard = away ? Infinity : Math.max(ctx.currentTime, start + delayed(waiting))
     unit.hear(heard)
   }
+  // The other strip that this effect listens to, and the line from there. While the effect
+  // is off the line is down, but it does not turn to its own strip for its last moment.
+  let keyed: Bus | undefined
+  let line: Sidechain | undefined
+  function listenIn() {
+    if (!unit.key || closed) return
+    const slot = read()
+    const from = clock.sidechain && slot?.sidechain !== slot?.strip ? slot?.sidechain : undefined
+    if (from !== keyed || (line && !slot?.on)) {
+      line?.close()
+      line = undefined
+      keyed = from
+      unit.keyed?.(!!from)
+    }
+    if (from && slot?.on)
+      line ??= clock.sidechain!(
+        from,
+        unit.key,
+        () => read()?.strip,
+        () => Math.max(0, delayed(waiting) - clock.wait(from, 0, false)),
+      )
+    line?.follow()
+  }
   // During a latency change both paths still hear the same clock. Never
   // resize the outgoing FFT or let stale automation resize its replacement.
   const spec = devices[id]!
@@ -331,6 +374,7 @@ function mount(
       const slot = read()
       if (!slot?.on || closed) return
       tune(slot, clock.patches[address] ?? slot.patch, clock.root, clock.tempo)
+      listenIn()
       waitForUnit()
     },
     begin: listen,
@@ -392,6 +436,7 @@ function mount(
         if (clock.tempo) replayPulses()
       }
     }
+    listenIn()
     waitForUnit()
     blend()
     listen()
@@ -469,6 +514,7 @@ function mount(
     close() {
       closed = true
       clock.listeners.delete(listener)
+      line?.close()
       unit.close()
       for (const node of [input, feed, delay, envelope, dry, wet]) node?.disconnect()
     },

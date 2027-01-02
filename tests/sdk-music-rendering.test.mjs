@@ -41,7 +41,7 @@ const finite = n => assert.ok(Number.isFinite(n), 'Invalid audio parameter ' + n
 // when the input still reaches the correct bus.
 const buffered = new Set([
   'bentreed', 'cavern', 'fogparlor', 'foreverfalls', 'fourotters', 'frosthold', 'highmist', 'icesieve',
-  'looptavern', 'mangrove', 'opalfall', 'prismist', 'rifflelive', 'sluice', 'sluicebox', 'spillway',
+  'looptavern', 'mangrove', 'opalfall', 'prismist', 'pumphouse', 'rifflelive', 'sluice', 'sluicebox', 'spillway',
   'sprayglass', 'threeweirs', 'wildrice',
 ])
 
@@ -166,7 +166,7 @@ function reaches(start, target) {
 // Follow the real bypass wiring. A unity impulse at frame 80 must cancel
 // a negative one shifted by the kernel delay and any ScriptProcessor block.
 function checkBypass(stage, exit, id, buffer = 0) {
-  const frames = buffer + ({ icesieve: 1024, prismist: 1024, bentreed: 16 }[id] ?? 0)
+  const frames = buffer + ({ icesieve: 1024, prismist: 1024, bentreed: 16, pumphouse: 71 }[id] ?? 0)
   const out = new Float64Array(4096)
   out[80 + frames] = -1
   function follow(node, time, value) {
@@ -201,7 +201,8 @@ function processBlocks(script, effect) {
   for (let offset = 0; offset + size <= l.length; offset += size) {
     const start = offset - 4096
     if (effect && start >= 0) {
-      inputBuffer.planes.forEach((data, i) => { data.set([l, r][i].subarray(start, start + size)) })
+      // Pumphouse has its sidechain in two further channels.
+      inputBuffer.planes.forEach((data, i) => { data.set([l, r][i % 2].subarray(start, start + size)) })
     }
     for (const data of outputBuffer.planes) data.fill(0)
     script.context.currentTime = offset / rate
@@ -238,7 +239,7 @@ function checkSockets(id, slot) {
   assert.deepEqual(routed(state, 0, windows), {})
 }
 
-test('Music Constellation includes the full device bank', () => assert.equal(ids.length, 62))
+test('Music Constellation includes the full device bank', () => assert.equal(ids.length, 63))
 
 for (const id of ids) {
   test('Music Constellation processes and releases ' + id, async t => {
@@ -2669,7 +2670,7 @@ test('an instrument that is panned hard to one side stays below full scale', asy
 test('all buffered inserts boot as worklets on an offline clock and pass sound', async t => {
   workletPage(t)
   const effects = ids.filter(id => devices[id].kind === 'effect' && buffered.has(id))
-  assert.equal(effects.length, 15)
+  assert.equal(effects.length, 16)
   for (const id of effects) {
     const { ctx } = graph()
     const processors = new Map()

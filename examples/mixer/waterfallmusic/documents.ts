@@ -399,7 +399,8 @@ function checkOwners(song: MusicSong) {
   for (const [id, slot] of Object.entries(rack)) {
     const spec = devices[id]!
     if (slot?.strip) {
-      const { strip, index } = slot
+      const { strip, index, sidechain } = slot
+      if (sidechain && !strips.has(sidechain)) throw TypeError('Missing sidechain for ' + spec.title)
       const used = positions.get(strip) ?? new Set<number>()
       if (!strips.has(strip) || index === undefined || used.has(index))
         throw TypeError('Invalid position for ' + spec.title)
@@ -414,7 +415,10 @@ function checkOwners(song: MusicSong) {
     if ((channel && !midi.includes(channel)) || (slot.on && !assigned))
       throw TypeError('Missing track for ' + spec.title)
   }
-  for (const { strip, index } of Object.values(song.copies ?? {})) {
+  for (const copy of Object.values(song.copies ?? {})) {
+    const { strip, index } = copy
+    if ('module' in copy && copy.sidechain && !strips.has(copy.sidechain))
+      throw TypeError('Missing sidechain of an effect copy.')
     const used = positions.get(strip) ?? new Set<number>()
     if (!strips.has(strip) || used.has(index)) throw TypeError('Invalid effect copy position.')
     used.add(index)

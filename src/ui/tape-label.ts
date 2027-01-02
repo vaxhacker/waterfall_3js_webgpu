@@ -5,12 +5,14 @@ import styles from './styles/tape-label.css'
 
 /** A name in marker on masking tape, on two strips when it is long. The same
  * seed always tears the tape and forms the letters the same way. It is a
- * picture, so keep a real label beside it. */
+ * picture, so keep a real label beside it. A `scale` above 1 is for a wide
+ * roll, such as on the front of a rack unit. */
 export class TapeLabel extends LitElement {
   static override styles = styles
-  static override properties = { text: {}, seed: {}, typed: { state: true } }
+  static override properties = { text: {}, seed: {}, scale: { type: Number }, typed: { state: true } }
   declare text: string
   declare seed?: string | undefined
+  declare scale?: number | undefined
   /** Which strips are set in type, because the hand has no letters for them. */
   declare private typed?: readonly boolean[]
   private names: readonly string[] = []
@@ -23,9 +25,11 @@ export class TapeLabel extends LitElement {
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     if (changed.has('text')) this.names = pieces(this.text)
+    if (changed.has('scale')) this.style.setProperty('--tape-scale', String(this.scale ?? 1))
   }
   protected override updated() {
-    const { text, density: { now } } = this, seed = this.seed ?? text
+    const { text } = this, seed = this.seed ?? text
+    const now = this.density.now * (this.scale ?? 1)
     const key = [text, seed, now].join('/')
     if (key === this.drawn) return
     this.drawn = key

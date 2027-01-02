@@ -30,7 +30,7 @@ export async function musicPanelChecks(page) {
       context: !!project.audio.context,
     }
   })
-  assert.equal(baseline.ids.length, 62)
+  assert.equal(baseline.ids.length, 63)
   assert.equal(new Set(baseline.ids).size, baseline.ids.length)
   assert.equal(baseline.playing || baseline.context, false)
   for (const app of baseline.ids) {

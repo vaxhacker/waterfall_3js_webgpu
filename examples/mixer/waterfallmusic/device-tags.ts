@@ -271,6 +271,7 @@ export const deviceFolders: Record<TaggedKind, Record<string, Record<string, rea
     },
     Dynamics: {
       'strip:Glue': ['dynamics', 'sidechain', 'vintage', 'mastering'],
+      'constellation:pumphouse': ['dynamics', 'sidechain', 'vintage'],
       'strip:Gate': ['dynamics'],
       'strip:Peak': ['dynamics', 'mastering'],
       'strip:Avenue': ['dynamics', 'eq', 'filter', 'mastering', 'vintage'],
@@ -472,6 +473,7 @@ const help: Record<string, string> = {
   'strip:EQ+:programEx': 'Spillway with a high pass, a middle band and a choice of valves.',
   'strip:EQ+:classicEx': 'Albion with a line amplifier and a transformer that saturates.',
   'strip:Glue': 'A compressor with clean, opto, FET, VCA and valve circuits.',
+  'constellation:pumphouse': 'A fast, pumping compressor that can duck under another strip.',
   'strip:Gate': 'Closes when the sound gets quiet.',
   'strip:Peak': 'Keeps every peak under a ceiling.',
   'strip:Avenue': 'Tape EQ, four tone bands, a limiter and filters for a whole mix.',
@@ -679,6 +681,7 @@ const words: Record<string, string> = {
   'constellation:mouthriver': 'vowels',
   'constellation:murmur': 'birds flock',
   'strip:Glue': 'compressor',
+  'constellation:pumphouse': 'compressor ducker ducking pump lookahead envelope',
   'strip:Gate': 'gate noise',
   'strip:Peak': 'limiter',
   'strip:Avenue': 'stereo tape limiter compressor mid-side',

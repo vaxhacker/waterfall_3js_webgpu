@@ -14,6 +14,7 @@ import {
   devicePanel as constellationPanel,
   panelSettings,
 } from '@waterfallmusic/sdk/constellation/faces/host'
+import { sidechainFrom } from '@waterfallmusic/sdk/audio-routing'
 import { deviceStrips } from '@waterfallmusic/sdk/channel-title'
 import { keyButton } from '@waterfallmusic/sdk/choice'
 import { copyOf, deviceBank, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
@@ -296,6 +297,7 @@ const views: Record<string, View> = {
     }}>${constellationPanel(id as Id, {
       settings,
       ...deviceStrips(project, id as Id),
+      inlet: sidechainFrom(project, extra ? uid : id),
       editor: true,
       readContext: () => project.audio.context,
       running: transport.playing,

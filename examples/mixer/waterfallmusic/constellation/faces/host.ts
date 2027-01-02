@@ -3,9 +3,10 @@ import { standardA } from '@waterfallsim/studio/scene/concert-pitch'
 import { devicePanel as panel, deviceStyles } from '@waterfallmusic/sdk/elements'
 import { html as fixedTag, unsafeStatic } from 'lit/static-html.js'
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
-import { LitElement } from 'lit'
+import { LitElement, type TemplateResult } from 'lit'
 import '@waterfallmusic/sdk/dropdown'
 import '@waterfallmusic/sdk/key'
+import '@waterfallsim/studio/ui/tape-label'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { sampleTogether, VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import type { NoteGrid } from '@waterfallmusic/sdk/constellation/types'
@@ -100,6 +101,7 @@ export function mount(id: Id) {
       settings: { attribute: false },
       output: { attribute: false },
       stripName: { attribute: false },
+      inlet: { attribute: false },
       running: { type: Boolean },
       readTick: { attribute: false },
       titled: { type: Boolean },
@@ -109,6 +111,7 @@ export function mount(id: Id) {
     declare settings: MusicSettings
     declare output?: Output | undefined
     declare stripName?: (id: Bus) => string
+    declare inlet?: TemplateResult | undefined
     declare running?: boolean
     declare readTick?: () => number | undefined
     declare titled?: boolean
@@ -158,6 +161,7 @@ export function mount(id: Id) {
           editor: this.editor ?? true,
           titled: !!this.titled,
           stripName,
+          inlet: this.inlet,
         },
       )
     }
@@ -180,11 +184,13 @@ export function devicePanel(
     titled?: boolean
     /** Names a mixer strip in menus. Defaults to its ID. */
     stripName?: (id: Bus) => string
+    /** The menu for what the device listens to. Only the host knows its strips. */
+    inlet?: TemplateResult | undefined
   },
 ) {
   const tag = unsafeStatic(mount(id))
   return fixedTag`<${tag} .settings=${options.settings} .output=${options.output} .editor=${options.editor ?? true}
     .readContext=${options.readContext}
     .running=${!!options.running} .readTick=${options.readTick} .titled=${!!options.titled}
-    .stripName=${options.stripName}></${tag}>`
+    .stripName=${options.stripName} .inlet=${options.inlet}></${tag}>`
 }

@@ -469,12 +469,12 @@ try {
     assert.ok(Math.abs(heard[0] - .5) < 1e-6 && Math.abs(heard[1] - .25) < 1e-4, String(heard))
   })
 
-  await check('the twenty real bypass paths null against a shifted stereo impulse', async () => {
+  await check('the twenty-one real bypass paths null against a shifted stereo impulse', async () => {
     const measured = await page.evaluate(async () => {
       const { rate } = test
       const effects = Object.values(kit.devices).filter(d => d.kind === 'effect')
       const rows = []
-      // Two batches fit Web Audio's 32-channel context limit. Give each
+      // Batches of ten fit Web Audio's 32-channel context limit. Give each
       // physical processor a separate pair of ears in the offline render.
       for (let first = 0; first < effects.length; first += 10) {
         const batch = effects.slice(first, first + 10)
@@ -518,7 +518,7 @@ try {
       }
       return rows
     })
-    assert.equal(measured.length, 20)
+    assert.equal(measured.length, 21)
     for (const row of measured) assert.ok(row.peak < 1e-5, JSON.stringify(row))
   })
 

@@ -45,6 +45,7 @@ import { face as bloomtap } from '@waterfallmusic/sdk/constellation/faces/bloomt
 import { face as gyre } from '@waterfallmusic/sdk/constellation/faces/gyre'
 import { face as frosthold } from '@waterfallmusic/sdk/constellation/faces/frosthold'
 import { face as spawning } from '@waterfallmusic/sdk/constellation/faces/spawning'
+import { face as pumphouse } from '@waterfallmusic/sdk/constellation/faces/pumphouse'
 import { face as confluence } from '@waterfallmusic/sdk/constellation/faces/confluence'
 import { face as ripplewell } from '@waterfallmusic/sdk/constellation/faces/ripplewell'
 import { face as rifflelive } from '@waterfallmusic/sdk/constellation/faces/rifflelive'
@@ -110,6 +111,7 @@ export const faces: Record<string, Draw> = {
   gyre,
   frosthold,
   spawning,
+  pumphouse,
   confluence,
   ripplewell,
   rifflelive,

@@ -10,6 +10,7 @@ import {
   outputChannel,
   readRack,
   type Rack,
+  type Slot as RackSlot,
 } from '@waterfallmusic/sdk/constellation/bank'
 import { retireReels } from '@waterfallmusic/sdk/constellation/threeweirs'
 import { standardA } from '@waterfallsim/studio/scene/concert-pitch'
@@ -19,8 +20,10 @@ import {
   readCopies,
   type Copies,
   type EffectCopy,
+  type ModuleCopy,
 } from '@waterfallmusic/sdk/effect-copies'
 import { StripProcessors } from '@waterfallmusic/sdk/constellation/inserts'
+import { keyLoops, sidechainInput } from '@waterfallmusic/sdk/sidechain-input'
 import { performancePatch, studioModulators, type StudioModulator } from '@waterfallmusic/sdk/studio-routes'
 import { DeviceOwners } from '@waterfallmusic/sdk/owners'
 import { constellationOn, detachConstellation, detachStudio, detachPlaced } from '@waterfallmusic/sdk/detach'
@@ -668,6 +671,7 @@ export class MusicProject extends EventTarget {
       this.renameAudio(index, '')
       this.outputOwners.delete(bus)
       this.takeInserts(bus)
+      this.releaseListeners(bus)
       this.tune(blank, { keepClock: true })
       this.muteLanes(blank)
       this.setTracks({ midi: this.layout.midi, audio: this.layout.audio.filter(id => id !== bus) })
@@ -761,6 +765,30 @@ export class MusicProject extends EventTarget {
     const copy = this.copies[uid]
     if (copy) this.copies = { ...this.copies, [uid]: change(copy) }
   }
+  /** The effect slot behind a rack address or the ID of a copy. */
+  effectSlot(uid: string): RackSlot | ModuleCopy | undefined {
+    const copy = this.copies[uid]
+    return copy ? ('module' in copy ? copy : undefined) : this.rack[uid]
+  }
+  /** Let an effect listen to another strip, or to its own again. */
+  listenWith(uid: string, from?: Bus) {
+    const slot = this.effectSlot(uid)
+    if (!slot?.strip) throw RangeError('No such strip effect')
+    if (from !== undefined && !this.layout.audio.includes(from)) throw RangeError('No such audio track')
+    if (from !== undefined && keyLoops(this, slot.strip, from)) throw RangeError('Audio routing cycle')
+    const next = { ...slot }
+    delete next.sidechain
+    if (from !== undefined && from !== slot.strip) next.sidechain = from
+    if ('module' in next) this.editCopy(uid, () => next)
+    else this.setConstellation({ ...this.rack, [uid]: next })
+  }
+  /** Effects that listen to a strip hear their own again once it has gone. */
+  private releaseListeners(strip: TrackId) {
+    const heard = [...Object.keys(this.rack), ...Object.keys(this.copies)].filter(
+      uid => this.effectSlot(uid)?.sidechain === strip,
+    )
+    for (const uid of heard) this.listenWith(uid)
+  }
   private rack: Rack = Object.freeze({})
   readonly inserts = new StripProcessors(
     () => this.rack,
@@ -770,6 +798,7 @@ export class MusicProject extends EventTarget {
     }),
     () => this.visit,
     () => this.copies,
+    sidechainInput(this, bus => this.audio.input(bus)),
   )
   get constellation() {
     return this.rack

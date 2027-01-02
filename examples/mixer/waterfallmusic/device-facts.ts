@@ -69,7 +69,7 @@ const table: readonly (readonly [facts: string, bank: string, ids: string])[] = 
   [
     'processesAudio',
     'constellation:',
-    'mangrove cavern threeweirs opalfall spillway shoal ferry fourotters wildrice millwheel bentreed icesieve chophouse highmist sprayglass prismist bloomtap frosthold rifflelive sluice',
+    'mangrove cavern threeweirs opalfall spillway shoal ferry fourotters wildrice millwheel bentreed icesieve chophouse highmist sprayglass prismist bloomtap frosthold rifflelive sluice pumphouse',
   ],
   ['makesNotes', '', 'px'],
   ['makesNotes sendsNotes', '', 'roll'],

@@ -646,6 +646,9 @@ export const presetSheet: Readonly<Record<string, string>> = {
     Diode bridge · Weight: punch warm; Bass duck: bass punch; Duck test: hard wild;
     160A · Breaks: drums punch; 3630 · Pump: hard wobble; DL241 · Even: clean glue soft;
     1176 · Smack: fast hard punch; G Bus · Bind: clean glue punch; Distressor · Crush: crush dirty hard`,
+  'constellation:pumphouse': `
+    Default: punch short; Night shift: wobble slow; Kick valve: kick wobble; Short stroke: fast hard short;
+    Big cylinder: deep hard wobble; Soft bellows: glue soft; Red gauge: crush dirty hard; Foreman talking: slow soft voice`,
   'strip:Gate': `
     Default, Clean pauses: clean short; Tight drums: punch short; Cut the room: hard short;
     Step back: slow soft; Soft shoreline: calm slow soft; Close voice: clean voice; Wide spray: short wide`,

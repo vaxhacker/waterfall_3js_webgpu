@@ -1,6 +1,9 @@
 /** Studio adds its native strip effects to the standalone Web Audio rack. */
 import type { Rack } from '@waterfallmusic/sdk/constellation/bank'
-import { StripProcessors as RackProcessors } from '@waterfallmusic/sdk/constellation/strips'
+import {
+  StripProcessors as RackProcessors,
+  type SidechainPatch,
+} from '@waterfallmusic/sdk/constellation/strips'
 import { effectOrder, type HostedInsert } from '@waterfallsim/studio/scene/effect-chains'
 import {
   bindingDefault,
@@ -41,8 +44,9 @@ export class StripProcessors extends RackProcessors {
     monitor?: () => { root: number; tempo: number },
     song?: () => object,
     private readonly copies: () => Copies = () => emptyCopies,
+    sidechain?: SidechainPatch,
   ) {
-    super(read, monitor, song)
+    super(read, monitor, song, sidechain)
     this.extra = { read: copies, native: (key, copy) => this.native(key, copy) }
   }
 

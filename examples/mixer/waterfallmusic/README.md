@@ -336,7 +336,7 @@ Every device opens in a window of its own with the button in its titlebar, and s
 
 An instrument with its own pattern starts with Play, even on a track with no notes. Its sound follows the track’s volume, pan, mute, solo and **Audio To**. The track can still send its notes elsewhere. Pick the same instrument on another track to move it there.
 
-**Rain Radar** and **Jungle Gym** generate drum patterns for an instrument on the same track. **Note Water Motel** can generate its own pulse or change incoming notes. **Note Water Motel Mini** plays its built-in voice when you give it MIDI notes. Constellation has 62 devices, including 13 Pluggo adaptations such as **Falls Forever**, **Otter Space** and **Eddy Spaghetti**.
+**Rain Radar** and **Jungle Gym** generate drum patterns for an instrument on the same track. **Note Water Motel** can generate its own pulse or change incoming notes. **Note Water Motel Mini** plays its built-in voice when you give it MIDI notes. Constellation has 63 devices, including 13 Pluggo adaptations such as **Falls Forever**, **Otter Space** and **Eddy Spaghetti**.
 
 Try **Rill Tide** on a channel with a pattern. It replaces the steps. Press **Layer steps** to play both, or × to return to the steps. For a chord or bass part, try [Millrace](#write-a-part-in-millrace).
 
@@ -350,7 +350,7 @@ Tracks feeding the same audio strip hear the same effects. Choose separate strip
 
 | Folder            | Devices                                                                                                            |
 | ----------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Dynamics          | Ice Sieve Fizz                                                                                                     |
+| Dynamics          | Ice Sieve Fizz, Pumphouse                                                                                          |
 | Filter            | Shoal Patrol, Millwheel Meltdown                                                                                   |
 | Distortion        | Bent Reed Saloon                                                                                                   |
 | Modulation        | Ferry-Go-Round, Chop House Special                                                                                 |
@@ -359,6 +359,14 @@ Tracks feeding the same audio strip hear the same effects. Choose separate strip
 | Grains and slices | Frosthold, Wild Rice Cooker, Spray Glass Disco, Mangrove Jamboree, Otter Space, Sluice, Three Weirs Circus, Riffle |
 
 Bent Reed Saloon takes 16 sample frames for 2× processing. Ice Sieve Fizz and Prismist each take one FFT window, initially 1024 frames. The mixer compensates these delays even on bypass. Echo times, grain positions and reverb onset stay part of the sound.
+
+Pumphouse takes 23 frames for its 2× amplifier, plus 48, 240 or 480 frames of lookahead.
+
+### Duck one strip under another
+
+Choose **Audio effects → Dynamics → Pumphouse** on the bass strip, then choose the kick's strip under **Sidechain**. Pumphouse hears that strip before its effects, fader and mute, so a muted kick still works. **Self** listens to its own strip.
+
+**Gain** and the **Sidechain EQ** shape what it hears. **Listen** plays that instead of the strip. Drag the points of **Envelope** to set the attack and depth, the hold, the release and its bend. **Auto** finds the level and the time between hits and sets the threshold and release from them. **Grab** lets go evenly and **Pump** slows its release after a single hit.
 
 ### Rearrange stereo slices
 

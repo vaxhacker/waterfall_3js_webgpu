@@ -69,6 +69,7 @@ import { auxKey } from '@waterfallsim/studio/scene/tape-design'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { openRenderStops } from '@waterfallsim/sdk/audio/nodes'
 import { RenderPace, renderPauses, RenderSlip, waitForRender } from '@waterfallmusic/sdk/render-pauses'
+import { sidechainInput } from '@waterfallmusic/sdk/sidechain-input'
 import { waveAsync } from '@waterfallmusic/sdk/wave'
 import { AudioRoutingChange, MusicProject } from '@waterfallmusic/sdk/project'
 import {
@@ -2315,6 +2316,16 @@ function spread(starts: Iterable<ChannelId>, next: (id: ChannelId) => readonly C
   return found
 }
 
+/** The strips that the effects on a channel listen to. */
+function sidechains(song: MusicProject) {
+  const slots = [
+    ...Object.values(song.constellation),
+    ...Object.values(song.copies).flatMap(copy => ('module' in copy ? copy : [])),
+  ]
+  return (id: TrackId) =>
+    slots.flatMap(slot => (slot?.on && slot.strip === id && slot.sidechain ? slot.sidechain : []))
+}
+
 /** Close every way to Main but that of one strip and of what is mixed into
  * it. The others keep playing, so whatever follows their level still does.
  *
@@ -2361,8 +2372,12 @@ export function onlyStrip(song: MusicProject, bus: Bus, printed?: ReadonlySet<Bu
   const channels = [...ways.keys()]
   const next = (id: ChannelId) => ways.get(id) ?? []
   const feeds: { [id in Bus]?: StripFeeds[id] } = { ...song.stripFeeds }
+  const listened = sidechains(song)
   const back = (to: ChannelId) =>
-    channels.filter(id => next(id).includes(to) || song.stripFeeds[to as Bus]?.bus === id)
+    channels.filter(
+      id =>
+        next(id).includes(to) || song.stripFeeds[to as Bus]?.bus === id || listened(to).includes(id as Bus),
+    )
   /** The strips that are in this file with all that they play. */
   const tracksOf = (file: Bus) =>
     strips.filter(id => {
@@ -2370,10 +2385,10 @@ export function onlyStrip(song: MusicProject, bus: Bus, printed?: ReadonlySet<Bu
       while (at && at !== 'sends' && at !== file && !printed?.has(at)) at = song.submix[at]
       return at === file
     })
-  /** All that plays into the taps of these strips. */
+  /** All that plays into the taps of these strips, and into what their effects listen to. */
   const heardBy = (own: readonly Bus[]) =>
     spread(
-      own.flatMap(id => song.stripFeeds[id]?.bus ?? []),
+      own.flatMap(id => [song.stripFeeds[id]?.bus ?? [], listened(id)].flat()),
       back,
     )
   // A return has no file. What an effect plays by itself there is in the file of the track
@@ -2838,6 +2853,23 @@ async function render(
       input: (id: Bus) => isolated[id] ?? mix.input(id),
       tap: mix.tap?.bind(mix),
     }
+    // Every strip plays in every pass, whatever of it gets into the file. So an effect can
+    // listen to the same one as in the mix. A strip that only passes this file on has its
+    // instruments apart from what plays into it, and the listener needs both.
+    const heardWhole = new Map<Bus, GainNode>()
+    clock.sidechain = sidechainInput(song, bus => {
+      const apart = isolated[bus]
+      const passing = mix.input(bus)
+      if (!apart || !passing) return passing
+      let whole = heardWhole.get(bus)
+      if (!whole) {
+        whole = ctx.createGain()
+        apart.connect(whole)
+        passing.connect(whole)
+        heardWhole.set(bus, whole)
+      }
+      return whole
+    })
     mix.submix(...routing)
     // Notes, gates and the rack all enter the same pass. The mixer keeps
     // its position in the original song.

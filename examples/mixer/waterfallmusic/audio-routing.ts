@@ -2,6 +2,7 @@ import type { DropRow } from '@waterfallmusic/sdk/dropdown'
 import { html } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { ref } from 'lit/directives/ref.js'
+import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { mixerBuses, type Bus, type StripTapStage } from '@waterfallsim/studio/scene/mixer'
 import { players, stripHeading, stripTitles } from '@waterfallmusic/sdk/channel-title'
 import { audioLevel, audioPaths, audioRows } from '@waterfallmusic/sdk/midi-routing'
@@ -15,6 +16,8 @@ import {
 import type { MusicRouteMenu, RouteChoice } from '@waterfallmusic/sdk/route-menu'
 import '@waterfallmusic/sdk/route-menu'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
+import { devices } from '@waterfallmusic/sdk/constellation/bank'
+import { keyLoops } from '@waterfallmusic/sdk/sidechain-input'
 
 const stages = ['pre', 'post', 'mixer'] as const
 const taps = ['Pre FX', 'Post FX', 'Post Mixer']
@@ -74,6 +77,34 @@ function tapeTo(project: MusicProject, bus: FourInput, here: string) {
 
 export function masterTapeTo(project: MusicProject) {
   return html`${guard([project, project.trackId('Master')], () => tapeTo(project, 'Master', 'Main'))}`
+}
+
+/** What an effect can listen to, with the level of each strip as it reaches the effect. */
+export function sidechainRows(project: MusicProject, strip: TrackId): DropRow[] {
+  return [
+    { id: '', label: 'Self', level: audioLevel(project, strip) },
+    ...audioRows(project)
+      .filter(row => row.id !== strip)
+      .map(row => ({
+        ...row,
+        blocked: keyLoops(project, strip, row.id) && 'Makes a loop · this strip plays into it',
+        level: audioLevel(project, row.id, probes.pre),
+      })),
+  ]
+}
+/** The menu on an effect that can listen to another strip. `uid` is its rack address or the ID
+ * of a copy. */
+export function sidechainFrom(project: MusicProject, uid: string) {
+  const slot = project.effectSlot(uid)
+  const device = slot && devices['module' in slot ? slot.module : uid]
+  if (!slot?.strip || !device?.sidechain) return
+  const { strip, sidechain } = slot
+  const title = sidechain && stripTitles(project).get(sidechain)
+  return html`<music-route-menu ?data-tap=${!!sidechain} caption="Sidechain" .label=${device.title + ' Sidechain'}
+    .rows=${() => sidechainRows(project, strip)} .value=${sidechain ?? ''} .text=${title ?? 'Self'}
+    .hint=${sidechain ? stripHeading(project, sidechain, title) : undefined}
+    @route-choose=${({ detail: { id } }: CustomEvent<RouteChoice>) =>
+      project.listenWith(uid, id ? (id as Bus) : undefined)}></music-route-menu>`
 }
 
 // Input is a tap. Redirecting a source is always done at its own output.

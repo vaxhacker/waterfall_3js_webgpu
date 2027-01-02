@@ -65,6 +65,8 @@ export interface PanelTransport {
   /** The name of a mixer strip in the Input menu. Defaults to its ID. */
   stripName?: (id: NonNullable<Slot['source']>) => string
   editor?: boolean
+  /** Where the host lets the device pick what it listens to, in place of the Input menu. */
+  inlet?: TemplateResult | undefined
   /** A titlebar around the panel shows the power and the presets. */
   titled?: boolean
 }
@@ -186,12 +188,13 @@ const panel = directive(
         })
       }
       const inlet =
-        spec.sense && slot.source
+        transport.inlet ??
+        (spec.sense && slot.source
           ? html`<label>Input
           ${rowMenu(html, { label: 'Input strip' }, inputs(), slot.source, id =>
             this.edit(() => ({ source: sources.find(source => source === id)! })),
           )}</label>`
-          : null
+          : null)
 
       const { occupied, wiring, inactive } = this.connections(rack, id)
       const outputs = slot.destinations ?? []

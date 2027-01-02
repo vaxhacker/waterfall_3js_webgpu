@@ -1,4 +1,5 @@
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { mixerBuses, type Bus } from '@waterfallsim/studio/scene/strip-catalog'
 import { deviceDefaults, readDevicePatch } from '@waterfallmusic/sdk/constellation/parameters'
 import { gestureAt } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import { pulseInstrument } from '@waterfallmusic/sdk/constellation/pulse'
@@ -47,6 +48,7 @@ import { device as bloomtap } from '@waterfallmusic/sdk/constellation/bloomtap'
 import { device as gyre } from '@waterfallmusic/sdk/constellation/gyre'
 import { device as frosthold } from '@waterfallmusic/sdk/constellation/frosthold'
 import { device as spawning } from '@waterfallmusic/sdk/constellation/spawning'
+import { device as pumphouse } from '@waterfallmusic/sdk/constellation/pumphouse'
 import { device as confluence } from '@waterfallmusic/sdk/constellation/confluence'
 import { device as ripplewell } from '@waterfallmusic/sdk/constellation/ripplewell'
 import { device as rifflelive } from '@waterfallmusic/sdk/constellation/rifflelive'
@@ -124,6 +126,7 @@ export const devices: Record<string, RackDevice> = {
   gyre,
   frosthold,
   spawning,
+  pumphouse,
   confluence: strikes(confluence, 'pattern'),
   ripplewell: strikes(ripplewell, 'pattern'),
   rifflelive,
@@ -180,6 +183,8 @@ export interface Slot {
   /** Only strip effects have an address in the audio rack. */
   strip?: TrackId
   index?: number
+  /** The strip that the effect listens to. Without one it hears its own. */
+  sidechain?: Bus
 }
 export type Rack = Partial<Record<Id, Slot>>
 export type OwnerRole = 'autonomous' | 'modulator'
@@ -327,11 +332,12 @@ export function readRack(value: unknown): Rack | null {
     if (!Object.hasOwn(devices, id)) throw TypeError('Unknown Constellation device ' + id)
     const spec = devices[id]!
     const slot = fields(entry)
-    const { on, level, channel, rhythm, strip, index } = slot
+    const { on, level, channel, rhythm, strip, index, sidechain } = slot
     if (spec.kind === 'effect') {
       // The song reader checks the address against the actual strips and order.
       if (
-        Object.keys(slot).length !== 5 + Number('rhythm' in slot) ||
+        Object.keys(slot).length !== 5 + Number('rhythm' in slot) + Number('sidechain' in slot) ||
+        ('sidechain' in slot && !(spec.sidechain && mixerBuses.some(bus => bus.id === sidechain))) ||
         typeof strip !== 'string' ||
         !/^[A-Za-z][A-Za-z0-9]*$/.test(strip) ||
         !Number.isSafeInteger(index) ||
@@ -348,6 +354,7 @@ export function readRack(value: unknown): Rack | null {
         level,
         strip: strip as TrackId,
         index,
+        ...(sidechain === undefined ? {} : { sidechain: sidechain as Bus }),
         patch: readDevicePatch(spec, slot.patch),
       }
       continue

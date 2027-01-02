@@ -102,7 +102,7 @@ test('the strip and return banks wait for spectral processing, including on bypa
   assert.deepEqual(frames(), [4096, 1036])
 })
 
-test('all twenty travel with their strip, interleave with native effects and keep their controls', t => {
+test('all twenty-one travel with their strip, interleave with native effects and keep their controls', t => {
   const { project, docs } = desk(t)
   const track = project.addMidiTrack()
   addDevice(project, track, 'wf33')
@@ -110,7 +110,7 @@ test('all twenty travel with their strip, interleave with native effects and kee
   project.addReturn()
   const places = [track, bus, 'TapeA', project.returnChannel('C'), 'Master']
   const effects = Object.values(constellation).filter(spec => spec.kind === 'effect')
-  assert.equal(effects.length, 20)
+  assert.equal(effects.length, 21)
   for (const spec of effects) {
     const key = 'constellation:' + spec.id
     for (const place of places) {
@@ -212,7 +212,8 @@ test('each bypass and dry/wet blend cancels an opposite impulse on the same samp
   const { ctx, mixer } = mixerGraph()
   t.after(() => mixer.close())
   ctx.audioWorklet = { async addModule() {} }
-  const delays = { icesieve: 1024, prismist: 1024, bentreed: 16 }
+  // Pumphouse looks 48 frames ahead at first and bends the wave 23 frames late.
+  const delays = { icesieve: 1024, prismist: 1024, bentreed: 16, pumphouse: 71 }
   for (const spec of Object.values(constellation).filter(d => d.kind === 'effect')) {
     const frames = delays[spec.id] ?? 0
     t.mock.method(spec, 'create', (_, out) => {

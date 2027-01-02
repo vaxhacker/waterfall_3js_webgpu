@@ -410,6 +410,8 @@ export const deviceStories: Readonly<Record<string, string>> = {
   // ── Audio effects · Dynamics ────────────────────────────────────────────
   'strip:Glue':
     'Overheard at the hardware counter. “Something to hold the loud and the quiet together.” “For drums?” “For drums.” “Then the quick one. For voices, the optical, it takes its time. For a whole mix there is the one with valves, which is heavy, and lovely.” “Will it show?” “Not if you stop in time.”',
+  'constellation:pumphouse':
+    'At the waterworks in Lower Drumley the bass pipe was built too close to the kick pipe, and for years they knocked. The engineer fitted a valve that listens to one and closes the other, a millisecond early, out of manners. It opens again along whatever curve you bend. On Auto it finds the beat by itself. He has taken up fishing.',
   'strip:Gate':
     'The cellar has a door on a spring. When someone speaks up it opens, and when they trail off it shuts, and the damp stays downstairs where it belongs. Set how loud is loud and how softly it closes. I put one on the snare and discovered that we had owned a refrigerator all along.',
   'strip:Peak':

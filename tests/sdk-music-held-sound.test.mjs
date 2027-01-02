@@ -14,8 +14,8 @@ const m = await modules({
   sluice: 'constellation/sluice', rifflelive: 'constellation/rifflelive', prismist: 'constellation/prismist',
   highmist: 'constellation/highmist', frosthold: 'constellation/frosthold',
   strips: 'constellation/inserts', bank: 'constellation/bank', copies: 'effect-copies',
-  ...Object.fromEntries(['opalfall', 'icesieve', 'bentreed', 'cavern', 'fourotters', 'mangrove', 'spillway', 'sprayglass',
-    'threeweirs', 'wildrice'].map(id => [id, 'constellation/' + id])),
+  ...Object.fromEntries(['opalfall', 'icesieve', 'bentreed', 'cavern', 'fourotters', 'mangrove', 'pumphouse', 'spillway',
+    'sprayglass', 'threeweirs', 'wildrice'].map(id => [id, 'constellation/' + id])),
   kernel: '@waterfallsim/sdk/audio/kernel', render: '@waterfallsim/sdk/audio/render',
 })
 const tempo = 120, sixteenth = 15 / tempo // seconds
@@ -681,7 +681,7 @@ test('Prismist stops with its cause if the host cannot read the ring it hands ov
 
 // The graph goes on without a processor that crashed, and the render still resolves.
 for (const id of ['opalfall', 'prismist', 'icesieve', 'frosthold', 'highmist', 'sluice', 'rifflelive', 'bentreed', 'cavern',
-  'fourotters', 'mangrove', 'spillway', 'sprayglass', 'threeweirs', 'wildrice']) test(id + ' makes an export void when it stops on the way', async () => {
+  'fourotters', 'mangrove', 'pumphouse', 'spillway', 'sprayglass', 'threeweirs', 'wildrice']) test(id + ' makes an export void when it stops on the way', async () => {
   const rack = m[id].device, ctx = openOutput(undefined, 48000, { offline: true })
   const unit = rack.create(ctx, ctx.createGain())
   unit.update(defaults(rack), 110, tempo)

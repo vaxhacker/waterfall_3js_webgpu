@@ -24,7 +24,7 @@ const { devices, fresh, ids, latestAttack, readRack, routed, ownerRole, outputCh
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('every Constellation program restores all its dials in a separate silent slot', () => {
-  assert.equal(ids.length, 62)
+  assert.equal(ids.length, 63)
   for (const id of ids) {
     const spec = devices[id]
     const initial = fresh(id)

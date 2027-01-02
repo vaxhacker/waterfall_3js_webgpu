@@ -1,5 +1,6 @@
 // A rack slot owns its modulation cables independently of its preset. Re-read
 // the slot at gesture time so a menu left open cannot undo a later connection.
+import { sidechainRows } from '@waterfallmusic/sdk/audio-routing'
 import { stripHeading, stripTitles } from '@waterfallmusic/sdk/channel-title'
 import {
   destinations,
@@ -14,6 +15,7 @@ import { deviceDefaults } from '@waterfallmusic/sdk/constellation/parameters'
 import type { DropRow } from '@waterfallmusic/sdk/dropdown'
 import type { SongControl, SongValue } from '@waterfallmusic/sdk/explorer-controls'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
+import type { Bus } from '@waterfallsim/studio/scene/strip-catalog'
 import { html } from 'lit'
 
 /** Check an occupied socket and the receiver's current mode, including
@@ -108,6 +110,27 @@ export function rackControls(
       choices: rows.map(row => row.label),
       hint: 'The audio strip this device listens to.',
       view: () => menu(label, slot.source!, format(slot.source!), () => rows, restore),
+    })
+  }
+  if (spec.sidechain && slot.strip) {
+    const { strip } = slot
+    const rows = () => sidechainRows(project, strip)
+    const format = (v: SongValue) => rows().find(row => row.id === v)?.label ?? 'Self'
+    const restore = (v: SongValue) => {
+      const row = rows().find(row => row.id === v)
+      if (resolve() && row && !row.blocked) project.listenWith(copy ?? id, v ? (v as Bus) : undefined)
+    }
+    const value = slot.sidechain ?? ''
+    result.push({
+      key: 'sidechain',
+      label: 'Sidechain',
+      value,
+      initial: '',
+      format,
+      restore,
+      choices: rows().map(row => row.label),
+      hint: 'The audio strip this device listens to. Self is the strip it is on.',
+      view: () => menu('Sidechain', value, format(value), rows, restore),
     })
   }
   const rhythm = slot.rhythm ?? 0
