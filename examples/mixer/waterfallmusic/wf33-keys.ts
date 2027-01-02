@@ -160,9 +160,15 @@ type Run = {
   opening: boolean
   deadline: number
   releaseSpeaker?: () => void
-  fresh: Set<() => void>
+  played: number
+  fresh: Map<() => void, number>
   releases: Set<() => void>
 }
+
+// A new context can be suspended while the first gesture is opening it.
+// Once it has played, retire a stopped clock before queuing any more notes.
+const stopped = (run: Run) =>
+  run.own && (run.ctx.state === 'closed' || (!run.opening && run.ctx.state !== 'running'))
 
 const silent = () => {}
 type PlayTarget = 'selected' | 'preview' | number
@@ -390,9 +396,17 @@ export class PlayerKeys extends EventTarget {
     )
       return
     run.patch = next
-    run.node?.port.postMessage(next)
+    if (run.node) this.send(run, next)
     run.synth?.update(frame, false)
     run.synth?.speed(next.pace)
+  }
+
+  private send(run: Run, command: Command) {
+    try {
+      run.node?.port.postMessage(command)
+    } catch (cause) {
+      this.failed(run.port, audioProcessorFailure('WF-33 preview', 'command failed', cause).message)
+    }
   }
 
   private connect(run: Run) {
@@ -437,7 +451,8 @@ export class PlayerKeys extends EventTarget {
         next: ctx.currentTime,
         opening: true,
         deadline: 0,
-        fresh: new Set(),
+        played: 0,
+        fresh: new Map(),
         releases: new Set(),
       }
       this.runs.set(port, run)
@@ -464,7 +479,7 @@ export class PlayerKeys extends EventTarget {
         ctx.addEventListener('statechange', () => {
           if (!active()) return
           if (speakerFailure(ctx)) failed()
-          else if (ctx.state === 'closed') this.end(port)
+          else if (stopped(run)) this.end(port)
         })
       }
       const output = speaker ? Promise.resolve() : openOutput(ctx, active)
@@ -554,19 +569,21 @@ export class PlayerKeys extends EventTarget {
       return up
     }
     try {
+      const previous = this.runs.get(port)
+      if (previous && stopped(previous)) this.end(port)
       const run = this.runs.get(port) ?? this.open(port)
       if (run.fresh.size >= 128 || run.pending.length >= 256) return silent
       const id = ++run.last
       const strike = { id, note: pitch - 69, velocity: velocity / 127 }
       const release = run.synth?.press(strike.note, strike.velocity)
-      if (release) run.fresh.add(release)
+      if (release) run.fresh.set(release, run.played + Math.ceil(run.ctx.sampleRate * 0.03))
       else if (run.node) run.node.port.postMessage(strike)
       else run.pending.push(strike)
       const up = () => {
         if (!this.held.delete(up) || this.runs.get(port) !== run) return
         // A quick tap can arrive in one MIDI poll or while the speaker opens.
         if (!release) {
-          if (run.node) run.node.port.postMessage({ id })
+          if (run.node) this.send(run, { id })
           else run.pending.push({ id })
         } else if (run.fresh.has(release)) run.releases.add(release)
         else release()
@@ -605,9 +622,14 @@ export class PlayerKeys extends EventTarget {
         right[i] = right[i]! * gain
       }
       run.gain = run.patch.gain
-      for (const release of run.releases) release()
-      run.releases.clear()
-      run.fresh.clear()
+      // Match the worklet's minimum tap in rendered frames. A release
+      // can arrive before the first block, or between buffered refills.
+      run.played += frames
+      for (const [release, until] of run.fresh) {
+        if (run.played < until) continue
+        run.fresh.delete(release)
+        if (run.releases.delete(release)) release()
+      }
       const source = ctx.createBufferSource()
       source.buffer = buffer
       source.connect(run.destination)
@@ -644,7 +666,11 @@ export class PlayerKeys extends EventTarget {
     if (node) {
       node.onprocessorerror = null
       node.port.onmessage = node.port.onmessageerror = null
-      node.port.postMessage('close')
+      try {
+        node.port.postMessage('close')
+      } catch {
+        // A lost processor may no longer accept the final command.
+      }
       node.port.close()
       node.disconnect()
     }
