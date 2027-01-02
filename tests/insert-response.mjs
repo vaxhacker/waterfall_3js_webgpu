@@ -165,6 +165,8 @@ async function render(effect) {
       case 'MISTBANK':
         // L/R and Mid/Side balance coincide at the centre setting.
         if (key === 'audioMistMode') p.audioMistEarlyBalance = 50
+        // Focus takes the first reflections out of Buildup, so it needs some.
+        if (key === 'audioMistFocus') p.audioMistBuildup = 120
         p.audioMistEarlyGain = 5
         p.audioMistLateGain = -5
         p.audioMistLateShape = 1
@@ -178,13 +180,12 @@ async function render(effect) {
     delete p[key]
     return p
   }
-  const rate = 48000
   const normalFrames = ({
     TURBULENCE: 69120, Trails: 32768, Dotted: 32768, BLKH0LE: 32768, MISTBANK: 32768,
     // The first drift target arrives after 710 ms.
     SPACEDUB: 65536, Reverb: 65536, Tape: 16384, Gate: 24576, Glue: 24576,
   })[effect] ?? 8192
-  const normalWave = audioStimuli(rate, normalFrames)
+  const normalWave = audioStimuli(48000, normalFrames)
   const readings = [], faults = []
   const Worklet = window.AudioWorkletNode
   const captures = new WeakMap()
@@ -200,12 +201,15 @@ async function render(effect) {
   // ears stays below Web Audio's limit of 32 destination channels.
   // Keep the pair of live IR updates independent of the room selector,
   // which can also start a capture when pointed at its last position.
-  const regular = dials.filter(key => key !== 'audioIRHold')
+  // The 48 kHz match only acts above 48 kHz, so it gets a faster context.
+  const alone = ['audioIRHold', 'audioMistMatch'].filter(key => dials.includes(key))
+  const regular = dials.filter(key => !alone.includes(key))
   const batches = []
   for (let start = 0; start < regular.length; start += 5) batches.push(regular.slice(start, start + 5))
-  if (dials.includes('audioIRHold')) batches.push(['audioIRHold'])
+  for (const key of alone) batches.push([key])
   for (const batch of batches) {
-    const frames = batch.some(key => /TapeShell(Print|Depth|Length|Drop|Edge)/.test(key)) ? 65536 : normalFrames
+    const rate = batch.includes('audioMistMatch') ? 96000 : 48000
+    const frames = (batch.some(key => /TapeShell(Print|Depth|Length|Drop|Edge)/.test(key)) ? 65536 : normalFrames) * rate / 48000
     const wave = frames === normalFrames ? normalWave : audioStimuli(rate, frames)
     const ctx = new OfflineAudioContext(batch.length * 6, frames, rate)
     const source = ctx.createBufferSource()
