@@ -1961,13 +1961,14 @@ export class MusicTransport extends EventTarget {
           const repeats = this.repeat || this.earlier + this.duration > this.span
           const input = receiverInput(this.project, repeats, sequence.midiSchedule())
           if (input && !cachedReceiver(initial, input.voice.channel, input)) {
+            // Even a cancelled render can outlive a speaker or take change.
+            waited = true
             const sound = await new Promise<EditedSound | undefined>(resolve => {
               const cancelled = () => resolve(undefined)
               if (!this.edits.render(this.project, input, resolve, cancelled)) cancelled()
             })
             if (ticket !== this.ticket) return
             if (sound) {
-              waited = true
               initial = [...initial.filter(voice => voice.source !== 'Wf33'), editedReceiver(input, sound)]
             }
           }
