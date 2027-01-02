@@ -21,7 +21,8 @@ const { outputFiles } = await build({
       export { zip } from '@waterfallmusic/sdk/zip'
       export { StepSequence } from '@waterfallmusic/sdk/sequence'
       export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
-      export { followTail, longestGap, renderSong, tailSeconds } from '@waterfallmusic/sdk/transport'
+      export { longestGap } from '@waterfallmusic/sdk/constellation/inserts'
+      export { followTail, renderSong, tailSeconds } from '@waterfallmusic/sdk/transport'
       export { MusicProject } from '@waterfallmusic/sdk/project'
       export { addStripDevice, stripDevices } from '@waterfallmusic/sdk/track-devices'
     `,

@@ -40,7 +40,7 @@ const { outputFiles } = await build({
     export { padNote, padSettings } from '@waterfallmusic/sdk/devices/pad-voice'
     export { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
     export { rememberReels, tapePanel } from '@waterfallmusic/sdk/constellation/threeweirs'
-    export { addStripDevice } from '@waterfallmusic/sdk/track-devices'
+    export { addStripDevice, stripDevices } from '@waterfallmusic/sdk/track-devices'
     export { MusicDocuments } from '@waterfallmusic/sdk/documents'
   ` },
   bundle: true, write: false, platform: 'node', format: 'iife', globalName: 'app', target: 'es2022', logLevel: 'error',
@@ -1828,13 +1828,21 @@ test('a parked mixer waits for the end of a long reverb, and a minute at most', 
     }
     assert.fail('the mixer stayed open')
   }
-  // BLKH0LE can return a sound after 16 s of silence.
-  for (const [tail, earliest] of [[0, 17], [20, 36.8], [Infinity, 60]]) {
+  const near = async (tail, earliest) => {
     const seconds = await closes(tail)
     assert.ok(seconds >= earliest - 1e-6 && seconds < earliest + 0.7, tail + ' s closed after ' + seconds)
   }
+  // Silence has to outlast the longest echo, 6 s, by a second.
+  await near(0, 7)
+  await near(20, 26.8)
+  await near(Infinity, 60)
   // The clock of a faulty device stands still. The minute goes by the page.
   assert.equal(await closes(0, 0), 60)
+  // BLKH0LE can hold a sound back for another 16 s.
+  w.addStripDevice(w.project, 'Master', 'strip:BLKH0LE')
+  const hole = w.stripDevices(w.project, 'Master').find(d => d.entry.key === 'strip:BLKH0LE')
+  hole.settings.write({ audioHoleMix: 50, audioHolePre: 16000 })
+  await near(0, 23)
 
   // All notes off does not wait.
   const ctx = await silent()

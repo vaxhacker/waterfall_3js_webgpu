@@ -1,15 +1,17 @@
 /** Studio adds its native strip effects to the standalone Web Audio rack. */
 import type { Rack } from '@waterfallmusic/sdk/constellation/bank'
 import { StripProcessors as RackProcessors } from '@waterfallmusic/sdk/constellation/strips'
-import { effectOrder, type HostedInsert } from '@waterfallsim/studio/scene/effect-chains'
+import { effectOrder, type HostedChains, type HostedInsert } from '@waterfallsim/studio/scene/effect-chains'
 import {
   bindingDefault,
+  channelIds,
   deviceKeys,
   type LocalKey,
   type TrackId,
 } from '@waterfallsim/studio/scene/insert-design'
 import { createInsert } from '@waterfallsim/studio/scene/insert'
 import type { InsertFrame } from '@waterfallsim/studio/scene/insert-path'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { rackSeconds, roomWait, type TimingState } from '@waterfallsim/studio/scene/audio-timing'
 import { avenueSeconds } from '@waterfallsim/studio/scene/avenue'
 import { emptyCopies, musicProcessing, type Copies, type NativeCopy } from '@waterfallmusic/sdk/effect-copies'
@@ -19,7 +21,7 @@ export { InsertClock } from '@waterfallmusic/sdk/constellation/strips'
 /** Seconds between the heads of a SPACEDUB, beyond the longest echo of other effects. The
  * ME-201 can add a third head three beats away at 40 BPM (4.5 s). Bound all head
  * selections, including independent physical heads (up to 4.4 s). */
-export function tapeWait(s: TimingState, id: TrackId) {
+function tapeWait(s: TimingState, id: TrackId) {
   const key = deviceKeys(id)
   const read = (field: LocalKey) => s[key[field]] ?? bindingDefault(key[field])
   const tape =
@@ -29,6 +31,21 @@ export function tapeWait(s: TimingState, id: TrackId) {
     read('audioDubBypass') < 0.5 &&
     read('audioDubMix') > 0
   return tape ? 4.5 : 0
+}
+
+/** The longest delay on the desk, in seconds, next to the pre-delay of its rooms. */
+export const longestEcho = 6
+/** How long a tail can be silent and still go on. A sound can pass a strip, a
+ * group and a return before Master. Their rooms and tape heads add in series.
+ * Include the rack and copies via roomWait, exactly once per stage. */
+export function longestGap(
+  settings: Settings & { hostedChains?: HostedChains },
+  hosted = settings.hostedChains,
+) {
+  const frame = hosted && hosted !== settings.hostedChains ? { ...settings, hostedChains: hosted } : settings
+  const wait = (id: TrackId) => roomWait(frame, id) + tapeWait(frame, id)
+  const waits = channelIds.map(wait).sort((a, b) => b - a)
+  return waits.slice(0, 3).reduce((sum, seconds) => sum + seconds, longestEcho + wait('Master'))
 }
 
 type InsertPath = ReturnType<typeof createInsert>

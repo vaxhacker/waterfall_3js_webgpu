@@ -3,7 +3,7 @@ import { playbackBatch } from '@waterfallsim/studio/scene/audio-playback'
 import { copyGrab } from '@waterfallmusic/sdk/constellation/glaciermill'
 import { copyReels } from '@waterfallmusic/sdk/constellation/threeweirs'
 import { prepareRack, prepareRackTake, startRack } from '@waterfallmusic/sdk/constellation/scheduler'
-import { tapeWait } from '@waterfallmusic/sdk/constellation/inserts'
+import { longestEcho, longestGap } from '@waterfallmusic/sdk/constellation/inserts'
 import {
   channelJobs,
   planChannelEdits,
@@ -48,14 +48,9 @@ import {
   type StripFeeds,
   type Submix,
 } from '@waterfallsim/studio/scene/mixer'
-import { channelSeconds, mixTiming, rackSeconds, roomWait } from '@waterfallsim/studio/scene/audio-timing'
+import { channelSeconds, mixTiming, rackSeconds } from '@waterfallsim/studio/scene/audio-timing'
 import { avenueSeconds } from '@waterfallsim/studio/scene/avenue'
-import {
-  effectOrder,
-  hostedOrder,
-  insertOrder,
-  type HostedChains,
-} from '@waterfallsim/studio/scene/effect-chains'
+import { effectOrder, hostedOrder, insertOrder } from '@waterfallsim/studio/scene/effect-chains'
 import { prepareLimiter } from '@waterfallsim/studio/scene/limiter'
 import { limiterAhead } from '@waterfallsim/studio/scene/limiter-processor'
 import { detectorLanes, firstSceneLane } from '@waterfallsim/studio/scene/scene-detectors'
@@ -128,20 +123,6 @@ function startGenerators(sequence: MusicProject['sequence'], offset: number, bou
 // Below −100 dBFS. No file offered here keeps that.
 const silence = 1e-5
 const longestTail = 60
-/** The longest delay on the desk, in seconds, next to the pre-delay of its rooms. */
-const longestEcho = 6
-/** How long a tail can be silent and still go on. A sound can pass a strip, a
- * group and a return before Master. Their rooms and tape heads add in series.
- * Include the rack and copies via roomWait, exactly once per stage. */
-export function longestGap(
-  settings: Settings & { hostedChains?: HostedChains },
-  hosted = settings.hostedChains,
-) {
-  const frame = hosted && hosted !== settings.hostedChains ? { ...settings, hostedChains: hosted } : settings
-  const wait = (id: TrackId) => roomWait(frame, id) + tapeWait(frame, id)
-  const waits = channelIds.map(wait).sort((a, b) => b - a)
-  return waits.slice(0, 3).reduce((sum, seconds) => sum + seconds, longestEcho + wait('Master'))
-}
 /** WF-33 with its release. A loop keeps that for as long as it can be heard. */
 function renderSynth(song: MusicProject, ring: boolean) {
   let tail = 1.5
