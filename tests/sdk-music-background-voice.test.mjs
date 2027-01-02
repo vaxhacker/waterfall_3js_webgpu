@@ -299,6 +299,28 @@ test('Play starts during a long drag, with the first sound that comes', async t 
   assert.equal(desk.count.page, 0)
 })
 
+// No hand sweeps these two. A reply from before such a choice once started the song, and the
+// drone was heard until the next reply.
+for (const [name, patch] of [['Keys', { mode: 1 }], ['another Root', { key: 40 }]])
+  test('Play that waits for the worker starts with ' + name + ', not with what was there before', async t => {
+    const desk = stage(t, ({ mode, key }, { left }) => left.fill(mode || key === 40 ? 0.2 : 0.5))
+    const { s, transport } = desk
+    s.setStep(channel, 1, { note: 48, velocity: 100 })
+    desk.add()
+    desk.turn({ mode: 0, key: 36 })
+    const started = transport.play()
+    await microtasks()
+    assert.ok(desk.due.length, 'the worker has the drone')
+    desk.turn(patch)
+    for (const reply of desk.due.splice(0)) reply()
+    await microtasks()
+    assert.equal(transport.playing, false, 'the drone does not start the song')
+    await desk.play()
+    await started
+    assert.ok(desk.hear(transport.start).every(x => Math.abs(x - 0.2) < 1e-6))
+    assert.equal(desk.count.page, 0)
+  })
+
 // The first move of a fader stops its own loop, and so writes four fields where the next ones
 // write one. Level, Scan, Cutoff and Blend have a loop in the program that a new Abyssal Engine
 // starts with. They once were silent about the whole drag and changed at its end.
@@ -629,30 +651,33 @@ for (const held of [0.3, 2.3])
     assert.equal(desk.count.page, 0)
   })
 
+/** The tempo of the drone in a song where that is its level in thousandths, after a look at the
+ * one of the WF-33 on channel 1. */
+function sounding(desk) {
+  const { s, song, ctx, transport } = desk
+  // The WF-33 tells its place in seconds, and the same beat has another place in each tempo.
+  const now = ctx.currentTime
+  const place = ctx.listen(song.destination(1, 'Wf33'), now - 1 / rate, now)[1][0]
+  const page = (transport.position * s.tempo) / place
+  const worker = desk.level() * 1000
+  assert.ok(Math.abs(page - worker) < 0.5, 'the page plays at ' + page + ', the worker at ' + worker)
+  return Math.round(worker)
+}
+
 // The worker always answers 150 ms late, so it never has the newest tempo.
 test('a long drag of the tempo is heard before it ends, with both strips in the same one', async t => {
   const desk = stage(t, (_, { left, tempo }) => left.fill(tempo / 1000))
-  const { s, song, ctx, transport } = desk
+  const { s, song } = desk
   s.setStep(1, 1, { note: 36, velocity: 100 })
   song.receive('Wf33', 1)
   desk.add()
   await desk.play()
-  /** The tempo of the drone, after a look at the one of the WF-33. */
-  const sounding = () => {
-    // The WF-33 tells its place in seconds, and the same beat has another place in each tempo.
-    const now = ctx.currentTime
-    const place = ctx.listen(song.destination(1, 'Wf33'), now - 1 / rate, now)[1][0]
-    const page = (transport.position * s.tempo) / place
-    const worker = desk.level() * 1000
-    assert.ok(Math.abs(page - worker) < 0.5, 'the page plays at ' + page + ', the worker at ' + worker)
-    return Math.round(worker)
-  }
   const heard = []
   for (let i = 0; i < 24; i++) {
     s.clock(100 + 5 * i, 16)
     await desk.wait(0.05)
     if (i % 3 < 2) continue
-    heard.push(sounding())
+    heard.push(sounding(desk))
     assert.ok(desk.due.length, 'the worker is asked for the next one')
     for (const reply of desk.due.splice(0)) reply()
   }
@@ -660,7 +685,117 @@ test('a long drag of the tempo is heard before it ends, with both strips in the 
   assert.deepEqual(heard, [120, 100, 110, 125, 140, 155, 170, 185])
   await desk.serve()
   desk.settle()
-  assert.equal(sounding(), 215)
+  assert.equal(sounding(desk), 215)
+  assert.equal(desk.count.page, 0)
+})
+
+// The bars from before a recall keep their page for one more round of the song. All that time a
+// new tempo did not wait for the worker.
+test('a new tempo waits for the worker in the round after a recall too', async t => {
+  const desk = stage(t, (_, { left, tempo }) => left.fill(tempo / 1000))
+  const { s, song, ctx, transport, run } = desk
+  s.setStep(1, 1, { note: 36, velocity: 100 })
+  song.receive('Wf33', 1)
+  const patch = api.generatorDefaults(api.generators.onedrop)
+  const use = extra => s.setGenerator(4, { active: 'onedrop', patches: { onedrop: { ...patch, ...extra } } })
+  use({})
+  desk.add()
+  await desk.play()
+  run(transport.start + 3)
+  use({ cue: 2, armed: 8, boundary: 16 })
+  // The page turns on the third bar, 4 s after Play.
+  while (ctx.currentTime < transport.start + 4.3) {
+    run(ctx.currentTime + 0.1)
+    await microtasks()
+    for (const reply of desk.due.splice(0)) reply()
+  }
+  assert.ok(s.hasPlayedBars() && !s.recallQueued, 'the page has turned')
+  s.clock(80, 16)
+  await desk.wait(0.3)
+  assert.equal(sounding(desk), 120)
+  await desk.serve()
+  desk.settle()
+  assert.equal(sounding(desk), 80)
+  assert.equal(desk.count.page, 0)
+})
+
+// Without WF-33 the settings of the mixer were first read in the old tempo, and kept it until the
+// next edit. With WF-33 they had the new one at once.
+for (const wf33 of [false, true])
+  test('the mixer changes its tempo with the song ' + (wf33 ? 'beside WF-33' : 'without WF-33'), async t => {
+    const desk = stage(t)
+    const { s, song, ctx } = desk
+    if (wf33) song.receive('Wf33', 1)
+    desk.add()
+    await desk.play()
+    // This is the real one again, as far as the desk.
+    song.update.mock.restore()
+    let mixed = []
+    ctx.updateScene = (_, { audioTempo }) => mixed.push(audioTempo)
+    s.clock(97, 16)
+    await desk.wait(0.2)
+    assert.ok(desk.due.length, 'the worker has the new tempo')
+    assert.deepEqual([...new Set(mixed)], [120])
+    assert.equal(song.settings.audioTempo, 97, 'the song has it already')
+    mixed = []
+    await desk.serve()
+    desk.settle()
+    assert.deepEqual([...new Set(mixed)], [120, 97])
+    assert.equal(song.settings.audioTempo, 97)
+  })
+
+// The edit was asked for with the new tempo. Undo took only that back, and when the answer came
+// nobody put it into the song, or asked again, until the next edit.
+test('an edit is heard although Undo takes back the tempo that came after it', async t => {
+  const desk = stage(t)
+  desk.add()
+  await desk.play()
+  const { s, ctx, transport } = desk
+  const from = ctx.currentTime
+  desk.turn({ v31: 80 })
+  s.clock(97, 16)
+  await desk.wait(0.1)
+  assert.ok(desk.due.length, 'the worker has both')
+  transport.revise(transport.loop, undefined, false, () => {
+    s.clock(120, 16)
+    return true
+  })
+  await desk.wait(0.1)
+  await desk.serve()
+  desk.settle()
+  assert.ok(Math.abs(desk.level() - 0.8) < 1e-6)
+  assert.ok(desk.hear(from).every(x => x > 0.499 && x < 0.801), 'it goes straight to its level')
+  assert.equal(transport.tempo, 120)
+  assert.equal(transport.missing, undefined)
+  assert.equal(desk.count.page, 0)
+})
+
+// Two instruments on one channel. WF-33, which the page plays, once took the edit at once, and
+// then there was the new note of one against the old note of the other.
+test('WF-33 keeps its old notes until the worker has the new ones of the same channel', async t => {
+  const desk = stage(t, (_, { left, notes }) => left.fill(notes[0].note / 100))
+  const { s, song, ctx } = desk
+  const write = (note, velocity) => {
+    for (const step of [1, 5, 9, 13]) s.setStep(channel, step, { note, velocity })
+  }
+  write(36, 100)
+  song.receive('Wf33', channel)
+  desk.add()
+  desk.turn({ mode: 1 })
+  await desk.play()
+  /** In hundredths, the note of Abyssal Engine, and the velocity of WF-33 on top of that. */
+  const heard = from => [...new Set(desk.hear(from).map(x => Math.round(x * 100)))].sort((a, b) => a - b)
+  let from = ctx.currentTime
+  write(48, 60)
+  // Two hits.
+  await desk.wait(1)
+  assert.ok(desk.due.length, 'the worker has the new notes')
+  assert.deepEqual(heard(from), [36, 10036])
+  await desk.serve()
+  desk.settle()
+  from = ctx.currentTime
+  await desk.wait(1)
+  assert.deepEqual(heard(from), [48, 6048])
   assert.equal(desk.count.page, 0)
 })
 
