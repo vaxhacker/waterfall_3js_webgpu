@@ -476,6 +476,15 @@ const create: NonNullable<Module['create']> = (ctx, output, strip, address = 'pr
     failed = true
     capture?.finish()
   }
+  function closePort(port: MessagePort) {
+    port.onmessage = null
+    try {
+      port.postMessage(null)
+    } catch {
+      // A broken port can refuse even the stop message.
+    }
+    port.close()
+  }
   // The frozen sound cannot be kept, or the processor crashed. A ring left playing would
   // no longer answer to any dial, not even to Freeze.
   function stop() {
@@ -485,9 +494,7 @@ const create: NonNullable<Module['create']> = (ctx, output, strip, address = 'pr
     input.disconnect()
     live.disconnect()
     live.onprocessorerror = null
-    live.port.onmessage = null
-    live.port.postMessage(null)
-    live.port.close()
+    closePort(live.port)
     live = undefined
   }
   function fitted() {
@@ -497,10 +504,16 @@ const create: NonNullable<Module['create']> = (ctx, output, strip, address = 'pr
     if (closed || !last?.freeze) return
     source = sound
     if (!live) return
-    const held = fitted()!
-    // A same-grid refit aliases the immutable recording shared by Undo
-    // and export. Only a new conversion can give up its backing store.
-    live.port.postMessage({ held }, held.buffer === sound.parts[0]!.buffer ? [] : [held.buffer])
+    try {
+      const held = fitted()!
+      // A same-grid refit aliases the immutable recording shared by Undo
+      // and export. Only a new conversion can give up its backing store.
+      live.port.postMessage({ held }, held.buffer === sound.parts[0]!.buffer ? [] : [held.buffer])
+    } catch (cause) {
+      // A replacement output must not interrupt publication by the old one.
+      stop()
+      audioProcessorFailure(device.title, 'could not restore the frozen sound', cause)
+    }
   }
   function save(sound: Recording | Ring) {
     if (!capture?.current()) return
@@ -617,15 +630,21 @@ const create: NonNullable<Module['create']> = (ctx, output, strip, address = 'pr
           const timer = setTimeout(done, 200)
           port.onmessage = ({ data }) => {
             if (data && (data.reserve || data.generation !== generation)) return
-            if (data) save(data)
-            done()
+            try {
+              if (data) save(data)
+            } catch (cause) {
+              audioProcessorFailure(device.title, 'could not keep the frozen sound', cause)
+            } finally {
+              done()
+            }
           }
-          port.postMessage({ retire: true })
-        } else {
-          port.onmessage = null
-          port.postMessage(null)
-          port.close()
-        }
+          try {
+            port.postMessage({ retire: true })
+          } catch (cause) {
+            done()
+            audioProcessorFailure(device.title, 'could not keep the frozen sound', cause)
+          }
+        } else closePort(port)
         live.disconnect()
       } else {
         capture?.finish()

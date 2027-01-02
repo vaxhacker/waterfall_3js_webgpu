@@ -924,3 +924,58 @@ test('BLKH0LE ignores both delayed copies of a replaced Freeze after Undo', asyn
     if (!retiring) unit.close()
   }
 })
+
+test('a refused Prismist recall cannot discard the original recording or stop its sender', async t => {
+  const song = {}, ctx = openOutput(song, 48000), faults = []
+  t.after(m.kernel.onAudioKernelFailure(error => faults.push(error)))
+  const original = await devices.prismist(ctx, false, 'Wf33')
+  original.play(1.6, 440)
+  const deliver = delayPrism(ctx)
+  original.hold(true)
+  original.play(.2)
+  const file = copyFreeze(song)
+  const other = openOutput(song, 48000)
+  const receiver = await largePrism(other, true, 'Wf33')
+  const port = other.nextPort, receive = port.onmessage
+  port.onmessage = event => {
+    if (event.data?.held) throw Error('receiver refused')
+    receive(event)
+  }
+  deliver()
+  await file.ready
+  const stored = prismSound(song)
+  assert.ok(stored, 'the song must keep the recording')
+  assert.equal(stored, prismSound(file.copy))
+  assert.equal(faults.length, 1)
+  assert.match(faults[0].cause.message, /receiver refused/)
+  assert.equal(rms(receiver.play(.5, 440)), 0)
+  assert.ok(rms(original.play(.5)) > .01)
+  const third = await devices.prismist(openOutput(song, 48000), true, 'Wf33')
+  third.play(.5)
+  assert.ok(rms(third.play(.6)) > .01)
+  original.close()
+  receiver.close()
+  third.close()
+})
+
+test('a broken retiring Prismist port settles a waiting export immediately', async t => {
+  const faults = []
+  t.after(m.kernel.onAudioKernelFailure(error => faults.push(error)))
+  for (const broken of ['request', 'ring']) {
+    const song = {}, ctx = openOutput(song, 48000)
+    const unit = await devices.prismist(ctx, false, 'Wf33')
+    unit.play(1.6, 440)
+    delayPrism(ctx)
+    unit.hold(true)
+    const pending = assert.rejects(copyFreeze(song).ready, /Freeze changed/)
+    const port = ctx.worklet.port
+    if (broken === 'request') port.postMessage = () => { throw Error('closed port') }
+    unit.close()
+    if (broken === 'ring') port.onmessage({ data: { size: 1024, first: 0, length: 2048, parts: [], generation: 1 } })
+    assert.equal(port.onmessage, null)
+    await pending
+    assert.equal(prismSound(song), undefined)
+  }
+  assert.equal(faults.length, 2)
+  assert.match(faults[0].cause.message, /closed port/)
+})
