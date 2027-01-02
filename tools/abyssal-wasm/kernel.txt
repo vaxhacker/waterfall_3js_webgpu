@@ -181,7 +181,8 @@ fn corner(phase: f64, step: f64) {
   return y
 }
 
-export fn oscillator(s: Voice, bus: i32, n: i32, sine: i32, glide: f64, target: f64, goalL: f64, goalR: f64, shape: f64) {
+// remains is what a glide in pitch has left to go after the block, as a share.
+export fn oscillator(s: Voice, bus: i32, n: i32, sine: i32, glide: f64, remains: f64, target: f64, goalL: f64, goalR: f64, shape: f64) {
   let goal = two(goalL, goalR)
   let gain = s.gain
   let phase = s.phase
@@ -191,8 +192,10 @@ export fn oscillator(s: Voice, bus: i32, n: i32, sine: i32, glide: f64, target: 
   if (any((gain != 0) | (goal != 0))) {
     let at = bus
     let end = bus + n * FRAME
-    let fastest = max(step, target)
-    // Shape turns a triangle into a saw, and narrows both pulses.
+    // Shape turns a triangle into a saw, and narrows both pulses. The narrowest width
+    // follows the gliding pitch. Led by a new high note at once, it would overtake the
+    // phase, which is one more edge: a tick.
+    let fastest = max(step, target + (step - target) * remains)
     let rises = min(0.5 + 0.5 * shape, max(0.5, 1 - 2 * fastest))
     let narrows = max(0.5 - 0.47 * shape, min(0.5, 2 * fastest))
     ramp width = s.width to select(kind == 1, rises, narrows) over n
@@ -243,15 +246,18 @@ export fn oscillator(s: Voice, bus: i32, n: i32, sine: i32, glide: f64, target: 
         walk width
         step += (target - step) * glide
         gain += (goal - gain) * glide
+        // How far the phase gets past the width in a frame. A width on the move comes
+        // towards it or runs along, and an edge rounded for the wrong speed is a tick.
+        let across = abs(step - width_step)
         let sample = 0
         if (kind == 2) {
           // The mean of a narrow pulse is far from zero. Take it out.
           let level = select(phase < width, 1, -1)
-          sample = level + edge(phase, step) - edge(wrap(phase - width), step) + 1 - 2 * width
+          sample = level + edge(phase, step) - edge(wrap(phase - width), across) + 1 - 2 * width
         } else {
           let half = wrap(phase - 0.5)
           let level = select(phase < width, 1, select(half < width, -1, 0))
-          sample = level + 0.5 * (edge(phase, step) - edge(wrap(phase - width), step) - edge(half, step) + edge(wrap(half - width), step))
+          sample = level + 0.5 * (edge(phase, step) - edge(wrap(phase - width), across) - edge(half, step) + edge(wrap(half - width), across))
         }
         pair[at] = pair[at] + gain * sample
         phase += step
@@ -822,10 +828,10 @@ export fn rings(a: Modes, b: Modes, s: Ring, bus: i32, n: i32, struck: f64, mix:
 }
 
 // Two of the six combs, one for each ear. sign is negative for a hollow comb. goal
-// is the length of a comb in frames. at and before are the places that the heads
-// read from, now and before a jump.
+// is the length of a comb in frames, and g the opening of its low-pass on the way to
+// cut. at and before are the places that the heads read from, now and before a jump.
 struct Combs {
-  dataL: i32, dataR: i32, goal: pair, g: pair, norm: pair, sign: pair,
+  dataL: i32, dataR: i32, goal: pair, cut: pair, g: ramps, sign: pair,
   band: pair, low: pair, bass: pair, at: pair, before: pair
 }
 struct Chord {
@@ -875,12 +881,17 @@ fn combMove(h: Heads, n: i32) {
   h.time = h.time + float(n) * h.move
   h.left = h.left + float(n) * h.leaving
 }
-// One frame of two combs: soften x, which came out, and play it back into the lines. p
-// belongs to their low-pass.
-fn comb(s: Combs, c: Chord, p: pair, write: i32, x: pair, input: pair, loop: f64, feed: f64) {
+// The n of a low-pass, see the top.
+fn combNorm(g: pair) {
+  return 1 / (1 + g * (g + SQRT2))
+}
+// One frame of two combs: soften x, which came out, and play it back into the lines. g
+// and norm belong to their low-pass.
+fn comb(s: Combs, c: Chord, g: pair, norm: pair, write: i32, x: pair, input: pair, loop: f64, feed: f64) {
+  let p = 2 * g * norm
   let d = x - s.low
-  let low = s.low + (p * s.band + s.g * p * d)
-  s.band = (2 * s.norm - 1) * s.band + p * d
+  let low = s.low + (p * s.band + g * p * d)
+  s.band = (2 * norm - 1) * s.band + p * d
   let y = 0.5 * (s.low + low)
   s.low = low
   s.bass = s.bass + c.shelf * (y - s.bass)
@@ -906,9 +917,13 @@ export fn combs(a: Combs, heads: Heads, c: Chord, bus: i32, ahead: i32, n: i32, 
   near = select(nearB < near, nearB, near)
   near = select(nearD < near, nearD, near)
   let most = near * FRAME
-  let pA = 2 * a.g * a.norm
-  let pB = 2 * b.g * b.norm
-  let pD = 2 * d.g * d.norm
+  ramp gA = a.g to a.cut over n
+  ramp gB = b.g to b.cut over n
+  ramp gD = d.g to d.cut over n
+  let normA = combNorm(gA)
+  let normB = combNorm(gB)
+  let normD = combNorm(gD)
+  let opening = any((gA_step != 0) | (gB_step != 0) | (gD_step != 0))
   let at = bus
   let end = bus + n * FRAME
   do {
@@ -922,10 +937,16 @@ export fn combs(a: Combs, heads: Heads, c: Chord, bus: i32, ahead: i32, n: i32, 
     let from = ahead
     do {
       walk loop, feed, mixed
+      if (opening) {
+        walk gA, gB, gD
+        normA = combNorm(gA)
+        normB = combNorm(gB)
+        normD = combNorm(gD)
+      }
       let dry = pair[at]
-      let wet = 0 + comb(a, c, pA, write, pair[from], dry, loop, feed)
-      wet += comb(b, c, pB, write, pair[from + 32 * FRAME], dry, loop, feed)
-      wet += comb(d, c, pD, write, pair[from + 64 * FRAME], dry, loop, feed)
+      let wet = 0 + comb(a, c, gA, normA, write, pair[from], dry, loop, feed)
+      wet += comb(b, c, gB, normB, write, pair[from + 32 * FRAME], dry, loop, feed)
+      wet += comb(d, c, gD, normD, write, pair[from + 64 * FRAME], dry, loop, feed)
       write = write + 1
       pair[at] = dry + mixed * (wet / (1 + 2 * abs(wet)) - dry)
       from = from + FRAME

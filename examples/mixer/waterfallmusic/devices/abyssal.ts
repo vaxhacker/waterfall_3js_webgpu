@@ -596,6 +596,7 @@ function createOscillators(k: AbyssalKernel, p: Patch, f: AudioFrame, drift: Dri
     }
   })
   const noise = createNoise(k, p, f.rate, bank, glide)
+  const remains = resting(n => (1 - glide) ** n)
   const { octaves } = drift
   return (v, hz, bus, n) => {
     const shape = v[14 + bank]!
@@ -610,7 +611,7 @@ function createOscillators(k: AbyssalKernel, p: Patch, f: AudioFrame, drift: Dri
       const pan = v[12 + bank]! * strandSpread[s.i]!
       const left = full * v[s.i]! * Math.sqrt(1 - pan),
         right = full * v[s.i]! * Math.sqrt(1 + pan)
-      k.stages.oscillator(s.state, bus, n, table, glide, s.target, left, right, shape)
+      k.stages.oscillator(s.state, bus, n, table, glide, remains(n), s.target, left, right, shape)
     }
     // The noise fader is squared, the oscillators' faders are straight.
     noise(full * v[10 + bank]! ** 2, bus, n)
@@ -1017,7 +1018,7 @@ function createCombs(k: AbyssalKernel, p: Patch, rate: number): Chord {
   const pairs = [0, 2, 4].map(i => {
     const [l, r] = [combs[i]!, combs[i + 1]!]
     const state = k.make('Combs', { dataL: l.data, dataR: r.data, sign: [l.sign, r.sign] })
-    return { l, r, state, places: (['g', 'goal', 'norm'] as const).map(key => k.place('Combs', state, key)) }
+    return { l, r, state, places: (['cut', 'goal'] as const).map(key => k.place('Combs', state, key)) }
   })
   // A new pitch is reached within 10 ms.
   const heads = pairs.map(() => createHeads(k, longest, 0.01, rate))
@@ -1036,7 +1037,7 @@ function createCombs(k: AbyssalKernel, p: Patch, rate: number): Chord {
     // The low-pass delays the loop too. Take that off, or a dark comb is flat.
     const x = Math.tan((Math.PI * freq) / rate) / g
     const late = (Math.atan2(Math.SQRT2 * x, 1 - x * x) * rate) / (2 * Math.PI * freq)
-    return [g, rate / freq - late, 1 / (1 + g * (g + Math.SQRT2))] as const
+    return [g, rate / freq - late] as const
   }
   let tuned = 0,
     toned = -1
@@ -1056,7 +1057,7 @@ function createCombs(k: AbyssalKernel, p: Patch, rate: number): Chord {
       for (const { l, r, places } of pairs) {
         const a = tune(l, tuned, toned),
           b = tune(r, tuned, toned)
-        for (let i = 0; i < 3; i++) {
+        for (let i = 0; i < 2; i++) {
           k.f64[places[i]!] = a[i]!
           k.f64[places[i]! + 1] = b[i]!
         }

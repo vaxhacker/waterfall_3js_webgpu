@@ -2,7 +2,7 @@
 // program takes from its host besides its memory.
 export const kernels = [
   { dir: 'abyssal-wasm', host: 'examples/mixer/waterfallmusic/devices/abyssal-kernel.ts', literal: 'abyssalBytes',
-    encoding: 'base64', functions: { strands: 12, oscillator: 9, noise: 6, clicks: 8, filter: 4, tape: 5, blend: 9,
+    encoding: 'base64', functions: { strands: 12, oscillator: 10, noise: 6, clicks: 8, filter: 4, tape: 5, blend: 9,
       swell: 6, echo: 3, soft: 13, hard: 16, pan: 8, delays: 9, rings: 7, combs: 11, plate: 9, room: 10, block: 3,
       output: 7 }, imports: ['log'], ownedPages: 0 },
   { dir: 'audio-wasm', host: 'src/audio/fourier.ts', literal: 'fourierBytes', encoding: 'base64',
