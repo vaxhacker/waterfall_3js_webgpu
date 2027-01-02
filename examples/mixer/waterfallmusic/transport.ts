@@ -682,7 +682,7 @@ function startParts(
       })
     }
     // Two render quanta are enough for a ramp to arrive before its time.
-    const when = fades ? Math.max(booked, ctx.currentTime + 256 / ctx.sampleRate) : booked
+    const when = fades ? Math.max(booked, ctx.currentTime + 256 / rate) : booked
     for (const book of launch) book(when)
     for (const path of keep) {
       running?.routes.delete(path)
@@ -816,6 +816,15 @@ export class MusicTransport extends EventTarget {
   private readonly gatesChanged = () => {
     this.gated ||= !!this.project.gateRouting().size
     if (this.gated) this.restartEdit()
+  }
+  /** True while an instrument still sounds that was muted or taken out. The old sound goes
+   * on until a worker is done with the next one, but never for a channel that is to be
+   * silent. That needs no render, so it must not wait for one. */
+  private playsSilenced() {
+    const { sequence } = this.project
+    for (const { part } of this.stopVoice?.routes ?? [])
+      if (part.source === 'Synth' && !sequence.playsInstrument(part.channel)) return true
+    return false
   }
   private restartEdit() {
     // Sounds on their way for the score that plays are no edit.
@@ -1596,7 +1605,7 @@ export class MusicTransport extends EventTarget {
     if (context && !notes) this.rack?.pump(context.currentTime, true)
     // A generator placed in the chain reports a score edit instead of
     // generator-recall. Its deadline still rules out a background render.
-    if (this.renderingEdit && sequence.recallQueued) this.closeWorkers()
+    if (this.renderingEdit && (sequence.recallQueued || this.playsSilenced())) this.closeWorkers()
     if (this.pending !== undefined || this.renderingEdit) {
       if (this.unplaced) this.unplaced.again = true
       return
@@ -2128,12 +2137,13 @@ export class MusicTransport extends EventTarget {
         const { background, missing } = parts
         if (background && missing.size) {
           audio.playbackWindow(undefined)
-          const voices = await new Promise<RenderedPart[]>(resolve => {
-            const refused = () => resolve([])
-            if (!this.channels.render(background.jobs, resolve, refused)) refused()
+          const voices = await new Promise<RenderedPart[]>((resolve, reject) => {
+            // Another length of the song closes the workers. The next round asks for that.
+            const closed = () => resolve([])
+            if (!this.channels.render(background.jobs, resolve, closed))
+              reject(Error('The instruments could not be rendered'))
           })
           if (ticket !== this.ticket) return
-          if (!voices.length) throw Error('The instruments could not be rendered')
           this.away = [...voices, ...background.kept]
         }
       } while (wish !== this.wish || bounce !== this.bounce || parts.missing.size)

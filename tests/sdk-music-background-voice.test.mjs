@@ -29,8 +29,10 @@ function stage(t) {
     right.fill(patch.v31 / 100)
   })
   const due = []
+  let broken
   class HeldWorker {
     render = api.channelRenderer()
+    constructor() { broken = () => this.onerror({ message: 'no sound today', preventDefault() {} }) }
     postMessage(message) {
       if (!message.jobs) return
       // What crosses here is a copy, as in a browser.
@@ -74,6 +76,8 @@ function stage(t) {
     count,
     due,
     serve,
+    /** The newest worker breaks down. */
+    fail: () => broken(),
     turn,
     add: () => { s.editChain(channel, { add: 'abyssal' }); turn({ v31: 50 }) },
     async play() {
@@ -335,3 +339,132 @@ for (const [name, change] of [
     assert.ok(Math.abs(sound.at(-1) - 0.8) < 1e-6)
     assert.ok(steepest(sound) <= fading(0.3), 'largest step ' + steepest(sound))
   })
+
+// What was asked for can be gone by the time the worker answers. The held sound
+// belongs to the old score, so it has to leave with its channel.
+for (const [name, silence, back] of [
+  [
+    'a mute',
+    ({ s }) => s.setChannel(channel, { mute: true }),
+    ({ s }) => s.setChannel(channel, { mute: false }),
+  ],
+  ['a solo elsewhere', ({ s }) => s.setChannel(2, { solo: true }), ({ s }) => s.setChannel(2, { solo: false })],
+  [
+    'its removal',
+    ({ s }) => s.editChain(channel, { remove: 'abyssal' }),
+    desk => {
+      desk.add()
+      desk.turn({ v31: 80 })
+    },
+  ],
+])
+  test(name + ' silences the held sound at once, and the new one is there afterwards', async t => {
+    const desk = stage(t)
+    desk.add()
+    hat(desk)
+    await desk.play()
+    const { ctx, run } = desk
+    desk.turn({ v31: 80 })
+    run(ctx.currentTime + 0.1)
+    await microtasks()
+    assert.ok(desk.due.length, 'the worker has it')
+    const from = ctx.currentTime
+    silence(desk)
+    run(from + 0.2)
+    assert.equal(desk.level(), 0, 'silent before the worker answers')
+    await desk.serve()
+    assert.equal(desk.level(), 0, 'a late answer does not bring it back')
+    back(desk)
+    run(ctx.currentTime + 0.1)
+    await desk.serve()
+    assert.ok(Math.abs(desk.level() - 0.8) < 1e-6)
+    assert.equal(desk.count.page, 0)
+    assert.equal(desk.transport.error, '')
+  })
+
+test('a fader that goes back during a fetch ends where it was', async t => {
+  const desk = stage(t)
+  desk.add()
+  await desk.play()
+  const from = desk.ctx.currentTime
+  desk.turn({ v31: 80 })
+  desk.run(from + 0.1)
+  await microtasks()
+  assert.ok(desk.due.length, 'the worker has the other sound')
+  desk.turn({ v31: 50 })
+  await desk.serve()
+  desk.run(desk.ctx.currentTime + 0.1)
+  assert.equal(desk.level(), 0.5)
+  assert.ok(steepest(desk.hear(from)) <= fading(0.3))
+  assert.equal(desk.count.page, 0)
+  assert.equal(desk.transport.missing, undefined)
+})
+
+test('a worker that fails says so, and the page does not take its place', async t => {
+  const desk = stage(t)
+  desk.add()
+  await desk.play()
+  desk.turn({ v31: 80 })
+  desk.run(desk.ctx.currentTime + 0.1)
+  await microtasks()
+  assert.ok(desk.due.length, 'the worker has it')
+  desk.fail()
+  await microtasks()
+  assert.notEqual(desk.transport.error, '')
+  assert.equal(desk.count.page, 0)
+})
+
+for (const [name, change] of Object.entries({
+  'a fader': desk => desk.turn({ v31: 80 }),
+  'the tempo': ({ s }) => s.clock(97, 16),
+  'the bars': ({ s }) => s.setBars(8),
+  'the loop': ({ transport }) => transport.setLoopRange({ start: 16, length: 16 }),
+  'the note of another track': ({ s }) => s.setStep(2, 5, { note: 38, velocity: 90 }),
+}))
+  test('Play starts although ' + name + ' changes while the first sound is on its way', async t => {
+    const desk = stage(t)
+    hat(desk)
+    desk.add()
+    const started = desk.transport.play()
+    await microtasks()
+    assert.ok(desk.due.length, 'the worker has the first sound')
+    change(desk)
+    for (let i = 0; i < 12 && desk.transport.starting; i++) {
+      await microtasks()
+      for (const reply of desk.due.splice(0)) reply()
+    }
+    await started
+    assert.ok(desk.transport.playing, desk.transport.error)
+    desk.run(desk.transport.start + 0.1)
+    await desk.serve()
+    assert.equal(desk.count.page, 0)
+    assert.equal(desk.transport.missing, undefined)
+    assert.ok(desk.level() > 0.49)
+  })
+
+test('Play starts although a gate is connected while its first lap is on its way', async t => {
+  const desk = stage(t)
+  desk.add()
+  desk.turn({ repeats: 0, mode: 1 })
+  // The note ends in the next lap, so the first lap is a sound of its own.
+  desk.s.setStep(channel, 16, { note: 48, velocity: 90 })
+  desk.s.setTrackDelay(channel, 127)
+  const started = desk.transport.play()
+  await microtasks()
+  for (const reply of desk.due.splice(0)) reply()
+  await microtasks()
+  assert.ok(desk.transport.starting && desk.due.length, 'the first lap is asked for on its own')
+  // This closes the workers, with that lap in them.
+  desk.due.length = 0
+  desk.song.instruments.connect = () => desk.ctx.createGain().gain
+  desk.song.receive('Field', channel)
+  for (let i = 0; i < 12 && desk.transport.starting; i++) {
+    await microtasks()
+    for (const reply of desk.due.splice(0)) reply()
+  }
+  await started
+  assert.ok(desk.transport.playing, desk.transport.error)
+  await desk.serve()
+  assert.equal(desk.transport.missing, undefined)
+  assert.equal(desk.count.page, 0)
+})
