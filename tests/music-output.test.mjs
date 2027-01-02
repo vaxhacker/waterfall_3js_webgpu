@@ -1972,6 +1972,32 @@ test('a parked desk rechecks the selected speaker after EQ preparation', async t
   monitor.close()
 })
 
+test('a parked desk waits for a limiter that was switched on while the speaker changed', async t => {
+  const w = world(t), asked = slowLimiter(w), switchTo = Promise.withResolvers()
+  const frame = w.project.playbackFrame.bind(w.project)
+  // The speaker changes while the EQ prepares, so the desk waits for it last.
+  t.mock.method(w.project, 'playbackFrame', (...args) => {
+    w.page.gate = switchTo.promise
+    w.chooseSpeaker(w.project.audio.context, headphones.id)
+    return frame(...args)
+  }, { times: 1 })
+  let ready = false
+  const opening = w.openLiveMonitor(w.project).then(monitor => {
+    ready = true
+    return monitor
+  })
+  await settle()
+  assert.deepEqual([asked.length, ready], [0, false])
+  w.project.tune({ audioLimiterBypass: 0 })
+  switchTo.resolve()
+  await asked.reach(1)
+  assert.equal(ready, false)
+  asked[0].resolve()
+  const monitor = await opening
+  assert.equal(monitor.ctx.sinkId, headphones.id)
+  monitor.close()
+})
+
 test('a parked desk opens once its limiter has loaded, or names the limiter', async t => {
   const w = world(t), asked = slowLimiter(w)
   w.project.tune({ audioLimiterBypass: 0 })
