@@ -1,5 +1,5 @@
 import type { Dial, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
-import { scales, type ScaleName } from '@waterfallmusic/sdk/scales'
+import { type ScaleName, scales } from '@waterfallmusic/sdk/scales'
 
 const slots = [1, 2, 3, 4]
 const degrees = [1, 2, 3, 4, 5, 6, 7, 8]

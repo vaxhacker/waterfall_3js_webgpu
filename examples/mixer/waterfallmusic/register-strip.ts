@@ -50,4 +50,5 @@ export class MusicRegisterStrip extends LitElement {
     return lamps.map((bit, i) => html`<i class=${bit ? 'on' : ''} title=${this.prefix + (i + 1)}></i>`)
   }
 }
-if (!customElements.get('music-register-strip')) customElements.define('music-register-strip', MusicRegisterStrip)
+if (!customElements.get('music-register-strip'))
+  customElements.define('music-register-strip', MusicRegisterStrip)

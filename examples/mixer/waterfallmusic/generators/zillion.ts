@@ -311,7 +311,7 @@ function face({
             const current = d === active ? preview : d && value(d, patch)
             const reading =
               d && current !== undefined && current >= d.min
-                ? d.choices?.[current - d.min] ?? display(d, current)
+                ? (d.choices?.[current - d.min] ?? display(d, current))
                 : ''
             return html`<music-key .pressed=${active === d} ?disabled=${!d}
               label=${reading ? spoken + ' · ' + reading : spoken} hint=${hint}
