@@ -33,6 +33,23 @@ function agree(heard, due, label) {
   for (const [i, [at]] of heard.entries()) near(at, due[i][0], 2.5 / rate, label)
 }
 
+test('Pause remembers the audible side of a booked range across a jump', async t => {
+  const { s, transport, run } = desk(t)
+  s.clock(120, 16)
+  for (const time of [.995, 1.003, 1.012]) {
+    transport.setLoopRange({ start: 4, length: 4 })
+    await transport.play()
+    run(transport.start + .99)
+    transport.setLoopRange({ start: 4, length: 6 })
+    run(transport.start + time)
+    const expected = time < 1 ? time : time - .5
+    near(transport.position, expected, 1e-9)
+    transport.pause()
+    near(transport.position, expected, 1e-9)
+    transport.stop()
+  }
+})
+
 test('a place counts bars, beats and sixteenths', () => {
   const { placeAt, impliedSignature } = api
   const common = { length: 16, unit: 4 }

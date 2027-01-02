@@ -395,6 +395,67 @@ test('Play before an unplugged speaker is back keeps the paused place and its ro
   assert.deepEqual(place(), [0.5, 1])
 })
 
+test('a refused speaker cannot strand Play waiting for suspend', async t => {
+  const w = world(t)
+  let connect
+  w.page.gate = new Promise(done => { connect = done })
+  w.page.missing.add('headphones')
+  w.musicOutput.set({ speaker: headphones })
+  const start = w.transport.play()
+  await settle()
+  const { ctx } = w
+  assert.equal(ctx.state, 'running')
+  ctx.suspend = () => new Promise(() => {})
+  connect()
+  await settle()
+  assert.equal(w.transport.starting, false)
+  await start
+  assert.match(w.transport.error, /selected speaker is unavailable/)
+  assert.deepEqual([ctx.state, w.from(ctx)], ['closed', []])
+  w.page.missing.clear()
+  await w.transport.play()
+  assert.ok(w.transport.playing, w.transport.error)
+  assert.equal(w.ctx.sinkId, 'headphones')
+})
+
+test('a lost output during recorder preparation blocks the first note and keeps the cue', async t => {
+  for (const failure of ['close', 'error']) {
+    const w = world(t)
+    w.pulse()
+    await w.transport.play()
+    tick(w, .5)
+    w.transport.pause()
+    let release
+    w.transport.prepareRecording = () => new Promise(done => { release = done })
+    const playing = w.transport.play()
+    await settle()
+    const { ctx } = w
+    if (failure === 'close') await ctx.close()
+    else ctx.dispatchEvent(new Event('error'))
+    release()
+    await playing
+    assert.equal(w.transport.playing, false, failure)
+    assert.match(w.transport.error, /Playback device disconnected/)
+    assert.deepEqual(w.from(ctx), [])
+    assert.ok(Math.abs(w.transport.position - .5) < 1e-9)
+    w.transport.prepareRecording = undefined
+    await w.transport.play()
+    assert.ok(w.transport.playing, w.transport.error)
+    assert.ok(Math.abs(w.transport.position - .5) < 1e-9)
+    w.transport.stop()
+  }
+})
+
+test('an externally closed running output pauses at the last audible place', async t => {
+  const w = world(t)
+  await w.transport.play()
+  await w.ctx.close()
+  tick(w, .5)
+  assert.equal(w.transport.playing, false)
+  assert.match(w.transport.error, /Playback device disconnected/)
+  assert.ok(Math.abs(w.transport.position - .5) < 1e-9)
+})
+
 test('Stop still works while the speaker never answers', async t => {
   const w = world(t)
   w.pulse()
@@ -742,6 +803,7 @@ test('a new output right after the loop range moved plays on', async t => {
   tick(w, 0.99)
   transport.setLoopRange({ start: 4, length: 6 })
   w.at(0.995)
+  assert.ok(Math.abs(transport.position - .995) < 1e-9, String(transport.position))
   const { position } = transport
   w.musicOutput.set({ buffer: 512 })
   await settle()

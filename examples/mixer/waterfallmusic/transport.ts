@@ -91,6 +91,8 @@ interface PlaybackClock {
   loop?: LoopClock | undefined
 }
 
+type OutgoingLoop = PlaybackClock & { pass: number | undefined }
+
 type PatchBay = { input(bus: Bus): GainNode | undefined }
 function input(mix: PatchBay, bus: Bus) {
   const node = mix.input(bus)
@@ -819,7 +821,7 @@ export class MusicTransport extends EventTarget {
         at: number
         parts: ReturnType<typeof renderParts>
         release: ReturnType<typeof startParts>
-        restoreLoop?: (() => void) | undefined
+        outgoing?: OutgoingLoop | undefined
       }
     | undefined
   /** Booked parts sound from their time on, even when the page is too busy for a
@@ -838,7 +840,7 @@ export class MusicTransport extends EventTarget {
     const ctx = this.project.audio.context
     if (ctx && this.clock) this.takeBooked(ctx.currentTime)
     const booked = this.upcoming
-    if (!booked || (booked.restoreLoop && !loop)) return
+    if (!booked || (booked.outgoing && !loop)) return
     booked.release()
     this.upcoming = undefined
     this.stopVoice?.muteAt()
@@ -935,11 +937,11 @@ export class MusicTransport extends EventTarget {
     const page = this.liveRender(() => this.renderPage(turn))
     if (page) this.bookPage(ctx, turn.at, page)
   }
-  private takeOver(parts: ReturnType<typeof renderParts>, at: number, restoreLoop?: () => void) {
+  private takeOver(parts: ReturnType<typeof renderParts>, at: number, outgoing?: OutgoingLoop) {
     const { audio } = this.project
     const release = startParts(audio, audio.context!, parts, at, this.clock!)
     this.stopVoice?.muteAt(at)
-    this.upcoming = { at, parts, release, restoreLoop }
+    this.upcoming = { at, parts, release, outgoing }
   }
   /** The next start of a bar on the audio clock. Where the song jumps a bar
    * starts too, so a queued recall never waits for a bar that is not reached. */
@@ -1070,7 +1072,7 @@ export class MusicTransport extends EventTarget {
     this.chooseRange(this.wish, value)
   }
   private onReturn(run: number | undefined, tempo = this.tempo) {
-    const loop = this.clock?.loop
+    const loop = this.audibleClock(run)?.loop
     if (!loop || run === undefined) return this.returning
     return !!loop.stretch(loop.passAt((run * tempo) / 15)).returning
   }
@@ -1154,18 +1156,22 @@ export class MusicTransport extends EventTarget {
     if (sameTrip) this.pass = loop.forwardPassAt(now)
     this.activeDuration = this.duration
   }
+  private revokeLoop() {
+    const revoked = this.cancelRecall(true)
+    if (!revoked?.outgoing) return
+    const { loop } = this.clock!
+    if (loop) Object.assign(loop, revoked.outgoing.loop, { version: loop.version + 1 })
+    this.pass = revoked.outgoing.pass
+    return revoked.at
+  }
   private moveLoop() {
     const { audio } = this.project
     const ctx = audio.context
     if (!ctx || !this.clock) return
     this.cancelEdit()
-    const revoked = this.cancelRecall(true)
-    if (revoked?.restoreLoop) {
-      // The first range never sounded. Put back the outgoing wrap, including
-      // any attacks between the canceled handover and its replacement.
-      revoked.restoreLoop()
-      this.refill(ctx, revoked.at)
-    }
+    // Refill any attacks between the canceled handover and its replacement.
+    const revoked = this.revokeLoop()
+    if (revoked !== undefined) this.refill(ctx, revoked)
     // A pending edit can share the render, but even a matching patch needs
     // a new player when its loop changes.
     const patch = this.receiverPatch()
@@ -1197,13 +1203,9 @@ export class MusicTransport extends EventTarget {
     this.openingLap = 0
     // Keep the same clock object shared with MIDI, strip gates and rack.
     const { loop } = this.clock
-    const before = { ...loop }
-    const pass = this.pass
+    const outgoing = { ...this.clock, loop: loop?.copy(), pass: this.pass }
     this.updateClock(at)
-    this.takeOver(this.rendered!, at, () => {
-      if (loop) Object.assign(loop, before, { version: loop.version + 1 })
-      this.pass = pass
-    })
+    this.takeOver(this.rendered!, at, outgoing)
     this.refill(ctx, at)
     this.pass = this.passAt(at)
   }
@@ -1217,8 +1219,7 @@ export class MusicTransport extends EventTarget {
     this.gates?.schedule(change, false, heardAt)
     this.rack?.pump(change, true, handover ? 'handover' : undefined, heardAt)
   }
-  private passAt(now: number) {
-    const { clock } = this
+  private passAt(now: number, clock = this.clock) {
     if (!clock?.loop?.jumps) return
     return clock.loop.forwardPassAt((now - clock.origin) / sixteenth(this.project.sequence))
   }
@@ -1246,7 +1247,7 @@ export class MusicTransport extends EventTarget {
     const clock = this.clock!
     const before = Math.max(this.start, ctx.currentTime)
     this.cancelEdit()
-    this.cancelRecall(true)
+    this.revokeLoop()
     const jumping = this.repeat && (this.fitted || this.bounce)
     this.rounds = jumping ? 0 : rounds
     this.earlier = this.rounds * sequence.seconds
@@ -1317,7 +1318,7 @@ export class MusicTransport extends EventTarget {
   private cursorAt(run: number | undefined) {
     const now = this.songAt(run)
     if (now === undefined) return { place: this.offset, rounds: this.rounds }
-    if (this.clock?.loop?.jumps) return { place: now, rounds: 0 }
+    if (this.audibleClock(run)?.loop?.jumps) return { place: now, rounds: 0 }
     // An edit changes the duration before its event is delivered.
     // Capture the cursor against the cycle that is still sounding.
     const { activeDuration } = this
@@ -1339,8 +1340,16 @@ export class MusicTransport extends EventTarget {
   private runAt(now: number) {
     return this.earlier + this.offset + now - this.start
   }
+  // Scheduling already follows the new range. Bookmarks, direction and
+  // the ruler still follow the old player until the instant it hands over.
+  private audibleClock(run: number | undefined) {
+    const { clock, upcoming } = this
+    if (clock && upcoming?.outgoing && run !== undefined && run < upcoming.at - clock.origin)
+      return upcoming.outgoing
+    return clock
+  }
   private songAt(run: number | undefined) {
-    const { clock } = this
+    const clock = this.audibleClock(run)
     // The tempo of the sound, not of an edit that is about to arrive.
     return clock && run !== undefined ? songTime(clock, { tempo: this.tempo }, clock.origin + run) : run
   }
@@ -1521,7 +1530,7 @@ export class MusicTransport extends EventTarget {
         return
       }
       // No tick turns a page while a note edit waits. Read the one that is due.
-      if (!this.upcoming?.restoreLoop) this.turnPages(Math.max(now, this.start))
+      if (!this.upcoming?.outgoing) this.turnPages(Math.max(now, this.start))
     }
     this.pending = undefined
     this.renderEdit()
@@ -1708,7 +1717,7 @@ export class MusicTransport extends EventTarget {
    * would come back for the downbeat. */
   private placeEdit(ctx: AudioContext, parts: ReturnType<typeof renderParts>) {
     const booked = this.upcoming
-    const turn = booked?.restoreLoop ? undefined : this.nextTurn()
+    const turn = booked?.outgoing ? undefined : this.nextTurn()
     // A page that was queued in the last moment has no booking to keep, and no time.
     if (!turn || (!booked && turn.at - ctx.currentTime < editLead(ctx) + crossing))
       return this.installEdit(ctx, parts)
@@ -1795,16 +1804,17 @@ export class MusicTransport extends EventTarget {
     this.attacks = parts.attacks
     this.rendered = this.project.sequence.hasPlayedBars() ? undefined : parts
   }
+  private disconnected() {
+    const { context } = this.project.audio
+    const reason = context && speakerFailure(context)
+    this.pause()
+    this.error = reason ?? 'Playback device disconnected'
+    this.notify()
+  }
   private tick = () => {
     const { audio } = this.project
     if (!this.playing) return
-    if (!audio.context || audio.lost) {
-      const reason = audio.context && speakerFailure(audio.context)
-      this.pause()
-      this.error = reason ?? 'Playback device disconnected'
-      this.notify()
-      return
-    }
+    if (!audio.context || audio.context.state === 'closed' || audio.lost) return this.disconnected()
     // Without its processor a Gate passes what it held back and a room is silent. Pause
     // instead. The pause closes the output, so the next Play builds the processor anew.
     const { missing } = audio
@@ -1823,7 +1833,7 @@ export class MusicTransport extends EventTarget {
       this.channels.wake()
       // Worker setup or a failed post can pause the transport synchronously.
       if (!this.playing) return
-    } else if (!this.editingNotes && !this.upcoming?.restoreLoop) {
+    } else if (!this.editingNotes && !this.upcoming?.outgoing) {
       this.turnPages(Math.max(audio.context.currentTime, this.start))
       this.gates?.schedule()
       this.prepareRecall()
@@ -1838,12 +1848,15 @@ export class MusicTransport extends EventTarget {
   /** Apply the recalls that are due on this bar. */
   private turnPages(now: number) {
     const { sequence } = this.project
-    const clock = this.clock!
+    const outgoing = this.upcoming && now < this.upcoming.at ? this.upcoming.outgoing : undefined
+    const clock = outgoing ?? this.clock!
     const { loop } = clock
     const returning = loop?.bounce && this.onReturn(now - clock.origin)
-    const pass = this.passAt(now)
-    const jumped = pass !== undefined && this.pass !== undefined && pass !== this.pass
-    this.pass = pass
+    const pass = this.passAt(now, clock)
+    const previous = outgoing ? outgoing.pass : this.pass
+    const jumped = pass !== undefined && previous !== undefined && pass !== previous
+    if (outgoing) outgoing.pass = pass
+    else this.pass = pass
     if (jumped) {
       sequence.forgetPlayedBars(true)
       sequence.advanceGenerators(0)
@@ -1952,6 +1965,10 @@ export class MusicTransport extends EventTarget {
       // Past a page turn only the last cycle before a new output still rings.
       const paged = reopening && !loop?.jumps && sequence.hasPlayedBars()
       const parts = this.renderFrom(paged ? Math.max(this.openingLap, lap - 1) : this.openingLap, initial)
+      // Device loss during recorder or processor preparation can leave
+      // a resolved start on a dead clock. Keep the cue for the next Play.
+      if (ticket !== this.ticket) return
+      if (ctx !== audio.context || ctx.state === 'closed' || audio.lost) return this.disconnected()
       this.keepRender(parts)
       this.scheduleParts(ctx, parts, loop)
       if (ticket !== this.ticket) return
