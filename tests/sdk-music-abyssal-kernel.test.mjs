@@ -91,7 +91,10 @@ test('every program sounds as in the reference', () => {
 
 test('settings at random sound as in the reference, at three sample rates', () => {
   let seed = 7
-  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32
+  const random = () => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    return seed / 2 ** 32
+  }
   for (let i = 0; i < 48; i++) {
     const patch = { ...device.presets[i % device.presets.length].patch }
     // Most faders and choices, but not the drawn loops: h, g and more hold their points.
