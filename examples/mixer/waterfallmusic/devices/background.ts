@@ -10,7 +10,7 @@ import { rackTakes } from '@waterfallmusic/sdk/devices/recordings'
 import { padTakes, heldTakes, breakTakes, loopTakes } from '@waterfallmusic/sdk/devices/pad-recordings'
 import { RenderWorker } from '@waterfallmusic/sdk/edit-renderer'
 
-type Request = { jobs: ChannelJob[] }
+type Request = { jobs: ChannelJob[]; width: number }
 type Reply = { parts?: ChannelResult[] }
 
 /** Dry voices and their inserts stay together. The sample bank is sent
@@ -19,7 +19,7 @@ export class BackgroundChannels extends RenderWorker<Request, Reply, RenderedPar
   // A worker owns its copy until eviction. Missing entries are safe:
   // mixChannel re-creates them from the plan and validates every key.
   private seeded = new WeakSet<object>()
-  constructor() {
+  constructor(private readonly width = 1) {
     // 30 seconds, as the WAV writer waits. The time includes unpacking the program and the
     // first long part on a busy computer. Nothing else renders this song when it runs out,
     // and each new Play starts a cold worker, so a short limit could refuse Play for good.
@@ -47,14 +47,20 @@ export class BackgroundChannels extends RenderWorker<Request, Reply, RenderedPar
       if (!job.dry) return job
       return { ...job, dry: job.dry.filter(([, dry]) => !this.seeded.has(dry)) }
     })
-    return this.send({ jobs: batch }, finish, cancelled, Math.min(3, jobs.length - 1))
+    return this.send({ jobs: batch, width: this.width }, finish, cancelled, Math.min(3, jobs.length - 1))
   }
+}
+
+/** Reserve one logical processor on small devices. Only add a fourth
+ * renderer when at least four others remain for the graph and UI. */
+export function channelWidth(cores = 1) {
+  return cores >= 8 ? 4 : Math.min(3, Math.max(1, cores - 1))
 }
 
 export function channelPool(width: number) {
   return new RenderPool<ChannelJob, RenderedPart, number>(
     width,
-    () => new BackgroundChannels(),
+    () => new BackgroundChannels(width),
     job => job.channel,
   )
 }

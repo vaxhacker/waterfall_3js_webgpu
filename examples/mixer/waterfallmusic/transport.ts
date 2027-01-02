@@ -12,7 +12,7 @@ import {
   type Lap,
   type RenderedPart,
 } from '@waterfallmusic/sdk/devices/audio'
-import { channelPool } from '@waterfallmusic/sdk/devices/background'
+import { channelPool, channelWidth } from '@waterfallmusic/sdk/devices/background'
 import { MusicBuffering } from '@waterfallmusic/sdk/buffering'
 import { musicOutput } from '@waterfallmusic/sdk/output'
 import { decodePart, sameFields } from '@waterfallmusic/sdk/receiver'
@@ -735,11 +735,7 @@ export class MusicTransport extends EventTarget {
   private timer: number | undefined
   private pending: number | undefined
   private readonly edits = new EditRenderer()
-  // Leave a core for the audio clock and the UI. Each worker also owns
-  // recordings and a dry cache, so cap the pool even on large machines.
-  private readonly channels = channelPool(
-    Math.min(3, Math.max(1, (globalThis.navigator?.hardwareConcurrency || 1) - 1)),
-  )
+  private readonly channels = channelPool(channelWidth(globalThis.navigator?.hardwareConcurrency))
   // Both renderers share the same edit slot and the same audio-clock handover.
   private get renderingEdit() {
     return this.edits.busy || this.channels.busy
@@ -1535,7 +1531,7 @@ export class MusicTransport extends EventTarget {
       current.attacks.score.seconds === sequence.seconds
     let prepared = false
     if (independent && this.channels.available) {
-      const revision = sequence.performanceVersion
+      let revision = sequence.performanceVersion
       // Only level and pan may have changed since the last installed pass.
       // The original instrument clocks and traces on this desk remain valid.
       const mixOnly =
@@ -1546,12 +1542,14 @@ export class MusicTransport extends EventTarget {
         !receiver.channel &&
         !this.bounce &&
         !this.fitted
-      const { jobs, cached } = planChannelEdits(
-        this.project,
-        loop,
-        [...channels, ...current.voices],
-        mixOnly ? current.voices : undefined,
-      )
+      const plan = () =>
+        planChannelEdits(
+          this.project,
+          loop,
+          [...channels, ...current.voices],
+          mixOnly ? current.voices : undefined,
+        )
+      const { jobs, cached } = plan()
       prepared = cached && channels.length > 0 && !this.bounce && !this.fitted
       const finish = (parts: RenderedPart[]) => {
         // Replace only completed channels. Recalculate signatures on return
@@ -1561,7 +1559,33 @@ export class MusicTransport extends EventTarget {
       }
       const tuning = receiver.tuning
       const stale = () => sequence.performanceVersion !== revision || receiver.tuning !== tuning
-      if (this.channels.render(jobs, finish, undefined, stale)) {
+      // A long instrument can outlast several gestures. Keep other lanes
+      // working on the latest mix without publishing a partial revision.
+      const refresh = () => {
+        if (
+          !mixOnly ||
+          current !== this.rendered ||
+          this.clock !== clock ||
+          this.upcoming ||
+          this.gated ||
+          this.bounce ||
+          this.fitted ||
+          receiver.channel ||
+          receiver.tuning !== tuning ||
+          sequence.noteVersion !== current.noteVersion ||
+          sequence.recallQueued ||
+          sequence.hasPlayedBars()
+        )
+          return
+        revision = sequence.performanceVersion
+        return plan().jobs
+      }
+      if (
+        this.channels.render(jobs, finish, undefined, stale, {
+          refresh,
+          matches: (before, after) => before.signature === after.signature,
+        })
+      ) {
         // A refused clone can pause synchronously and retire this clock.
         if (!this.playing || this.clock !== clock) return
         // Let the musician hear a continuous dial sweep while its last

@@ -37,18 +37,23 @@ type Render = { key: string; passes: Stereo[]; bytes: number; used: boolean }
 // buffer alive, and public renders and exports never borrow a player's PCM.
 const playbackKeys = new WeakMap<AudioBuffer, string>()
 let rackSounds: readonly Source[] | undefined
-const renders = new WeakMap<MusicProject, Map<string, Render>>()
+class RenderCache extends Map<string, Render> {
+  constructor(readonly budget = roomForRenders) {
+    super()
+  }
+}
+const renders = new WeakMap<MusicProject, RenderCache>()
 
 /** Cache dry instrument signals only. A mix edit reuses them, but every
  * effect still sees the current audio. One render too big to
  * keep is made again, rather than pushing all the others out. */
-function remember(slots: Map<string, Render>, slot: string, render: Render) {
+function remember(slots: RenderCache, slot: string, render: Render) {
   slots.delete(slot)
   // The next pass visits channels in the same order. Evicting its first
   // entry to admit the last can turn every subsequent lookup into a miss.
   let bytes = render.bytes
   for (const entry of slots.values()) bytes += entry.bytes
-  if (bytes > roomForRenders) return
+  if (bytes > slots.budget) return
   slots.set(slot, render)
 }
 
@@ -500,7 +505,7 @@ function processorsOf(chain: MidiChain) {
 }
 const patchOf = (chain: MidiChain, id: string) => chain.patches?.[id] ?? defaultsFor(chainDevice(id)!)
 const cacheOf = (song: MusicProject) => {
-  const cache = renders.get(song) ?? new Map<string, Render>()
+  const cache = renders.get(song) ?? new RenderCache()
   renders.set(song, cache)
   return cache
 }
@@ -780,8 +785,11 @@ type Channels = { getChannelData(side: number): Float32Array }
 const liveBuffer = (length: number) => new AudioBuffer({ length, numberOfChannels: 2, sampleRate: rate })
 
 /** A worker owns its dry cache. Only the final stereo pair is transferred. */
-export function channelRenderer() {
-  const cache = new Map<string, Render>()
+export function channelRenderer(width = 1) {
+  if (!Number.isSafeInteger(width) || width < 1) throw RangeError('Invalid channel pool width')
+  // Divide the original three caches across the pool. Extra parallelism
+  // must not raise the 192 MiB dry PCM ceiling or the per-job clone limit.
+  const cache = new RenderCache(Math.min(roomForRenders, Math.floor((3 * roomForRenders) / width)))
   const allocate = (length: number) => {
     const left = new Float32Array(length)
     const right = new Float32Array(length)
@@ -938,7 +946,7 @@ function addVoice(
 
 function mixChannel<B extends Channels>(
   plan: ChannelPlan,
-  cache: Map<string, Render>,
+  cache: RenderCache,
   allocate: (length: number) => B,
   takes?: readonly Take[],
   player?: EventTarget,
