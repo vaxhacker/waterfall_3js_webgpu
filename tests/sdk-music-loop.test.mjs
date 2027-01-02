@@ -1902,6 +1902,8 @@ for (const [beside, drone] of [['', false], [', also beside a drone', true]])
       t.mock.method(api.deviceBank.get('abyssal'), 'render', () => {})
       s.editChain(2, { add: 'abyssal' })
       assert.ok(s.runsWithoutKeys(2, 'abyssal'))
+      // It asks for four bars, and then the late step of the first one sounds in the second.
+      s.setBars(1)
     }
     s.clock(120, 16)
     transport.pingPong = true
