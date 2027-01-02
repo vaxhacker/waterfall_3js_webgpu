@@ -1044,7 +1044,12 @@ export class MusicProject extends EventTarget {
   /** False when this return already plays into the strip. If a return send
    * closes a loop, the mixer can put a limiter and a delay on that send. */
   canSend(from: Bus | ReturnId, to: ReturnId) {
-    return isReturnId(from) || !this.reaches(this.returnChannel(to), from)
+    if (isReturnId(from)) return true
+    const channel = this.returnChannel(to)
+    if (channel === from) return false
+    // Only a return routed into a strip has any successors in directOutputs.
+    const output = this.lanes[to]?.to
+    return !output || output === 'sends' || !this.reaches(channel, from)
   }
   /** The send of a return to itself or to another one is off until somebody wants it. */
   sendEnabled(from: ReturnId, to: ReturnId) {

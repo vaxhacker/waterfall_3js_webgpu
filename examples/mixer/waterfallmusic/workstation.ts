@@ -270,14 +270,14 @@ export function createWorkstation(
   // The public commands reach the panel that is in use, on a track or in a
   // window of its own. A picture in the picker passes no reference.
   const panel = (id: InstrumentId, picture?: MusicProject) => {
+    if (id === 'spectra')
+      return html`<div class="patch"><button aria-pressed=${wallpaper.current === 'SPECTRASCOPE'} @click=${appearance.toggleScope}>${wallpaper.current === 'SPECTRASCOPE' ? 'Restore desktop picture' : 'Show on desktop'}</button></div>${scopeView(false)}`
     // Host the matrix directly so its public commands need no access to
     // the private contents of an instrument window.
     const { scene: owner, settings: s, live, readTime } = picture ?? project
     if (id === 'sensor')
       return html`<sensor-studio processing .pins=${picture ? undefined : bookmarks.pins} ${ref(picture ? undefined : sensor)} .owner=${owner} .settings=${live} .authored=${s}
         .paused=${!transport.playing} .playing=${audio.state === 'running'}></sensor-studio>`
-    if (id === 'spectra')
-      return html`<div class="patch"><button aria-pressed=${wallpaper.current === 'SPECTRASCOPE'} @click=${appearance.toggleScope}>${wallpaper.current === 'SPECTRASCOPE' ? 'Restore desktop picture' : 'Show on desktop'}</button></div>${scopeView(false)}`
     return html`<instrument-view external-pins .pins=${picture ? undefined : bookmarks.pins} ${ref(picture ? undefined : editors.get(id))} standalone strip-elsewhere .haptics=${!!audio.haptics} .owner=${owner} .editVisit=${owner} .app=${id} .base=${s} .settings=${live}
     .audio=${audio} .playing=${!picture && transport.playing} .audible=${audio.state === 'running'}
     .readTime=${readTime}></instrument-view>`
