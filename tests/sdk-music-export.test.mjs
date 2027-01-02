@@ -1236,6 +1236,17 @@ test('Waterfall Four takes only armed live inputs, preserves Main stereo and rel
   assert.deepEqual(closed, connected)
   await assert.rejects(four.startFour(song, armed, 1, new AbortController().signal, () => {}), /Tape To/)
   assert.deepEqual(connected, Array(6).fill([b, 'Master']).flat())
+
+  // A deleted strip ends the take like Stop. Both inputs were sound until then.
+  four.routeFour(song, a, 3)
+  four.routeFour(song, b, 4)
+  const strips = new Map([[a, 3], [b, 4]])
+  const kept = await four.startFour(song, strips, 1, new AbortController().signal, () => {})
+  packet([.25, .5])
+  song.removeAudioTrack(a)
+  assert.equal(kept.finishing, true)
+  assert.deepEqual((await kept.done).map(lane => [lane.length, lane[0]]), [[length, 0], [length, 0], [length, .25], [length, .5]])
+  assert.deepEqual(closed, connected)
 })
 
 test('solo prints and paired stems fold the tail after their own compensated bar', async t => {

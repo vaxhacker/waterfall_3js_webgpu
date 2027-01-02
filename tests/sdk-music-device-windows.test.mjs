@@ -4805,6 +4805,56 @@ test('Four keeps the stopped take if routes change during conversion', async t =
   assert.match(el('captureState').textContent, /Recorded.*T3/)
 })
 
+test('Four keeps every armed track when a recorded strip is deleted, and cancels on a new patch', async t => {
+  const host = await fourDesk(t)
+  const { deck, project, el, window, settle, fill } = host
+  const deleted = project.addAudioTrack(), other = project.addAudioTrack()
+  const { choose } = await tapeInputs(host)
+  fill()
+  await choose(deleted, 1)
+  await choose(other, 3)
+  el('arm0').click()
+  el('arm2').click()
+  deck.transport = Object.assign(new window.EventTarget(), { starting: false, playing: true })
+  const middle = () => deck.tape.data.map(lane => lane[2400])
+  const pans = () => deck.tape.banks.map(bank => [bank[0].pan, bank[1].pan])
+  const before = { pans: pans(), head: deck.tape.head }
+  const record = async level => {
+    const take = deferred()
+    const pcm = Array.from({ length: 4 }, (_, i) => new Float32Array(4800).fill(i % 2 ? 0 : level))
+    deck.startRecording = async () => ({
+      done: take.promise,
+      finishing: false,
+      stop() {
+        this.finishing = true
+        take.resolve(pcm)
+      },
+    })
+    el('capture').click()
+    await settle()
+    return { signal: deck.pending.signal, finish: () => take.resolve(pcm) }
+  }
+  const { signal } = await record(.75)
+  project.removeAudioTrack(deleted)
+  await settle()
+  assert.equal(signal.aborted, false)
+  assert.equal(deck.pending, undefined)
+  assert.match(el('captureState').textContent, /Recorded.*T1 \+ T3/)
+  assert.deepEqual(middle(), [.75, .25, .75, .25])
+  assert.deepEqual({ pans: pans(), head: deck.tape.head }, before)
+  el('edits').shadowRoot.getElementById('undo').click()
+  await settle()
+  assert.deepEqual(middle(), Array(4).fill(.25), 'one Undo takes the whole take back')
+
+  const repatched = await record(.5)
+  await choose(other, 4)
+  assert.equal(repatched.signal.reason, 'T3 disconnected')
+  repatched.finish()
+  await settle()
+  assert.match(el('captureState').textContent, /Cancelled.*unchanged/)
+  assert.deepEqual(middle(), Array(4).fill(.25))
+})
+
 test('Four ignores late readings on a blank tape and leaves circuit bypass latched', async t => {
   const { deck, el, window } = await fourDesk(t)
   deck.receive({ ...deck.meter, turn: deck.turn, t: 5, peak: [.8, .4] })

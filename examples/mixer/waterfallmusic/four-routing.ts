@@ -23,8 +23,7 @@ function patch(project: MusicProject) {
   const prune = () => {
     const before = state.taps.size
     for (const [bus, tap] of state.taps)
-      if ((bus !== 'Master' && !project.tracks.audio.includes(bus)) || project.trackId(bus) !== tap.track)
-        state.taps.delete(bus)
+      if (fourStripDeleted(project, bus) || project.trackId(bus) !== tap.track) state.taps.delete(bus)
     if (state.taps.size !== before) notify(state)
   }
   project.addEventListener('tracks', prune)
@@ -40,6 +39,11 @@ export function onFourRoutes(project: MusicProject, listener: () => void): () =>
   const { listeners } = patch(project)
   listeners.add(listener)
   return () => listeners.delete(listener)
+}
+
+/** The strip has left the song. Another choice in its Tape To menu leaves it there. */
+export function fourStripDeleted(project: MusicProject, bus: FourInput) {
+  return bus !== 'Master' && !project.tracks.audio.includes(bus)
 }
 
 /** Snapshot in mixer order. Main is an explicit stereo patch starting at input 1. */
@@ -359,7 +363,11 @@ export async function startFour(
       merger.connect(node)
       release.push(
         onFourRoutes(project, () => {
-          if (!finishing && !valid()) finish(Error('Four input disconnected'))
+          if (finishing || valid()) return
+          // Every input was sound until its strip was deleted, so the take ends as
+          // at Stop. Only a new patch on a recorded input gives up the take.
+          if (inputs.some(([bus]) => fourStripDeleted(project, bus))) stop?.()
+          else finish(Error('Four input disconnected'))
         }),
       )
       signal.addEventListener('abort', abort, { once: true })

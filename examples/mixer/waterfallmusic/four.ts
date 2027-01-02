@@ -12,6 +12,7 @@ import {
   prepareFour,
   startFour,
   fourRoutes,
+  fourStripDeleted,
   onFourRoutes,
   type FourInput,
 } from '@waterfallmusic/sdk/four-routing'
@@ -253,8 +254,11 @@ export class MusicFour extends HTMLElement {
     for (const [bus, lane] of this.armed) {
       if (routes.get(bus) === lane) continue
       this.armed.delete(bus)
-      if (this.recordingInputs?.has(bus) && !this.recorder?.finishing)
-        this.pending?.abort(bus === 'Master' ? 'Main disconnected' : 'T' + lane + ' disconnected')
+      if (!this.recordingInputs?.has(bus) || this.recorder?.finishing) continue
+      // Deleting a strip ends a running take as Stop does, and all armed tracks keep
+      // what they have. A new patch, or a take that still waits, is cancelled.
+      if (this.recorder && fourStripDeleted(this.project, bus)) this.recorder.stop()
+      else this.pending?.abort(bus === 'Master' ? 'Main disconnected' : 'T' + lane + ' disconnected')
     }
     this.inputs = Array(4).fill(undefined)
     for (const [bus, lane] of routes) {
