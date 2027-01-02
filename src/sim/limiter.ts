@@ -36,7 +36,7 @@ async function installInTime(ctx: BaseAudioContext) {
  * the closed path below. With the limiter off, or its processor already
  * there, nothing has to wait. The answer is false when it could not load. */
 export function prepareLimiter(ctx: BaseAudioContext, { audioLimiterBypass }: Pick<LimiterDesign, 'audioLimiterBypass'>) {
-  if (audioLimiterBypass >= 0.5 || loaded.has(ctx)) return
+  if (!(audioLimiterBypass < 0.5) || loaded.has(ctx)) return
   return installInTime(ctx).then(() => {
     loaded.add(ctx)
     return true

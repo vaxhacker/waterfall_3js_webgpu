@@ -1969,7 +1969,7 @@ export class MusicTransport extends EventTarget {
     // One that cannot load ends Play like one that is lost during the song, and
     // keeps the place. Switched off meanwhile, nothing needs it any more.
     const limited = (ready: boolean) => {
-      if (ready || ticket !== this.ticket || settings().audioLimiterBypass >= 0.5) return
+      if (ready || ticket !== this.ticket || !(settings().audioLimiterBypass < 0.5)) return
       this.renderFailed(unavailableInsert(this.project, 'Limiter', 'Master'))
     }
     /** Says whether anything had to load. */
