@@ -890,8 +890,8 @@ test('Otter Space preserves the next dropout decisions after hundreds of wraps p
     engine.process(input.subarray(64), left.subarray(64), right.subarray(64))
     return [left, right]
   }
-  // The smallest nonzero draw exceeds epsilon. Compare both paths for
-  // advancing the random stream with identical audible settings.
+  // The smallest nonzero draw exceeds epsilon. Both settings should
+  // advance the random stream identically before enabling dropout.
   assert.deepEqual(play(0), play(Number.EPSILON))
 })
 

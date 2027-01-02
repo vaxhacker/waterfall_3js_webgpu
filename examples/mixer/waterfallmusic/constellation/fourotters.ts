@@ -328,19 +328,13 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
                   a2 = cycle[(k + 2) & 3]!,
                   a3 = cycle[(k + 3) & 3]!
                 let j = k
-                if (!p.dropout) {
-                  const draws = r.audible ? more * 2 : more
-                  for (let d = 0; d < draws; d++) state = nextSeed(state)
-                  for (; j + 4 <= taps; j += 4) y = y + a0 + a1 + a2 + a3
-                } else {
-                  const threshold = p.dropout * 4294967296
-                  for (; j < taps; j += 4) {
-                    if (r.audible) state = nextSeed(state)
-                    state = nextSeed(state)
-                    r.quiet = state >>> 0 < threshold
-                    if (j + 4 > taps) break
-                    if (!r.quiet) y = y + a0 + a1 + a2 + a3
-                  }
+                const threshold = p.dropout * 4294967296
+                for (; j < taps; j += 4) {
+                  if (r.audible) state = nextSeed(state)
+                  state = nextSeed(state)
+                  r.quiet = state >>> 0 < threshold
+                  if (j + 4 > taps) break
+                  if (!r.quiet) y = y + a0 + a1 + a2 + a3
                 }
                 seed = state
                 if (!r.quiet) for (; j < taps; j++) y += cycle[j & 3]!
