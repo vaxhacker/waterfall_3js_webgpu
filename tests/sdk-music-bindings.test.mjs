@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { getEventListeners } from 'node:events'
 import { test } from 'node:test'
-import { addDevice, createMusicControllers, liveInput, MusicProject, MusicScript, MusicTransport, padOutput, renderLive, songHistory, StepSequence } from './midi/workstation.mjs'
+import { addDevice, createMusicControllers, deviceBank, liveInput, MusicProject, MusicScript, MusicTransport, padOutput, renderLive, songHistory, StepSequence, strike } from './midi/workstation.mjs'
 
 const key = 'waterfallmusic.bindings.v1'
 const sceneKey = 'waterfallsim.bindings.v2'
@@ -1033,4 +1033,138 @@ test('a key-up sound after the held length does not reach a beat effect', t => {
   // The bar is 2.67 s. Slipgate can play its end at its beginning.
   sequence.editChain(channel, { configure: 'slipgate', patch: { grab: 1, cue: 14 } })
   assert.deepEqual(renderLive(project, channel, 60, 100, 2), [], 'silent while the key is down')
+})
+
+/** Abyssal Engine on a desk whose workers answer when the test says so. It counts who
+ * renders. The sound is a plain tone, so that the test need not wait for the real one. */
+function droneDesk(t) {
+  const desk = liveDesk(t)
+  const { project, channel, live } = desk
+  const abyssal = deviceBank.get('abyssal')
+  const count = { page: 0, worker: 0 }
+  let inWorker = false
+  t.mock.method(abyssal, 'render', (_, { left, right, notes }) => {
+    count[inWorker ? 'worker' : 'page']++
+    for (const side of [left, right])
+      for (let i = 0; i < side.length; i++) side[i] = 0.3 * Math.sin((i * notes[0].note) / 400)
+  })
+  const due = []
+  const saved = ['document', 'Worker'].map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)])
+  const program = { textContent: '/* test */' }
+  const define = (key, value) => Object.defineProperty(globalThis, key, { configurable: true, value })
+  define('document', { getElementById: id => (id === 'music-channel-worker' ? program : null) })
+  define('Worker', class {
+    postMessage(message) {
+      // The recordings come first, and a warm-up has no key in it.
+      if (!message.strikes) return
+      const { id, strikes } = structuredClone(message)
+      const reply = () => {
+        inWorker = true
+        const sounds = strikes.map(strike)
+        inWorker = false
+        this.onmessage({ data: { id, sounds } })
+      }
+      if (strikes.length) due.push({ keys: strikes.map(s => s.score.notes[0].note), reply })
+      else queueMicrotask(reply)
+    }
+    terminate() {}
+  })
+  t.after(() => {
+    live.stop()
+    for (const [key, old] of saved) old ? Object.defineProperty(globalThis, key, old) : delete globalThis[key]
+  })
+  project.sequence.editChain(channel, { remove: 'glassfin' })
+  project.sequence.editChain(channel, { add: 'abyssal' })
+  project.sequence.editChain(channel, { configure: 'abyssal', patch: { mode: 1 } })
+  return { ...desk, count, due, asked: n => desk.wait(() => due.length >= n) }
+}
+
+test('a live key of Abyssal Engine is rendered by a worker, at key-down and at key-up', async t => {
+  const { project, channel, live, sources, ctx, count, due, asked, sound } = droneDesk(t)
+  const release = live.press(channel, 48, 100)
+  await asked(1)
+  assert.equal(sources.length, 0, 'silent until the worker answers')
+  ctx.currentTime += 0.05
+  due.shift().reply()
+  await sound(1)
+  assert.equal(sources[0].at, ctx.currentTime + 0.005)
+  ctx.currentTime += 1
+  release()
+  await asked(1)
+  due.shift().reply()
+  await sound(2)
+  assert.deepEqual(count, { page: 0, worker: 2 })
+  // The held sound ends where its ring goes on, from the same place.
+  assert.ok(Math.abs(sources[1].offset - (sources[1].at - sources[0].at)) < 1e-9)
+  // What the worker sends is the sound that the page would have made.
+  const [whole] = renderLive(project, channel, 48, 100, 2)
+  assert.deepEqual(sources[0].buffer.getChannelData(0), whole.left)
+  assert.equal(live.error, '')
+})
+
+test('the notes of a chord go to the worker together and start together', async t => {
+  const { channel, live, sources, count, due, asked, sound } = droneDesk(t)
+  for (const note of [48, 55, 60]) live.press(channel, note, 100)
+  await asked(1)
+  assert.deepEqual(due[0].keys, [48, 55, 60])
+  due.shift().reply()
+  await sound(3)
+  assert.equal(new Set(sources.map(s => s.at)).size, 1)
+  assert.equal(count.page, 0)
+})
+
+test('a press does not wait for the ring of an earlier key', async t => {
+  const { channel, live, ctx, sources, due, asked, sound } = droneDesk(t)
+  const release = live.press(channel, 48, 100)
+  await asked(1)
+  due.shift().reply()
+  await sound(1)
+  ctx.currentTime += 0.5
+  release()
+  await asked(1)
+  live.press(channel, 60, 100)
+  await asked(2)
+  assert.deepEqual(due.map(({ keys }) => keys), [[48], [60]], 'both are on their way')
+  due.pop().reply()
+  await sound(2)
+  assert.equal(sources.length, 2)
+})
+
+test('a key that was taken back never plays, and never uses the worker behind another one', async t => {
+  const { channel, live, sources, due, asked, wait, count } = droneDesk(t)
+  live.press(channel, 48, 100, 1)
+  await asked(1)
+  // This one waits for the first.
+  live.press(channel, 60, 100, 1)
+  await wait()
+  assert.equal(due.length, 1)
+  live.stop(1)
+  due.shift().reply()
+  await wait()
+  assert.equal(sources.length, 0)
+  assert.equal(due.length, 0)
+  assert.deepEqual(count, { page: 0, worker: 1 })
+})
+
+test('a key that comes up before the worker answers still sounds, and then rings', async t => {
+  const { channel, live, sources, due, asked, sound, count } = droneDesk(t)
+  const release = live.press(channel, 48, 100)
+  await asked(1)
+  release()
+  due.shift().reply()
+  await sound(1)
+  await asked(1)
+  due.shift().reply()
+  await sound(2)
+  assert.deepEqual(count, { page: 0, worker: 2 })
+})
+
+test('a quick instrument plays live without a worker', async t => {
+  const { project, channel, live, due, sound, count } = droneDesk(t)
+  project.sequence.editChain(channel, { remove: 'abyssal' })
+  project.sequence.editChain(channel, { add: 'glassfin' })
+  live.press(channel, 60, 100)
+  await sound(1)
+  assert.equal(due.length, 0)
+  assert.deepEqual(count, { page: 0, worker: 0 })
 })

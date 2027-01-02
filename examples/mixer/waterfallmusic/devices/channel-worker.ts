@@ -1,9 +1,25 @@
 import { channelRenderer, type ChannelJob } from '@waterfallmusic/sdk/devices/audio'
+import { strike, type Strike } from '@waterfallmusic/sdk/live-strike'
 
 let renderer: ReturnType<typeof channelRenderer> | undefined
-type Request = { id: number; jobs: ChannelJob[]; width?: number; checkpoints?: number }
-self.onmessage = ({ data: { id, jobs, width, checkpoints = 0 } }: MessageEvent<Request>) => {
+type Request = {
+  id: number
+  jobs?: ChannelJob[]
+  /** Live keys, in place of jobs. */
+  strikes?: Strike[]
+  width?: number
+  checkpoints?: number
+}
+self.onmessage = ({ data }: MessageEvent<Request>) => {
+  const { id, jobs = [], strikes, width, checkpoints = 0 } = data
   try {
+    if (strikes) {
+      const sounds = strikes.map(strike)
+      const transfer = sounds.flatMap(s =>
+        s ? [s.left.buffer as ArrayBuffer, s.right.buffer as ArrayBuffer] : [],
+      )
+      return self.postMessage({ id, sounds }, { transfer })
+    }
     renderer ??= channelRenderer(width)
     const render = renderer
     let next = 1

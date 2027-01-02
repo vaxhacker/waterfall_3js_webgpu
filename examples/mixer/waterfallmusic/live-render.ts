@@ -1,6 +1,7 @@
-import { blendSeam, renderStrike } from '@waterfallmusic/sdk/devices/audio'
+import { needsWorker } from '@waterfallmusic/sdk/devices/audio'
 import { chainDevice } from '@waterfallmusic/sdk/devices/bank'
-import type { AudioFrame, Hit, Score, Stereo } from '@waterfallmusic/sdk/devices/types'
+import type { AudioFrame, Hit, Score } from '@waterfallmusic/sdk/devices/types'
+import { strike, type Strike, type Struck } from '@waterfallmusic/sdk/live-strike'
 import { applyMidiEffects, processChain, type MidiChain } from '@waterfallmusic/sdk/midi-effects'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { mixerBuses } from '@waterfallsim/studio/scene/strip-catalog'
@@ -9,40 +10,7 @@ import { wf33Blend, wf33Way } from '@waterfallsim/studio/scene/wf33-path'
 import { tableNames, wf33Table } from '@waterfallsim/studio/scene/wf33-tables'
 
 type Stages = { pre: Score; post: Score }
-type Voice = { channel: number; rate: number; sustain?: { start: number; end: number } } & Stereo
-
-// A sustained, single gate can outlast the finite renderer. Keep its attack
-// intact and join the settled section with the device renderer's crossfade.
-// Never repeat a sequence, a drum sample or a tail fading into silence.
-function sustain(voice: Voice, score: Score, chain: MidiChain) {
-  const { left, right, rate } = voice
-  const [note] = score.notes
-  if (
-    !note ||
-    score.notes.length !== 1 ||
-    note.at ||
-    (note.length * 15 * rate) / score.tempo < left.length - 1
-  )
-    return
-  if (chain.order.some(id => chainDevice(id)?.id === 'legowelt' && !chain.bypassed.includes(id))) return
-  const end = left.length - Math.round(0.025 * rate)
-  const start = Math.floor(end / 2)
-  const step = Math.floor((end - start) / 8)
-  if (step < 0.04 * rate) return
-  let floor = Infinity
-  let peak = 0
-  for (let block = 0; block < 8; block++) {
-    const at = start + block * step
-    let power = 0
-    for (let i = at; i < at + step; i++) power += left[i]! ** 2 + right[i]! ** 2
-    peak = Math.max(peak, power)
-    floor = Math.min(floor, power)
-  }
-  if (floor < step * 1e-9 || floor < peak / 4) return
-  const prefix = (n: number) => ({ left: left.subarray(0, n), right: right.subarray(0, n) })
-  blendSeam(prefix(start), prefix(end), Math.round(0.045 * rate))
-  voice.sustain = { start: start / rate, end: end / rate }
-}
+const rate = 48000
 
 /** Beat effects such as Slipgate divide the sound they get by its bars, so they need
  * whole bars. Only then is more rendered than sounds, at 60 BPM 4 s for 2 s. */
@@ -52,17 +20,6 @@ function renderSeconds(chain: MidiChain, score: Score, seconds: number) {
     return device?.render && device.kind === 'effect' && !chain.bypassed.includes(id)
   })
   return beats ? Math.max(seconds, (score.length * 15) / score.tempo) : seconds
-}
-
-// A sound can go on where its buffer ends. It fades over the last quarter
-// second instead of stopping there.
-function ease({ left, right, rate }: Voice) {
-  const count = Math.min(left.length, Math.round(0.25 * rate))
-  for (const side of [left, right])
-    for (let i = 0; i < count; i++) {
-      const at = side.length - 1 - i
-      side[at] = (side[at]! * i) / count
-    }
 }
 
 /** Inject one attack at the track input. A connected stage with no notes is
@@ -227,6 +184,11 @@ export function liveRoute(project: MusicProject, channel: number) {
   return { reason, channels: targets.map(target => target.channel) }
 }
 
+/** Whether a live note reaches an instrument that the page must not wait for. */
+export function liveNeedsWorker({ sequence }: MusicProject, channels: readonly number[]) {
+  return channels.some(n => needsWorker(sequence.chain(n)))
+}
+
 /** How many channels a live note reaches. One of them can stay silent until key-up. */
 export function liveTargets(project: MusicProject, channel: number): number {
   return livePath(project, channel).targets.length
@@ -262,11 +224,11 @@ function playReceiver(project: MusicProject, frame: AudioFrame, bend: number, to
   }
 }
 
-/** A finite live voice per destination channel. No song edits, scheduled
+/** What a finite live voice needs, for each destination channel. No song edits, scheduled
  * backing notes or fallback synth. A filter or an unmapped pad may be silent.
  * `seconds` is the length of the sound and `held` how long the key was down.
  * Without `held` the key stays down and a steady sound can repeat. */
-export function renderLive(
+export function planLive(
   project: MusicProject,
   channel: number,
   pitch: number,
@@ -275,7 +237,7 @@ export function renderLive(
   bend = 0,
   tone = 0,
   held = seconds,
-): Voice[] {
+): Strike[] {
   if (!Number.isInteger(pitch) || pitch < 0 || pitch > 127 || !Number.isFinite(velocity) || velocity <= 0)
     return []
   if (!Number.isFinite(seconds) || seconds <= 0 || !Number.isFinite(bend) || !Number.isFinite(tone)) return []
@@ -294,26 +256,23 @@ export function renderLive(
     ...(tone && { timbre: Math.round(Math.max(0, Math.min(127, 64 + tone * 64))) }),
   }
   const { targets, chains } = livePath(project, channel, hit, span)
-  const voices: Voice[] = []
-  for (const score of targets) {
-    if (!score.notes.length) continue
-    const receive =
-      project.receiver.channel === score.channel
-        ? (frame: AudioFrame) => playReceiver(project, frame, bend, tone)
-        : undefined
-    const chain = chains.get(score.channel)!
-    const whole = renderSeconds(chain, score, seconds)
-    const voice: Voice | undefined = renderStrike(chain, score, whole, project.receiver.tuning, receive)
-    if (voice && whole > seconds) {
-      const size = Math.ceil(seconds * voice.rate)
-      voice.left = voice.left.slice(0, size)
-      voice.right = voice.right.slice(0, size)
-    }
-    if (voice && (voice.left.some(Boolean) || voice.right.some(Boolean))) {
-      if (held >= seconds) sustain(voice, score, chain)
-      if (held < seconds || (whole > seconds && !voice.sustain)) ease(voice)
-      voices.push(voice)
-    }
-  }
-  return voices
+  return targets
+    .filter(score => score.notes.length)
+    .map(score => {
+      const chain = chains.get(score.channel)!
+      const whole = renderSeconds(chain, score, seconds)
+      const job: Strike = { chain, score, tuning: project.receiver.tuning, seconds, whole, held }
+      if (project.receiver.channel === score.channel) {
+        const size = Math.ceil(whole * rate)
+        const receiver = { left: new Float32Array(size), right: new Float32Array(size) }
+        const frame = { ...score, ...receiver, rate, root: job.tuning, scheduled: true, loop: false }
+        playReceiver(project, { ...frame, sources: [] }, bend, tone)
+        job.receiver = receiver
+      }
+      return job
+    })
+}
+/** The same, rendered here. */
+export function renderLive(...note: Parameters<typeof planLive>): Struck[] {
+  return planLive(...note).flatMap(job => strike(job) ?? [])
 }

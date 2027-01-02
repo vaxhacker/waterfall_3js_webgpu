@@ -1,12 +1,14 @@
 import { failLiveTakes, openLiveMonitor, type LiveMonitor } from '@waterfallmusic/sdk/live-monitor'
-import { liveReason, liveRoute, renderLive } from '@waterfallmusic/sdk/live-render'
+import { LiveKeys } from '@waterfallmusic/sdk/devices/background'
+import { liveNeedsWorker, liveReason, liveRoute, planLive } from '@waterfallmusic/sdk/live-render'
+import { strike, type Struck } from '@waterfallmusic/sdk/live-strike'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { routedOutput } from '@waterfallmusic/sdk/routed-output'
 
 export type PlayerPort = number | `midi:${number}`
 type Port = PlayerPort | undefined
 type Motion = { bend: number; tone: number }
-type Sound = ReturnType<typeof renderLive>[number]
+type Sound = Struck
 type Part = ReturnType<typeof playPart>
 type Voice = {
   port: Port
@@ -15,6 +17,8 @@ type Voice = {
   velocity: number
   pressed: number
   targets?: number[]
+  /** It was rendered as a key that stays down. */
+  down?: boolean
   /** Seconds the key was down, once it is up. */
   held?: number
   /** Place in the sound at key-up, and that time on the audio clock. Until
@@ -270,6 +274,10 @@ class LiveInput extends EventTarget {
   private monitor: LiveMonitor | undefined
   private idle: number | undefined
   private problem = ''
+  // For instruments that take too long for the page. A press never waits for the ring of
+  // an earlier key, as each has a worker of its own.
+  private readonly presses = new LiveKeys()
+  private readonly rings = new LiveKeys()
 
   constructor(private readonly project: MusicProject) {
     super()
@@ -404,6 +412,9 @@ class LiveInput extends EventTarget {
     }
     this.voices.add(voice)
     project.addEventListener('tracks', check)
+    // The mixer may have to open first. Use that time.
+    if (this.needsWorker(liveRoute(project, channel).channels))
+      for (const keys of [this.presses, this.rings]) keys.warm()
     const opening = this.monitor
       ? Promise.resolve(this.monitor)
       : openLiveMonitor(project, undefined, { signal: pending?.signal })
@@ -448,10 +459,29 @@ class LiveInput extends EventTarget {
     this.report(reason)
   }
 
-  private sounds({ channel, pitch, velocity, held }: Voice) {
+  private strikes({ channel, pitch, velocity, held }: Voice) {
     return held === undefined
-      ? renderLive(this.project, channel, pitch, velocity, heldLength)
-      : renderLive(this.project, channel, pitch, velocity, held + ringLength, 0, 0, held)
+      ? planLive(this.project, channel, pitch, velocity, heldLength)
+      : planLive(this.project, channel, pitch, velocity, held + ringLength, 0, 0, held)
+  }
+  private sounds(voice: Voice) {
+    return this.strikes(voice).flatMap(job => strike(job) ?? [])
+  }
+  private needsWorker(channels: readonly number[]) {
+    return this.presses.available && liveNeedsWorker(this.project, channels)
+  }
+  /** Have a worker render a note, and go on with it if the note is still wanted then. */
+  private send(keys: LiveKeys, voice: Voice, monitor: LiveMonitor, finish: (sounds: Sound[]) => void) {
+    try {
+      keys.render({
+        strikes: this.strikes(voice),
+        wanted: () => this.voices.has(voice) && this.monitor === monitor,
+        finish,
+        failed: error => this.fail(voice, error),
+      })
+    } catch (error) {
+      this.fail(voice, error)
+    }
   }
 
   private route(voice: Voice, monitor: LiveMonitor, { channel }: Sound) {
@@ -480,27 +510,51 @@ class LiveInput extends EventTarget {
       const { monitor } = this
       if (!monitor) return
       this.report('')
-      const down = voices.filter(voice => voice.held === undefined)
-      const render = () => {
-        for (const voice of voices) if (this.voices.has(voice)) this.prepare(voice, monitor)
+      const here: Voice[] = []
+      const away: Voice[] = []
+      for (const voice of voices)
+        (this.needsWorker(liveRoute(this.project, voice.channel).channels) ? away : here).push(voice)
+      // One message brings a whole chord back, and it starts in the same block.
+      const ready: [Voice, Sound[]][] = []
+      for (const voice of away) {
+        voice.down = voice.held === undefined
+        this.send(this.presses, voice, monitor, sounds => {
+          if (ready.push([voice, sounds]) > 1) return
+          queueMicrotask(() => {
+            const chord = ready.splice(0)
+            for (const [voice, sounds] of chord) this.prepare(voice, monitor, sounds)
+            this.begin(
+              chord.map(([voice]) => voice),
+              monitor.ctx.currentTime + lead,
+            )
+          })
+        })
       }
-      renderThenStart(monitor.ctx, render, at => {
-        for (const voice of voices) {
-          if (!this.voices.has(voice)) continue
-          try {
-            voice.up = at
-            for (const part of voice.parts) part.start(at)
-          } catch (error) {
-            this.fail(voice, error)
-          }
-        }
-        // A key that came up since then has sounded as if it stayed down.
-        for (const voice of down) if (voice.held !== undefined && this.voices.has(voice)) this.letGo(voice)
-      })
+      if (!here.length) return
+      for (const voice of here) voice.down = voice.held === undefined
+      const render = () => {
+        for (const voice of here) if (this.voices.has(voice)) this.prepare(voice, monitor)
+      }
+      renderThenStart(monitor.ctx, render, at => this.begin(here, at))
     })
   }
 
-  private prepare(voice: Voice, monitor: LiveMonitor) {
+  private begin(voices: readonly Voice[], at: number) {
+    for (const voice of voices) {
+      if (!this.voices.has(voice)) continue
+      try {
+        voice.up = at
+        for (const part of voice.parts) part.start(at)
+      } catch (error) {
+        this.fail(voice, error)
+      }
+    }
+    // A key that came up since then has sounded as if it stayed down.
+    for (const voice of voices)
+      if (voice.down && voice.held !== undefined && this.voices.has(voice)) this.letGo(voice)
+  }
+
+  private prepare(voice: Voice, monitor: LiveMonitor, ready?: Sound[]) {
     try {
       const { reason, channels } = liveRoute(this.project, voice.channel)
       // A mute or an unplug while waiting for the mixer is a normal edit.
@@ -510,8 +564,8 @@ class LiveInput extends EventTarget {
         return
       }
       voice.targets = channels
-      const sounds = this.sounds(voice)
-      voice.waits = voice.held === undefined && sounds.length < channels.length
+      const sounds = ready ?? this.sounds(voice)
+      voice.waits = !!voice.down && sounds.length < channels.length
       if (!sounds.length && !voice.waits) voice.cancel()
       for (const sound of sounds) this.add(voice, monitor.ctx, sound, this.route(voice, monitor, sound))
     } catch (error) {
@@ -535,6 +589,14 @@ class LiveInput extends EventTarget {
       // Too late, and the page has other notes to render. What sounds ends by itself.
       voice.waits = false
       if (!voice.parts.size) voice.cancel()
+      return
+    }
+    const { channels } = liveRoute(this.project, voice.channel)
+    if (this.needsWorker(channels)) {
+      voice.targets = channels
+      this.send(this.rings, voice, monitor, sounds =>
+        this.takeOver(voice, monitor, sounds, monitor.ctx.currentTime + lead),
+      )
       return
     }
     let sounds: Sound[] = []

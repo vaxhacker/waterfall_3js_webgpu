@@ -999,7 +999,7 @@ function renderChannel(
   )
   const cache = cacheOf(song)
   showPass(plan, song.clips?.events)
-  if (background && processors.some(id => chainDevice(id)!.background)) {
+  if (background && needsWorker(chain)) {
     // The sound of the instruments never depends on the receiver, which has a signal
     // of its own. So they can come from a worker, and only the effects run here, on
     // what the receiver plays.
@@ -1033,6 +1033,9 @@ function renderChannel(
     for (const part of parts) if (part.source === 'Synth') playbackKeys.set(part.buffer, signature)
   return parts
 }
+
+/** See `Device.background`. */
+export const needsWorker = (chain: MidiChain) => processorsOf(chain).some(id => chainDevice(id)!.background)
 
 /** See `Device.blend`. One instrument with attacks needs the quick change for its whole channel. */
 export function blendOf(chain: MidiChain) {
