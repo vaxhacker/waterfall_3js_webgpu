@@ -218,6 +218,10 @@ test('room measurements report failed processors without requiring impulse rooms
           processor.onprocessorerror()
         }
         assert.equal(failed, kind !== 'impulse')
+        // Live playback asks the insert itself, and only while the tank can be heard.
+        assert.equal(unit.lost, kind === 'tank')
+        unit.update({ ...reverbDefaults, audioTempo: 96, audioReverbMix: 100, audioReverbBypass: 1, audioTankModel: 3 }, true)
+        assert.equal(unit.lost, false)
       })
     }
   }

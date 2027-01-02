@@ -1,6 +1,6 @@
 import { fourier, fourierNode, prepareFourier, workletFourier } from '@waterfallsim/sdk/audio/fourier'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
-import { failRender } from '@waterfallsim/sdk/audio/render'
+import { processorLost } from '@waterfallmusic/sdk/constellation/voices'
 import { streamOutput } from '@waterfallmusic/sdk/constellation/fourotters'
 import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
@@ -823,7 +823,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     })
     // A crash leaves only silence. An export without this sound is void. On a live desk
     // fourierNode already shows the cause.
-    live.onprocessorerror = () => failRender(ctx, device.title)
+    live.onprocessorerror = () => processorLost(ctx, device.title, output)
     start(live, m => live.port.postMessage(m))
   })
   return {

@@ -92,7 +92,7 @@ function create(
           // plan and all cues already scheduled belong to construction.
           processorOptions: { offline, initial: queue.splice(0) },
         })
-        processor.onprocessorerror = () => processorStopped(ctx, device.title)
+        processor.onprocessorerror = () => processorStopped(ctx, device.title, output)
         node = processor
         processor.port.onmessage = ({ data }: MessageEvent<Trace | { held: Page }>) => {
           if ('held' in data) shelf.keep({ ...data.held, strip })

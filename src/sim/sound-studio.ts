@@ -701,6 +701,13 @@ export function createStudio(
     playVoice: instruments.play,
     beginVoice: instruments.begin,
     insert:mixer.insert,
+    /** An effect outside the strips that is switched on and has no processor: on the part of
+     * the Master that belongs to this deck, such as Tape, or the Reverb of Return B. */
+    get missing(): { device: string; id: TrackId } | undefined {
+      const device = master.missing
+      if (device) return { device, id: 'Master' }
+      return tape.b.effect.lost ? { device: 'Reverb', id: 'TapeB' } : undefined
+    },
     hapticStrip: mixer.strip,
     setMasterOrder,
     tapeMeter: (id: TapeId) => id === 'Tape' ? master.tape : tape.read(id),

@@ -270,7 +270,7 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
     ready = install(context).then(() => {
       if (closed) return
       const live = new AudioWorkletNode(context, 'wf-bentreed', { outputChannelCount: [2] })
-      live.onprocessorerror = () => processorStopped(context, device.title)
+      live.onprocessorerror = () => processorStopped(context, device.title, output)
       send = curve => live.port.postMessage(curve)
       if (previous) send(previous)
       input.connect(live).connect(blockDC)

@@ -815,6 +815,7 @@ export function insertPath(
       if (deck?.state === 'unavailable') return 'Tape'
       if (compressor?.state === 'unavailable') return 'Glue'
       if (tone?.lost) return 'EQ'
+      if (reverb?.lost) return 'Reverb'
       if (hole?.lost) return 'BLKH0LE'
       if (resonator?.lost) return 'Comb'
       if (dub?.lost) return 'SPACEDUB'

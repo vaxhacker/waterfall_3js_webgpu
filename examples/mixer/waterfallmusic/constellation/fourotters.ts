@@ -388,7 +388,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
         outputChannelCount: [2],
         processorOptions: heading(),
       })
-      processor.onprocessorerror = () => processorStopped(ctx, device.title)
+      processor.onprocessorerror = () => processorStopped(ctx, device.title, output)
       send = next => processor.port.postMessage(next)
       node = processor
       input.connect(processor).connect(output)

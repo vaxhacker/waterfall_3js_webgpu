@@ -582,7 +582,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     ready = install(ctx).then(() => {
       if (closed) return
       const processor = new AudioWorkletNode(ctx, 'wf-mangrove', { outputChannelCount: [2] })
-      processor.onprocessorerror = () => processorStopped(ctx, device.title)
+      processor.onprocessorerror = () => processorStopped(ctx, device.title, output)
       attach(processor, message => processor.port.postMessage(message))
     })
   return {

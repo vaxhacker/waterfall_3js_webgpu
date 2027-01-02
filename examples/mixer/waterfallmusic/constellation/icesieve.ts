@@ -6,7 +6,7 @@ import {
   workletFourier,
 } from '@waterfallsim/sdk/audio/fourier'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
-import { failRender } from '@waterfallsim/sdk/audio/render'
+import { processorLost } from '@waterfallmusic/sdk/constellation/voices'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 export const windows = [256, 512, 1024, 2048, 4096] as const
@@ -405,7 +405,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       outputChannelCount: [2],
       processorOptions: plan,
     })
-    worklet.onprocessorerror = () => failRender(ctx, device.title)
+    worklet.onprocessorerror = () => processorLost(ctx, device.title, output)
     input.connect(worklet)
     worklet.connect(output)
     post = next => worklet.port.postMessage(next)

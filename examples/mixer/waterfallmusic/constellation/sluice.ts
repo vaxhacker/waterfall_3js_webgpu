@@ -378,7 +378,7 @@ function create(ctx: BaseAudioContext, output: AudioNode, strip?: string, addres
     ready = install(ctx).then(() => {
       if (closed) return
       const node = new AudioWorkletNode(ctx, 'wf-sluice', { outputChannelCount: [2] })
-      node.onprocessorerror = () => processorStopped(ctx, device.title)
+      node.onprocessorerror = () => processorStopped(ctx, device.title, output)
       live = node
       node.port.onmessage = ({ data: parts }: MessageEvent<Float32Array[]>) => shelf.keep({ parts })
       cue = c => node.port.postMessage(c)

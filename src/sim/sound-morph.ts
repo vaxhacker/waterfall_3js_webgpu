@@ -335,6 +335,8 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     if (this.quiet) return undefined
     const master = this.fade.master.missing ?? (this.limiter?.state === 'unavailable' ? 'Limiter' : undefined)
     if (master) return { device: master, id: 'Master' }
+    const deck = this.lead?.missing
+    if (deck) return deck
     for (const id of channelIds) {
       const device = this.insert(id)?.missing
       if (device) return { device, id }

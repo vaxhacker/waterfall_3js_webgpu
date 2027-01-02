@@ -446,7 +446,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       })
       input.connect(node)
       node.connect(output)
-      node.onprocessorerror = () => processorStopped(ctx, device.title)
+      node.onprocessorerror = () => processorStopped(ctx, device.title, output)
       live = node
     })
   return {

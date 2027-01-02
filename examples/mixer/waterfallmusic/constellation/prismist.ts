@@ -7,7 +7,7 @@ import {
 } from '@waterfallsim/sdk/audio/fourier'
 import { audioProcessorFailure } from '@waterfallsim/sdk/audio/kernel'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
-import { failRender } from '@waterfallsim/sdk/audio/render'
+import { processorLost } from '@waterfallmusic/sdk/constellation/voices'
 import { atRate, type HeldSound, soundShelf, unroll } from '@waterfallsim/studio/scene/held-sound'
 import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Module, Patch } from '@waterfallmusic/sdk/constellation/types'
@@ -480,7 +480,7 @@ const create: NonNullable<Module['create']> = (ctx, output, strip, address = 'pr
   // no longer answer to any dial, not even to Freeze.
   function stop() {
     abandon()
-    failRender(ctx, device.title)
+    processorLost(ctx, device.title, output)
     if (!live) return
     input.disconnect()
     live.disconnect()

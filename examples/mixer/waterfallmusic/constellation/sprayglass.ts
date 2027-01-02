@@ -399,7 +399,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     ready = install(ctx).then(() => {
       if (closed) return
       const node = new AudioWorkletNode(ctx, 'wf-sprayglass', { outputChannelCount: [2] })
-      node.onprocessorerror = () => processorStopped(ctx, device.title)
+      node.onprocessorerror = () => processorStopped(ctx, device.title, output)
       connect(node, m => node.port.postMessage(m))
     })
   return {

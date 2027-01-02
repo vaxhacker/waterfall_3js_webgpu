@@ -451,7 +451,7 @@ export function create(
       node = live
       live.onprocessorerror = () => {
         unavailable = true
-        processorStopped(ctx, device.title)
+        processorStopped(ctx, device.title, output)
       }
       live.port.onmessage = ({ data: parts }: MessageEvent<Float32Array[]>) => shelf.keep({ parts })
       attach(live, message => live.port.postMessage(message))

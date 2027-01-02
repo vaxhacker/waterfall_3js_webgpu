@@ -120,11 +120,21 @@ export function processorPort(ctx: BaseAudioContext, node: AudioWorkletNode, dev
   }
 }
 
-/** For an effect whose processor crashed. It leaves only silence behind. An export then fails
- * instead of losing that sound, and a live desk shows the cause. */
-export function processorStopped(ctx: BaseAudioContext, device: string) {
-  if ('startRendering' in ctx) failRender(ctx, device)
-  else if (ctx.state !== 'closed') audioProcessorFailure(device, 'processor stopped')
+/** The outputs of crashed processors. Nothing but silence comes out of them any more. */
+const silenced = new WeakSet<AudioNode>()
+export const isSilenced = (output: AudioNode) => silenced.has(output)
+
+/** For an effect whose processor crashed. An export then fails instead of losing that sound.
+ * Live, the strip finds the `output` that the effect played into, and the song pauses. */
+export function processorLost(ctx: BaseAudioContext, device: string, output: AudioNode) {
+  silenced.add(output)
+  failRender(ctx, device)
+}
+
+/** The same for a processor that nobody else watches. A live desk also shows the cause. */
+export function processorStopped(ctx: BaseAudioContext, device: string, output: AudioNode) {
+  processorLost(ctx, device, output)
+  if (!('startRendering' in ctx) && ctx.state !== 'closed') audioProcessorFailure(device, 'processor stopped')
 }
 
 /** One note of a channel while it sounds or waits to sound. */

@@ -884,7 +884,7 @@ export function create(
         channelCount: 2,
         channelCountMode: 'explicit',
       })
-      node.onprocessorerror = () => processorStopped(ctx, device.title)
+      node.onprocessorerror = () => processorStopped(ctx, device.title, output)
       node.port.onmessage = ({ data }: MessageEvent<Reply>) => {
         if ('readings' in data) readings = data.readings
         else if ('reel' in data) keep(data.reel, data.take)

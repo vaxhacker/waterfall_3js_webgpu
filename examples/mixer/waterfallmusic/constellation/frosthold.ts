@@ -6,7 +6,7 @@ import {
   workletFourier,
 } from '@waterfallsim/sdk/audio/fourier'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
-import { failRender } from '@waterfallsim/sdk/audio/render'
+import { processorLost } from '@waterfallmusic/sdk/constellation/voices'
 import { type HeldSound, soundShelf } from '@waterfallsim/studio/scene/held-sound'
 import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
@@ -449,7 +449,7 @@ function create(ctx: BaseAudioContext, output: AudioNode, strip?: string, addres
       outputChannelCount: [2],
       processorOptions: { initial: pending.splice(0) },
     })
-    live.onprocessorerror = () => failRender(ctx, device.title)
+    live.onprocessorerror = () => processorLost(ctx, device.title, output)
     live.port.onmessage = ({ data }: MessageEvent<Omit<Exposures, 'rate'>>) => shelf.keep(data)
     connect(live, event => live.port.postMessage(event))
   })

@@ -491,7 +491,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     ready = load(ctx).then(() => {
       if (closed) return
       const node = new AudioWorkletNode(ctx, 'wf-cavern', { outputChannelCount: [2] })
-      node.onprocessorerror = () => processorStopped(ctx, device.title)
+      node.onprocessorerror = () => processorStopped(ctx, device.title, output)
       live = node
       attach(node, event => node.port.postMessage(event))
     })

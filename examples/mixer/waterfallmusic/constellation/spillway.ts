@@ -402,7 +402,7 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
     ready = install(context).then(() => {
       if (closed) return
       const node = new AudioWorkletNode(context, 'wf-spillway', { outputChannelCount: [2] })
-      node.onprocessorerror = () => processorStopped(context, device.title)
+      node.onprocessorerror = () => processorStopped(context, device.title, output)
       attach(node, message => node.port.postMessage(message))
       stop = () => {
         node.port.postMessage(null)

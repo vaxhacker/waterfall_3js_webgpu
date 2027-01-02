@@ -665,5 +665,5 @@ export function createReverb(
     pauseImpulse?.()
     chooseRoom.pause()
   }
-  return Object.assign(play, { readValves: chooseRoom.readValves, pause })
+  return Object.assign(play, { readValves: chooseRoom.readValves, lost: chooseRoom.lost, pause })
 }

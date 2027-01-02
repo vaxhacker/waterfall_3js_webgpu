@@ -5,7 +5,7 @@ import { audioProcessorFailure } from '@waterfallsim/sdk/audio/kernel'
 import { failRender } from '@waterfallsim/sdk/audio/render'
 import { devices, rhythmLevel, type Rack, type Slot } from '@waterfallmusic/sdk/constellation/bank'
 import type { Frame, Patch } from '@waterfallmusic/sdk/constellation/types'
-import type { StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
+import { isSilenced, type StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
 import type { HostedChains, HostedInsert, HostedProcessor } from '@waterfallsim/studio/scene/effect-chains'
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import type { Copies, NativeCopy } from '@waterfallmusic/sdk/effect-copies'
@@ -435,6 +435,11 @@ function mount(
     // awaits ready and cannot begin with a disconnected processor.
     get processing() {
       return wetAmount > 0 || ('startRendering' in ctx && feeding && !!read()?.level)
+    },
+    /** The device, while it is switched on and could not load or has crashed. */
+    get missing() {
+      if (!feeding || !read()?.level || !(failure || isSilenced(envelope))) return undefined
+      return devices[id]?.title ?? id
     },
     update,
     route(pass) {
