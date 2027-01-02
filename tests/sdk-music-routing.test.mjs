@@ -137,6 +137,45 @@ test('MIDI From recognises a private Piano Roll only while its notes are enabled
   mixer.remove()
 })
 
+test('the MIDI meter follows the strip bank and leaves covered menu readings live', async t => {
+  const { musicDesk } = await import('./midi/desk-page.mjs')
+  const { desk: { project, sequence, transport }, window } = musicDesk(t)
+  const mixer = Object.assign(window.document.createElement('midi-channel-mixer'), { sequence, transport })
+  window.document.body.append(mixer)
+  await mixer.updateComplete
+  const bank = mixer.bankMeter
+  assert.ok(bank)
+  assert.equal(bank.watched(), mixer.shadowRoot.querySelector('main'))
+  const frames = new Set()
+  bank.schedule = tick => { frames.add(tick); return () => frames.delete(tick) }
+  const show = visible => { bank.visible = visible; bank.hostUpdated() }
+  const paint = () => { for (const tick of frames) tick() }
+  show(true)
+  assert.equal(frames.size, 0, 'no tracks')
+  const track = project.addMidiTrack()
+  await mixer.updateComplete
+  const read = t.mock.method(mixer.levels, 'read')
+  assert.equal(frames.size, 1)
+  paint()
+  show(false)
+  mixer.levels.observe({ source: 'midi:2:1:note60', level: 1 }, 2)
+  for (let i = 0; i < 10; i++) paint()
+  assert.equal(read.mock.callCount(), 1)
+  for (let i = 0; i < 16; i++) assert.equal(mixer.readings().levels[0].input, 127)
+  assert.equal(read.mock.callCount(), 2)
+  show(true)
+  paint()
+  assert.equal(mixer.shadowRoot.querySelector('.meter').getAttribute('aria-valuenow'), '127')
+  project.removeMidiTrack(track)
+  await mixer.updateComplete
+  assert.equal(frames.size, 0)
+  project.addMidiTrack()
+  await mixer.updateComplete
+  assert.equal(frames.size, 1)
+  mixer.remove()
+  assert.equal(frames.size, 0)
+})
+
 test('editing one MIDI fader keeps routing menus live without redrawing them', async t => {
   const { musicDesk } = await import('./midi/desk-page.mjs')
   const { openMenu } = await import('./music-dropdown.mjs')

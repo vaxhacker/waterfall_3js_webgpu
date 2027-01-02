@@ -98,9 +98,20 @@ export class MidiChannelMixer extends SequencePanel {
   private readonly stripFocus = new StripFocus(this, () =>
     this.channels.flatMap(n => this.rows[n - 1]!.strip.value ?? []),
   )
-  constructor() {
-    super()
-    new VisibleMeter(this, 40, () => !!this.levels, this.meters, undefined, sampleTogether)
+  private bankMeter?: VisibleMeter
+  protected override firstUpdated() {
+    // The strip bank and the device chain can be covered independently.
+    // Register once the stable main element exists, including on empty desks.
+    const strips = this.chainSize.strips.value!
+    this.bankMeter = new VisibleMeter(
+      this,
+      40,
+      () => !!this.levels && this.channels.length > 0,
+      this.meters,
+      undefined,
+      sampleTogether,
+      () => strips,
+    )
   }
   private watch() {
     this.unsubscribe?.()
@@ -339,10 +350,20 @@ export class MidiChannelMixer extends SequencePanel {
     }
     this.requestUpdate()
   }
-  private readonly readings = () => ({
-    levels: this.latest,
-    position: this.transport?.elapsed,
-  })
+  private menuSample = false
+  private readonly readings = () => {
+    const position = this.transport?.elapsed
+    // A floating routing menu may remain visible above a covered bank.
+    // Share one sample across its rows without painting the hidden strips.
+    if (!this.bankMeter?.shown && !this.menuSample && this.levels) {
+      this.latest = this.levels.read(position)
+      this.menuSample = true
+      queueMicrotask(() => {
+        this.menuSample = false
+      })
+    }
+    return { levels: this.latest, position }
+  }
   private async addTrack(project: MusicProject) {
     const id = project.addMidiTrack()
     await this.updateComplete
