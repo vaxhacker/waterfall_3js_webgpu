@@ -456,7 +456,7 @@ export function createWorkstation(
       id: 'midi',
       title: 'MIDI Mixer',
       icon: 'sliders',
-      width: 1530,
+      width: attachControllers ? 1120 : 1530,
       // The case fills the window. Moving meters and playheads would otherwise
       // force the browser to blur the desktop behind the entire mixer again.
       opaque: true,

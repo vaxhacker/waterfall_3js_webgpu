@@ -1,5 +1,6 @@
 import { css, html, LitElement, type TemplateResult } from 'lit'
 import { appsButton, appsButtonStyles, Desktop, type DesktopReady } from '@waterfallsim/studio/ui/desktop'
+import { wuxWindowStyles } from '@waterfallsim/studio/ui/wux-window'
 import { foundation, mappingStyles } from '@waterfallsim/studio/ui/foundation'
 import { icon } from '@waterfallsim/studio/ui/icons'
 import { requiredElements } from '@waterfallsim/sdk/dom'
@@ -26,6 +27,7 @@ export class DuetDesktop extends LitElement {
   static override styles = [
     ...foundation,
     appsButtonStyles,
+    wuxWindowStyles,
     mappingStyles,
     css`
     :host {
@@ -41,6 +43,8 @@ export class DuetDesktop extends LitElement {
     }
     nav { position: fixed; left: 14px; top: 14px; display: flex; align-items: center; padding: 5px 7px; gap: 3px; }
     nav b { padding: 0 9px; font-size: 18px; letter-spacing: -.04em; }
+    nav b button { font: inherit; letter-spacing: inherit; }
+    :host([data-music]) nav b button:not(.trigger) { font-size: inherit; padding: 0; }
     nav button:not(.trigger) { white-space:nowrap; min-height: 36px; padding: 0 12px; }
     button[data-open] { box-shadow: inset 0 -2px #75f2c89c; }
     button[data-active] { color: var(--aqua); background: #77ffdf15; }
@@ -246,6 +250,26 @@ export class DuetDesktop extends LitElement {
       #launcher { top: 62px; left: 8px; max-height: calc(100dvh - 70px); }
       desktop-window:not([floating]) { top: 64px; --window-height: calc(100dvh - 72px); }
     }
+    /* Keep the existing Music shortcuts and their responsive breakpoints. */
+    :host([data-wux]) { --wux-deck: steel; }
+    @media (max-width:810px),(max-height:550px) {
+      :host([data-music][data-wux]) { --music-top:70px; }
+      :host([data-wux]) desktop-window:not([floating],[data-guest]) { top:var(--music-top); }
+    }
+    :host([data-wux]) nav {
+      color:var(--wux-ink);background:var(--wux-panel);border:1px solid var(--wux-rule);
+      border-radius:2px;box-shadow:var(--wux-rim),2px 2px #07152686;backdrop-filter:none;
+    }
+    :host([data-wux]) nav button:not(.trigger) {border-radius:2px}
+    :host([data-wux]) nav button:focus-visible {--aqua:var(--wux-ink)}
+    :host([data-wux]) nav b {font:bold 15px Arial,sans-serif;letter-spacing:-.035em}
+    :host([data-wux]) nav button:is([data-active],[data-open]) {--aqua:var(--wux-ink)}
+    :host([data-wux]) nav button:not(.trigger):hover {color:var(--wux-ink)}
+    :host([data-wux]) #desktop-about [slot=wordmark] svg {display:none}
+    :host([data-wux]) #desktop-about [slot=wordmark]::before {
+      content:'';flex:none;width:17px;height:12px;background:currentColor;
+      mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 32'%3E%3Cpath d='M0 2Q5 2 5 7V15Q5 25 16 25H20M7 2Q11 2 11 7V14Q11 23 21 23H24M13 2Q17 2 17 7V13Q17 21 26 21H28M19 2Q23 2 23 7V12Q23 19 30 19H32M25 2Q29 2 29 7V11Q29 17 35 17H38' fill='none' stroke='black' stroke-width='4'/%3E%3Cpath d='M33 0H48V5H34ZM34 8H48V12H34ZM41 15H48V20H41ZM35 23H40V28H35ZM43 23H48V28H43ZM11 29H31V32H11Z'/%3E%3C/svg%3E") center/contain no-repeat;
+    }
     @media (forced-colors: none) {
       :is(button, size-grip):focus-visible { box-shadow: inset 0 0 0 2px var(--aqua); }
     }
@@ -410,7 +434,9 @@ export class DuetDesktop extends LitElement {
   }
 
   protected override render() {
-    const brand = this.hasAttribute('data-music') ? 'WaterfallMusic' : 'Duet'
+    const brand = this.hasAttribute('data-music')
+      ? html`<button type="button" aria-label="About WaterfallMusic" @click=${() => this.launch('about')}>WaterfallMusic</button>`
+      : 'Duet'
     return html`${this.background?.()}<nav class="glass" aria-label="Desktop">
       ${
         this.menu?.() ??
