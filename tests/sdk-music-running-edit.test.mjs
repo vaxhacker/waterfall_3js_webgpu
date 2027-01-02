@@ -2288,3 +2288,58 @@ test('removing the first delay while its worker is busy never installs a split l
   assert.equal(transport.rendered.last, 0)
   compareFresh(t, song, transport.rendered, [2, 3])
 })
+
+test('a drum worker plays the opening strike against the next score and retains both passes', async t => {
+  const { s, song, transport, play, advance } = backgroundDesk(t)
+  song.receive('Wf33', 0)
+  s.clock(223, 16)
+  s.setBars(1)
+  s.setStep(2, 16, { note: 39, velocity: 92 })
+  const worker = await play()
+  const initial = transport.rendered
+  s.setTrackDelay(2, 94)
+  advance(.09)
+  const [job] = worker.jobs[0]?.jobs ?? []
+  assert.equal(job?.channel, 2)
+  assert.equal(job.scores.length, 2)
+  assert.ok(job.scores[0].notes.length < job.scores[1].notes.length)
+  assert.equal(transport.rendered, initial)
+  const playDrum = worker.render
+  const draw = t.mock.method(api.deviceBank.get('legowelt'), 'render')
+  worker.render = job => {
+    const result = playDrum(job)
+    assert.ok(draw.mock.callCount() > 0)
+    draw.mock.resetCalls()
+    return result
+  }
+  worker.complete()
+  advance(.09)
+  assert.equal(draw.mock.callCount(), 0, 'the transport reuses the complete drum performance')
+  assert.equal(transport.playingVersion, s.performanceVersion)
+  assert.equal(transport.rendered.last, 1)
+  compareFresh(t, song, transport.rendered, [2])
+})
+
+test('a delayed drum changes its own score once when another lane needs the opening', async t => {
+  const { s, song, transport, play, advance } = backgroundDesk(t)
+  song.receive('Wf33', 0)
+  s.clock(223, 16)
+  s.setBars(1)
+  s.setStep(3, 16, { note: 61, velocity: 90 })
+  const worker = await play()
+  const initial = transport.rendered
+  s.setTrackDelay(3, 94)
+  s.setStep(2, 1, { velocity: 80 })
+  advance(.09)
+  assert.equal(worker.jobs[0]?.jobs[0].scores.length, 1)
+  s.setStep(2, 16, { note: 38, velocity: 77 })
+  s.setTrackDelay(2, 94)
+  advance(.09)
+  worker.complete()
+  assert.equal(transport.rendered, initial, 'the second strike invalidated the worker reply')
+  assert.equal(worker.jobs[0]?.jobs[0].scores.length, 2)
+  worker.complete()
+  advance(.09)
+  assert.equal(transport.playingVersion, s.performanceVersion)
+  compareFresh(t, song, transport.rendered, [2])
+})

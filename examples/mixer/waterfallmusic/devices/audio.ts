@@ -739,12 +739,14 @@ export function planChannelEdits(
   // cloning a long arrangement in both realms while it is already playing.
   const bytes = Math.ceil(sequence.seconds * rate) * 4 * Float32Array.BYTES_PER_ELEMENT
   if (bytes > roomForRenders) return { jobs, cached: false }
-  const multiple = sequence.laps(() => null, 0, 1).length > 1
+  const laps = sequence.laps(() => null, 0, 2).length
+  const multiple = laps > 1
   // Only a running loop can reuse the last pass. The transport must
   // still book ahead and prepare the distinct opening and any tails.
   if (multiple && !repeating) return { jobs, cached: false }
   if (multiple) cached = false
   const candidates = multiple && repeating ? [...previous, ...repeating] : previous
+  let reserved = (retained?.length ?? 0) * bytes
   for (const channel of channelNumbers) {
     if (channel === receiver.channel || !sequence.channelAudible(channel)) continue
     if (!sequence.chainLayout(channel).order.length) continue
@@ -757,8 +759,7 @@ export function planChannelEdits(
       continue
     }
     const monitored = processors.some(id => panelHistory.has(chainDevice(id)!.id))
-    // A single steady score cannot reproduce a panel history or a carried tail.
-    if (multiple && (monitored || collectsLaps(chain, processors, false))) continue
+    if (multiple && monitored) continue
     // A pending result is not proof that a panel has ever seen this score.
     if (monitored && !liveMix?.some(p => p.channel === channel && p.source === 'Synth')) {
       cached = false
@@ -769,14 +770,26 @@ export function planChannelEdits(
       cached = false
       continue
     }
-    const plan = planChannel(song, channel, chain, processors, [score], loop, false)
+    const scores = [score]
+    if (multiple && collectsLaps(chain, processors, false)) {
+      // A drum can finish its opening strike against the next score. Include
+      // both passes, dropping a repeated take exactly as renderLaps does.
+      // Longer histories and processors with a settling time stay local.
+      if (laps !== 2 || processors.some(id => chainDevice(id)!.carries)) continue
+      const [opening] = sequence.laps(() => sequence.score(channel), 0, 0)
+      if (!opening || opening.part) continue
+      const { first: _, ...initial } = opening
+      if (!near(initial, score)) scores.unshift(initial)
+    }
+    const plan = planChannel(song, channel, chain, processors, scores, loop, false)
     const signature = identity(plan)
     const match = reuse(candidates, channel, signature)
     if (match && !retained) continue
     // During a Play replan, count still-valid channels against the same
     // transfer budget. Never retain removed voices or superseded versions.
-    const output = (jobs.length + (retained?.length ?? 0) + 1) * bytes
-    if (output > roomForRenders) {
+    // Each distinct earlier score adds one stereo pass before the opening.
+    reserved += bytes + ((scores.length - 1) * bytes) / 2
+    if (reserved > roomForRenders) {
       cached = false
       break
     }
