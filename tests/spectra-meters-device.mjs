@@ -274,6 +274,44 @@ try {
   assert.equal(desktop.repeats, 0)
   assert.match(desktop.light, /^brightness\((113%|1\.13)\)$/)
   assert.ok(desktop.same && desktop.closed)
+  // A projection can switch plots while the audio clock is still on the
+  // same sample. Its first spectral paint must use the existing PCM pair.
+  const switched = await page.evaluate(async () => {
+    const scope = document.createElement('spectra-scope')
+    scope.setAttribute('projection', '')
+    scope.style.cssText = 'position:fixed;inset:0;width:800px;height:600px'
+    const ctx = new OfflineAudioContext(2, 48000, 48000)
+    const tap = ctx.createGain()
+    const create = ctx.createAnalyser.bind(ctx)
+    let reads = 0
+    ctx.createAnalyser = () => {
+      const meter = create()
+      meter.getFloatTimeDomainData = samples => {
+        reads++
+        for (let i = 0; i < samples.length; i++) samples[i] = .5 * Math.cos(2 * Math.PI * 128 * i / samples.length)
+      }
+      return meter
+    }
+    scope.configuration = { ...scope.configuration, view:'Levels' }
+    scope.audio = { state:'running', scopeTap: () => tap }
+    scope.playing = scope.audible = true
+    document.body.append(scope)
+    const frame = () => new Promise(resolve => requestAnimationFrame(resolve))
+    try {
+      for (let i = 0; i < 50 && !scope.reader; i++) await frame()
+      const row = scope.reader.frame.history.current
+      const before = row.spectral
+      scope.configuration = { ...scope.configuration, view:'Waterfall' }
+      await scope.updateComplete
+      await frame()
+      const { history, strongest } = scope.reader.frame
+      const painted = scope.plot.painted.get(row)?.pixels.some(value => value !== 0)
+      return { before, reads, same: history.current === row, strongest, painted }
+    } finally {
+      scope.remove()
+    }
+  })
+  assert.deepEqual(switched, { before:false, reads:2, same:true, strongest:750, painted:true })
   // Start with a fresh module cache. A denied instance and a trap on
   // non-silent input must stop the window and wallpaper independently.
   for (const stage of ['setup', 'read']) {

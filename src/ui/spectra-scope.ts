@@ -193,6 +193,9 @@ export class SpectraScope extends LitElement {
     if (changes.has('view') || changes.has('source')) this.probe = undefined
     this.syncMeter()
     this.sync()
+    // A switch from a meter to a spectrum may need a transform before the
+    // next scheduled sample, even if the audio clock has not advanced.
+    if (changes.has('view') && this.projection && this.timer) this.tick()
     this.paint()
   }
   private stop() {
@@ -267,7 +270,7 @@ export class SpectraScope extends LitElement {
       this.frozen = undefined
       if (tap) {
         try {
-          this.reader = openSpectra(tap)
+          this.reader = openSpectra(tap, this.needsSpectrum)
         } catch (cause) {
           this.stopAnalysis(cause)
           return
@@ -279,7 +282,7 @@ export class SpectraScope extends LitElement {
     }
     if (this.held || !this.reader) return
     try {
-      if (!this.reader.read()) return
+      if (!this.reader.read(this.needsSpectrum)) return
     } catch (cause) {
       this.stopAnalysis(cause)
       return
@@ -290,6 +293,10 @@ export class SpectraScope extends LitElement {
     this.paint()
   }
   private get measured() { return this.view === 'Levels' || this.view === 'Loudness' }
+  private get needsSpectrum() {
+    // Windows also report the strongest frequency alongside their plots.
+    return !this.projection || (!this.measured && this.view !== 'Level history')
+  }
   private idleLabel() {
     if (this.analysisFailed) return 'Analysis failed'
     if (!this.audible || !this.audio || this.audio.state === 'off') return 'Audio off'
