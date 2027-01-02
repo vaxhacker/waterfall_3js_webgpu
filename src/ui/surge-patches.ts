@@ -1,4 +1,4 @@
-import { controls, defaults, type Settings } from '@waterfallsim/studio/scene/settings'
+import { controls, defaults, draftFrame, type Settings } from '@waterfallsim/studio/scene/settings'
 import { calmSurges, surgeKinds, surgeShape, type SurgeKind } from '@waterfallsim/studio/scene/surge-kinds'
 import { readPattern, writePattern } from '@waterfallsim/studio/scene/surge-pattern'
 import type { NamedFall } from '@waterfallsim/studio/ui/falls-names'
@@ -111,5 +111,7 @@ export function surprisePatch(s: Settings, live = s, lip = s.lip, random = Math.
     surgeWidth: billows ? asItComes.surgeWidth : seldom('surgeWidth', .5, 2.4), surgeBetween: seldom('surgeBetween', .2, 1),
     surgeBreak: seldom('surgeBreak', .2, .7), surgeSway: seldom('surgeSway', .2, .8),
   }
-  return { ...patch, ...calmShape({ ...s, ...patch }) }
+  // The shape reads just the updated fall. Keep the rest of the scene
+  // on its original frame, including all the unrelated mixer controls.
+  return { ...patch, ...calmShape(Object.assign(draftFrame(s), patch)) }
 }

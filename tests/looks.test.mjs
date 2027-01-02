@@ -741,7 +741,7 @@ test('replacing a lake bank skips its shader variants until the foundation is by
 test('scenes that share a mesh share the parts it is drawn with', () => {
   const parts = new Map()
   for (const i of m.presets.keys()) for (const patch of [{}, { altar: true }, { foliage: false }, { slideRun: 3 }]) {
-    const s = Object.assign(m.preset(i), patch), own = m.landParts(s).join()
+    const s = Object.assign(m.draftFrame(m.presetView(i)), patch), own = m.landParts(s).join()
     for (const key of [m.fieldKey(s), m.plainKey(s)]) {
       assert.equal(parts.get(key) ?? own, own, `${m.presets[i].name} ${JSON.stringify(patch)}`)
       parts.set(key, own)

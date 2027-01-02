@@ -63,7 +63,8 @@ function inspect(m, first, stride) {
     const { terrain } = prepare(scene, false, scratch), land = landHeight(scene, terrain), path = openFalls(scene)
     const falls = Array.from({ length: 11 }, (_, k) => .045 + .6435 * k).flatMap((y) => path(y).map(({ x, z }) => [x, y, z]))
     for (const [look, patch] of looks) {
-      const s = Object.assign(preset(i), { foliage: false, space: 'Gorge' }, plantTrees(scene, patch))
+      // Each look gets its own edits over the same terrain and preset.
+      const s = Object.assign(m.draftFrame(scene), { routes: { ...scene.routes } }, plantTrees(scene, patch))
       const wood = redwoodSites(s, terrain).filter((one) => one.wood !== 'leader'), told = `${presets[i].name} · ${look}`
       assert.ok(planted(s))
       for (const [k, tree] of wood.entries()) {

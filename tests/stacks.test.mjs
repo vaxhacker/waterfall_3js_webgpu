@@ -8,7 +8,7 @@ const { outputFiles } = await build({
   plugins: [litStyles],
   stdin: {
     contents: `
-      export { defaults } from './src/sim/settings'
+      export { defaults, draftFrame } from './src/sim/settings'
       export { designSurface } from './src/sim/designer-flow'
       export { CameraRig } from './src/sim/camera'
       export { inPicture } from './src/sim/scene-crop'
@@ -262,8 +262,9 @@ test('the longest tail of billows and the shortest of tears', () => {
   let smaller = 0
   for (const surgeKind of m.surgeKinds) for (const surgeTail of ends('surgeTail')) for (const surgeSize of ends('surgeSize')) {
     for (const surgeEdge of ends('surgeEdge')) for (const surgeWidth of ends('surgeWidth')) for (const realHeight of [10, 500]) {
-      const asked = { ...tall, surgeKind, surgeTail, surgeSize, surgeEdge, surgeWidth, realHeight }, kept = m.calmShape(asked)
-      assert.ok(inCalm({ ...asked, ...kept }), `${surgeKind} ${surgeTail} ${surgeSize} ${surgeEdge} ${surgeWidth} ${realHeight} m: ${flicker({ ...asked, ...kept })}%`)
+      const asked = Object.assign(m.draftFrame(tall), { surgeKind, surgeTail, surgeSize, surgeEdge, surgeWidth, realHeight })
+      const kept = m.calmShape(asked), adjusted = Object.assign(m.draftFrame(asked), kept)
+      assert.ok(inCalm(adjusted), `${surgeKind} ${surgeTail} ${surgeSize} ${surgeEdge} ${surgeWidth} ${realHeight} m: ${flicker(adjusted)}%`)
       for (const key of ['surgeTail', 'surgeSize']) assert.ok(kept[key] >= ends(key)[0] && kept[key] <= ends(key)[1])
       if (inCalm(asked, .9)) assert.deepEqual(kept, { surgeTail, surgeSize }, 'what is calm stays')
       if (kept.surgeSize < surgeSize) smaller++
@@ -306,10 +307,11 @@ test('a surprise is always another kind, and stays inside every range', () => {
   const seen = new Set()
   // Keep a private copy. Each generated patch applies to the last one.
   const s = { ...plain }
+  const keys = [...m.surgeKeys, 'realHeight', 'realSurges']
   for (let i = 0; i < 4000; i++) {
     const patch = m.surprisePatch(s, s, 1.2, random)
     assert.notEqual(patch.surgeKind, s.surgeKind)
-    for (const key of [...m.surgeKeys, 'realHeight', 'realSurges']) {
+    for (const key of keys) {
       const [, low, high] = m.controls[key]
       assert.ok(patch[key] >= low && patch[key] <= high, `${key} ${patch[key]}`)
     }

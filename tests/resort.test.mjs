@@ -21,7 +21,7 @@ const { outputFiles } = await build({
       export { controls, defaults, preset, presets } from './src/sim/settings'
       export { presetIndex, formerScene, validateSettings, presetPatch, readTourPatch, restorePatch, sparsePatch, skipUnused } from './src/sim/config'
       export { assignable } from './src/sim/modulation'
-      export { applyPatch } from './src/sim/recipe'
+      export { applyPatch, patchView } from './src/sim/recipe'
       export { hallPrograms, galleryPower, entryBays } from './src/sim/hall-programs'
       export { skyService } from './src/sim/foundry'
       export { poolSite } from './src/gpu/pool-site'
@@ -508,22 +508,26 @@ test('a fitted room or pool keeps the river banks across edits and scene saves',
 test('adding a room and pool, saving, then removing them preserves every underlying scene', () => {
   for (const [i, { name }] of m.presets.entries()) {
     const s = m.preset(i)
-    const room = m.applyPatch(s, m.galleryPower(s, true))
+    // Only the intermediate steps are views. Save and compare full settings.
+    const room = m.patchView(s, m.galleryPower(s, true))
     assert.equal(room.hallBays, s.hallBays || m.entryBays, name)
     assert.equal(room.resortEnabled, s.resortEnabled, name)
     const both = m.applyPatch(room, { resortEnabled: true })
     assert.equal(m.poolSite(both).pool.indoor, true, name)
     const saved = m.restorePatch(i, m.presetPatch(i, both), () => Error(name), name)
     assert.equal(m.poolSite(saved).pool.indoor, true, name)
-    const outdoor = m.applyPatch(saved, m.galleryPower(saved, false))
+    const outdoor = m.patchView(saved, m.galleryPower(saved, false))
     assert.equal(m.poolSite(outdoor).pool.indoor, false, name)
     assert.equal(m.sceneBase(outdoor), s.resortReplace ? 'pool' : 'landscape', name)
     const land = m.applyPatch(outdoor, { resortEnabled: false })
     assert.equal(m.sceneFrame(land), land, name)
-    const original = { ...s, hallBypass: true, resortEnabled: false }
-    assert.equal(m.fieldKey(land), m.fieldKey(original), name)
-    // Only the dormant room's initial bay count and the two switches can change.
-    assert.deepEqual(land, { ...original, hallBays: s.hallBays || m.entryBays }, name)
+    // The private preset can now serve as the expected scene. Only the
+    // two switches and the dormant room's initial bay count can change.
+    s.hallBypass = true
+    s.resortEnabled = false
+    assert.equal(m.fieldKey(land), m.fieldKey(s), name)
+    s.hallBays ||= m.entryBays
+    assert.deepEqual(land, s, name)
   }
 })
 

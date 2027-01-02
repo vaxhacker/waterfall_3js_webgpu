@@ -31,7 +31,7 @@ const { outputFiles } = await build({
       export { CascadeLab } from './src/main'
       export { landscapes } from './src/gpu/cache'
       export { prepare } from './src/gpu/preparation'
-      export { preset, presets } from './src/sim/settings'
+      export { preset, presetView, presets } from './src/sim/settings'
     `,
   },
   bundle: true, write: false, platform: 'node', format: 'esm', target: 'es2022',
@@ -51,7 +51,7 @@ const { outputFiles } = await build({
     `,
   },
 })
-const { CascadeLab, landscapes, prepare, preset, presets } = await import(
+const { CascadeLab, landscapes, prepare, preset, presetView, presets } = await import(
   'data:text/javascript;base64,' + Buffer.from(`${outputFiles[0].text}\n//# sourceURL=effects-app.mjs`).toString('base64')
 )
 const scene = (name) => {
@@ -85,7 +85,7 @@ async function started(from = plain) {
   Object.assign(shell, { requestUpdate() {}, renderRoot: { querySelector: () => ({ focus() {} }), querySelectorAll: () => [] }, style: { setProperty() {}, getPropertyValue() {} } })
   shell.hint = (text, kind) => { if (kind) said.push(text) }
   shell.canvas = { width: 640, height: 360, clientWidth: 640, clientHeight: 360, style: {}, focus() {}, getContext: () => ({ configure() {}, getCurrentTexture: () => output }) }
-  Object.assign(lab, { beforeRender: shell.advanceTour, onError: assert.fail, index: from, settings: { ...preset(from), quality: 'Low' } })
+  Object.assign(lab, { beforeRender: shell.advanceTour, onError: assert.fail, index: from, settings: Object.assign(preset(from), { quality: 'Low' }) })
   lab.pacer.allow = () => true
   lab.lookAhead = lab.suggestedScene = () => undefined
   lab.camera.frame(lab.settings)
@@ -170,7 +170,7 @@ const ways = {
   'Next with a match cut': (app, to) => { app.shell.openTour(tour('Match', plain, to)); app.shell.stepCue(1) },
 }
 // Fire, ice, glue, blood, flowers, deer, the station, a lake cliff, a slide and dye.
-const has = (test) => presets.findIndex((_, i) => i !== plain && test(preset(i)))
+const has = (test) => presets.findIndex((_, i) => i !== plain && test(presetView(i)))
 const scenes = [
   scene('Ember Grotto'), scene('First Snow'), has((s) => s.liquid === 'Elmer’s Glue'), has((s) => s.liquid === 'Blood' && s.fire), has((s) => s.poppies > 0),
   has((s) => s.deer), scene('Overtime at the Outfall'), scene('Spray Falls'), scene('Bridalveil Falls'), has((s) => s.dyeEnabled && s.riverEnabled),
@@ -341,7 +341,7 @@ test('a hold looks at each later stop of a tour until it is ready, and then no m
     if (job) begun.push(settings.flow)
     return job
   }
-  const flows = [scene('First Snow'), scene('Spray Falls'), scene('Bridalveil Falls')].map((i) => preset(i).flow)
+  const flows = [scene('First Snow'), scene('Spray Falls'), scene('Bridalveil Falls')].map((i) => presetView(i).flow)
   // A report comes every 400 ms. The hold itself does not go on here.
   const report = async () => {
     lab.lookAhead(true)
@@ -375,7 +375,8 @@ test('a jump in the Timeline to a stop that is not ready shows no other blend me
       for (let i = 0; i < 6; i++) await app.frame(0)
       assert.ok(lab.switching)
       // The picture stands, or it is the scene that was on screen.
-      for (const picture of drawn) assert.deepEqual(picture, [preset(plain).flow, false, false], mode)
+      const flow = presetView(plain).flow
+      for (const picture of drawn) assert.deepEqual(picture, [flow, false, false], mode)
     } finally { prototype.render = render }
     app.end()
   }
