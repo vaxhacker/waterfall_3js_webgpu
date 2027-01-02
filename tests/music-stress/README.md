@@ -50,6 +50,32 @@ to isolate the cost of edits on the same rack.
 node tests/music-stress/run.mjs --browsers chrome,firefox,opera --seed 314159 --instruments 32 --depth 8 --rounds 4 --burst 8 --timeout 190 --debug --profile
 ```
 
+## Measure strip inserts
+
+Run the same rack with each selected insert left out during construction.
+Use one option per run. For example, compare a full rack to one without
+Tape and one without any of the seven stress inserts.
+
+```sh
+measure_rack_inserts() {
+  node tests/music-stress/run.mjs --mode baseline --family effects --seed 314186 \
+    --live-rack --depth 8 --drain-ms 10000 "$@"
+}
+measure_rack_inserts
+measure_rack_inserts --omit-insert Tape
+measure_rack_inserts --omit-insert all
+```
+
+Use the exact names Drive, Glue, AUDIOWARMER, Reverb, SPACEDUB, Avenue,
+Tape or `all`. Depth and seeded decisions stay fixed. No replacement fills
+an omitted slot. The recorded `rack.omitted` counts plus `rack.inventory`
+must match the full rack. A missing target or a remaining selected insert
+fails the case. `all` leaves channel processors, sends and returns in place.
+Choose an explicit mode other than `mix` or `storm`, since those pick edits
+from installed devices. Compare matched runs in both orders. The difference
+includes changes in the signal fed to later stages. Measure processor
+time separately.
+
 ## Isolate mixer edits
 
 Keep the seed, rack, viewport and pacing fixed. These extra modes run only when
@@ -106,8 +132,12 @@ The worker waits for a nonzero master signal and moving transport before
 measuring. Each burst yields a frame to the desk. For music edits the page then
 waits outside the measured interval for the final revision to reach the
 transport, render jobs to clear and the audio clock to pass the booked
-crossfade. Live racks must cover that handover. The original case deadline
-still applies. The result stores the initial pending state in `editAtEnd`
+crossfade. Live racks must still have notes scheduled beyond the observed
+audio time. The original case deadline still applies. `commit.firstCoverage`
+captures the first observation after the final revision and fade. Subtract
+its `scheduledUntil` from `now` to see how far behind the rack was in audio
+seconds. Subtract its `waitMs` from `commit.waitMs` to measure the subsequent
+wait in wall time. A positive final margin cannot prove continuous playback. The result stores the initial pending state in `editAtEnd`
 and this extra time in `commit.waitMs`. A
 gesture counts an accepted operation, including window toggles and repeated
 values. The final check cannot prove that every intermediate edit or each
