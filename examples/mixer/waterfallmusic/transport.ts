@@ -56,6 +56,7 @@ import {
   insertOrder,
   type HostedChains,
 } from '@waterfallsim/studio/scene/effect-chains'
+import { prepareLimiter } from '@waterfallsim/studio/scene/limiter'
 import { limiterAhead } from '@waterfallsim/studio/scene/limiter-processor'
 import {
   channelIds,
@@ -1960,12 +1961,26 @@ export class MusicTransport extends EventTarget {
     const { audio } = this.project
     // On the very first Play the processors still have to load, for the
     // settings that a route or lane has at this place in the song.
-    const plans = () => movingEQCandidates(this.project.frame(this.offset, false, true))
-    const eqs = () => processors(plans()) > 0 && bandsReady(ctx, plans)
+    const settings = () => this.project.frame(this.offset, false, true)
+    const plans = () => movingEQCandidates(settings())
+    // A limiter that is on lets nothing through until its processor is there.
+    // One that cannot load ends Play like one that is lost during the song, and
+    // keeps the place. Switched off meanwhile, nothing needs it any more.
+    const limited = (ready: boolean) => {
+      if (ready || ticket !== this.ticket || settings().audioLimiterBypass >= 0.5) return
+      this.renderFailed(unavailableInsert(this.project, 'Limiter', 'Master'))
+    }
+    /** Says whether anything had to load. */
+    const loads = () => {
+      const now = settings()
+      const eqs = processors(movingEQCandidates(now)) > 0 && bandsReady(ctx, plans)
+      const limiter = prepareLimiter(ctx, now)
+      return limiter ? Promise.all([eqs, limiter.then(limited)]).then(() => true) : eqs
+    }
     // Only a pending recording needs a processor ready before the cue.
     // The recorder owns its errors. Ordinary playback does no extra work.
     let prepared = this.prepareRecording
-    const loadedEQ = prepared ? (await Promise.all([eqs(), prepared(ctx)]))[0] : await eqs()
+    const loaded = prepared ? (await Promise.all([loads(), prepared(ctx)]))[0] : await loads()
     if (ticket !== this.ticket) return
     const { sequence } = this.project
     const { reopening } = this
@@ -2036,9 +2051,9 @@ export class MusicTransport extends EventTarget {
         if (voices) initial.push(...voices)
         if (input && sound) initial.push(editedReceiver(input, sound))
       }
-      if (loadedEQ || ready || channels || receiver || prepared || this.prepareRecording) {
+      if (loaded || ready || channels || receiver || prepared || this.prepareRecording) {
         // The recorder alone can delay Play. While any load finishes the
-        // speaker, selected take or moving bands may change again.
+        // speaker, selected take, moving bands or limiter may change again.
         while (ticket === this.ticket) {
           // Record may have been pressed (or cancelled and pressed again)
           // while Play was loading. Let that input join the same cue.
@@ -2051,7 +2066,7 @@ export class MusicTransport extends EventTarget {
           if (ticket !== this.ticket) return
           const take = prepareRackTake(this.project)
           if (take) await take
-          else if (!(await eqs()) && prepared === this.prepareRecording) break
+          else if (!(await loads()) && prepared === this.prepareRecording) break
         }
       }
       if (ticket !== this.ticket) return

@@ -474,6 +474,87 @@ test('Stop still works while the speaker never answers', async t => {
   assert.deepEqual([w.transport.describe().state, w.made[0].state, w.from(w.made[0])], ['stopped', 'closed', []])
 })
 
+/** An audio thread where the Master limiter loads only when the test says so. Each output
+ * of the page asks again, because a module belongs to one context. All others, such as the
+ * rooms that every Play prepares, load at once. */
+function slowLimiter(w) {
+  const asked = []
+  w.page.worklet = {
+    async addModule(url) {
+      if (!(await resolveObjectURL(url).text()).includes('cascade-master-limiter')) return
+      const load = Promise.withResolvers()
+      asked.push(load)
+      return load.promise
+    },
+  }
+  /** Waits until the page has asked this many times, and has come to rest then. */
+  asked.reach = async count => {
+    for (let i = 0; i < 1000 && asked.length < count; i++) await new Promise(done => setImmediate(done))
+    await settle()
+    assert.equal(asked.length, count)
+  }
+  return asked
+}
+
+test('the first note waits for a Master limiter that is on, and for nothing when it is off', async t => {
+  const w = world(t), { transport } = w, asked = slowLimiter(w)
+  w.pulse()
+  w.project.sequence.setStep(1, 1, { note: 36, velocity: 96, gate: 100 })
+  await transport.play()
+  assert.ok(transport.playing, transport.error)
+  assert.equal(asked.length, 0, 'a limiter that is off loads nothing')
+  transport.stop()
+  w.project.tune({ audioLimiterBypass: 0 })
+  const playing = transport.play()
+  await asked.reach(1)
+  // No cue is set and no player is booked while the path through the limiter is closed.
+  assert.deepEqual([transport.starting, w.ctx.start, w.from(w.ctx)], [true, undefined, []])
+  asked[0].resolve()
+  await playing
+  assert.ok(transport.playing, transport.error)
+  assert.ok(w.ctx.start > w.ctx.currentTime)
+  assert.ok(w.from(w.ctx).length)
+})
+
+test('Stop works while the limiter loads, and a late load starts nothing', async t => {
+  const w = world(t), { transport } = w, asked = slowLimiter(w)
+  w.pulse()
+  w.project.tune({ audioLimiterBypass: 0 })
+  const playing = transport.play()
+  await asked.reach(1)
+  transport.stop()
+  await playing
+  asked[0].resolve()
+  await settle()
+  assert.deepEqual([transport.describe().state, transport.error, w.made[0].state, w.from(w.made[0])],
+    ['stopped', '', 'closed', []])
+})
+
+test('a limiter that cannot load stops Play by name and keeps the place, unless it was switched off', async t => {
+  const w = world(t), { transport } = w, asked = slowLimiter(w)
+  w.pulse()
+  await transport.play()
+  tick(w, .5)
+  transport.pause()
+  w.project.tune({ audioLimiterBypass: 0 })
+  const refused = transport.play()
+  await asked.reach(1)
+  const { ctx } = w
+  asked[0].reject(Error('refused'))
+  await refused
+  assert.equal(transport.playing || transport.starting, false)
+  assert.match(transport.error, /^Limiter is unavailable on /)
+  assert.deepEqual(w.from(ctx), [])
+  assert.ok(Math.abs(transport.position - .5) < 1e-9)
+  const playing = transport.play()
+  await asked.reach(2)
+  w.project.tune({ audioLimiterBypass: 1 })
+  asked[1].reject(Error('refused'))
+  await playing
+  assert.ok(transport.playing, transport.error)
+  assert.ok(Math.abs(transport.position - .5) < 1e-9)
+})
+
 test('another speaker takes over without reopening the song', async t => {
   const w = world(t)
   await w.transport.play()
@@ -1681,6 +1762,26 @@ test('a parked desk rechecks the selected speaker after EQ preparation', async t
   const monitor = await opening
   assert.equal(monitor.ctx.sinkId, headphones.id)
   monitor.close()
+})
+
+test('a parked desk opens once its limiter has loaded, or names the limiter', async t => {
+  const w = world(t), asked = slowLimiter(w)
+  w.project.tune({ audioLimiterBypass: 0 })
+  let ready = false
+  const opening = w.openLiveMonitor(w.project).then(monitor => {
+    ready = true
+    return monitor
+  })
+  await asked.reach(1)
+  assert.equal(ready, false)
+  asked[0].resolve()
+  const monitor = await opening
+  monitor.close()
+  const refused = assert.rejects(w.openLiveMonitor(w.project), /Limiter is unavailable on Master/)
+  await asked.reach(2)
+  asked[1].reject(Error('refused'))
+  await refused
+  assert.equal(w.project.audio.state, 'off')
 })
 
 test('WF-33 rechecks the selected speaker after its module loads', async t => {

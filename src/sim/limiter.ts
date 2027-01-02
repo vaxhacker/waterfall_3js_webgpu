@@ -10,6 +10,23 @@ import {
 type Reading = LimiterMeter & { state: 'loading' | 'active' | 'unavailable' }
 
 const install = audioModule(limiterSource)
+const loaded = new WeakSet<BaseAudioContext>()
+
+/** Load the processor of a limiter that is on, ahead of its first scene.
+ * Whatever sets a start time waits for this first, or the first notes meet
+ * the closed path below. With the limiter off, or its processor already
+ * there, nothing has to wait. The answer is false when it could not load. */
+export function prepareLimiter(ctx: BaseAudioContext, { audioLimiterBypass }: Pick<LimiterDesign, 'audioLimiterBypass'>) {
+  if (audioLimiterBypass >= 0.5 || loaded.has(ctx)) return
+  return install(ctx).then(() => {
+    loaded.add(ctx)
+    return true
+  }, cause => {
+    // Stop closes the context during the load. Then nothing has failed.
+    if (ctx.state !== 'closed') audioProcessorFailure('Master limiter', 'startup failed', cause)
+    return false
+  })
+}
 
 import { outputGuardCurve } from '@waterfallsim/studio/audio/output-guard'
 export { guardKnee, outputGuardCurve } from '@waterfallsim/studio/audio/output-guard'

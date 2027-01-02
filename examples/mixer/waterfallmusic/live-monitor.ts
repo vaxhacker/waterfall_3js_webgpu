@@ -2,6 +2,7 @@ import { readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { onSoundBreak } from '@waterfallsim/studio/scene/audio-lifecycle'
 import { onSpeakerFailure, speakerFailure, speakerReady } from '@waterfallsim/studio/scene/audio-output'
 import { movingEQCandidates } from '@waterfallsim/studio/scene/insert-path'
+import { prepareLimiter } from '@waterfallsim/studio/scene/limiter'
 import type { FourInput } from '@waterfallmusic/sdk/four-routing'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 
@@ -137,10 +138,14 @@ class ParkedMixer {
     const { project, ctx } = this
     if (!ctx || !this.current()) throw Error('Live mixer closed during startup')
     await speakerReady(ctx)
-    await readyToMove(ctx, () =>
-      this.current() ? movingEQCandidates(project.playbackFrame(project.readTime())) : [],
-    )
-    // The selected device can change while moving EQ prepares its processor.
+    const settings = () => project.playbackFrame(project.readTime())
+    await readyToMove(ctx, () => (this.current() ? movingEQCandidates(settings()) : []))
+    // A limiter that is on lets nothing through until its processor is there.
+    // Switched off meanwhile, nothing needs it any more.
+    const limiter = this.current() && prepareLimiter(ctx, settings())
+    if (limiter && !(await limiter) && this.current() && settings().audioLimiterBypass < 0.5)
+      throw Error('Limiter is unavailable on Master')
+    // The selected device can change while one of them prepares its processor.
     await speakerReady(ctx)
     if (!this.current() || project.audio.state !== 'running') throw Error('Live mixer is unavailable')
     this.releaseSpeaker = onSpeakerFailure(ctx, () => this.check())
