@@ -609,7 +609,10 @@ function waveWidth(kind: number, step: number, shape: number) {
   if (kind === 1) return Math.min(0.5 + 0.5 * shape, Math.max(0.5, 1 - 2 * step))
   return Math.max(0.5 - 0.47 * shape, Math.min(0.5, 2 * step))
 }
-function wave(kind: number, phase: number, step: number, width: number) {
+/** One sample of a wave. `across` is how far the phase gets past the width in a
+ * sample. That is `step` while Shape rests. A width on the move comes towards the
+ * phase or runs along with it, and an edge rounded for the wrong speed is a tick. */
+function wave(kind: number, phase: number, step: number, width: number, across: number) {
   if (kind === 1) {
     const rise = width
     const up = 2 / rise,
@@ -620,7 +623,7 @@ function wave(kind: number, phase: number, step: number, width: number) {
   if (kind === 2) {
     const level = phase < width ? 1 : -1
     // The mean of a narrow pulse is far from zero. Take it out.
-    return level + edge(phase, step) - edge(wrap(phase - width), step) + 1 - 2 * width
+    return level + edge(phase, step) - edge(wrap(phase - width), across) + 1 - 2 * width
   }
   const half = wrap(phase - 0.5)
   const level = phase < width ? 1 : half < width ? -1 : 0
@@ -628,9 +631,9 @@ function wave(kind: number, phase: number, step: number, width: number) {
     level +
     0.5 *
       (edge(phase, step) -
-        edge(wrap(phase - width), step) -
+        edge(wrap(phase - width), across) -
         edge(half, step) +
-        edge(wrap(half - width), step))
+        edge(wrap(half - width), across))
   )
 }
 
@@ -684,6 +687,8 @@ function createOscillators(p: Patch, f: AudioFrame, drift: Drift, bank: number):
     const outL = out.left,
       outR = out.right
     const shape = v[14 + bank]!
+    // What is left of a glide in pitch after this block.
+    const rest = (1 - glide) ** n
     const full = 0.38 * oscillatorLevel * v[32 + bank]!
     for (const s of voices) {
       const bend = s.a * octaves[0]! + s.b * octaves[1]!
@@ -704,15 +709,19 @@ function createOscillators(p: Patch, f: AudioFrame, drift: Drift, bank: number):
         continue
       }
       const { kind } = s
-      slide(s.width, waveWidth(kind, Math.max(step, target), shape), n)
+      // The narrowest width follows the gliding pitch. Led by a new high note at
+      // once, it would overtake the phase, which is one more edge: a tick.
+      const coming = target + (step - target) * rest
+      slide(s.width, waveWidth(kind, Math.max(step, coming), shape), n)
+      const { step: widen } = s.width
       let width = s.width.from
       for (let j = 0; j < n; j++) {
-        width += s.width.step
+        width += widen
         step += (target - step) * glide
         left += (gainL - left) * glide
         right += (gainR - right) * glide
         let sample: number
-        if (kind) sample = wave(kind, phase, step, width)
+        if (kind) sample = wave(kind, phase, step, width, Math.abs(step - widen))
         else {
           const x = phase * 2048
           const i = Math.floor(x)
@@ -1431,26 +1440,29 @@ function createCombs(p: Patch, rate: number) {
     sign: chord.hollow?.[i] ? -1 : 1,
     tone: combTones[i]!,
     goal: 0,
-    g: 0,
+    opening: createSlide(),
     head: createHead(),
     band: 0,
     low: 0,
     bass: 0,
   }))
-  /** Set the low-pass and the delay of every comb. */
-  function tune(hz: number, tone: number) {
+  /** Lead the low-pass of every comb to its tone within `n` samples and set the
+   * goal of its delay. */
+  function tune(hz: number, tone: number, n: number) {
     for (const s of combs) {
       let freq = hz * s.ratio
       while (freq > rate * 0.2) freq *= 0.5
-      s.g = Math.tan(Math.PI * Math.min(noteHz(s.tone * tone) / rate, 0.45))
+      const g = Math.tan(Math.PI * Math.min(noteHz(s.tone * tone) / rate, 0.45))
+      slide(s.opening, g, n)
       // The low-pass delays the loop too. Take that off, or a dark comb is flat.
-      const x = Math.tan((Math.PI * freq) / rate) / s.g
+      const x = Math.tan((Math.PI * freq) / rate) / g
       const late = (Math.atan2(Math.SQRT2 * x, 1 - x * x) * rate) / (2 * Math.PI * freq)
       s.goal = rate / freq - late
     }
   }
   let tuned = 0,
-    toned = -1
+    toned = -1,
+    settling = false
   const fedL = new Float64Array(blockSize),
     fedR = new Float64Array(blockSize),
     wetL = new Float64Array(blockSize),
@@ -1478,18 +1490,22 @@ function createCombs(p: Patch, rate: number) {
     }
     turn = (turn + (combWobble.hz * n) / rate) % 1
     const wobble = combWobble.seconds * rate * Math.sin(2 * Math.PI * turn)
-    if (tuned !== hz || toned !== v[38]!) {
+    // One block more after the last change, to let the low-pass rest.
+    const changed = tuned !== hz || toned !== v[38]!
+    if (changed || settling) {
       tuned = hz
       toned = v[38]!
-      tune(tuned, toned)
+      tune(tuned, toned, n)
     }
+    settling = changed
     const share = 1 - Math.exp(-n / pull)
     for (let c = 0; c < combs.length; c++) {
       const s = combs[c]!
       const fed = c & 1 ? fedR : fedL
       const wet = c & 1 ? wetR : wetL
-      const { g } = s
-      const norm = 1 / (1 + g * (g + Math.SQRT2))
+      const { step: open } = s.opening
+      let g = s.opening.from
+      let norm = 1 / (1 + g * (g + Math.SQRT2))
       // A new pitch is reached within 10 ms.
       const { head } = s
       steer(head, s.goal + wobble, longest, pull, share, rate, n)
@@ -1504,6 +1520,10 @@ function createCombs(p: Patch, rate: number) {
       for (let j = 0; j < n; j++) {
         back += backStep
         const x = jumped ? fadeRead(head, data, mask, write + j, at, rate) : lineRead(data, mask, at)
+        if (open) {
+          g += open
+          norm = 1 / (1 + g * (g + Math.SQRT2))
+        }
         const band = (bandState + g * (x - lowState)) * norm
         const y = lowState + g * band
         bandState = 2 * band - bandState

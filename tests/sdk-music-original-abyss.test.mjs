@@ -464,6 +464,7 @@ test('A fader on the move leaves no staircase in the sound', () => {
     ['Chord', 26, ring, 45],
     ['Comb chord', 26, comb, 50],
     ['Comb ring', 27, comb, 40],
+    ['Comb tone', 38, { ...comb, chord: 5, v26: 100 }, 50],
     ['Plate', 28, { v28: 60, v29: 40 }, 45],
     ['Plate decay', 29, { v28: 60, v29: 40 }, 55],
     ['Room', 28, { room: 3, v28: 60, v29: 40 }, 35],
@@ -514,6 +515,38 @@ test('A new key bends a ringing chord without a tick', () => {
   assert.ok(gap > 50, 'below the chord by ' + gap)
   // The chord does arrive: its root is now two octaves up.
   assert.ok(rms(left, 1.5 * rate) > 0.01)
+})
+
+/** The largest step from one sample to the next. */
+const steepest = x => {
+  let most = 0
+  for (let i = 1; i < x.length; i++) most = Math.max(most, Math.abs(x[i] - x[i - 1]))
+  return most
+}
+
+test('A pulse keeps its rounded edges while Shape moves', () => {
+  // An edge is rounded over two samples, so one sample takes 3/4 of it at most.
+  // A width that moves in steps, or as fast as the phase, would take it whole.
+  const pulse = { oscA: 1, v0: 60, w0: 2 }
+  for (const w0 of [2, 3])
+    for (const key of [21, 45, 69]) {
+      const play = patch => render(plain({ ...pulse, w0, key, ...patch }), 2).left.subarray(rate / 20, -rate / 20)
+      const points = Array.from({ length: 16 }, (_, k) => (k & 1 ? 100 : 40))
+      const share = steepest(play(motion(14, 1, points))) / steepest(play({ v14: 30 }))
+      assert.ok(share < 1.1, `wave ${w0}, key ${key}: ${share.toFixed(2)} times the edge at rest`)
+    }
+})
+
+test('A high note over a held low one does not flip a narrow pulse', () => {
+  // The narrowest pulse lasts two samples, which is more of a turn for a high
+  // note. At 0.125 seconds the phase is just past the narrow pulse of note 41.
+  // Widened at once for note 91, the pulse would catch up with it and tick.
+  const held = { note: 41, at: 0, length: 3, velocity: 127 }
+  const high = { note: 91, at: 1, length: 2, velocity: 127 }
+  const { left } = render(plain({ oscA: 1, mode: 1, v0: 100, v14: 100, w0: 2 }), 0.25, { notes: [held, high] })
+  const change = rate / 8
+  const tick = steepest(left.subarray(change - 2, change + 8))
+  assert.ok(tick < 0.01, 'a step of ' + tick)
 })
 
 test('A faded blend passes through the five fixed ones', () => {
