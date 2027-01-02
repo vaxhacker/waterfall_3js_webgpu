@@ -662,6 +662,12 @@ export function createMixer(
     const update = (s: MixerSettings, open: boolean, selected: boolean) => {
       const db = read(s)
       if (db <= -60 && !level) return false
+      // A retiring self-send must fade from the tap it already hears.
+      // Changing Pre/Post on the way out can otherwise jump across the panner.
+      if (level && db <= -60 && id === to) {
+        adjust(level.gain, 0)
+        return false
+      }
       const which = mode()
       const dry = which === 'post' && db > -60 ? fader(s) : 0
       const active = sendPasses(which, db, selected, open, dry)
@@ -896,8 +902,14 @@ export function createMixer(
     return reachesChannel(to, from, id => directOutputs(id, paths, feeds, returns, bus => wired(bus, s)))
   }
   /** A return as a sender: what it feeds, and whether those sends are open. */
-  type Lane = Tap & { sends: Map<ChannelId, Send>; open: boolean; selected: boolean }
+  type Lane = Tap & {
+    sends: Map<ChannelId, Send>
+    open: boolean
+    selected: boolean
+    retireSelf?: { at: number; cancel: () => void }
+  }
   const lanes = new Map<ChannelId, Lane>()
+  let nextSelfRelease = Infinity
   /** One limiter and delay per feedback destination. */
   const loops = new Map<ChannelId, ReturnType<typeof returnLoop>>()
   function laneOf(id: ChannelId) {
@@ -966,16 +978,39 @@ export function createMixer(
       if (isReturn(id) || returns[id]) for (const to of ids) if (open(id, to)) out.push(to)
       return out
     }
+    const circles = new Set<ChannelId>()
+    circling.clear()
+    nextSelfRelease = Infinity
     for (const [from, lane] of lanes) {
       for (const [to, send] of lane.sends) {
+        // A self-send always goes through a delay. Music drops the edge
+        // from the patch at the bottom stop. Let its 9 ms glide reach
+        // silence before unplugging it, unless the return itself is gone.
+        if (from === to) {
+          const present = isReturn(to) ? !returns[to]?.removed : !!returns[to]
+          if (present && !open(from, to) && send.wired() && ctx.currentTime > 0 && !('startRendering' in ctx)) {
+            if (!lane.retireSelf) {
+              // Stop can end mixer updates before this fade finishes. Only
+              // disconnect this edge. Refreshing would wake sleeping racks.
+              const at = ctx.currentTime + nodes.lead + .14
+              lane.retireSelf = { at, cancel: atAudioTime(ctx, at, send.close) }
+            }
+            if (ctx.currentTime < lane.retireSelf.at) {
+              nextSelfRelease = Math.min(nextSelfRelease, lane.retireSelf.at)
+              circles.add(to)
+              circling.add(from)
+              continue
+            }
+          }
+          lane.retireSelf?.cancel()
+          delete lane.retireSelf
+        }
         if ((isReturn(from) || returns[from]) && open(from, to)) continue
         send.close()
         lane.sends.delete(to)
       }
       if (!lane.sends.size) lanes.delete(from)
     }
-    const circles = new Set<ChannelId>()
-    circling.clear()
     for (const to of ids) {
       const target = isReturn(to) ? (to === 'TapeA' ? tape?.a : tape?.b)?.input : inputs[to]
       if (!target) continue
@@ -1029,6 +1064,20 @@ export function createMixer(
     }
     return wires
   }
+  // One 64-pass calculation per distinct feedback mix. A host can edit
+  // the same frame in place, so compare the actual wires and their gains.
+  const measured = new WeakMap<ReturnType<typeof returnLoop>, { wires: LoopWire[]; growth: number }>()
+  function feedbackGrowth(loop: ReturnType<typeof returnLoop>, wires: LoopWire[]) {
+    const last = measured.get(loop)
+    if (last && last.wires.length === wires.length && wires.every((wire, i) => {
+      const old = last.wires[i]!
+      return wire.from === old.from && wire.to === old.to && wire.delayed === old.delayed &&
+        wire.gain === old.gain && wire.pan === old.pan
+    })) return last.growth
+    const growth = loopGrowth(wires)
+    measured.set(loop, { wires, growth })
+    return growth
+  }
   /** Count every way back to a return, also those through strips and groups.
    * Loops that do not share a circle leave each other alone. */
   function balanceLoops(s: MixerFrame) {
@@ -1040,12 +1089,12 @@ export function createMixer(
     }
     const next = (id: ChannelId) => from(id).map(wire => wire.to as ChannelId)
     const done = new Set<ChannelId>()
-    for (const id of loops.keys()) {
+    for (const [id, leader] of loops) {
       if (done.has(id)) continue
       const reached = new Set([id])
       for (const at of reached) for (const to of next(at)) reached.add(to)
       const circle = new Set([...reached].filter(at => reachesChannel(at, id, next)))
-      const growth = loopGrowth([...circle].flatMap(from).filter(wire => circle.has(wire.to as ChannelId)))
+      const growth = feedbackGrowth(leader, [...circle].flatMap(from).filter(wire => circle.has(wire.to as ChannelId)))
       for (const [to, loop] of loops) if (circle.has(to)) {
         loop.balance(growth)
         done.add(to)
@@ -1403,7 +1452,7 @@ export function createMixer(
       adjust(strip.dry, strip.dryOpen ? busGain(s[strip.dryKey]) : 0)
       adjust(strip.pan, s[strip.panKey] / 100, true)
     }
-    if (relink && lanes.size) linkReturns()
+    if ((relink && lanes.size) || (nextSelfRelease !== Infinity && ctx.currentTime >= nextSelfRelease)) linkReturns()
     if (lanes.size) spread(s, fed)
     tape?.update(deck, fed.has('TapeA'), fed.has('TapeB'), returnsOnly,
       [insideWait('TapeA', clock?.wait('TapeA') ?? timing.returns), insideWait('TapeB', clock?.wait('TapeB') ?? timing.returns)], area,
@@ -1541,6 +1590,12 @@ export function createMixer(
         }
         strip.insert.close()
       }
+      for (const lane of lanes.values()) {
+        lane.retireSelf?.cancel()
+        for (const send of lane.sends.values()) send.close()
+      }
+      lanes.clear()
+      nextSelfRelease = Infinity
       for (const loop of loops.values()) loop.close()
       loops.clear()
       for (const bank of rests.values()) bank.close()
