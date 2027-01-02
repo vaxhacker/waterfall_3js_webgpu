@@ -2367,6 +2367,31 @@ test('Silo and the reel forget a deleted future hit but keep the Ram that played
   }
 })
 
+test('the first score edit protects outgoing attacks before worker setup can block', async t => {
+  const { song, s, ctx, deck, heard, start, until, transport } = live(t)
+  deck.recalls = true
+  slowSynth(song, ctx)
+  s.clock(120, 16)
+  for (let i = 1; i <= 16; i++) s.setStep(1, i, { note: 50 + i, velocity: 100 })
+  song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
+  await start()
+  until(60)
+  const regular = transport.buffering.scheduledUntil
+  assert.deepEqual(heard().map(n => n.note), [51])
+  s.setStep(1, 2, { note: 92 })
+  s.setStep(1, 3, { note: 93 })
+  // The edit timer has not fired. Only the old score can play during a stall.
+  assert.deepEqual(heard().map(n => n.note), [51, 52, 53])
+  assert.equal(transport.buffering.scheduledUntil, regular)
+  ctx.currentTime = .19
+  transport.rack.pump(.21, true, 'handover')
+  ctx.currentTime = .25
+  transport.rack.pump(.25)
+  assert.deepEqual(heard().filter(n => n.time < .4).map(n => n.note), [51, 52, 93])
+  near(heard()[1].time, .18)
+  near(heard()[2].time, .305)
+})
+
 test('repeated early pulses keep each reservation through the regular pulse', t => {
   const { ctx, node, heard, deck } = fixture(t)
   deck.recalls = true
