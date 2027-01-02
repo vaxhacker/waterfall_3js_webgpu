@@ -10,8 +10,9 @@ interface RangeField {
   max: number
   step: number
   unit: string
-  /** Optional relative tracking supplied by the enclosing workstation. */
-  response?: 'dial' | 'slider'
+  /** Optional relative tracking supplied by the enclosing workstation. A fader
+   * that draws its own thumb gives its length along the track as `--thumb`. */
+  response?: 'dial' | 'slider' | 'fader'
   tip: string
   change: (value: number) => void
 }

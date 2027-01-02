@@ -230,7 +230,7 @@ export class FlowSlider extends ParameterRoutes {
       const position = logSteps ? (v: number) => Math.round(fraction(v) * logSteps)
         : bounds ? value : (e.currentTarget as HTMLInputElement).valueAsNumber
       const relative = !turning && !!this.responseHost?.response?.slider
-      this.hand.press(e, value, turning || relative ? position : undefined, relative)
+      this.hand.press(e, value, turning || relative ? position : undefined, relative ? 'slider' : 'dial')
     }
     const wheel = (e: WheelEvent) => this.hand.wheel(e)
     const input = html`<input

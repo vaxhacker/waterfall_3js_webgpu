@@ -355,6 +355,7 @@ mixer-channel-name::part(field) {
   gap: 3px;
 }
 .fader input {
+  --thumb: 15px;
   writing-mode: vertical-lr;
   direction: rtl;
   appearance: none;
@@ -369,7 +370,7 @@ mixer-channel-name::part(field) {
 .fader input::-webkit-slider-thumb {
   appearance: none;
   width: 27px;
-  height: 15px;
+  height: var(--thumb);
   border: 1px solid #0b0d0e;
   border-radius: 3px;
   background:
@@ -380,7 +381,7 @@ mixer-channel-name::part(field) {
 .fader input::-moz-range-thumb {
   box-sizing: border-box;
   width: 27px;
-  height: 15px;
+  height: var(--thumb);
   border: 1px solid #0b0d0e;
   border-radius: 3px;
   background:

@@ -108,7 +108,7 @@ export class AudioFader extends LitElement {
     }
     const press = (e: PointerEvent) => {
       const relative = mode === 'Dry' && !!knobHost(this)?.response?.slider
-      this.hand.press(e, value, mode !== 'Dry' || relative ? value : undefined, relative)
+      this.hand.press(e, value, mode !== 'Dry' || relative ? value : undefined, relative ? 'fader' : 'dial')
     }
     const key = (e: KeyboardEvent) => { if (this.hand.key(e, value)) rangeKey(e) }
     if (mode !== 'Dry') {

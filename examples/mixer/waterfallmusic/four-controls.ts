@@ -658,7 +658,7 @@ export function fourControls(host: FourHost) {
         ${rotary(i, knobs[4])}<div class="lamp"><i id="gr${i}"></i></div>${rotary(i, knobs[5])}
         <button data-i=${i} class=${live(s.mute ? 'mute on' : 'mute')} aria-pressed=${live(String(s.mute))}
           aria-label="Mute ${parts[i]}" @click=${mute}>MUTE</button>
-        <div class="fader"><input id="f${i}" aria-label="${labels[i]} level" type="range" data-response="slider" min="0" max="1.4"
+        <div class="fader"><input id="f${i}" aria-label="${labels[i]} level" type="range" data-response="fader" min="0" max="1.4"
           step=".01" .value=${live(String(s.level))} @input=${fader}><div class="bar"><i id="m${i}"></i></div></div>
         <div class="name">${parts[i]}</div>
       </div>`
