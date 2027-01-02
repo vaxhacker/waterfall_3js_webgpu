@@ -245,6 +245,14 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
       const first = Number.isFinite(sample) ? Math.max(-1, Math.min(1, sample)) : 0
       ring[position & mask] = first
       other[position & mask] = p.stereo ? (Number.isFinite(bIn) ? Math.max(-1, Math.min(1, bIn)) : 0) : first
+      // Readers with identical inputs can share a sum for this frame only.
+      let lastChannel = -1,
+        lastRate = 0,
+        lastAge = 0,
+        lastTap = -1,
+        lastSum = 0,
+        lastTurn = 0,
+        lastValue = 0
       let a = 0,
         b = 0
       for (let i = 0; i < 4; i++) {
@@ -338,6 +346,60 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
                 }
                 seed = state
                 if (!r.quiet) for (; j < taps; j++) y += cycle[j & 3]!
+                break
+              }
+              // Uneven speeds still need every tap. After a fresh capture
+              // this frame, both a repeat and a redraw read the same span.
+              // Keep the dropout decisions and advance the same random
+              // stream even when another reader already computed the sum.
+              if (turn >= 1 && taps - k >= 12 && r.samples === r.history && r.origin === position - length) {
+                const history = r.history
+                const origin = r.origin
+                let state = seed
+                const channel = p.stereo && history === other ? 1 : 0
+                if (
+                  channel === lastChannel &&
+                  !p.dropout &&
+                  rate === lastRate &&
+                  age === lastAge &&
+                  k === lastTap &&
+                  y === lastSum
+                ) {
+                  const draws = (lastTurn - turn) * (r.audible ? 2 : 1)
+                  for (let d = 0; d < draws; d++) state = nextSeed(state)
+                  turn = lastTurn
+                  y = lastValue
+                } else {
+                  lastChannel = channel
+                  lastRate = rate
+                  lastAge = age
+                  lastTap = k
+                  lastSum = y
+                  const threshold = p.dropout * 4294967296
+                  // At least four taps per turn, so a step can cross
+                  // only one boundary. Never accumulate fractional steps.
+                  let boundary = (turn + 1) * length
+                  for (let j = k; j < taps; j++) {
+                    const point = age + (rate * (j + 0.5)) / taps
+                    if (point >= boundary) {
+                      turn++
+                      boundary += length
+                      if (r.audible) state = nextSeed(state)
+                      state = nextSeed(state)
+                      r.quiet = state >>> 0 < threshold
+                    }
+                    if (r.quiet) continue
+                    const phase = point - turn * length
+                    const pos = Math.min(length - 1, phase)
+                    const index = Math.floor(pos)
+                    const x = history[(origin + index) & mask]!
+                    const value = x + (history[(origin + index + 1) & mask]! - x) * (pos - index)
+                    y += value * Math.min(1, Math.min(phase, length - phase) / edge)
+                  }
+                  lastTurn = turn
+                  lastValue = y
+                }
+                seed = state
                 break
               }
               turn = Math.floor(here / length)

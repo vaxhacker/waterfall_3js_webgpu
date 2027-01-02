@@ -905,3 +905,26 @@ test('Otter Space keeps each random repeat and dropout inside a high-speed trave
   const input = Float32Array.from({ length: 1024 }, (_, i) => i % 83 < 11 ? 0 : ((i * 37) % 71 - 35) / 64)
   assert.equal(hash(...otters(p, input, 96000)), 'c1b34c8a368c1eb1cf4fe8d4742d9eeb329f117f2d25b5b63a4955ece8676421')
 })
+
+test('Otter Space preserves stereo and the next random turn as uneven readers meet and separate', () => {
+  // Park the fourth pilot at the start. It bends all three readers by
+  // a constant, so they cross many boundaries at a non-integer speed.
+  const p = { ...fresh('fourotters').patch, grain: 4, stereo: 1, repeat: 0, bend: 1, dropout: 0, speed3: 0, spread: 0 }
+  for (const i of [0, 1, 2]) Object.assign(p, { ['from' + i]: 8, ['speed' + i]: 9.97, ['depth' + i]: 10 })
+  const engine = fourotters.otterEngine(96000)
+  const left = Float32Array.from({ length: 1024 }, (_, i) => i % 83 < 11 ? 0 : ((i * 37) % 71 - 35) / 64)
+  const right = Float32Array.from(left, (_, i) => ((i * 13) % 93 - 46) / 64)
+  const a = new Float32Array(left.length), b = a.slice()
+  for (const [offset, edit] of [
+    [0, {}],
+    [256, { repeat: .45, dropout: .1 }],
+    [512, { speed0: 8.75, dropout: 0 }],
+    [768, { repeat: .4, dropout: .6 }],
+  ]) {
+    engine.set(fourotters.flight(Object.assign(p, edit)))
+    const segment = data => data.subarray(offset, offset + 256)
+    engine.process(segment(left), segment(a), segment(b), segment(right))
+  }
+  // Captured on the original engine, which reads every tap separately.
+  assert.equal(hash(a, b), '83780e58372a2265b4d455bcb7af933f00456eea44dee05c406dd923fd6cd8ae')
+})
