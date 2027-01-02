@@ -4,7 +4,7 @@ import { guard } from 'lit/directives/guard.js'
 import { ref } from 'lit/directives/ref.js'
 import { mixerBuses, type Bus, type StripTapStage } from '@waterfallsim/studio/scene/mixer'
 import { players, stripHeading, stripTitles } from '@waterfallmusic/sdk/channel-title'
-import { audioLevel, audioPaths, audioRows } from '@waterfallmusic/sdk/midi-routing'
+import { audioLevel, audioMenuState, audioRows } from '@waterfallmusic/sdk/midi-routing'
 import {
   fourOccupant,
   fourRoutes,
@@ -81,7 +81,7 @@ export function masterTapeTo(project: MusicProject) {
 export function audioStripRouting(project: MusicProject, titles = stripTitles(project)) {
   // Reuse the menus across edits that leave the routing alone.
   // Each menu checks its possible routes only while it is open.
-  const dependencies = [...audioPaths(project), ...titles.values()]
+  const dependencies = audioMenuState(project, titles)
   const controls = (bus: Bus, source: boolean | string) => {
     const here = project.audioLabel(bus)
     const feed = project.stripFeeds[bus]
@@ -142,7 +142,7 @@ export function audioStripRouting(project: MusicProject, titles = stripTitles(pr
     </div>`
   }
   return (bus: Bus, source: boolean | string = false) =>
-    html`${guard([...dependencies, bus, source, project.trackId(bus)], () => controls(bus, source))}`
+    html`${guard([dependencies, bus, source, project.trackId(bus)], () => controls(bus, source))}`
 }
 
 /** Takes one connection of a strip out. The key names what it is connected to. */
