@@ -68,9 +68,9 @@ export const lapOrigin = ({ origin, loop }: PlaybackClock, score: { tempo: numbe
   loop ? origin + loop.lapsFrom * sixteenth(score) : origin
 
 const none: ReadonlySet<number> = new Set()
-/** True for the sound of a channel whose instruments a worker still has to render. */
-export const isMissing = ({ source, channel }: RenderedPart, missing: ReadonlySet<number>) =>
-  source === 'Synth' && missing.has(channel)
+/** True for all sounds of a channel that has an instrument which a worker still has to render.
+ * The others wait for it, or two layers of one channel would play different notes. */
+export const isMissing = ({ channel }: RenderedPart, missing: ReadonlySet<number>) => missing.has(channel)
 const stripOf = ({ source, channel }: RenderedPart) => source + '/' + channel
 
 /** Two players that change places: when, for how many seconds, and how alike they are there,
@@ -497,9 +497,12 @@ export class Players {
     this.routes.add(player)
     this.swaps.set(player.strip, swap)
   }
-  /** Whether that player goes on here, as its channel has nothing new yet. */
+  /** Whether that player goes on here, as its channel has nothing new yet. WF-33 can have moved to
+   * another channel, where it plays already. */
   private holds({ part, strip }: Player) {
-    return isMissing(part, this.missing) && !this.swaps.has(strip)
+    const { source, channel } = part
+    const here = source === 'Synth' || this.song.receiver.channel === channel
+    return here && isMissing(part, this.missing) && !this.swaps.has(strip)
   }
   /** Take over the players that go on. */
   adopt(before?: Players) {
