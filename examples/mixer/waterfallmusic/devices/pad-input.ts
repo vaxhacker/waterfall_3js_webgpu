@@ -62,9 +62,10 @@ async function padNode(
   loaded: Promise<{ error: unknown } | undefined>,
   active: () => boolean,
 ) {
-  // Loading and speaker selection share the preview's five-second deadline.
-  // Only a constructed worklet can acknowledge startup. Charging a cold
-  // module load to its reply timer dropped the first gesture under load.
+  // Loading, speaker selection and the processor's answer share the preview's
+  // five-second deadline. The answer comes through the page, so a shorter limit
+  // takes a busy page for a broken processor. The 30 s of the programs that a
+  // whole song waits for are too long for a tap. WF-33 has five seconds too.
   const failure = await loaded
   if (!active()) return
   if (failure) throw Error('pad module load failed', { cause: failure.error })
@@ -89,8 +90,9 @@ async function padNode(
   }
   try {
     const reply = start()
+    // The deadline has reported it by then. This lets go of a processor that never answers.
     const timeout = new Promise<never>((_, reject) => {
-      timer = window.setTimeout(() => reject(Error('pad processor startup timed out')), 150)
+      timer = window.setTimeout(() => reject(Error('pad processor startup timed out')), startupTimeout)
     })
     const ready = await Promise.race([reply, timeout])
     if (ready && active()) {

@@ -2164,7 +2164,86 @@ test('a cold pad module may take longer than the reply deadline without losing a
   w.input.stop()
 })
 
-test('a loaded pad processor must still answer within 150 ms', async t => {
+test('a pad processor whose answer waits behind a busy page plays the tap and leaves the take alone', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const w = padWorklet(t)
+  const channel = w.project.addMidiTrack()
+  w.project.routeAudio(channel, w.project.addAudioTrack())
+  w.face.audition.output = stop => w.padOutput(w.project, channel, stop)
+  const take = new AbortController()
+  const recorder = await w.openLiveMonitor(w.project, take)
+  t.after(() => { w.input.stop(); recorder.close() })
+  w.page.silent = true
+  w.down()
+  await settle()
+  t.mock.timers.tick(900)
+  await settle()
+  const [node] = w.nodes
+  node.emit({ type: 'ready' })
+  await settle()
+  assert.deepEqual(w.faults, [])
+  assert.equal(take.signal.aborted, false)
+  assert.deepEqual(node.messages.map(({ type }) => type), ['down'])
+})
+
+test('a pad and a key that come while Play opens the mixer end without a fault', async t => {
+  const w = padWorklet(t)
+  const channel = w.project.addMidiTrack()
+  w.project.receive('Wf33', channel)
+  w.project.routeAudio(channel, w.project.addAudioTrack())
+  w.face.audition.output = stop => w.padOutput(w.project, channel, stop)
+  const live = w.liveInput(w.project)
+  t.after(() => { w.input.stop(); live.stop() })
+  const play = async () => {
+    w.down()
+    live.press(channel, 60, 100, 0)
+    await settle()
+    w.input.up('pad')
+    assert.deepEqual(w.faults, [])
+    assert.equal(live.error, '')
+    assert.equal(w.nodes.length, 0)
+  }
+  const resume = Promise.withResolvers()
+  w.page.starting = resume.promise
+  // Play begins with this, and the strips of the song come later.
+  const opening = w.project.audio.resume()
+  assert.equal(w.project.audio.state, 'starting')
+  await play()
+  resume.resolve()
+  await opening
+  w.project.audio.input = () => undefined
+  await play()
+  delete w.project.audio.input
+  w.down('next')
+  await settle()
+  assert.deepEqual(w.faults, [])
+  assert.deepEqual(w.nodes.map(({ messages }) => messages.length), [1], 'the next tap plays')
+})
+
+test('a pad that gives up on a slow desk leaves the take that waits for it alone', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  const w = padWorklet(t)
+  const channel = w.project.addMidiTrack()
+  w.project.routeAudio(channel, w.project.addAudioTrack())
+  w.face.audition.output = stop => w.padOutput(w.project, channel, stop)
+  const resume = Promise.withResolvers()
+  w.page.starting = resume.promise
+  const take = new AbortController()
+  const recording = w.openLiveMonitor(w.project, take)
+  t.after(() => w.input.stop())
+  w.down()
+  await settle()
+  t.mock.timers.tick(5000)
+  await settle()
+  assert.match(w.faults[0], /Drumwelt.*timed out/)
+  assert.equal(take.signal.aborted, false)
+  resume.resolve()
+  const recorder = await recording
+  assert.equal(recorder.ctx.state, 'running')
+  recorder.close()
+})
+
+test('a loaded pad processor must answer within the five seconds of its tap', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] })
   const w = padWorklet(t)
   w.page.silent = true
@@ -2172,13 +2251,13 @@ test('a loaded pad processor must still answer within 150 ms', async t => {
   await settle()
   const [node] = w.nodes
   assert.ok(node)
-  t.mock.timers.tick(149)
+  t.mock.timers.tick(4999)
   await settle()
   assert.deepEqual(w.faults, [])
   t.mock.timers.tick(1)
   await settle()
   assert.equal(w.faults.length, 1)
-  assert.match(w.faults[0], /Drumwelt.*processor startup timed out/)
+  assert.match(w.faults[0], /Drumwelt.*startup timed out/)
   assert.equal(node.closed, true)
   assert.equal(node.output, undefined)
   assert.equal(node.ctx.sources.length, 0)
