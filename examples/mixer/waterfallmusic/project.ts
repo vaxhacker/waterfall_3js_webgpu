@@ -1578,7 +1578,11 @@ export class MusicProject extends EventTarget {
       this.cached = undefined
     this.feedbackInput = undefined
     this.offlineFeedback = undefined
-    this.steady = undefined
+    // The scheduled Studio frame leaves channel gain and pan to the
+    // player. A mix-only change can keep it, even through a MIDI Hold.
+    // An ordinary studio edit, another score or a batch still retires it.
+    if (!this.cached || this.depth || this.steady?.notes !== this.sequence.noteVersion)
+      this.steady = undefined
     this.pendingChange = this.depth > 0
     if (this.pendingChange) return
     this.version++
@@ -1819,7 +1823,13 @@ export class MusicProject extends EventTarget {
     })
   }
   private steady:
-    | { offline: boolean; light: boolean; lanes: ReturnLanes; design: ReturnType<MusicProject['frame']> }
+    | {
+        notes: number
+        offline: boolean
+        light: boolean
+        lanes: ReturnLanes
+        design: ReturnType<MusicProject['frame']>
+      }
     | undefined
   /** What the mixer plays now. Do not write to it, the next update can share it. */
   playbackFrame(seconds: number, offline = false) {
@@ -1857,7 +1867,7 @@ export class MusicProject extends EventTarget {
     // readers and export always get a fully enumerable frame.
     const light = internal && this.manualVersion === this.version && this.chain.held === this.defaultHeld
     const design = this.sampleFrame(seconds, offline, true, light)
-    this.steady = { offline, light, lanes: this.lanes, design }
+    this.steady = { notes: this.sequence.noteVersion, offline, light, lanes: this.lanes, design }
     return design
   }
   update(seconds: number, dt: number, origin?: number | (() => number)) {

@@ -296,6 +296,39 @@ test('steady playback reuses only the private patch and still ticks through edit
   assert.ok(tick(.16) !== tick(.18), 'sample PX every tick')
 })
 
+test('scheduled playback keeps the steady scene across MIDI faders and retires it for note or Studio edits', t => {
+  const song = new api.MusicProject()
+  t.after(() => song.close())
+  const n = song.addMidiTrack()
+  const frames = []
+  song.audio.updateScene = (_, frame, seconds) => frames.push({ frame, seconds })
+  const tick = () => {
+    const seconds = frames.length / 50
+    song.update(seconds, .02, 8)
+    assert.equal(frames.at(-1).seconds, seconds)
+    return frames.at(-1).frame
+  }
+  const s = song.sequence
+  const initial = tick()
+  s.setChannel(n, { pan: 73 })
+  assert.ok(initial === tick())
+  s.hold([{ channel: n, field: 'volume', value: 42 }])
+  assert.equal(s.channel(n).volume, 42)
+  assert.ok(initial === tick())
+  s.hold([])
+  assert.ok(initial === tick())
+  s.setChannel(n, { expression: 17 })
+  const notes = tick()
+  assert.ok(initial !== notes)
+  song.tune({ audioWf33X: 13 })
+  assert.ok(notes !== tick())
+  song.hold({ audioWf33X: 92 })
+  assert.equal(tick().audioWf33X, 92)
+  song.hold({})
+  assert.equal(tick().audioWf33X, 13)
+  assert.ok(song.playbackFrame(.2, true) !== frames.at(-1).frame)
+})
+
 test('playback patch keeps offline and isolated PX reads out of live controls', t => {
   const song = new api.MusicProject()
   t.after(() => song.close())
