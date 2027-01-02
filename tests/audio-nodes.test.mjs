@@ -509,8 +509,8 @@ test('PAN•FORD keeps the echo of a loop note after one played by hand', t => {
 })
 
 /** A real mixer with its decks. `run` plays a scene and says how many notes began. */
-function desk(t, sample, ceiling, patchSources) {
-  browser(t, ['cancelAndHoldAtTime'])
+function desk(t, sample, ceiling, patchSources, methods = ['cancelAndHoldAtTime']) {
+  browser(t, methods)
   m.timers.clear()
   t.after(() => m.timers.clear())
   let begun = 0
@@ -550,9 +550,9 @@ function desk(t, sample, ceiling, patchSources) {
 const silent = Object.fromEntries(['Synth', 'Grains', 'Drops', 'Beat', 'Euclid'].map(name => [`audio${name}`, 0]))
 
 test('Stop cancels a Main opening waiting for a compatibility strip mute', t => {
-  const { ctx, mixer } = desk(t, undefined, undefined, inputs => Object.assign(inputs, { genericStrips: true }))
+  // SoundMixer opens the first voice in its constructor and captures its lead there.
+  const { ctx, mixer } = desk(t, undefined, undefined, inputs => Object.assign(inputs, { genericStrips: true }), [])
   t.after(() => mixer.close())
-  browser(t, [])
   ctx.baseLatency = .01
   const frame = { ...m.defaults, ...silent, audioLevel: 0, audioBeatDevil: 0, audioMixFallsDry: 0,
     audioMixFallsMute: 0, effectChains: { Falls: [], TapeA: [], TapeB: [], Master: [] } }
