@@ -448,6 +448,7 @@ export function startRack(
   let reserve: ((until?: number, wake?: number) => void) | undefined
   let notes: ReturnType<typeof readScore> | undefined
   let loopVersion = 0
+  let pendingVersion: number | undefined
   let closed = false
   let mute = Infinity
   /** Until the opening pulses of an export have arrived. */
@@ -638,7 +639,12 @@ export function startRack(
     // A worker can still be preparing a new grid across several stalls.
     // Continue protecting the unchanged, audible one during ordinary ticks.
     const holding = !edited && pending?.recallAt === Infinity
-    edited ||= notes !== undefined && notes.version !== score.scheduleVersion
+    // A worker may need many ticks. Diff the outgoing queue just once per
+    // revision while continuing to fill it with the committed notes.
+    const changed = notes !== undefined && notes.version !== score.scheduleVersion
+    const waiting = changed && pending?.recallAt === Infinity
+    edited ||= changed && (!waiting || pendingVersion !== score.scheduleVersion)
+    pendingVersion = waiting ? score.scheduleVersion : undefined
     previous = rack
     copies = song.copies
     placements = song.placements.placed
@@ -683,6 +689,7 @@ export function startRack(
       if (!pending) notes = undefined
       reserve = undefined
       next = sent = shortUntil = early = reserved = 0
+      pendingVersion = undefined
       buffering.reset()
       return
     }

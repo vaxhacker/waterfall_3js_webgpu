@@ -173,11 +173,48 @@ function indexMessages(events: MidiEvent[]): MidiSchedule {
     Object.freeze(event)
   }
   for (const part of parts) Object.freeze(part)
+  return scheduleFor(events, attacks, parts)
+}
+
+function scheduleFor(
+  events: MidiEvent[],
+  attacks: readonly number[],
+  parts: readonly (readonly MidiEvent[])[],
+) {
   return Object.freeze({
     events: Object.freeze(events),
     attacks: Object.freeze(attacks),
     channel: (n: number) => parts[address(n)]!,
   })
+}
+
+// CC7 and CC10 are zero-time setup packets. Keep the exact interleaving
+// with timed automation, unisons and releases, including on a delayed lap.
+// An outgoing player can still hold the entire old schedule during handover.
+function remix(previous: MidiSchedule, sequence: StepSequence): MidiSchedule {
+  let events: MidiEvent[] | undefined
+  const parts = channelNumbers.map(n => previous.channel(n))
+  const edited = new Map<number, MidiEvent[]>()
+  for (let i = 0; i < previous.events.length; i++) {
+    const event = previous.events[i]!
+    if (event.seconds > 0) break
+    const [status, cc, value] = event.bytes
+    if (event.automation || status >> 4 !== 11 || (cc !== 7 && cc !== 10)) continue
+    const index = status & 15
+    const next = sequence.channel(index + 1)[cc === 7 ? 'volume' : 'pan']
+    if (value === next) continue
+    const bytes: MidiEvent['bytes'] = [status, cc, next]
+    Object.freeze(bytes)
+    const part = edited.get(index) ?? parts[index]!.slice()
+    const packet = Object.freeze({ ...event, bytes })
+    events ??= previous.events.slice()
+    events[i] = packet
+    part[part.indexOf(event)] = packet
+    edited.set(index, part)
+  }
+  if (!events) return previous
+  for (const [index, part] of edited) parts[index] = Object.freeze(part)
+  return scheduleFor(events, previous.attacks, parts)
 }
 
 /** MIDI 1 channel expression follows the latest attacking note. When it
@@ -410,7 +447,7 @@ interface CycleEdit {
 interface EventPlan {
   revision: number
   lap: number
-  schedules: Map<number, Partial<Record<MidiStage, MidiSchedule>>>
+  schedules: Map<number, Partial<Record<MidiStage, { version: number; schedule: MidiSchedule }>>>
   soloPath: Set<number> | undefined
   soloTracks?: Set<number>
   tracks: Map<number, Lane>
@@ -1015,7 +1052,7 @@ export class StepSequence extends EventTarget {
   private delayed: { revision: number; laps: Set<number>; inputs?: InputLaps } | undefined
   private planning = false
   private delayedLaps() {
-    if (this.delayed?.revision !== this.revision) {
+    if (this.delayed?.revision !== this.noteVersion) {
       const laps = new Set<number>()
       // Nobody hears a muted channel, not even through Audio From or MIDI From.
       const wrapping = channelNumbers.filter(n => !this.parts[n - 1]!.mute && chainWraps(this.chains[n - 1]!))
@@ -1042,7 +1079,7 @@ export class StepSequence extends EventTarget {
             generatorInput(this, n, bar, Infinity, offset => laps.add(Math.ceil(offset / cycle)))
         }
       }
-      this.delayed = { revision: this.revision, laps }
+      this.delayed = { revision: this.noteVersion, laps }
       const transforms = wrapping.filter(n => {
         const { order, bypassed, patches } = this.chains[n - 1]!
         return order.some(id => !bypassed.includes(id) && needsStrikes(id, patches?.[id]))
@@ -1578,6 +1615,12 @@ export class StepSequence extends EventTarget {
   get scheduleVersion() {
     return this.performanceVersion + this.recallEdits
   }
+  // Volume and pan change the performance and its wire packets, but not
+  // note timing, velocity, routing or the inputs to MIDI transforms.
+  private mixEdits = 0
+  get noteVersion() {
+    return this.scheduleVersion - this.mixEdits
+  }
   private holds = 0
   /** Includes transient controller holds. The saved document revision excludes them. */
   get performanceVersion() {
@@ -1991,6 +2034,9 @@ export class StepSequence extends EventTarget {
       })
     )
       return
+    const mixOnly = (values: Partial<Record<MidiDial, number>>) =>
+      values.expression === undefined && values.program === undefined
+    if ([...this.held.values()].every(mixOnly) && [...next.values()].every(mixOnly)) this.mixEdits++
     this.held = next
     this.holds++
     this.dispatchEvent(new Event('change'))
@@ -2260,14 +2306,15 @@ export class StepSequence extends EventTarget {
     // A repeated MIDI value shouldn't invalidate scheduled notes. Compare
     // with the authored channel even while a controller holds it elsewhere.
     // The first write still claims a missing track at its default level.
-    if (
+    const mixOnly =
       this.hasTrack(n) &&
       saved.mute === next.mute &&
       saved.solo === next.solo &&
-      midiFields.every(key => saved[key] === next[key])
-    )
-      return
+      saved.program === next.program &&
+      saved.expression === next.expression
+    if (mixOnly && saved.pan === next.pan && saved.volume === next.volume) return
     this.useTrack(n)
+    if (mixOnly) this.mixEdits++
     this.parts[n - 1] = next
     this.changed()
   }
@@ -3237,14 +3284,13 @@ export class StepSequence extends EventTarget {
   }
   private eventPlan: EventPlan | undefined
   private plan() {
-    if (this.eventPlan?.revision !== this.performanceVersion || this.eventPlan.lap !== this.lap) {
+    if (this.eventPlan?.revision !== this.noteVersion || this.eventPlan.lap !== this.lap) {
       this.eventPlan = {
-        revision: this.performanceVersion,
+        revision: this.noteVersion,
         lap: this.lap,
         // Changing laps keeps just the encoded packets. Previewing a recall
         // swaps out the whole plan, including this cache, until the read ends.
-        schedules:
-          this.eventPlan?.revision === this.performanceVersion ? this.eventPlan.schedules : new Map(),
+        schedules: this.eventPlan?.revision === this.noteVersion ? this.eventPlan.schedules : new Map(),
         soloPath: this.soloPath(),
         tracks: new Map(),
         layers: new Map(),
@@ -3349,7 +3395,15 @@ export class StepSequence extends EventTarget {
     const plan = this.plan()
     const { schedules, lap } = plan
     const saved = schedules.get(lap) ?? {}
-    if (saved[stage]) return saved[stage]
+    const cached = saved[stage]
+    const version = this.scheduleVersion
+    if (cached) {
+      if (cached.version !== version) {
+        cached.schedule = remix(cached.schedule, this)
+        cached.version = version
+      }
+      return cached.schedule
+    }
     const events: MidiEvent[] = []
     const tick = 15 / this.tempo
     for (const n of channelNumbers) {
@@ -3392,7 +3446,7 @@ export class StepSequence extends EventTarget {
     const rank = (e: MidiEvent) => (e.voice === undefined ? 0 : e.bytes[0] >> 4 === 8 ? 1 : 2)
     events.sort((a, b) => a.seconds - b.seconds || rank(a) - rank(b))
     const schedule = indexMessages(events)
-    saved[stage] = schedule
+    saved[stage] = { version, schedule }
     schedules.set(lap, saved)
     // A long bounce can turn pages on every lap. Keep a small window around
     // playback, without retaining the entire export on the sequence.

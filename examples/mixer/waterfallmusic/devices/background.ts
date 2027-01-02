@@ -1,3 +1,4 @@
+import { RenderPool } from '@waterfallmusic/sdk/render-pool'
 import {
   pendingChannel,
   matchesChannel,
@@ -15,11 +16,15 @@ type Reply = { parts?: ChannelResult[] }
 /** Dry voices and their inserts stay together. The sample bank is sent
  * once, by copy, so playback and export can still use the host's takes. */
 export class BackgroundChannels extends RenderWorker<Request, Reply, RenderedPart[]> {
+  // A worker owns its copy until eviction. Missing entries are safe:
+  // mixChannel re-creates them from the plan and validates every key.
+  private seeded = new WeakSet<object>()
   constructor() {
     // 30 seconds, as the WAV writer waits. The time includes unpacking the program and the
     // first long part on a busy computer. Nothing else renders this song when it runs out,
     // and each new Play starts a cold worker, so a short limit could refuse Play for good.
     super('music-channel-worker', 'WaterfallMusic instruments', 30_000, worker => {
+      this.seeded = new WeakSet()
       worker.postMessage({ padTakes, heldTakes, breakTakes, loopTakes, rackTakes })
     })
   }
@@ -30,6 +35,7 @@ export class BackgroundChannels extends RenderWorker<Request, Reply, RenderedPar
       !jobs.every((job, index) => matchesChannel(job, parts[index]))
     )
       throw RangeError('Invalid channel render')
+    for (const job of jobs) for (const [, dry] of job.dry ?? []) this.seeded.add(dry)
     return parts.map(pendingChannel)
   }
   render(jobs: ChannelJob[], finish: (parts: RenderedPart[]) => void, cancelled?: () => void) {
@@ -37,6 +43,18 @@ export class BackgroundChannels extends RenderWorker<Request, Reply, RenderedPar
     // One busy drum rack can take longer than the watchdog to render. Let
     // the worker prove progress at most three times, keeping the final
     // stereo transfer and signature checks atomic.
-    return this.send({ jobs }, finish, cancelled, Math.min(3, jobs.length - 1))
+    const batch = jobs.map(job => {
+      if (!job.dry) return job
+      return { ...job, dry: job.dry.filter(([, dry]) => !this.seeded.has(dry)) }
+    })
+    return this.send({ jobs: batch }, finish, cancelled, Math.min(3, jobs.length - 1))
   }
+}
+
+export function channelPool(width: number) {
+  return new RenderPool<ChannelJob, RenderedPart, number>(
+    width,
+    () => new BackgroundChannels(),
+    job => job.channel,
+  )
 }

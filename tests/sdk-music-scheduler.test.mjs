@@ -2344,6 +2344,40 @@ test('Silo and the reel forget a deleted future hit but keep the Ram that played
   }
 })
 
+test('waiting for workers rechecks each edit once while the committed rack keeps its attacks', t => {
+  const f = fixture(t)
+  const { song, s, ctx, play, heard, deck } = f
+  deck.recalls = true
+  const { calls } = observe(t, f, 'facets')
+  s.clock(120, 16)
+  for (let i = 1; i <= 16; i++) s.setStep(1, i, { note: 50 + i, velocity: 100 })
+  song.setConstellation({ facets: slot('facets'), trailglass: slot('trailglass', { channel: 1 }) })
+  const rack = play(.055, .055, 2.055)
+  rack.at(.06)
+  rack.beforeRender()
+  const refill = t.mock.method(song.inserts.clock(ctx), 'refill')
+  const reserved = heard()[4]
+  const wait = (now, edited = false) => {
+    ctx.currentTime = now
+    rack.pump(now, edited, { recallAt: Infinity })
+    assert.equal(heard()[4], reserved)
+  }
+  s.setStep(1, 5, { note: 90 })
+  for (const now of [.07, .08, .10, .12]) wait(now)
+  assert.equal(refill.mock.callCount(), 1)
+  s.setStep(1, 5, { note: 91 })
+  for (const now of [.14, .16, .18]) wait(now)
+  assert.equal(refill.mock.callCount(), 2)
+  wait(.20, true)
+  assert.equal(refill.mock.callCount(), 3)
+  rack.pump(.22, true, 'handover')
+  assert.equal(refill.mock.callCount(), 4)
+  assert.ok(reserved.recalled !== undefined)
+  for (let ms = 220; ms <= 650; ms += 16) rack.at(ms / 1000)
+  assert.deepEqual(heard().slice(0, 5).map(n => n.note), [51, 52, 53, 54, 91])
+  assert.deepEqual(calls.map(c => c.step), [0, 1, 2, 3, 4, 5])
+})
+
 test('a mixed rack keeps the original reserve through pending ticks, then withdraws it at the cut', t => {
   const f = fixture(t)
   const { song, s, ctx, play, heard, deck } = f

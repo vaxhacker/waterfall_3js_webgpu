@@ -107,6 +107,53 @@ test('one schedule per realized lap keeps channel order but SDK packets stay wri
   assert.deepEqual(steady.events, expected)
 })
 
+test('pan and volume replace only the setup packets of each cached lap', () => {
+  const s = new StepSequence()
+  s.setNotes(1, { length: 16, notes: [
+    { at: 0, length: 2, velocity: 97, note: 60, curves: { bend: [0, 1, 0] } },
+    { at: 2, length: 1, velocity: 83, note: 60, late: 1 },
+  ] })
+  s.setLayers(1, [2])
+  const all = song => song.laps(() => ['input', 'output'].map(stage => song.midiSchedule(stage))).flat()
+  const original = all(s)
+  assert.equal(original.length, 4)
+  const packets = original.map(lap => structuredClone(lap.events))
+  const notes = s.noteVersion
+  const check = () => {
+    const copy = new StepSequence()
+    copy.replaceFrom(s, [], true)
+    const fresh = all(copy)
+    for (const [i, lap] of all(s).entries()) {
+      assert.deepEqual(lap.events, fresh[i].events)
+      assert.equal(lap.attacks, original[i].attacks)
+      assert.equal(lap.channel(2), original[i].channel(2))
+      assert.deepEqual(original[i].events, packets[i])
+      assert.ok(Object.isFrozen(lap.events) && Object.isFrozen(lap.channel(1)))
+      for (const event of lap.channel(1)) {
+        assert.ok(lap.events.includes(event) && Object.isFrozen(event) && Object.isFrozen(event.bytes))
+        if (event.voice !== undefined || event.automation) assert.ok(original[i].channel(1).includes(event))
+      }
+    }
+    assert.equal(s.noteVersion, notes)
+  }
+  const version = s.scheduleVersion
+  s.setChannel(1, { volume: 34, pan: 0 })
+  assert.equal(s.scheduleVersion, version + 1)
+  check()
+  s.hold([{ channel: 1, field: 'pan', value: 127 }])
+  check()
+  s.setChannel(1, { pan: 71 })
+  check()
+  s.hold([])
+  check()
+  for (const patch of [{ expression: 45 }, { program: 9 }, { solo: true }, { mute: true }]) {
+    const before = s.noteVersion
+    s.setChannel(1, patch)
+    assert.ok(s.noteVersion > before)
+  }
+  assert.equal(s.midiSchedule().channel(1).length, 0)
+})
+
 test('matching MIDI To and Post FX monitor changes preserve two held unisons and still follow pitch edits', () => {
   const s = new StepSequence()
   s.clock(60, 4)

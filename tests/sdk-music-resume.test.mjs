@@ -440,6 +440,32 @@ test('MIDI meters share a playing score but keep independent controller and hold
   assert.equal(reads, 4)
 })
 
+test('a fader sweep reuses velocity indexes until the notes change', t => {
+  const s = new api.StepSequence()
+  s.setStep(1, 1, { note: 60, velocity: 97 })
+  const mixer = new api.MidiLevels(s)
+  const tracks = new api.TrackLevels(s)
+  const chain = new api.ChainLevels(s)
+  const calls = ['midiSchedule', 'tap', 'chainVelocities'].map(key => t.mock.method(s, key))
+  const counts = () => calls.map(fn => fn.mock.callCount())
+  const read = () => [
+    mixer.read(0.01)[0].output,
+    tracks.read(1, 'pre', 0.01),
+    chain.read(1, { before: undefined }, 0.01),
+  ]
+  assert.deepEqual(read(), [97, 97, 97])
+  const first = counts()
+  assert.ok(first.every(n => n > 0))
+  for (let i = 0; i < 32; i++) {
+    s.setChannel(1, { pan: 127 - i, volume: i })
+    assert.deepEqual(read(), [97, 97, 97])
+  }
+  assert.deepEqual(counts(), first)
+  s.setStep(1, 1, { velocity: 68 })
+  assert.deepEqual(read(), [68, 68, 68])
+  assert.ok(counts().every((n, i) => n > first[i]))
+})
+
 test('MIDI meter lookback at a wrap belongs to the lap that just finished', () => {
   const s = new api.StepSequence()
   s.clock(120, 16)

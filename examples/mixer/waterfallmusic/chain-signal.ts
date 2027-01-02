@@ -180,8 +180,8 @@ export class ChainLevels {
     const { sequence } = this
     if (!sequence.channelAudible(n)) return 0
     const lap = sequence.heardLap(position)
-    if (this.revision !== sequence.scheduleVersion || this.lap !== lap || this.channel !== n) {
-      this.revision = sequence.scheduleVersion
+    if (this.revision !== sequence.noteVersion || this.lap !== lap || this.channel !== n) {
+      this.revision = sequence.noteVersion
       this.lap = lap
       this.channel = n
       this.levels.clear()

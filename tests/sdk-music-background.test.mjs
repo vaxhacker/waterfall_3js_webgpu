@@ -15,6 +15,7 @@ const page = await mixerPage('waterfallmusic')
 const api = await bundle(`
   export { StepSequence } from '@waterfallmusic/sdk/sequence'
   export { BackgroundChannels } from '@waterfallmusic/sdk/devices/background'
+  export { RenderPool } from '@waterfallmusic/sdk/render-pool'
   export { channelJobs, channelRenderer, renderDevices } from '@waterfallmusic/sdk/devices/audio'
   export { PadInput } from '@waterfallmusic/sdk/devices/pad-input'
   export { pads, PadPlayer } from '@waterfallmusic/sdk/devices/legowelt-pads'
@@ -371,4 +372,111 @@ test('held pads play through a host stall, warp and a second strike from the sam
   assert.deepEqual(samples, [1, 0])
   input.stop()
   assert.equal(node.process([], [[new Float32Array(128), new Float32Array(128)]]), false)
+})
+
+function renderPool(width = 2) {
+  const lanes = []
+  const pool = new api.RenderPool(width, () => {
+    const lane = {
+      available: true,
+      closed: false,
+      render(jobs, finish) {
+        assert.ok(!this.closed && !this.pending)
+        this.pending = { jobs, finish }
+        return true
+      },
+      complete() {
+        const { jobs, finish } = this.pending
+        this.pending = undefined
+        finish(jobs.map(job => job.toUpperCase()))
+      },
+      close() { this.closed = true },
+    }
+    lanes.push(lane)
+    return lane
+  }, job => job)
+  return { pool, lanes }
+}
+
+test('independent renders keep warm owners and return results in input order', () => {
+  const { pool, lanes } = renderPool()
+  const ready = []
+  const done = parts => ready.push(parts)
+  assert.equal(pool.render([], done), false)
+  assert.equal(pool.render(['a', 'b', 'c'], done), true)
+  assert.equal(lanes.length, 2)
+  assert.equal(pool.render(['z'], done), false)
+  lanes[1].complete()
+  assert.deepEqual(lanes[1].pending.jobs, ['c'])
+  lanes[1].complete()
+  assert.deepEqual(ready, [])
+  lanes[0].complete()
+  assert.deepEqual(ready, [['A', 'B', 'C']])
+  assert.equal(pool.busy, false)
+  pool.render(['b'], done)
+  assert.deepEqual(lanes[1].pending.jobs, ['b'])
+  lanes[1].complete()
+  assert.deepEqual(ready.at(-1), ['B'])
+  pool.close()
+  assert.ok(lanes.every(lane => lane.closed))
+})
+
+test('a newer edit drops unsent jobs and revalidates only completed renders', () => {
+  const { pool, lanes } = renderPool()
+  const ready = []
+  let stale = false
+  pool.render(['a', 'b', 'c', 'd'], parts => ready.push(parts), undefined, () => stale)
+  stale = true
+  lanes[1].complete()
+  assert.equal(lanes[1].pending, undefined)
+  assert.equal(pool.busy, true)
+  lanes[0].complete()
+  assert.deepEqual(ready, [['A', 'B']])
+  assert.equal(pool.busy, false)
+})
+
+test('one failed renderer retires the whole batch before cancellation and ignores late replies', () => {
+  const { pool, lanes } = renderPool()
+  const calls = []
+  pool.onFailure = e => calls.push(e.message)
+  const start = () => pool.render(['a', 'b'], () => calls.push('finish'), () => calls.push('cancel'))
+  start()
+  lanes[0].onFailure(Error('lost lane'))
+  assert.ok(lanes.every(lane => lane.closed))
+  assert.deepEqual(calls, ['lost lane', 'cancel'])
+  start()
+  lanes[1].complete()
+  assert.equal(pool.busy, true)
+  pool.close()
+  lanes[2].complete()
+  lanes[3].complete()
+  assert.deepEqual(calls, ['lost lane', 'cancel', 'cancel'])
+})
+
+test('workers pull unassigned keys and leave a busy owner its following jobs', () => {
+  const { pool, lanes } = renderPool()
+  const ready = []
+  pool.render(['a', 'b', 'a', 'c'], parts => ready.push(parts))
+  lanes[1].complete()
+  assert.deepEqual(lanes[1].pending.jobs, ['c'])
+  lanes[1].complete()
+  assert.equal(lanes[1].pending, undefined)
+  lanes[0].complete()
+  assert.deepEqual(lanes[0].pending.jobs, ['a'])
+  lanes[0].complete()
+  assert.deepEqual(ready, [['A', 'B', 'A', 'C']])
+})
+
+test('a thrown render stops its peers and releases the pool before reporting failure', () => {
+  const { pool, lanes } = renderPool()
+  const errors = []
+  pool.onFailure = error => {
+    assert.equal(pool.busy, false)
+    errors.push(error.message)
+  }
+  assert.equal(pool.available, true)
+  lanes[0].render = () => { throw Error('renderer failed') }
+  assert.ok(pool.render(['a', 'b'], () => assert.fail('unexpected handover')))
+  assert.deepEqual(errors, ['renderer failed'])
+  assert.ok(lanes.every(lane => lane.closed && !lane.pending))
 })

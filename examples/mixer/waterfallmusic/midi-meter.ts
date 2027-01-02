@@ -53,7 +53,7 @@ type Decoded = { revision: number; lap: number; input: Level[]; output: Level[] 
 const decoded = new WeakMap<StepSequence, Decoded>()
 function decode(sequence: StepSequence, lap: number) {
   const saved = decoded.get(sequence)
-  const revision = sequence.scheduleVersion
+  const revision = sequence.noteVersion
   if (saved?.revision === revision && saved.lap === lap) return saved
   const read = (stage: 'input' | 'output') => {
     const schedule = sequence.midiSchedule(stage)
@@ -71,6 +71,7 @@ function decode(sequence: StepSequence, lap: number) {
  * acquires a MIDI port or alters the score. */
 export class MidiLevels {
   private notes?: Decoded
+  private sampledVersion = -1
   private previous?: number | undefined
   private channels = channelNumbers.map(() => ({
     keys: new Map<string, number>(),
@@ -108,7 +109,9 @@ export class MidiLevels {
   /** `position` counts from the start of the performance, over all laps. */
   read(position: number | undefined, now = performance.now()) {
     const s = this.sequence
-    const dirty = this.notes?.revision !== s.scheduleVersion
+    // Keep the original peak reset and lookback on every performance edit,
+    // even when the indexed velocities survive a volume or pan change.
+    const dirty = this.sampledVersion !== s.scheduleVersion
     const clock = position === undefined ? 0 : s.patternTime(position)
     const elapsed =
       position === undefined || this.previous === undefined || dirty
@@ -128,7 +131,8 @@ export class MidiLevels {
     }
     if (position !== undefined) {
       const lap = s.heardLap(position)
-      if (dirty || this.notes?.lap !== lap) this.notes = decode(s, lap)
+      this.sampledVersion = s.scheduleVersion
+      if (this.notes?.revision !== s.noteVersion || this.notes.lap !== lap) this.notes = decode(s, lap)
     }
     const current = (stage: 'input' | 'output', i: number) => {
       if (position === undefined || !this.notes) return 0
@@ -167,8 +171,8 @@ export class TrackLevels {
     if (position === undefined) return 0
     const { sequence } = this
     const lap = sequence.heardLap(position)
-    if (this.revision !== sequence.scheduleVersion || this.lap !== lap) {
-      this.revision = sequence.scheduleVersion
+    if (this.revision !== sequence.noteVersion || this.lap !== lap) {
+      this.revision = sequence.noteVersion
       this.lap = lap
       this.notes.clear()
     }

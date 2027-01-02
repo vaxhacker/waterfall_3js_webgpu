@@ -687,7 +687,7 @@ function reuse(previous: readonly RenderedPart[], channel: number, signature: st
   )
 }
 
-export type ChannelJob = ChannelPlan & { signature: string }
+export type ChannelJob = ChannelPlan & { signature: string; dry?: [string, Render][] }
 export type ChannelResult = Pick<RenderedPart, 'channel' | 'opening' | 'prefix'> &
   Stereo & { signature: string }
 
@@ -706,30 +706,74 @@ const panelHistory = new Set([
 /** Independent live changes only. Chosen bars, multiple scores and
  * receiver effects keep their existing render with its complete history. */
 export function channelJobs(song: MusicProject, loop: boolean, previous: readonly RenderedPart[]) {
+  return planChannelEdits(song, loop, previous).jobs
+}
+
+// A completed worker reply can still leave other channels to synthesize.
+// Only report a cache hit when every live processor has its matching PCM.
+export function planChannelEdits(
+  song: MusicProject,
+  loop: boolean,
+  previous: readonly RenderedPart[],
+  liveMix?: readonly RenderedPart[],
+) {
   const { sequence, receiver } = song
+  let cached = !receiver.channel
   const jobs: ChannelJob[] = []
   // Allow space for an opening and the repeating stereo pass. Avoid
   // cloning a long arrangement in both realms while it is already playing.
   const bytes = Math.ceil(sequence.seconds * rate) * 4 * Float32Array.BYTES_PER_ELEMENT
-  if (bytes > roomForRenders) return jobs
-  if (sequence.laps(() => null, 0, 1).length > 1) return jobs
+  if (bytes > roomForRenders) return { jobs, cached: false }
+  if (sequence.laps(() => null, 0, 1).length > 1) return { jobs, cached: false }
   for (const channel of channelNumbers) {
     if (channel === receiver.channel || !sequence.channelAudible(channel)) continue
     if (!sequence.chainLayout(channel).order.length) continue
     const chain = sequence.chain(channel)
     const processors = processorsOf(chain)
     // A generator that renders its own notes also owns a Synth signal.
-    if (!processors.some(id => chainDevice(id)!.kind !== 'effect')) continue
-    if (processors.some(id => panelHistory.has(chainDevice(id)!.id))) continue
+    if (!processors.length) continue
+    if (!processors.some(id => chainDevice(id)!.kind !== 'effect')) {
+      cached = false
+      continue
+    }
+    const monitored = processors.some(id => panelHistory.has(chainDevice(id)!.id))
+    // A pending result is not proof that a panel has ever seen this score.
+    if (monitored && !liveMix?.some(p => p.channel === channel && p.source === 'Synth')) {
+      cached = false
+      continue
+    }
     const { first: _, ...score } = sequence.score(channel)
-    if (score.part) continue
+    if (score.part) {
+      cached = false
+      continue
+    }
     const plan = planChannel(song, channel, chain, processors, [score], loop, false)
     const signature = identity(plan)
     if (reuse(previous, channel, signature)) continue
-    if ((jobs.length + 1) * bytes > roomForRenders) break
-    jobs.push({ ...plan, signature })
+    cached = false
+    const output = (jobs.length + 1) * bytes
+    if (output > roomForRenders) break
+    const job: ChannelJob = { ...plan, signature }
+    // The original local render owns the instrument PCM. Seed only the
+    // selected worker, by copy. Never detach a live desk's sample buffers.
+    if (monitored) {
+      // The work queue holds references only. One live job per worker
+      // crosses the boundary at a time. Bound its seed separately from
+      // the total returned PCM so a cold channel cannot block the batch.
+      let copies = 0
+      const cache = renders.get(song)
+      for (const id of processors) {
+        const slot = channel + '/' + id
+        const dry = cache?.get(slot)
+        if (!dry || bytes + copies + dry.bytes > roomForRenders) continue
+        copies += dry.bytes
+        job.dry ??= []
+        job.dry.push([slot, dry])
+      }
+    }
+    jobs.push(job)
   }
-  return jobs
+  return { jobs, cached }
 }
 
 type Channels = { getChannelData(side: number): Float32Array }
@@ -744,6 +788,10 @@ export function channelRenderer() {
     return { getChannelData: (side: number) => (side ? right : left) }
   }
   return (plan: ChannelJob): ChannelResult => {
+    // mixChannel independently validates the dry key against this plan.
+    for (const [slot, dry] of plan.dry ?? []) {
+      if (cache.get(slot)?.key !== dry.key) remember(cache, slot, dry)
+    }
     const [part] = mixChannel(plan, cache, allocate)
     if (!part || part.source !== 'Synth') throw Error('No independent instrument')
     const { channel, opening, prefix, buffer } = part
