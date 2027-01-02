@@ -888,6 +888,22 @@ test('SDK window partitions preserve every other source file and the isolated ti
   }
 })
 
+test('CPU scheduling distinguishes heavy surveys from short filtered jobs', async () => {
+  const names = ['lake-cliff', 'scene-effects', 'palm-view', 'redwoods', 'release-audit',
+    'sdk-music-device-windows', 'moving-path', 'sdk-music-held-sound']
+  const { together } = await cpuPlan(names.map(name => 'tests/' + name + '.test.mjs'), 2)
+  const index = (name, match = () => true) => {
+    const i = together.findIndex(job => job.files[0] === 'tests/' + name + '.test.mjs' && match(job))
+    assert.ok(i >= 0, name)
+    return i
+  }
+  assert.ok(index('scene-effects') < index('lake-cliff'))
+  assert.ok(index('palm-view') < index('redwoods'))
+  assert.ok(index('redwoods') < index('palm-view', job => job.pattern.startsWith('^(?!')))
+  assert.ok(index('sdk-music-device-windows') < index('release-audit'))
+  assert.ok(index('sdk-music-held-sound') < index('moving-path'))
+})
+
 test('a two-worker shard budgets a gallery, other jobs and serial measurements separately', () => {
   const job = name => ({ files: ['tests/' + name + '.test.mjs'] })
   const work = ['redwood-view', 'looks', 'parameters', 'deer', 'example', 'short'].map(job)

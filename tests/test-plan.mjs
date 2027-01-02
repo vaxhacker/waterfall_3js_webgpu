@@ -193,15 +193,31 @@ const weights = new Map([
     'sdk-music-drumwelt', 'random', 'color', 'script-things', 'photo', 'pelt', 'runner', 'script-prompt',
     'waterfall-script', 'documentation', 'scene-switch', 'manchester', 'spheres', 'scene-script']],
 ].flatMap(([weight, names]) => names.map(name => [name + '.test.mjs', weight])))
-const cost = file => weights.get(file.split('/').at(-1)) ?? 1
-// Estimate a complete worker after batching. The audio entry also imports
-// other suites. Keep its batch partners stable but reserve their full time.
-// The catch-all macro job covers many more tests than each named survey.
+function cost(file, overrides) {
+  const name = file.split('/').at(-1)
+  return overrides?.get(name) ?? weights.get(name) ?? 1
+}
+
+// Relative costs from two-worker CPU shards. Apply these after batching so
+// the new order keeps the same imports together, including audio's partners.
+const cpuCosts = new Map([
+  [42, ['audio']],
+  [15, ['scene-effects']],
+  [14, ['resort']],
+  [2, ['stacks']],
+  [12, ['lake-cliff', 'sdk-music-held-sound']],
+  [10, ['palm-grove']],
+  [6, ['sdk-music-chosen-bars', 'sdk-music-devices']],
+  [5, ['moving-path', 'sdk-music-running-edit', 'sdk-music-inserts']],
+].flatMap(([weight, names]) => names.map(name => [name + '.test.mjs', weight])))
 function weight({ files, pattern }) {
   const first = files[0]
-  if (pattern && first.endsWith('/' + windows)) return cost(first) / 2
-  if (pattern?.startsWith('^(?!') && first.endsWith('/macros.test.mjs')) return 28
-  return files.reduce((total, file) => total + (file.endsWith('/audio.test.mjs') ? 42 : cost(file)), 0)
+  // The catch-all runs most macros but only a few seconds of palm checks.
+  const rest = pattern?.startsWith('^(?!')
+  if (pattern && first.endsWith('/' + windows)) return rest ? 32 : 36
+  if (rest && first.endsWith('/macros.test.mjs')) return 28
+  if (rest && first.endsWith('/palm-view.test.mjs')) return 1
+  return files.reduce((total, file) => total + cost(file, cpuCosts), 0)
 }
 
 // Keep the original import order within each process. Files in a process
@@ -237,7 +253,10 @@ const sdkCosts = new Map([
   ['sdk-music-devices.test.mjs', 6],
   ['sdk-music-chosen-bars.test.mjs', 5],
 ])
-const sdkCost = job => sdkCosts.get(job.files[0].split('/').at(-1)) ?? weight(job)
+function sdkCost({ files: [file], pattern }) {
+  if (pattern && file.endsWith('/' + windows)) return cost(file) / 2
+  return cost(file, sdkCosts)
+}
 
 // The two serial scripts remain the inventory for every worker budget.
 // A single lane runs whole files, avoiding the cost of a second import.
