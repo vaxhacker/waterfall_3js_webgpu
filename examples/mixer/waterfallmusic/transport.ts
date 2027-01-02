@@ -3099,11 +3099,17 @@ async function render(
     const alone = passes.flatMap(({ only }) => only ?? [])
     const printed = passes.length > 1 ? new Set(alone) : undefined
     for (const pass of passes) {
-      const page = new RenderPage()
-      try {
-        await mixPass(parts, pass, printed, sure, length, new RenderPace(), page)
-      } finally {
-        page.close()
+      const pace = new RenderPace()
+      for (let made = false; !made; ) {
+        const page = new RenderPage()
+        try {
+          await mixPass(parts, pass, printed, sure, length, pace, page)
+          made = true
+        } catch (error) {
+          pace.again(error)
+        } finally {
+          page.close()
+        }
       }
     }
     if (endless) faded?.()
