@@ -1201,3 +1201,24 @@ test('two reversals in the same clock step preserve the shortened delay ramp', t
     bank.close()
   }
 })
+
+test('a short EQ bypass cannot cut or cancel a rack reorder already fading in', () => {
+  const { ctx, node, advance, ramps } = graph(48000)
+  const rack = createInsert('Falls', node(), ctx.destination)
+  const eq = { ...localPatch('Falls', { audioEqEngine: 4 }), effectChains: { Falls: ['EQ', 'Glue'] } }
+  const moved = { ...eq, effectChains: { Falls: ['Glue', 'EQ'] } }
+  const bypass = { ...moved, ...localPatch('Falls', { audioEqBypass: 1 }) }
+  const stage = 8192 / ctx.sampleRate
+  rack.update(eq, stage)
+  advance(1)
+  rack.update(moved, stage)
+  const rise = ramps.find(p => p.value === 1)
+  advance(rise.at - .015)
+  rack.update(bypass, 0)
+  const fall = ramps.find(p => p.param === rise.param && p.value === 0)
+  assert.ok(fall.at - .008 > rise.at, [rise.at, fall.at - .008].join(' '))
+  rack.update(moved, stage)
+  assert.ok(ramps.includes(rise))
+  assert.ok(!ramps.includes(fall))
+  rack.close()
+})
