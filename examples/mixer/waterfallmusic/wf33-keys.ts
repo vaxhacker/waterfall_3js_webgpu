@@ -43,9 +43,8 @@ function register(
   shape: typeof wf33Shape, rows: readonly number[],
 ) {
   class Preview extends AudioWorkletProcessor {
-    private readonly keys = new Map<number, () => void>()
-    private readonly fresh = new Set<number>()
-    private readonly releases = new Set<() => void>()
+    private readonly keys = new Map<number, { release: () => void; until: number; up: boolean }>()
+    private played = 0
     private readonly synth: Synth
     private last = 0
     private open = true
@@ -66,14 +65,21 @@ function register(
           this.target = data.gain
         } else if ('note' in data) {
           this.last = data.id
-          this.keys.set(data.id, this.synth.press(data.note, data.velocity))
-          this.fresh.add(data.id)
+          // A first tap can be over before the module loads. Count rendered
+          // samples so it still has an audible attack at every device rate.
+          this.keys.set(data.id, {
+            release: this.synth.press(data.note, data.velocity),
+            until: this.played + Math.ceil(sampleRate * 0.03),
+            up: false,
+          })
         } else {
-          const release = this.keys.get(data.id)
-          if (!release) return
-          this.keys.delete(data.id)
-          if (this.fresh.has(data.id)) this.releases.add(release)
-          else release()
+          const key = this.keys.get(data.id)
+          if (!key) return
+          if (this.played < key.until) key.up = true
+          else {
+            this.keys.delete(data.id)
+            key.release()
+          }
         }
       }
     }
@@ -88,9 +94,12 @@ function register(
         right[i] = right[i]! * this.gain
       }
       this.gain = this.target
-      for (const release of this.releases) release()
-      this.releases.clear()
-      this.fresh.clear()
+      this.played += left.length
+      for (const [id, key] of this.keys) {
+        if (!key.up || this.played < key.until) continue
+        this.keys.delete(id)
+        key.release()
+      }
       if (this.last && this.synth.idle) {
         this.port.postMessage(this.last)
         this.last = 0
