@@ -6,7 +6,7 @@ The large monitor shows the stage, including any existing film, lens effects and
 
 - **Filter** switches the selected display format on or off. With no format selected, turning it on starts CRT. Choose **None** to clear the selection.
 - **Filter strength** blends the effect into the picture. At zero or with the filter off, the renderer skips the display pass.
-- **Pixel block** sets the sampling scale. CRT also exposes **Raster height**. These dials accept pins, four LFOs and the sidechain.
+- **Pixel block** sets the sampling scale. CRT also exposes **Raster height**. These dials accept pins, eight LFOs and the sidechain.
 - Power, format, dial values and mappings are stored in scenes. Older scenes retain their previous output.
 
 ## Combining effects
