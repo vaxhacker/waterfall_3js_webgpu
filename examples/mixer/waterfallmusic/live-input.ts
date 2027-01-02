@@ -234,6 +234,13 @@ function channelInput(project: MusicProject, monitor: LiveMonitor, channel: numb
   }
 }
 
+/** Play is opening the mixer, whose strips take no notes until the song is scheduled.
+ * A key or a pad that comes meanwhile is early for the song. It ends, and is no fault. */
+function playStarts({ audio, tracks }: MusicProject) {
+  const [strip] = tracks.audio
+  return audio.state === 'starting' || (audio.state === 'running' && !!strip && !audio.input(strip))
+}
+
 /** A device with its own real-time player keeps that player, including
  * choke groups, slice state and edits. It borrows only the desk inlet, and
  * leaves the mixer open behind it for the tails of its sends. */
@@ -245,6 +252,10 @@ export function padOutput(project: MusicProject, channel: number, stop: () => vo
   const ctx = project.audio.context
   let closed = false
   let release = silent
+  // Registered before `ready`, so the pads are closed when that one fails.
+  void opening.catch(() => {
+    if (!closed && playStarts(project)) stop()
+  })
   const ready = opening.then(monitor => {
     try {
       if (closed || monitor.ctx !== ctx || project.trackId(channel) !== owner)
@@ -264,7 +275,8 @@ export function padOutput(project: MusicProject, channel: number, stop: () => vo
     ctx,
     ready,
     fail(reason: string) {
-      if (!closed && ctx) failLiveTakes(project, ctx, reason, [channel])
+      // A pad that is not connected yet feeds no take.
+      if (release !== silent && !closed && ctx) failLiveTakes(project, ctx, reason, [channel])
     },
     close() {
       if (closed) return
@@ -463,7 +475,10 @@ class LiveInput extends EventTarget {
         } else if (this.adopt(monitor)) this.gather(voice)
         else voice.cancel()
       })
-      .catch(error => this.fail(voice, error))
+      .catch(error => {
+        if (playStarts(project)) voice.cancel()
+        else this.fail(voice, error)
+      })
     return () => {
       if (voice.held !== undefined) return
       // Still opening. The first render then gets the real length, up to that of a
