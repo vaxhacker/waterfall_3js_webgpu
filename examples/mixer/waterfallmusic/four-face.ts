@@ -777,7 +777,7 @@ export const fourFace = `
             <div class="status">
               <div id="syncKey"></div>
               <div id="tapeKeys" class="keys" role="group" aria-label="Cassette controls"></div>
-              <button type="button" id="bank" class="on">424 sound</button>
+              <button type="button" id="bank" class="on">Cassette</button>
               <music-lcd-range id="rate" label="Tape speed" caption="Speed" unit="×" min=".25" max="2" step=".01" value="1"></music-lcd-range>
             </div>
           </div>

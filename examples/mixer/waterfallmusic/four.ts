@@ -404,7 +404,7 @@ export class MusicFour extends HTMLElement {
     const busy = !!this.pending
     this.transportKeys()
     this.pressed('bank', this.tape.vintage)
-    this.button('bank').textContent = this.tape.vintage ? '424 sound' : 'Modern'
+    this.button('bank').textContent = this.tape.vintage ? 'Cassette' : 'Modern'
     this.recordKeys()
     this.el('state').textContent = this.cfg.hand !== null ? 'HAND' : this.playing ? 'PLAY' : 'STOP'
     this.el('shelf')

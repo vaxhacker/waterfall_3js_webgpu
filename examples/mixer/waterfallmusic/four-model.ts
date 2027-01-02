@@ -5,7 +5,7 @@ export const clamp = (value: number, low: number, high: number) => Math.max(low,
 export const db = (level: number) => 20 * Math.log10(Math.max(level, 1e-8))
 export const labels = ['01', '02', '03', '04', 'Reverb', 'Parallel', 'Stereo']
 export const parts = ['Track 1', 'Track 2', 'Track 3', 'Track 4', 'Return A', 'Return B', 'Master']
-export const eqNames = ['Off', '424 MkIII', '414 MkII', 'Modern']
+export const eqNames = ['Off', 'Three band', 'Two band', 'Modern']
 export const compNames = [
   'Off',
   'Clean',
@@ -22,7 +22,7 @@ export const compNames = [
   'G Bus',
   'Distressor',
 ]
-export const tapes = ['None', 'A800', 'A80', 'ATR-102', '38', '424', 'PCM-R500']
+export const tapes = ['None', 'A800', 'A80', 'ATR-102', '38', 'Cassette', 'PCM-R500']
 // The first four stock IDs retain the original deck and oxide response.
 export const tapeStocks = ['Machine default', 'Original', 'Ferric', 'High output', 'Studio', 'Warm']
 export const studioStock = 4

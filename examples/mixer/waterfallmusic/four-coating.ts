@@ -77,7 +77,7 @@ export function fourDeck(speed: number, aligned: boolean) {
   if (!aligned) return createTapeDeck(RATE, { fixedQuality: 0 })
   const cassette = speed === 3.75
   const fast = speed === 30
-  // Less additional drive on the 424. Its expander already magnifies losses.
+  // Less additional drive on a slow cassette. Its expander already magnifies losses.
   const warm = cassette ? 0.74 : 1.02
   const lift = cassette ? 0 : fast ? 0.24 : 0.12
   function recorderProfiles() {

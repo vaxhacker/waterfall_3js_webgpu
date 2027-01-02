@@ -201,7 +201,7 @@ function group(key: Model, n: number) {
     case 'tape':
       return n < 5 ? 'Open reel' : n === 5 ? 'Cassette' : 'Digital'
     case 'eq':
-      return n === 3 ? 'Waterfall' : 'Portastudio'
+      return n === 3 ? 'Waterfall' : 'Cassette'
     case 'stock':
       return n >= studioStock ? 'Calibrated' : 'Coating'
     case 'tube':
