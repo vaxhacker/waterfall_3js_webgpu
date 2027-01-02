@@ -348,6 +348,9 @@ export interface Device {
   /** One pass can take longer to render than the page may stand still. A desk that
    * plays then leaves every pass to its workers and keeps the old sound meanwhile. */
   background?: true
+  /** Settings that no hand sweeps, such as a play mode. What workers still send for the value
+   * before is not played on the way to the new one, as little as after another program. */
+  switches?: readonly string[]
   /** Seconds in which a sound takes over from an earlier one that it does not resemble,
    * after a new program for example. For drones, which have no attack to hide a quick
    * change behind. Sounds that are alike always change places within a few milliseconds. */

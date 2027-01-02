@@ -4243,6 +4243,7 @@ export const device: Device = {
   carries: p => (p[soundRun.key] ? seam : 0),
   settles: abyssalWait,
   background: true,
+  switches: ['mode', 'key'],
   // After 6 ms a new program still moves a band by 17 dB within 5 ms, and after this by no
   // more than the sound does on its own. A longer one gains nothing.
   blend: 0.06,

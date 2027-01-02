@@ -719,6 +719,10 @@ function planChannel(
     patches[id] = patch
     return [id, !cut && d.audiblePatch ? d.audiblePatch(patch, scores) : heard(d, patch)] as const
   })
+  // What stays the same while a hand turns the dials of this strip. Level and pan may move too.
+  // Only the sounds of workers need it.
+  const switches = processors.map(id => chainDevice(id)!.switches?.map(key => patches[id]![key]))
+  const fixed = [sequence.epoch, processors, switches, scores, song.receiver.tuning, loop, seconds, rounds]
   return {
     channel,
     processors,
@@ -733,11 +737,7 @@ function planChannel(
     settings,
     all,
     place,
-    // What stays the same while a hand turns the dials of this strip. Level and pan may move too.
-    // Only the sounds of workers need it.
-    strip: onlyInWorker(processors)
-      ? JSON.stringify([sequence.epoch, processors, scores, song.receiver.tuning, loop, seconds, rounds])
-      : undefined,
+    strip: onlyInWorker(processors) ? JSON.stringify(fixed) : undefined,
   }
 }
 type ChannelPlan = ReturnType<typeof planChannel>
