@@ -7,7 +7,7 @@
 // over all stages with no single slow one. Here both ears share one instruction.
 //
 // A bus holds frames of two f64, left and right. Delay lines and recordings
-// hold f32. The results are those of the TypeScript this replaced, to one step of
+// hold f32. The results are those of the TypeScript this replaced, to two steps of
 // f32. tests/sdk-music-abyssal-kernel.test.mjs keeps them there.
 //
 // The filters come in the form that a processor can overlap best. With g the tangent
