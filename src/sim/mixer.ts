@@ -626,6 +626,8 @@ export function createMixer(
   let returns = noReturns
   let through = false
   let relink = false
+  // A private Main path can close its Dry output for return solo.
+  const separateMain = new Set<Bus>()
   /** One send. Its taps belong to the channel it leaves. `pre` sits before pan. */
   type Tap = { id: ChannelId; pre: AudioNode | undefined; balance: AudioNode; fader: (s: MixerSettings) => number; output?: GainNode | undefined }
   type Send = ReturnType<typeof sendFrom>
@@ -667,11 +669,18 @@ export function createMixer(
       // renderer in different quanta. A direct post send can take its
       // samples from the actual Dry gain. Routed and solo return racks
       // can have a second input and still need the independent multiplier.
-      const shared = !!output && which === 'post' && !routed && !readers.size && returns === noReturns
+      // Routing another strip must not replace this one's moving gain.
+      const shared = !!output && which === 'post' && !isReturn(id) && !separateMain.has(id) &&
+        !paths[id] && !junctions.has(id) && returns === noReturns
       const source = which === 'pre' ? pre! : shared ? output : balance
-      // Never apply yesterday's multiplier to a newly wired source.
-      // This changes only with the routing, never during a fader move.
+      // A return solo can close a private main path while the independent
+      // post send still needs the fader. Set the new scale before wiring.
+      const scale = which === 'post' && !shared && active ? busGain(dry) : 1
+      const next = active || (shared && db > -60) ? busGain(db) * scale : 0
       const changedScale = !!wire && shared !== (wire === output)
+      // If a group takes over during a glide, start at the audible gain.
+      const leavingDry = changedScale && which === 'post' && !shared && output && level
+        ? output.gain.value * level.gain.value : undefined
       if (changedScale) close()
       // Even a wire at zero gain closes a Web Audio cycle. Automation can
       // turn a loop back into an ordinary series of effects between edits.
@@ -680,6 +689,9 @@ export function createMixer(
         // Automation can open a send that the host itself would refuse. It stays shut.
         if (closesLoop(id, to, s)) return false
         level = gain(0)
+        // From silence the shared Dry gain already supplies the fade.
+        // Opening just a send on a sounding strip still needs its own.
+        if (changedScale || (shared && output.gain.value === 0)) nodes.initialize(level.gain, leavingDry ?? next)
         level.connect(input)
         if (through && !isReturn(id) && !returns[id]) relink = true
       }
@@ -698,12 +710,8 @@ export function createMixer(
           source.connect(level)
           wire = source
         }
-        // A return solo closes the direct output. Its post-fader send
-        // must keep following the fader while that output is closed.
-        const scale = which === 'post' && !shared ? busGain(dry) : 1
-        const next = active || (shared && db > -60) ? busGain(db) * scale : 0
         // An export starts with every effect loaded. Its first echo is not faded in.
-        if (changedScale || (!ctx.currentTime && (isReturn(id) || returns[id]))) nodes.initialize(level.gain, next)
+        if (!ctx.currentTime && (isReturn(id) || returns[id])) nodes.initialize(level.gain, next)
         else adjust(level.gain, next)
       }
       return active
@@ -835,9 +843,9 @@ export function createMixer(
     if (!latest || latest === s) return
     for (const strip of strips) {
       if (latest[strip.dryKey] === s[strip.dryKey]) continue
-      if (strip.dryOpen) adjust(strip.dry, busGain(s[strip.dryKey]))
       if (modes.TapeA === 'post') strip.a(s, strip.sendOpen, false)
       if (modes.TapeB === 'post') strip.b(s, strip.sendOpen, false)
+      if (strip.dryOpen) adjust(strip.dry, busGain(s[strip.dryKey]))
       for (const [to, send] of strip.sends) if (returns[to]?.mode === 'post') send(s, strip.sendOpen, false)
       // A lent strip sends on to other returns at its own fader.
       const lane = lanes.get(strip.id)
@@ -853,6 +861,8 @@ export function createMixer(
   // Preserve that destination across a submix or a Sends Only round trip.
   function setMainPath(id: Bus, target: AudioNode) {
     const strip = strips.find(row => row.id === id)!
+    if (target === drySum) separateMain.delete(id)
+    else separateMain.add(id)
     if (!paths[id] && !junctions.has(id) && strip.main !== target) {
       strip.output.disconnect(strip.main)
       strip.output.connect(target)

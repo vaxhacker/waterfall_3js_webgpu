@@ -273,6 +273,60 @@ test('an active pair of post sends follows Dry in the same input and at the same
   assert.deepEqual(signalPaths(strip.post, a), [[0, expected]])
 })
 
+test('a first post send shares the fade from silence but opens smoothly on an audible strip', t => {
+  for (const path of ['update', 'updateDry', 'audible']) {
+    const { mixer, ctx, a } = mixerGraph()
+    t.after(() => mixer.close())
+    mixer.submix({}, post)
+    const sending = { ...frame, audioMixFallsTapeA: -6 }
+    mixer.update(path === 'audible' ? frame : { ...sending, [dry]: -60 })
+    const strip = mixer.strip('Falls')
+    ctx.currentTime = 1
+    const create = ctx.createGain.bind(ctx), starts = new Map()
+    ctx.createGain = () => {
+      const node = create()
+      node.gain.setTargetAtTime = value => {
+        starts.set(node, node.gain.value)
+        node.gain.value = value
+      }
+      return node
+    }
+    if (path === 'updateDry') mixer.updateDry(sending)
+    else mixer.update(sending)
+    const send = [...strip.output.targets].find(node => node.targets.has(a))
+    assert.equal(send.gain.value, 10 ** (-6 / 20))
+    assert.equal(starts.get(send), path === 'audible' ? 0 : undefined, path)
+  }
+})
+
+test('another route does not replace a moving post send and a private Main can solo the return', t => {
+  const { mixer, ctx, a } = mixerGraph()
+  t.after(() => mixer.close())
+  const sending = { ...frame, audioMixFallsTapeA: -6 }
+  const strip = mixer.strip('Falls')
+  const ratio = 10 ** (-6 / 20)
+  mixer.submix({}, post)
+  mixer.update(sending)
+  const tap = () => [...strip.output.targets].find(node => node.targets.has(a))
+  const original = tap()
+  assert.ok(original)
+  ctx.currentTime = 1
+  const set = strip.dry.setTargetAtTime
+  strip.dry.setTargetAtTime = () => {}
+  assert.ok(mixer.manual(dry, -40))
+  for (const route of [{ Field: 'sends' }, {}]) {
+    mixer.submix(route, post)
+    assert.equal(tap(), original)
+    assert.deepEqual(signalPaths(strip.post, a), [[0, ratio]])
+  }
+  strip.dry.setTargetAtTime = set
+  mixer.setMainPath('Falls', ctx.createGain())
+  mixer.update({ ...sending, audioTapeASolo: 1 })
+  assert.equal(strip.dry.value, 0)
+  assert.equal(strip.a.followsDry(), false)
+  assert.deepEqual(signalPaths(strip.post, a), [[0, ratio]])
+})
+
 test('a post send and its dry level move together on the full frame, even from silence', t => {
   const { mixer, a } = mixerGraph()
   t.after(() => mixer.close())
