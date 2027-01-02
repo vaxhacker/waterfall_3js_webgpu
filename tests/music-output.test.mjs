@@ -1322,7 +1322,7 @@ test('a modulated rack can refill between paints without asking for a whole pane
 function padWorklet(t, worklet = true) {
   const w = world(t), nodes = [], lights = []
   const faults = []
-  t.after(w.onAudioKernelFailure(error => faults.push(error.message)))
+  closePageAfterTest(t, w.onAudioKernelFailure(error => faults.push(error.message)))
   const dials = Object.fromEntries(w.pads.dials.map(({ key, value }) => [key, value]))
   const patch = { ...dials, ...w.pads.presets[0].patch }
   const events = new EventTarget()
@@ -1366,7 +1366,7 @@ test('All Notes Off retires a stalled keyboard open before an immediate retry', 
   w.project.receive('Wf33', channel)
   w.project.routeAudio(channel, w.project.addAudioTrack())
   const live = w.liveInput(w.project)
-  t.after(() => live.stop())
+  closePageAfterTest(t, () => live.stop())
   const resume = Promise.withResolvers()
   w.page.starting = resume.promise
   live.press(channel, 60, 100, 1)
@@ -1408,7 +1408,7 @@ function keyDesk(t) {
   w.project.receive('Wf33', channel)
   w.project.routeAudio(channel, w.project.addAudioTrack())
   const live = w.liveInput(w.project)
-  t.after(() => live.stop())
+  closePageAfterTest(t, () => live.stop())
   return { ...w, channel, live, get ctx() { return w.ctx } }
 }
 
@@ -1587,7 +1587,7 @@ test('a key opens a new output when a held pad keeps the one that the system has
   w.project.routeAudio(channel, w.project.addAudioTrack())
   w.face.audition.output = stop => w.padOutput(w.project, channel, stop)
   const live = w.liveInput(w.project)
-  t.after(() => { w.input.stop(); live.stop() })
+  closePageAfterTest(t, () => { w.input.stop(); live.stop() })
   w.down()
   await settle()
   const [{ ctx: first }] = w.nodes
@@ -1624,7 +1624,7 @@ test('a pad on a desk that the system has stopped opens a new output', async t =
   const channel = w.project.addMidiTrack()
   w.project.routeAudio(channel, w.project.addAudioTrack())
   w.face.audition.output = stop => w.padOutput(w.project, channel, stop)
-  t.after(() => w.input.stop())
+  closePageAfterTest(t, () => w.input.stop())
   w.down()
   await settle()
   const [first] = w.nodes
@@ -1645,7 +1645,7 @@ test('a timed out pad releases its stalled parked output and a fresh hit can sta
   const channel = w.project.addMidiTrack()
   w.project.routeAudio(channel, w.project.addAudioTrack())
   w.face.audition.output = stop => w.padOutput(w.project, channel, stop)
-  t.after(() => w.input.stop())
+  closePageAfterTest(t, () => w.input.stop())
   let expire
   const later = w.context.window.setTimeout
   w.context.window.setTimeout = (fn, ms) => {
@@ -1681,7 +1681,7 @@ for (const change of ['mute', 'unplug']) {
     const take = new AbortController()
     const recorder = await w.openLiveMonitor(w.project, take)
     const live = w.liveInput(w.project)
-    t.after(() => { live.stop(); recorder.close() })
+    closePageAfterTest(t, () => { live.stop(); recorder.close() })
     const render = t.mock.method(recorder.ctx, 'createBuffer')
     live.press(channel, 60, 100, 0)
     if (change === 'mute') w.project.sequence.setChannel(channel, { mute: true })
@@ -1707,7 +1707,7 @@ for (const [name, change] of Object.entries({
     assert.ok(position > 0)
     const take = new AbortController()
     const recorder = await w.openLiveMonitor(w.project, take)
-    t.after(() => recorder.close())
+    closePageAfterTest(t, () => recorder.close())
     change(w)
     await settle()
     assert.equal(recorder.ctx.state, 'running')
@@ -1728,7 +1728,7 @@ for (const state of ['stopped', 'paused']) {
     }
     const take = new AbortController()
     const recorder = await w.openLiveMonitor(w.project, take)
-    t.after(() => recorder.close())
+    closePageAfterTest(t, () => recorder.close())
     const frames = t.mock.method(w.project.audio, 'updateScene')
     w.transport.seek(0.3)
     w.transport.cue(6)
@@ -1756,11 +1756,11 @@ test('a parked keyboard failure cancels an active take and leaves the desk avail
   const take = new AbortController()
   const recorder = await w.openLiveMonitor(w.project, take)
   const live = w.liveInput(w.project)
-  t.after(() => { live.stop(); recorder.close() })
+  closePageAfterTest(t, () => { live.stop(); recorder.close() })
   const other = new AbortController()
   const inputs = new Map([[w.project.addAudioTrack(), 1]])
   const separate = await w.openLiveMonitor(w.project, other, { inputs })
-  t.after(() => separate.close())
+  closePageAfterTest(t, () => separate.close())
   const failure = new Script("Error('live buffer unavailable')").runInContext(w.context)
   const failed = t.mock.method(recorder.ctx, 'createBuffer', () => { throw failure })
   live.press(channel, 60, 100, 0)
@@ -1787,7 +1787,7 @@ test('a parked mixer opens its decks again after a broken sample, and gives up t
   }
   const take = new AbortController()
   const recorder = await w.openLiveMonitor(w.project, take)
-  t.after(() => recorder.close())
+  closePageAfterTest(t, () => recorder.close())
   live.press(channel, 60, 100, 0)
   await settle()
   assert.equal(live.voices.size, 1, live.error)
@@ -1837,7 +1837,7 @@ test('a parked mixer waits for the end of a long reverb, and a minute at most', 
     return 0
   }
   const live = w.liveInput(w.project)
-  t.after(() => live.stop())
+  closePageAfterTest(t, () => live.stop())
   const silent = async () => {
     const monitor = await w.openLiveMonitor(w.project)
     const { ctx } = monitor
@@ -1897,7 +1897,7 @@ test('a complete take outlives a later keyboard failure, but not one that came f
   const first = new AbortController(), second = new AbortController()
   const done = await w.openLiveMonitor(w.project, first)
   const open = await w.openLiveMonitor(w.project, second)
-  t.after(() => { done.close(); open.close() })
+  closePageAfterTest(t, () => { done.close(); open.close() })
   done.captured()
   w.failLiveTakes(w.project, done.ctx, 'key failed')
   assert.equal(first.signal.aborted, false)
@@ -1915,7 +1915,7 @@ test('a parked pad processor fault cancels the live take without retiring the ot
   const recorder = await w.openLiveMonitor(w.project, take)
   const keys = await w.openLiveMonitor(w.project)
   const ctx = keys.ctx
-  t.after(() => { w.input.stop(); recorder.close(); keys.close() })
+  closePageAfterTest(t, () => { w.input.stop(); recorder.close(); keys.close() })
   w.face.audition.output = stop => w.padOutput(w.project, channel, stop)
   w.down()
   await settle()
@@ -1929,7 +1929,7 @@ test('a parked pad processor fault cancels the live take without retiring the ot
   }))
   for (const { take, inputs } of controllers) {
     const monitor = await w.openLiveMonitor(w.project, take, { inputs })
-    t.after(() => monitor.close())
+    closePageAfterTest(t, () => monitor.close())
   }
   const stale = w.nodes[0].onprocessorerror
   stale()
@@ -2178,7 +2178,7 @@ test('a parked desk opens once its limiter has loaded, or names the limiter', as
 test('WF-33 rechecks the selected speaker after its module loads', async t => {
   const w = world(t), keys = new w.Wf33Keys(w.project)
   keys.setTarget('preview')
-  t.after(() => keys.stop())
+  closePageAfterTest(t, () => keys.stop())
   const load = Promise.withResolvers(), switchTo = Promise.withResolvers()
   const outputs = []
   w.page.worklet = { addModule: () => load.promise }
@@ -2452,7 +2452,7 @@ test('a pad processor whose answer waits behind a busy page plays the tap and le
   w.face.audition.output = stop => w.padOutput(w.project, channel, stop)
   const take = new AbortController()
   const recorder = await w.openLiveMonitor(w.project, take)
-  t.after(() => { w.input.stop(); recorder.close() })
+  closePageAfterTest(t, () => { w.input.stop(); recorder.close() })
   w.page.silent = true
   w.down()
   await settle()
@@ -2473,7 +2473,7 @@ test('a pad and a key that come while Play opens the mixer end without a fault',
   w.project.routeAudio(channel, w.project.addAudioTrack())
   w.face.audition.output = stop => w.padOutput(w.project, channel, stop)
   const live = w.liveInput(w.project)
-  t.after(() => { w.input.stop(); live.stop() })
+  closePageAfterTest(t, () => { w.input.stop(); live.stop() })
   const play = async () => {
     w.down()
     live.press(channel, 60, 100, 0)
@@ -2510,7 +2510,7 @@ test('a pad that gives up on a slow desk leaves the take that waits for it alone
   w.page.starting = resume.promise
   const take = new AbortController()
   const recording = w.openLiveMonitor(w.project, take)
-  t.after(() => w.input.stop())
+  closePageAfterTest(t, () => w.input.stop())
   w.down()
   await settle()
   t.mock.timers.tick(5000)
@@ -2608,7 +2608,7 @@ test('Drumwelt refuses a missing pad processor or AudioWorklet, packaged or in t
 
 test('a failed pad refill retires that preview and cannot affect the next press', async t => {
   const w = world(t), faults = []
-  t.after(w.onAudioKernelFailure(error => faults.push(error.message)))
+  closePageAfterTest(t, w.onAudioKernelFailure(error => faults.push(error.message)))
   const patch = { preset: 0, 'p0.play': 2, 'p0.warp': 2, 'p0.warpBeats': 1 }
   const face = { patch, tempo: 120, audition: { events: new EventTarget(), root: 440 } }
   const input = new w.PadInput()
@@ -3247,7 +3247,7 @@ for (const stage of ['module', 'block']) {
   test('WF-33 requires a first rendered block and an explicit retry after a stalled ' + stage, async t => {
     const w = world(t), keys = new w.Wf33Keys(w.project)
     keys.setTarget('preview')
-    t.after(() => keys.stop())
+    closePageAfterTest(t, () => keys.stop())
     const deadlines = new Set()
     w.context.window.setTimeout = fn => { deadlines.add(fn); return fn }
     w.context.window.clearTimeout = fn => deadlines.delete(fn)
@@ -3295,7 +3295,7 @@ for (const stage of ['module', 'block']) {
 async function previewDesk(t) {
   const w = world(t), keys = new w.Wf33Keys(w.project)
   keys.setTarget('preview')
-  t.after(() => keys.stop())
+  closePageAfterTest(t, () => keys.stop())
   let Processor, node
   w.page.worklet = {
     async addModule(url) {
@@ -3378,7 +3378,7 @@ test('WF-33 plays a held key on the audio thread through stick edits and a late 
 for (const live of [false, true]) test('WF-33 retires a refused speaker and retries only on a new press, live=' + live, async t => {
   const w = world(t), keys = new w.Wf33Keys(w.project)
   keys.setTarget('preview')
-  t.after(() => keys.stop())
+  closePageAfterTest(t, () => keys.stop())
   const press = () => keys.press('note:60', 100)
   if (live) {
     press()
