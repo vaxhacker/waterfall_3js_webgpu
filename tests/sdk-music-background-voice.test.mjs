@@ -641,29 +641,38 @@ test('Ping-Pong keeps a drone up as well', async t => {
   assert.ok(Math.min(...levels(desk.hear(from), 960)) > 0.3)
 })
 
-test('a recalled page fades a drone over that was changed for it', async t => {
+test('a page that is booked with another drone fades it over on the bar', async t => {
   const desk = stage(t)
   const { s, ctx, transport, run } = desk
-  tones(t)
+  // The tone follows the notes, as they are all that a new page changes. Each has a phase of
+  // its own, or all of them would meet at the bar line, where a cut makes no step.
+  const heard = new Set()
+  t.mock.method(abyssal, 'render', (_, { left, right, notes }) => {
+    const pitch = notes.reduce((sum, { at, note }) => sum + Math.round(at) * 7 + note, 0) % 97
+    heard.add(pitch)
+    for (let i = 0; i < left.length; i++)
+      left[i] = right[i] = 0.5 * Math.sin((2 * Math.PI * (200 + 5 * pitch) * i) / rate + pitch)
+  })
   const patch = api.generatorDefaults(api.generators.onedrop)
   const use = extra => s.setGenerator(channel, { active: 'onedrop', patches: { onedrop: { ...patch, ...extra } } })
   use({})
   desk.add()
-  desk.turn({ mode: 1, key: 36 })
   await desk.play()
   run(transport.start + 3.5)
-  const from = ctx.currentTime
+  const before = new Set(heard)
   use({ cue: 2, armed: 8, boundary: 16 })
-  desk.turn({ key: 43 })
-  while (ctx.currentTime < transport.start + 9) {
-    run(ctx.currentTime + 0.1)
+  let booked = false
+  while (ctx.currentTime < transport.start + 6) {
+    run(ctx.currentTime + 0.004)
     await microtasks()
     for (const reply of desk.due.splice(0)) reply()
+    booked ||= !!transport.upcoming && !transport.upcoming.parts.missing.size
   }
-  const sound = desk.hear(from)
-  assert.ok(steepest(sound) < smooth, 'largest step ' + steepest(sound))
-  assert.ok(Math.min(...levels(sound, 960)) > 0.35)
-  assert.equal(desk.count.page, 0)
+  assert.ok(booked, 'the page was booked ahead, with its sound')
+  assert.ok([...heard].some(pitch => !before.has(pitch)), 'the page has another sound')
+  const sound = desk.hear(transport.start + 3.5)
+  assert.ok(steepest(sound) < 0.06, 'largest step ' + steepest(sound))
+  assert.ok(Math.min(...levels(sound, 960)) > 0.35, 'lowest level ' + Math.min(...levels(sound, 960)))
 })
 
 test('a range that moves again before it begins lets the old sound go on', async t => {
@@ -697,4 +706,56 @@ test('Stop in the middle of a fade ends both sounds', async t => {
   desk.transport.stop()
   const from = desk.ctx.currentTime
   assert.ok(desk.hear(from + 0.02, from + 0.2).every(x => x === 0))
+})
+
+test('a reply for an edit that is no longer current is never heard, and never reaches the panel', async t => {
+  const desk = stage(t)
+  const { ctx, transport, run, s } = desk
+  // Each sound has a level of its own, so that any of them would show.
+  const shown = []
+  t.mock.method(abyssal, 'plays', patch => shown.push(patch.v31))
+  desk.add()
+  await desk.play()
+  const from = ctx.currentTime
+  shown.length = 0
+  // Ways to overtake an edit whose sound is on its way: a program, a tempo and a note. Only
+  // a drag of one fader plays what it passes, see the test of a long drag.
+  const overtaken = []
+  const overtake = async (level, next) => {
+    desk.turn({ v31: level, key: 40 })
+    run(ctx.currentTime + 0.05)
+    await microtasks()
+    assert.equal(desk.due.length, 1, 'the worker has the sound of ' + level)
+    const late = desk.due.shift()
+    next()
+    late()
+    overtaken.push(level)
+    await desk.serve()
+    desk.settle()
+  }
+  await overtake(90, () => desk.turn({ ...abyssal.presets[4].patch, v31: 60, key: 36 }))
+  assert.ok(Math.abs(desk.level() - 0.6) < 1e-6)
+  await overtake(95, () => { desk.turn({ v31: 55, key: 36 }); s.clock(97, 16) })
+  assert.ok(Math.abs(desk.level() - 0.55) < 1e-6)
+  await overtake(99, () => {
+    desk.turn({ v31: 55, key: 36 })
+    s.setStep(channel, 3, { note: 48, velocity: 90 })
+  })
+  assert.ok(Math.abs(desk.level() - 0.55) < 1e-6)
+  const loudest = desk.hear(from).reduce((most, x) => Math.max(most, x), 0)
+  assert.ok(loudest < 0.61, 'the loudest sound was ' + loudest)
+  assert.deepEqual(shown.filter(level => overtaken.includes(level)), [], 'the panel follows the song')
+  assert.ok(shown.includes(60) && shown.includes(55))
+  // Stop is the last word as well.
+  desk.turn({ v31: 90 })
+  run(ctx.currentTime + 0.05)
+  await microtasks()
+  const late = desk.due.shift()
+  const before = shown.length
+  transport.stop()
+  late()
+  await microtasks()
+  assert.equal(transport.playing, false)
+  assert.equal(shown.length, before)
+  assert.equal(desk.count.page, 0)
 })

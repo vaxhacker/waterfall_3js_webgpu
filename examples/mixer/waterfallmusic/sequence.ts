@@ -2091,8 +2091,12 @@ export class StepSequence extends EventTarget {
   }
   // Consecutive turns on one audio device can arrive faster than that
   // device renders. Never preview an intermediate turn across a note edit,
-  // an undo, a different device or an edit that changes the song clock.
-  private gesture: { channel: number; id: string; from: number; to: number } | undefined
+  // an undo, a different device or an edit that changes the song clock. A hand
+  // moves one dial, or the two of an XY pad. More than that is a new program, and
+  // the sound of the one before must not be heard any more.
+  private gesture:
+    | { channel: number; id: string; from: number; to: number; dials: ReadonlySet<string> }
+    | undefined
   turningSince(channel: number, version: number) {
     const g = this.gesture
     return !!g && g.channel === channel && g.from <= version && g.to === this.performanceVersion
@@ -2104,12 +2108,14 @@ export class StepSequence extends EventTarget {
     // device. Changing one dial need not rebuild the others on the strip.
     const id = 'configure' in edit ? edit.configure : undefined
     const device = id && previous.order.includes(id) && chainDevice(id)
+    let dials: string[] = []
     if (device && 'configure' in edit && previous.patches?.[edit.configure]) {
       const prior = previous.patches[edit.configure]!
       const patch = editPatch(device, prior, edit.patch)
       // Validate even repeated input. Several pointer positions can land on
       // the same dial step without changing the performance.
-      if (this.hasTrack(n) && Object.keys(edit.patch).every(key => Object.is(patch[key], prior[key]))) return
+      dials = Object.keys(edit.patch).filter(key => !Object.is(patch[key], prior[key]))
+      if (this.hasTrack(n) && !dials.length) return
       this.chains[i] = { ...previous, patches: { ...previous.patches, [edit.configure]: patch } }
     } else this.chains[i] = editMidiChain(previous, edit)
     const removed = 'remove' in edit && processesMidi(edit.remove)
@@ -2144,8 +2150,10 @@ export class StepSequence extends EventTarget {
     if (id && device && !processesMidi(id) && before === this.passes) {
       const current = this.performanceVersion
       const g = this.gesture
-      const from = g?.channel === n && g.id === id && g.to === current ? g.from : current
-      this.gesture = { channel: n, id, from, to: current + 1 }
+      const both = new Set([...(g?.dials ?? []), ...dials])
+      const goesOn = g?.channel === n && g.id === id && g.to === current && both.size <= 2
+      const from = goesOn ? g.from : current
+      this.gesture = { channel: n, id, from, to: current + 1, dials: goesOn ? both : new Set(dials) }
     }
     this.changed()
   }
