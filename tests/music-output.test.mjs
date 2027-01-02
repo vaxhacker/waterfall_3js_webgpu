@@ -1266,6 +1266,31 @@ for (const change of ['mute', 'unplug']) {
   })
 }
 
+for (const [name, change] of Object.entries({
+  Loop: w => { w.transport.loop = !w.transport.loop },
+  tempo: w => { w.project.sequence.clock(w.project.sequence.tempo * 2) },
+  'bar count': w => { w.project.sequence.setBars(w.project.sequence.bars * 2) },
+})) {
+  test('a live take over a paused song goes on when the ' + name + ' changes', async t => {
+    const w = world(t)
+    await w.transport.play()
+    tick(w, 1)
+    w.transport.pause()
+    const { position } = w.transport, { tempo } = w.project.sequence
+    assert.ok(position > 0)
+    const take = new AbortController()
+    const recorder = await w.openLiveMonitor(w.project, take)
+    t.after(() => recorder.close())
+    change(w)
+    await settle()
+    assert.equal(recorder.ctx.state, 'running')
+    assert.equal(w.project.audio.context, recorder.ctx)
+    assert.equal(take.signal.aborted, false)
+    // The song waits on the same beat.
+    assert.ok(Math.abs(w.transport.position * w.project.sequence.tempo - position * tempo) < 1e-6)
+  })
+}
+
 test('a parked keyboard failure cancels an active take and leaves the desk available', async t => {
   const w = world(t)
   const channel = w.project.addMidiTrack()

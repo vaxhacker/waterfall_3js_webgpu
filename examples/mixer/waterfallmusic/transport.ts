@@ -1231,6 +1231,14 @@ export class MusicTransport extends EventTarget {
     // While the output is replaced a song can get shorter than the place it had
     // reached. It goes on in its next round, as it does while it plays.
     if (this.repeat && this.reopening && !this.playing) rounds += Math.floor(position / duration)
+    if (this.state === 'paused' && !this.reopening) {
+      // Nothing sounds that would have to start over. The output can belong to
+      // a live take or to keys played by hand, and both go on.
+      this.offset = offset
+      this.rounds = rounds
+      this.project.update(offset, 0)
+      return this.notify()
+    }
     const ctx = this.project.audio.context
     if (!this.playing || !ctx)
       return this.moveTo(offset, rounds, this.openingLap, this.reopening, this.returning)
