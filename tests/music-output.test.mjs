@@ -1411,6 +1411,67 @@ test('the last taps before the mixer opens keep their distance, and older ones e
   assert.equal(Math.round(sources[4].offset * 1000), 130)
 })
 
+test('a key that comes while the first taps wait for their turn follows them in the same rhythm', async t => {
+  const w = keyDesk(t), { live, channel } = w
+  let now = 1000
+  t.mock.method(performance, 'now', () => now)
+  const resume = Promise.withResolvers()
+  w.page.starting = resume.promise
+  // Taps at 0 and 200 ms, and the mixer opens at 250 ms.
+  for (const pause of [200, 50]) {
+    live.press(channel, 60, 100, 0)()
+    now += pause
+    await settle()
+  }
+  resume.resolve()
+  await settle()
+  const starts = () => Array.from(w.ctx.sources, ({ when }) => Math.round(when * 1000))
+  assert.deepEqual(starts(), [5, 205])
+  // The third comes at 300 ms, when the second has not begun.
+  now += 50
+  w.ctx.currentTime = .05
+  live.press(channel, 64, 100, 0)()
+  await settle()
+  assert.deepEqual(starts(), [5, 205, 305])
+  // Nothing waits any more, so this one plays at once.
+  now += 400
+  w.ctx.currentTime = .45
+  live.press(channel, 67, 100, 0)()
+  await settle()
+  assert.deepEqual(starts(), [5, 205, 305, 455])
+})
+
+test('a tap that would hold a new key back for too long ends, and the new key plays at once', async t => {
+  const w = keyDesk(t), { live, channel } = w
+  let now = 1000
+  t.mock.method(performance, 'now', () => now)
+  const resume = Promise.withResolvers()
+  w.page.starting = resume.promise
+  // A key goes down at 0 ms and stays. Taps follow at 400 and 700 ms, and the mixer opens at 1 s.
+  live.press(channel, 48, 100, 0)
+  for (const pause of [400, 300]) {
+    now += pause
+    await settle()
+    live.press(channel, 60, 100, 0)()
+  }
+  now += 300
+  await settle()
+  resume.resolve()
+  await settle()
+  const { sources } = w.ctx
+  const starts = () => Array.from(sources, ({ when }) => Math.round(when * 1000))
+  assert.deepEqual(starts(), [5, 5, 305], 'taps 300 ms apart both play, and the held key at once')
+  const stopped = []
+  sources.forEach((source, index) => { source.stop = when => { if (when === undefined) stopped.push(index) } })
+  // In its rhythm this key would sound 600 ms late.
+  now += 10
+  w.ctx.currentTime = .01
+  live.press(channel, 64, 100, 0)()
+  await settle()
+  assert.deepEqual(starts(), [5, 5, 305, 15])
+  assert.deepEqual(stopped, [2], 'only the tap that had not begun')
+})
+
 test('a tap that still waits for its turn ends when its player changes the layout', async t => {
   const w = keyDesk(t), { live, channel } = w
   let now = 1000
