@@ -10,12 +10,10 @@ import { rackTakes } from '@waterfallmusic/sdk/devices/recordings'
 import { padTakes, heldTakes, breakTakes, loopTakes } from '@waterfallmusic/sdk/devices/pad-recordings'
 import { chainDevice } from '@waterfallmusic/sdk/devices/bank'
 import { RenderWorker } from '@waterfallmusic/sdk/edit-renderer'
-import type { Strike, Struck } from '@waterfallmusic/sdk/live-strike'
 
 const banks = { padTakes, breakTakes }
 type Request = { jobs: ChannelJob[]; width: number; recordings?: Partial<typeof banks> }
 type Reply = { parts?: ChannelResult[] }
-const allTakes = { padTakes, heldTakes, breakTakes, loopTakes, rackTakes }
 
 /** Dry voices and their inserts stay together. The sample bank is sent
  * once, by copy, so playback and export can still use the host's takes. */
@@ -38,7 +36,9 @@ export class BackgroundChannels extends RenderWorker<Request, Reply, RenderedPar
       // A host embedding an older worker still needs the complete first message.
       this.sent = recordings === 'incremental' ? new Set() : undefined
       worker.postMessage(
-        this.sent ? { rackTakes, padTakes: [], breakTakes: [], heldTakes: [], loopTakes: [] } : allTakes,
+        this.sent
+          ? { rackTakes, padTakes: [], breakTakes: [], heldTakes: [], loopTakes: [] }
+          : { padTakes, heldTakes, breakTakes, loopTakes, rackTakes },
       )
     })
   }
@@ -84,83 +84,6 @@ export class BackgroundChannels extends RenderWorker<Request, Reply, RenderedPar
     // the worker prove progress at most three times, keeping the final
     // stereo transfer and signature checks atomic.
     return this.send({ jobs, width: this.width }, finish, cancelled, Math.min(3, jobs.length - 1))
-  }
-}
-
-type Keys = { strikes: Strike[] }
-type Sounds = (Struck | undefined)[]
-class StrikeWorker extends RenderWorker<Keys, { sounds?: Sounds }, Sounds> {
-  constructor() {
-    super('music-channel-worker', 'WaterfallMusic live keys', 30_000, worker => worker.postMessage(allTakes))
-  }
-  protected override accept({ strikes }: Keys, { sounds }: { sounds?: Sounds }) {
-    const valid = (sound: Struck | undefined, i: number) => {
-      const size = Math.ceil(strikes[i]!.seconds * 48000)
-      return !sound || (sound.left.length === size && sound.right.length === size)
-    }
-    if (!Array.isArray(sounds) || sounds.length !== strikes.length || !sounds.every(valid))
-      throw RangeError('Invalid live key')
-    return sounds
-  }
-  render(strikes: Strike[], finish: (sounds: Sounds) => void) {
-    return this.send({ strikes }, finish)
-  }
-}
-
-interface KeyRequest {
-  strikes: Strike[]
-  /** A key that was taken back in the meantime is not rendered, and not answered. */
-  wanted(): boolean
-  finish(sounds: Struck[]): void
-  failed(error: Error): void
-}
-/** Live keys for one worker. While it renders, the keys that come up wait together, and
- * then go in one batch. It stays open, as a cold one would hold up the next key. */
-export class LiveKeys {
-  private readonly worker = new StrikeWorker()
-  private waiting: KeyRequest[] = []
-  private running: KeyRequest[] = []
-  private warmed = false
-  constructor() {
-    this.worker.onFailure = error => {
-      this.warmed = false
-      const lost = [...this.running.splice(0), ...this.waiting.splice(0)]
-      for (const key of lost) if (key.wanted()) key.failed(error)
-    }
-  }
-  get available() {
-    return this.worker.available
-  }
-  /** Load the program and the recordings before the first key needs them. */
-  warm() {
-    if (!this.warmed) this.render({ strikes: [], wanted: () => true, finish() {}, failed() {} })
-    this.warmed = true
-  }
-  render(key: KeyRequest) {
-    this.waiting.push(key)
-    // The notes of a chord come one by one, but in one turn of the page. They go together.
-    queueMicrotask(() => this.next())
-  }
-  private next() {
-    if (this.worker.busy) return
-    const batch = this.waiting.splice(0).filter(key => key.wanted())
-    if (!batch.length) return
-    this.running = batch
-    const finish = (sounds: Sounds) => {
-      this.running = []
-      // The next batch is under way before anything is built from this one.
-      this.next()
-      let from = 0
-      for (const { strikes, wanted, finish } of batch) {
-        const own = sounds.slice(from, from + strikes.length)
-        from += strikes.length
-        if (wanted()) finish(own.filter(sound => sound !== undefined))
-      }
-    }
-    this.worker.render(
-      batch.flatMap(key => key.strikes),
-      finish,
-    )
   }
 }
 

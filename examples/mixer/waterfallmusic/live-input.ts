@@ -1,14 +1,12 @@
 import { failLiveTakes, openLiveMonitor, type LiveMonitor } from '@waterfallmusic/sdk/live-monitor'
-import { LiveKeys } from '@waterfallmusic/sdk/devices/background'
-import { liveNeedsWorker, liveReason, liveRoute, planLive } from '@waterfallmusic/sdk/live-render'
-import { strike, type Struck } from '@waterfallmusic/sdk/live-strike'
+import { liveReason, liveRoute, renderLive } from '@waterfallmusic/sdk/live-render'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { routedOutput } from '@waterfallmusic/sdk/routed-output'
 
 export type PlayerPort = number | `midi:${number}`
 type Port = PlayerPort | undefined
 type Motion = { bend: number; tone: number }
-type Sound = Struck
+type Sound = ReturnType<typeof renderLive>[number]
 type Part = ReturnType<typeof playPart>
 type Voice = {
   port: Port
@@ -16,10 +14,7 @@ type Voice = {
   pitch: number
   velocity: number
   pressed: number
-  /** The channels that it plays on. */
-  targets: readonly number[]
-  /** It was rendered as a key that stays down. */
-  down?: boolean
+  targets?: number[]
   /** Seconds the key was down, once it is up. */
   held?: number
   /** Place in the sound at key-up, and that time on the audio clock. Until
@@ -51,9 +46,6 @@ const ringLength = 1.5
 const shortest = 0.032
 // Notes that are ready start this far ahead, so all of them make the same block.
 const lead = 0.005
-// Milliseconds. Notes that are ready wait no longer than this for one of their chord that a
-// worker still makes. It covers a quick render, and two notes this far apart still are a chord.
-const chordWait = 40
 // The held sound and its ring are one waveform up to key-up, so the cross-fade
 // can be short. Without a ring the longer fade ends the note without a click.
 const join = 0.02
@@ -87,15 +79,16 @@ function alike(held: Sound, ring: Sound, seconds: number) {
   return apart <= sum / 10
 }
 
-/** Do what takes time, then start what is ready. Firefox can show one audio time for a whole
- * task, however long the work took. The start would then lie in the past, so the
+/** Render, then start what is ready. Firefox can show one audio time for a whole task,
+ * however long the render took. The start would then lie in the past, so the
  * device first gets a turn to publish its new time. */
-function workThenStart(ctx: AudioContext, work: () => void, start: () => void) {
+function renderThenStart(ctx: AudioContext, render: () => void, start: (at: number) => void) {
   const before = ctx.currentTime
   const began = performance.now()
-  work()
-  if (ctx.currentTime === before && performance.now() - began >= lead * 1000) window.setTimeout(start, 0)
-  else start()
+  render()
+  const go = () => start(ctx.currentTime + lead)
+  if (ctx.currentTime === before && performance.now() - began >= lead * 1000) window.setTimeout(go, 0)
+  else go()
 }
 
 /** One source on its way to its channel. It knows its place in the buffer,
@@ -272,17 +265,11 @@ class LiveInput extends EventTarget {
   private readonly motion = new Map<Port, Motion>()
   // Pressed in this turn of the page, and waiting for their ring.
   private readonly chord: Voice[] = []
-  /** Start the notes of the last chord that are ready, and wait for no others. */
-  private hurry = silent
   private readonly lifted: Voice[] = []
   private lifting: number | undefined
   private monitor: LiveMonitor | undefined
   private idle: number | undefined
   private problem = ''
-  // For instruments that take too long for the page. A press never waits for the ring of
-  // an earlier key, as each has a worker of its own.
-  private readonly presses = new LiveKeys()
-  private readonly rings = new LiveKeys()
 
   constructor(private readonly project: MusicProject) {
     super()
@@ -397,7 +384,6 @@ class LiveInput extends EventTarget {
       pitch,
       velocity: Math.min(127, velocity),
       pressed: performance.now(),
-      targets: liveRoute(project, channel).channels,
       place: 0,
       up: 0,
       run: 0,
@@ -418,8 +404,6 @@ class LiveInput extends EventTarget {
     }
     this.voices.add(voice)
     project.addEventListener('tracks', check)
-    // The mixer may have to open first. Use that time.
-    if (this.needsWorker(voice.targets)) for (const keys of [this.presses, this.rings]) keys.warm()
     const opening = this.monitor
       ? Promise.resolve(this.monitor)
       : openLiveMonitor(project, undefined, { signal: pending?.signal })
@@ -441,16 +425,12 @@ class LiveInput extends EventTarget {
     }
   }
 
-  /** `early` if the key came up before its note could start, as a worker may still have been
-   * making it. The note then lasts as long as the key was down, whenever it starts. */
-  private letGo(voice: Voice, early = false) {
+  private letGo(voice: Voice) {
     if (!this.monitor) return
+    // Key-up can come in the few milliseconds before the note starts.
     const start = voice.up
-    const now = this.monitor.ctx.currentTime
     const [part] = voice.parts
-    // A start is booked a few milliseconds ahead, so a key can also come up in between.
-    const least = early || now < start ? voice.held! : 0
-    voice.up = Math.max(start + least, now)
+    voice.up = Math.max(start, this.monitor.ctx.currentTime)
     // A page that stood still can be late to learn that a sound has ended.
     voice.place = Math.min(heldLength, part ? part.place(voice.up) : voice.up - start)
     voice.held = Math.max(shortest, voice.place)
@@ -460,40 +440,18 @@ class LiveInput extends EventTarget {
     this.lifting ??= window.setTimeout(this.lift, ringDelay)
   }
 
-  /** Only the takes that this key can be heard in have to end with it. With Audio To off that
-   * is none of them. */
   private fail(voice: Voice, error: unknown) {
     if (!this.voices.has(voice)) return
     const reason = error instanceof Error ? error.message : 'Could not play this MIDI input'
-    const heard = voice.targets.filter(channel => this.project.destination(channel))
-    if (this.monitor && heard.length) failLiveTakes(this.project, this.monitor.ctx, reason, heard)
+    if (this.monitor) failLiveTakes(this.project, this.monitor.ctx, reason, voice.targets)
     voice.cancel()
     this.report(reason)
   }
 
-  private strikes({ channel, pitch, velocity, held }: Voice) {
+  private sounds({ channel, pitch, velocity, held }: Voice) {
     return held === undefined
-      ? planLive(this.project, channel, pitch, velocity, heldLength)
-      : planLive(this.project, channel, pitch, velocity, held + ringLength, 0, 0, held)
-  }
-  private sounds(voice: Voice) {
-    return this.strikes(voice).flatMap(job => strike(job) ?? [])
-  }
-  private needsWorker(channels: readonly number[]) {
-    return this.presses.available && liveNeedsWorker(this.project, channels)
-  }
-  /** Have a worker render a note, and go on with it if the note is still wanted then. */
-  private send(keys: LiveKeys, voice: Voice, monitor: LiveMonitor, finish: (sounds: Sound[]) => void) {
-    try {
-      keys.render({
-        strikes: this.strikes(voice),
-        wanted: () => this.voices.has(voice) && this.monitor === monitor,
-        finish,
-        failed: error => this.fail(voice, error),
-      })
-    } catch (error) {
-      this.fail(voice, error)
-    }
+      ? renderLive(this.project, channel, pitch, velocity, heldLength)
+      : renderLive(this.project, channel, pitch, velocity, held + ringLength, 0, 0, held)
   }
 
   private route(voice: Voice, monitor: LiveMonitor, { channel }: Sound) {
@@ -518,123 +476,42 @@ class LiveInput extends EventTarget {
   private gather(note: Voice) {
     if (this.chord.push(note) > 1) return
     queueMicrotask(() => {
-      const voices = this.chord.splice(0).filter(voice => this.voices.has(voice))
+      const voices = this.chord.splice(0)
       const { monitor } = this
       if (!monitor) return
       this.report('')
-      // The notes before these may still wait for one of their chord. They go first.
-      this.hurry()
-      this.make(voices, monitor)
-    })
-  }
-
-  /** What decides how a key sounds on its channels, apart from the key itself. */
-  private program({ channel, targets }: Voice) {
-    const { receiver, receiverPatch, sequence } = this.project
-    const own = targets.includes(receiver.channel) && receiverPatch
-    const chains = [channel, ...targets].map(n => sequence.chain(n))
-    return JSON.stringify([targets, receiver.tuning, own, chains])
-  }
-
-  /** Make the notes of a chord, in a worker or here, and start them together. The ones that
-   * are ready wait for the others no longer than `chordWait`. */
-  private make(chord: readonly Voice[], monitor: LiveMonitor) {
-    const { ctx } = monitor
-    const { sequence } = this.project
-    const waiting = new Set(chord)
-    const ready = new Map<Voice, Sound[]>()
-    let patient = true
-    const start = () => {
-      const made = [...ready].filter(([voice]) => this.voices.has(voice))
-      const voices = made.map(([voice]) => voice)
-      ready.clear()
-      const prepare = () => {
-        for (const [voice, sounds] of made) this.prepare(voice, monitor, sounds)
+      const down = voices.filter(voice => voice.held === undefined)
+      const render = () => {
+        for (const voice of voices) if (this.voices.has(voice)) this.prepare(voice, monitor)
       }
-      if (made.length) workThenStart(ctx, prepare, () => this.begin(voices, ctx.currentTime + lead))
-    }
-    /** Without sounds the key failed or was taken back, and holds up nobody. */
-    const arrive = (voice: Voice, sounds?: Sound[]) => {
-      if (!waiting.delete(voice)) return
-      if (sounds) ready.set(voice, sounds)
-      // One message from a worker brings several notes. Take them all.
-      if (!patient || !waiting.size) queueMicrotask(start)
-    }
-    this.hurry = () => {
-      patient = false
-      start()
-    }
-    /** The notes that the page makes itself. */
-    const here: Voice[] = []
-    const render = () => {
-      const made = new Map<Voice, Sound[]>()
-      const work = () => {
-        for (const voice of here.splice(0)) {
+      renderThenStart(monitor.ctx, render, at => {
+        for (const voice of voices) {
+          if (!this.voices.has(voice)) continue
           try {
-            if (this.voices.has(voice)) made.set(voice, this.sounds(voice))
+            voice.up = at
+            for (const part of voice.parts) part.start(at)
           } catch (error) {
             this.fail(voice, error)
           }
         }
-      }
-      if (here.length)
-        workThenStart(ctx, work, () => {
-          for (const [voice, sounds] of made) arrive(voice, sounds)
-        })
-    }
-    /** Have a worker make it, or the next `render`. */
-    const ask = (voice: Voice, again = false) => {
-      voice.targets = liveRoute(this.project, voice.channel).channels
-      voice.down = voice.held === undefined
-      if (!this.needsWorker(voice.targets)) {
-        here.push(voice)
-        return
-      }
-      const program = this.program(voice)
-      const version = sequence.performanceVersion
-      this.send(this.presses, voice, monitor, sounds => {
-        // While a hand moves a dial the program is never quite the same, and the sound from
-        // a moment ago will do. After a new program it will not. Ask once more, and only once.
-        const turning = voice.targets.some(n => sequence.turningSince(n, version))
-        voice.targets = liveRoute(this.project, voice.channel).channels
-        if (again || turning || program === this.program(voice)) return arrive(voice, sounds)
-        ask(voice, true)
-        render()
+        // A key that came up since then has sounded as if it stayed down.
+        for (const voice of down) if (voice.held !== undefined && this.voices.has(voice)) this.letGo(voice)
       })
-    }
-    for (const voice of chord) {
-      voice.clean.add(() => arrive(voice))
-      ask(voice)
-    }
-    render()
-    if (waiting.size) window.setTimeout(this.hurry, chordWait)
+    })
   }
 
-  private begin(voices: readonly Voice[], at: number) {
-    for (const voice of voices) {
-      if (!this.voices.has(voice)) continue
-      try {
-        voice.up = at
-        for (const part of voice.parts) part.start(at)
-      } catch (error) {
-        this.fail(voice, error)
-      }
-    }
-    // A key that came up since then has sounded as if it stayed down.
-    for (const voice of voices)
-      if (voice.down && voice.held !== undefined && this.voices.has(voice)) this.letGo(voice, true)
-  }
-
-  private prepare(voice: Voice, monitor: LiveMonitor, sounds: readonly Sound[]) {
+  private prepare(voice: Voice, monitor: LiveMonitor) {
     try {
-      // A mute or an unplug while waiting for the mixer or a worker is a normal edit.
-      const { reason } = liveRoute(this.project, voice.channel)
+      const { reason, channels } = liveRoute(this.project, voice.channel)
+      // A mute or an unplug while waiting for the mixer is a normal edit.
       if (reason) {
         voice.cancel()
         this.report(reason)
         return
       }
-      voice.waits = !!voice.down && sounds.length < voice.targets.length
+      voice.targets = channels
+      const sounds = this.sounds(voice)
+      voice.waits = voice.held === undefined && sounds.length < channels.length
       if (!sounds.length && !voice.waits) voice.cancel()
       for (const sound of sounds) this.add(voice, monitor.ctx, sound, this.route(voice, monitor, sound))
     } catch (error) {
@@ -660,53 +537,42 @@ class LiveInput extends EventTarget {
       if (!voice.parts.size) voice.cancel()
       return
     }
-    const { reason, channels } = liveRoute(this.project, voice.channel)
-    if (!reason) voice.targets = channels
-    if (this.needsWorker(channels))
-      return this.send(this.rings, voice, monitor, sounds => this.takeOver(voice, monitor, sounds))
     let sounds: Sound[] = []
     const render = () => {
       try {
-        if (!reason) sounds = this.sounds(voice)
+        const { reason, channels } = liveRoute(this.project, voice.channel)
+        if (!reason) {
+          voice.targets = channels
+          sounds = this.sounds(voice)
+        }
       } catch (error) {
         this.fail(voice, error)
       }
     }
-    workThenStart(monitor.ctx, render, () => {
-      if (this.voices.has(voice)) this.takeOver(voice, monitor, sounds)
+    renderThenStart(monitor.ctx, render, at => {
+      if (this.voices.has(voice)) this.takeOver(voice, monitor, sounds, at)
     })
   }
 
-  private takeOver(voice: Voice, monitor: LiveMonitor, sounds: Sound[]) {
+  private takeOver(voice: Voice, monitor: LiveMonitor, sounds: Sound[], at: number) {
     try {
       const { ctx } = monitor
-      const heard = voice.sounded.size > 0
-      // A channel without a sound so far starts with what key-up plays on it.
-      const fresh = sounds.filter(({ channel }) => !voice.sounded.has(channel))
-      // To copy and compare sounds takes time, so all of that comes before the clock is read.
-      const swaps = [...voice.parts].map(part => {
-        const sound = sounds.find(({ channel }) => channel === part.sound.channel)
-        const joins = !!sound && alike(part.sound, sound, voice.place)
-        return { part, next: joins ? this.add(voice, ctx, sound, part.destination) : undefined }
-      })
-      const starts = fresh.map(sound => this.add(voice, ctx, sound, this.route(voice, monitor, sound)))
-      const at = Math.max(voice.up, ctx.currentTime + lead)
+      const [first] = voice.parts
+      const offset = voice.place + (first ? first.reach(at) - voice.run : 0)
       // Past its time a note that has sounded is already fading, and only ends. One
       // that was silent until now can begin however late it is.
-      if (heard && at >= voice.up + patience) {
-        for (const part of [...swaps.map(({ next }) => next), ...starts]) {
-          part?.close()
-          if (part) voice.parts.delete(part)
-        }
-      } else {
-        const first = swaps[0]?.part
-        const offset = voice.place + (first ? first.reach(at) - voice.run : 0)
-        for (const { part, next } of swaps) {
-          part.fade(at, next ? join : fadeLength)
-          next?.start(at, offset, true)
-        }
-        for (const part of starts) part.start(at, voice.place)
+      const timely = at < voice.up + patience
+      // A channel without a sound so far starts with what key-up plays on it.
+      const fresh =
+        timely || !voice.sounded.size ? sounds.filter(({ channel }) => !voice.sounded.has(channel)) : []
+      for (const part of timely ? [...voice.parts] : []) {
+        const sound = sounds.find(({ channel }) => channel === part.sound.channel)
+        const joins = !!sound && alike(part.sound, sound, voice.place)
+        part.fade(at, joins ? join : fadeLength)
+        if (joins) this.add(voice, ctx, sound, part.destination).start(at, offset, true)
       }
+      for (const sound of fresh)
+        this.add(voice, ctx, sound, this.route(voice, monitor, sound)).start(at, voice.place)
       voice.waits = false
       if (!voice.parts.size) voice.cancel()
     } catch (error) {

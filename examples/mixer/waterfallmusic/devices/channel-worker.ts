@@ -1,28 +1,18 @@
 import { channelRenderer, type ChannelJob } from '@waterfallmusic/sdk/devices/audio'
 import { padTakes, breakTakes } from '@waterfallmusic/sdk/devices/pad-recordings'
-import { strike, type Strike } from '@waterfallmusic/sdk/live-strike'
 
 let renderer: ReturnType<typeof channelRenderer> | undefined
 type Request = {
   id: number
-  jobs?: ChannelJob[]
-  /** Live keys, in place of jobs. */
-  strikes?: Strike[]
+  jobs: ChannelJob[]
   width?: number
   checkpoints?: number
   debugTiming?: true
   recordings?: { padTakes?: string[]; breakTakes?: string[] }
 }
 self.onmessage = ({ data }: MessageEvent<Request>) => {
-  const { id, jobs = [], strikes, width, recordings, checkpoints = 0 } = data
+  const { id, jobs, width, recordings, checkpoints = 0 } = data
   try {
-    if (strikes) {
-      const sounds = strikes.map(strike)
-      const transfer = sounds.flatMap(s =>
-        s ? [s.left.buffer as ArrayBuffer, s.right.buffer as ArrayBuffer] : [],
-      )
-      return self.postMessage({ id, sounds }, { transfer })
-    }
     // Only the stress fixture requests timing. Keep clocks out of the per-channel loop.
     const timing = data.debugTiming
       ? { origin: performance.timeOrigin, received: performance.now(), started: 0, rendered: 0, sent: 0 }

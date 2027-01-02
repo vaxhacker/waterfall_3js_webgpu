@@ -1347,59 +1347,6 @@ test('a parked keyboard failure cancels an active take and leaves the desk avail
   assert.equal(recorder.ctx.state, 'running')
 })
 
-// A key of Abyssal Engine waits for a worker, which can break down or never answer.
-// With Audio To off by then, no take would have heard it.
-const breakDown = held => held.worker.onerror({ type: 'error', preventDefault() {} })
-for (const [name, end, reason, off] of [
-  ['breaks down', breakDown, /stopped unexpectedly/],
-  ['never answers', held => held.late(), /timed out/],
-  ['breaks down after Audio To is switched off', breakDown, /stopped unexpectedly/, true],
-])
-  test('a live key whose worker ' + name + ' ends only the takes that would have heard it', async t => {
-    const w = world(t)
-    const channel = w.project.addMidiTrack()
-    w.project.sequence.editChain(channel, { add: 'abyssal' })
-    // Play on Keys. By itself it runs on, and then a key does nothing.
-    w.project.sequence.editChain(channel, { configure: 'abyssal', patch: { mode: 1 } })
-    w.project.routeAudio(channel, w.project.addAudioTrack())
-    const program = { textContent: 'module' }
-    w.context.document.getElementById = id => (id === 'music-channel-worker' ? program : null)
-    /** The worker that has the key, and what its timer would do after 30 seconds. */
-    const held = { worker: undefined, late: undefined }
-    w.context.Worker = class {
-      postMessage({ id, strikes }) {
-        if (strikes?.length) held.worker = this
-        // A warm-up without a key. The first message of all has only recordings.
-        else if (strikes) queueMicrotask(() => this.onmessage({ data: { id, sounds: [] } }))
-      }
-      terminate() {}
-    }
-    const { window } = w.context
-    const { setTimeout } = window
-    window.setTimeout = (run, ms) => {
-      if (ms < 30_000) return setTimeout(run, ms)
-      held.late = run
-    }
-    const take = new AbortController()
-    const recorder = await w.openLiveMonitor(w.project, take)
-    const other = new AbortController()
-    const inputs = new Map([[w.project.addAudioTrack(), 1]])
-    const separate = await w.openLiveMonitor(w.project, other, { inputs })
-    const live = w.liveInput(w.project)
-    t.after(() => { live.stop(); separate.close(); recorder.close() })
-    live.press(channel, 60, 100, 0)
-    for (let i = 0; i < 100 && !held.worker; i++) await settle()
-    assert.ok(held.worker, 'a worker has the key. ' + live.error)
-    if (off) w.project.routeAudio(channel, 'off')
-    end(held)
-    await settle()
-    assert.match(live.error, reason)
-    assert.equal(take.signal.aborted, !off)
-    if (!off) assert.match(take.signal.reason, reason)
-    assert.equal(other.signal.aborted, false, 'the take on another track goes on')
-    assert.equal(recorder.ctx.state, 'running')
-  })
-
 test('a complete take outlives a later keyboard failure, but not one that came first', async t => {
   const w = world(t)
   const first = new AbortController(), second = new AbortController()
