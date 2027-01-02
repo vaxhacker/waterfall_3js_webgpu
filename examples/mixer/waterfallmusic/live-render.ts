@@ -217,6 +217,11 @@ export function liveReason(project: MusicProject, channel: number): string {
   return livePath(project, channel).reason
 }
 
+/** How many channels a live note reaches. One of them can stay silent until key-up. */
+export function liveTargets(project: MusicProject, channel: number): number {
+  return livePath(project, channel).targets.length
+}
+
 /** WF-33 uses the same program, tuning and 32-sample clock as the receiver.
  * Only its own level belongs here. The mixer applies the track and Main. */
 function playReceiver(project: MusicProject, frame: AudioFrame, bend: number, tone: number) {
@@ -265,16 +270,20 @@ export function renderLive(
     return []
   if (!Number.isFinite(seconds) || seconds <= 0 || !Number.isFinite(bend) || !Number.isFinite(tone)) return []
   if (!Number.isFinite(held) || held <= 0) return []
-  const steps = project.sequence.tempo / 15
+  const { tempo, length: bar } = project.sequence
+  const steps = tempo / 15
+  const span = Math.ceil((seconds * steps) / bar) * bar
   const hit = {
     at: 0,
-    length: Math.min(held, seconds) * steps,
+    // A key that stays down does so for all whole bars. Its end after `seconds` would
+    // otherwise play a key-up sound in the padding, which Slipgate reads.
+    length: held < seconds ? held * steps : span,
     note: pitch,
     velocity: Math.min(127, Math.max(1, Math.round(velocity))),
     ...(bend && { bend }),
     ...(tone && { timbre: Math.round(Math.max(0, Math.min(127, 64 + tone * 64))) }),
   }
-  const { targets, chains } = livePath(project, channel, hit, seconds * steps)
+  const { targets, chains } = livePath(project, channel, hit, span)
   const voices: Voice[] = []
   for (const score of targets) {
     if (!score.notes.length) continue

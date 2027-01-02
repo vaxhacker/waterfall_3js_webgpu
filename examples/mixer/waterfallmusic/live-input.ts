@@ -1,5 +1,5 @@
 import { openLiveMonitor, type LiveMonitor } from '@waterfallmusic/sdk/live-monitor'
-import { liveReason, renderLive } from '@waterfallmusic/sdk/live-render'
+import { liveReason, liveTargets, renderLive } from '@waterfallmusic/sdk/live-render'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { routedOutput } from '@waterfallmusic/sdk/routed-output'
 
@@ -20,8 +20,11 @@ type Voice = {
    * then `up` is the start of the note, and 0 while the mixer still opens. */
   place: number
   up: number
-  /** What sounds now. Empty while the mixer still opens, and while a device that
-   * plays at key-up waits for it. */
+  /** How far the source had run at key-up, its repeats included. */
+  run: number
+  /** A channel is silent so far. It can still play at key-up, as Reed Gate does. */
+  waits: boolean
+  /** What sounds now. */
   parts: Set<Part>
   /** The channels that have sounded, also those whose sound is over. */
   sounded: Set<number>
@@ -46,6 +49,9 @@ const lead = 0.005
 // can be short. Without a ring the longer fade ends the note without a click.
 const join = 0.02
 const fadeLength = 0.04
+// The rings of a big chord are rendered one after another. A note whose ring is not
+// ready this long after key-up ends without it and does not hang on.
+const patience = 0.25
 // Milliseconds. A mixer without notes stays open for send tails and the next gesture.
 const rest = 8000
 // A ring costs as much time on the page as a press. A key pressed right after
@@ -115,8 +121,9 @@ function playPart(
   // The place `from` was reached at the time `since`. Not started yet.
   let since = Infinity
   let from = 0
+  const reach = (time: number) => from + Math.max(0, time - since) * speed
   const place = (time: number) => {
-    const at = from + Math.max(0, time - since) * speed
+    const at = reach(time)
     return sustain && at >= sustain.end
       ? sustain.start + ((at - sustain.start) % (sustain.end - sustain.start))
       : at
@@ -125,6 +132,7 @@ function playPart(
   return {
     sound,
     destination,
+    reach,
     place,
     /** `joins` takes over from a sound that fades out at the same time. */
     start(time: number, offset = 0, joins = false) {
@@ -138,13 +146,15 @@ function playPart(
     },
     move(next: Motion) {
       const now = ctx.currentTime
-      from = place(now)
+      from = reach(now)
       since = Math.max(since, now)
       speed = 2 ** (next.bend / 12)
       source.detune.setTargetAtTime(100 * next.bend, now, 0.004)
       color.gain.setTargetAtTime(12 * next.tone, now, 0.006)
     },
+    /** A later call replaces a fade that has not begun. */
     fade(time: number, seconds: number) {
+      gate.gain.cancelScheduledValues(0)
       gate.gain.setValueAtTime(1, time)
       gate.gain.linearRampToValueAtTime(0, time + seconds)
       source.stop(time + seconds + 0.002)
@@ -315,7 +325,7 @@ class LiveInput extends EventTarget {
   // A layout change can arrive after key-up but before a cold open
   // delivers the tap. Never cancel another player's pending unison.
   cancelPending(affected: (port: Port) => boolean) {
-    for (const voice of this.voices) if (!voice.parts.size && affected(voice.port)) voice.cancel()
+    for (const voice of this.voices) if (!voice.up && affected(voice.port)) voice.cancel()
   }
 
   stop(port?: PlayerPort) {
@@ -357,6 +367,8 @@ class LiveInput extends EventTarget {
       pressed: performance.now(),
       place: 0,
       up: 0,
+      run: 0,
+      waits: false,
       parts: new Set(),
       sounded: new Set(),
       clean: new Set(),
@@ -383,8 +395,10 @@ class LiveInput extends EventTarget {
       .catch(error => this.fail(voice, error))
     return () => {
       if (voice.held !== undefined) return
-      voice.held = Math.max(shortest, (performance.now() - voice.pressed) / 1000)
-      // Still opening. The first render then gets the real length.
+      // Still opening. The first render then gets the real length, up to that of a
+      // held key. A mixer can take long to open.
+      const seconds = (performance.now() - voice.pressed) / 1000
+      voice.held = Math.min(heldLength, Math.max(shortest, seconds))
       if (voice.up) this.letGo(voice)
     }
   }
@@ -397,6 +411,8 @@ class LiveInput extends EventTarget {
     voice.up = Math.max(start, this.monitor.ctx.currentTime)
     voice.place = part ? part.place(voice.up) : Math.min(heldLength, voice.up - start)
     voice.held = Math.max(shortest, voice.place)
+    voice.run = part?.reach(voice.up) ?? 0
+    for (const part of voice.parts) part.fade(voice.up + patience, fadeLength)
     this.lifted.push(voice)
     this.lifting ??= window.setTimeout(this.lift, ringDelay)
   }
@@ -423,7 +439,7 @@ class LiveInput extends EventTarget {
     const part: Part = playPart(ctx, sound, destination, this.motion.get(voice.port) ?? neutral, () => {
       part.close()
       voice.parts.delete(part)
-      if (!voice.parts.size) voice.cancel()
+      if (!voice.parts.size && !voice.waits) voice.cancel()
     })
     voice.parts.add(part)
     voice.sounded.add(sound.channel)
@@ -459,8 +475,8 @@ class LiveInput extends EventTarget {
       const unavailable = this.reason(voice.channel)
       if (unavailable) throw Error(unavailable)
       const sounds = this.sounds(voice)
-      // Reed Gate can play at key-up only. Such a note waits in silence.
-      if (!sounds.length && voice.held !== undefined) voice.cancel()
+      voice.waits = voice.held === undefined && sounds.length < liveTargets(this.project, voice.channel)
+      if (!sounds.length && !voice.waits) voice.cancel()
       for (const sound of sounds) this.add(voice, monitor.ctx, sound, this.route(voice, monitor, sound))
     } catch (error) {
       this.fail(voice, error)
@@ -479,6 +495,7 @@ class LiveInput extends EventTarget {
   private ring(voice: Voice) {
     const { monitor } = this
     if (!monitor) return
+    if (!voice.waits && monitor.ctx.currentTime + lead >= voice.up + patience) return
     let sounds: Sound[] = []
     const render = () => {
       try {
@@ -495,11 +512,13 @@ class LiveInput extends EventTarget {
   private takeOver(voice: Voice, monitor: LiveMonitor, sounds: Sound[], at: number) {
     try {
       const { ctx } = monitor
-      const { bend } = this.motion.get(voice.port) ?? neutral
-      const offset = voice.place + (at - voice.up) * 2 ** (bend / 12)
+      const [first] = voice.parts
+      const offset = voice.place + (first ? first.reach(at) - voice.run : 0)
       // A channel that was silent until now starts with what key-up plays on it.
       const late = sounds.filter(({ channel }) => !voice.sounded.has(channel))
-      for (const part of [...voice.parts]) {
+      // Past its time a held sound is already fading, and stays alone.
+      const held = at < voice.up + patience ? [...voice.parts] : []
+      for (const part of held) {
         const sound = sounds.find(({ channel }) => channel === part.sound.channel)
         const joins = !!sound && alike(part.sound, sound, voice.place)
         part.fade(at, joins ? join : fadeLength)
@@ -507,6 +526,7 @@ class LiveInput extends EventTarget {
       }
       for (const sound of late)
         this.add(voice, ctx, sound, this.route(voice, monitor, sound)).start(at, voice.place)
+      voice.waits = false
       if (!voice.parts.size) voice.cancel()
     } catch (error) {
       this.fail(voice, error)
