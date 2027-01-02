@@ -216,7 +216,7 @@ export class FourEngine {
   command(d: FourCommand) {
     // A fader updates the stored mix without restarting an expired effects tail.
     // The motor and hand wake the engine in process() on their first block.
-    if (d.data || d.run !== undefined || d.seek !== undefined) this.resting = 0
+    if (d.data || d.run !== undefined || d.seek !== undefined || d.scrub) this.resting = 0
     if (d.turn !== undefined) this.turn = d.turn
     if (d.data) this.load(d.data)
     if (d.edits) this.edit(d.edits)
@@ -238,7 +238,16 @@ export class FourEngine {
     if (d.data || d.cfg) {
       this.offsets.forEach((offset, i) => {
         offset.target = Math.round(((this.cfg.delay[i] ?? 0) * RATE) / 1000)
-        if (!this.running && !this.motor) offset.frames = offset.target
+        if (this.running || this.motor) return
+        if (d.scrub?.lane === i) {
+          // A cold worklet already loaded the final delay. Recover the
+          // gesture's origin once. Bound the tail of a very fast throw.
+          const from = d.scrub.from === undefined ? offset.frames : (d.scrub.from * RATE) / 1000
+          offset.frames = offset.target + clamp(from - offset.target, -RATE / 10, RATE / 10)
+          if (Math.abs(from - offset.target) > RATE / 10) {
+            for (const head of this.heads) if (head === offset || offset === this.master) head.join.cut()
+          }
+        } else if (!d.scrub || d.data) offset.frames = offset.target
       })
     }
     if (d.seek !== undefined) this.t = d.seek * RATE

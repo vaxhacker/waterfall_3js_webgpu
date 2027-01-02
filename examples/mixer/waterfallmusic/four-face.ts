@@ -1,10 +1,93 @@
+import { routeDisplay } from '@waterfallsim/studio/ui/route-digits'
+import { html, LitElement } from 'lit'
+import { sampleTogether, VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
+import type { MeterReader } from '@waterfallsim/studio/scene/mixer'
+import type { FourInput } from '@waterfallmusic/sdk/four-routing'
+import { db } from '@waterfallmusic/sdk/four-model'
 import { mixerSyncStyle } from '@waterfallmusic/sdk/four-output'
 import { tapeDials, tapeKeys } from '@waterfallmusic/sdk/tape-panel'
-import { meterPair } from '@waterfallmusic/sdk/tape-meters'
+import { meterPair, meterPosition } from '@waterfallmusic/sdk/tape-meters'
+
+/** A patch display can watch the existing mixer even with no tape loaded.
+ * Reading the meters must never open a recorder or wake an audio context. */
+export class TapeInputs extends LitElement {
+  static override properties = {
+    inputs: { attribute: false },
+    names: { attribute: false },
+    reader: { attribute: false },
+  }
+  declare inputs: readonly (FourInput | undefined)[]
+  declare names: readonly string[]
+  declare reader?: MeterReader
+  private lights: { bar: HTMLElement; number: HTMLElement; level: number }[] = []
+
+  constructor() {
+    super()
+    new VisibleMeter(
+      this,
+      40,
+      () => !!this.reader,
+      () => this.sample(),
+      undefined,
+      sampleTogether,
+    )
+  }
+  protected override createRenderRoot() {
+    return this
+  }
+  protected override render() {
+    return this.inputs.map(
+      (
+        bus,
+        i,
+      ) => html`<span class="socket" title=${bus ? this.names[i] + (bus === 'Master' ? ' · Input peak in dBFS' : ' · Strip peak in dBFS before mono conversion') : 'No input'}
+      data-connected=${String(!!bus)}>
+      <b>${i + 1}</b><span class="input-name">${this.names[i]}</span><small></small>
+      <span class="peakLine" aria-hidden="true"><i></i></span>
+    </span>`,
+    )
+  }
+  protected override updated() {
+    this.lights = Array.from(this.querySelectorAll('.socket'), socket => ({
+      bar: socket.querySelector('i')!,
+      number: socket.querySelector('small')!,
+      level: -1,
+    }))
+    this.sample()
+  }
+  private sample() {
+    let main: ReturnType<MeterReader> | undefined
+    for (let i = 0; i < this.lights.length; i++) {
+      const lamp = this.lights[i]!
+      const bus = this.inputs[i]
+      let peak = 0
+      if (bus && this.reader) {
+        if (bus === 'Master') {
+          // The same post-limiter node as masterTap, upstream of Listen.
+          main ??= this.reader(bus, 'Limiter')
+          peak = main[i]!
+        } else {
+          const pair = this.reader(bus)
+          peak = Math.max(pair[0], pair[1])
+        }
+      }
+      const signal = peak > 0 && Number.isFinite(peak)
+      const target = signal ? Math.round(meterPosition(peak) * 4) : 0
+      const reading = !bus ? '' : !signal ? '−∞' : String(Math.round(db(peak)))
+      if (lamp.number.textContent !== reading) lamp.number.textContent = reading
+      const level = Math.max(target, lamp.level - 3)
+      if (lamp.level === level) continue
+      lamp.level = level
+      lamp.bar.style.transform = 'scaleX(' + (1 - level / 32) + ')'
+    }
+  }
+}
+customElements.define('music-tape-inputs', TapeInputs)
 
 /** Static shadow DOM. Tape labels and recording status are set as text by the controller. */
 export const fourFace = `
 <style>
+  ${routeDisplay.map(sheet => sheet.cssText).join('\n')}
   :host {
     display: block;
     container: four / inline-size;
@@ -19,7 +102,7 @@ export const fourFace = `
   main { width: min(1240px,100%); min-width: 0; margin: 0 auto; padding: 4px 4px 8px }
   [hidden] { display: none !important }
   * { box-sizing: border-box }
-  .row, .lcd, .keys { display: flex; align-items: center; justify-content: space-between; gap: 6px }
+  .row, .readbar, .keys { display: flex; align-items: center; justify-content: space-between; gap: 6px }
   small, label { font: bold 10px/1.3 Arial; letter-spacing: .9px; text-transform: uppercase }
   button, input { font: inherit; color: inherit; cursor: pointer }
   button { border: 1px solid #151c22; border-radius: 4px; padding: 7px; background: linear-gradient(#485662,#273440);
@@ -71,8 +154,8 @@ export const fourFace = `
     background:linear-gradient(90deg,currentColor 68%,#238574 68% 76%,#f1b359 76% 84%,#ed5276 84% 92%,#4a78a1 92%) }
   .meter { box-shadow: inset 0 4px 10px #000,0 1px #7c8d99; border: 3px solid #13202c; border-radius: 6px;
     background: linear-gradient(174deg,#101b23,#0c1117); padding: 6px 10px }
-  .lcd { color: #f6cb82; font: 12px monospace; letter-spacing: 1px }
-  .lcd b { color: #ffc269 }
+  .readbar { color: #f6cb82; font: 12px monospace; letter-spacing: 1px }
+  .readbar b { color: #ffc269 }
   #scrub.selecting .readhead:not(.mainhead) .jog { cursor:crosshair }
   #scrub.selecting .readhead:not(.mainhead) .jog:after { display:none }
   canvas { display: block; width: 100%; contain: inline-size }
@@ -85,7 +168,7 @@ export const fourFace = `
   .peakLine:after { content:""; position:absolute; inset:0; background:repeating-linear-gradient(90deg,#0c1722 0 2px,transparent 2px 3.125%) }
   .peakLine i { position:absolute; inset:0; background:#263741; transform-origin:right }
   .peakLine b { position:absolute; z-index:1; width:2px; height:100%; background:#fff4c9; transform:translateX(-100%) }
-  .face .lcd { font:11px monospace; letter-spacing:.3px }
+  .face .readbar { font:11px monospace; letter-spacing:.3px }
   #level { color:#ffdc9e }
   #waves { touch-action: none }
 
@@ -255,15 +338,15 @@ export const fourFace = `
   @media (pointer:coarse) { .send { grid-template-rows:38px auto } .audition button { min-height:38px } }
 
   /* The four hit areas share a canvas. Keep its edges aligned with the jog targets. */
-  #scrub { --ht: 52px; --begin: 50px; --end: 118px; position: relative; margin-top: 4px }
+  #scrub { --ht: 52px; --begin: 50px; --end: 126px; position: relative; margin-top: 4px }
   #waves, #heads { width: calc(100% - var(--end) - var(--begin)); height: calc(var(--ht)*4); left: var(--begin);
     position: absolute; top: 0; pointer-events: none }
   #heads { overflow: clip }
   #scrub:not(.selecting) #heads { display: none }
-  #heads i { display: block; height: 25%; width: 1px; background: #fffce0 }
+  #heads i { display: block; height: 25%; width: 1px; background:#142a24 }
   #syncAll, .readhead button { border: 1px solid #4e6f7d; border-radius: 3px; color: #e6f3f6; box-shadow: none;
     background: #20313e; font-size: 10px; letter-spacing: 0; padding: 4px 5px }
-  .readhead { display: grid; grid-template-columns: var(--begin) minmax(0,1fr) 76px 42px; height: var(--ht);
+  .readhead { display: grid; grid-template-columns: var(--begin) minmax(0,1fr) 84px 42px; height: var(--ht);
     align-items: center; font: 11px monospace }
   /* Keep each arm key in the same grid as its hit area and read head. */
   .readhead .arm { width:44px; height:40px; padding:7px 0 2px; color:#f3ede3; border-color:#111920;
@@ -274,11 +357,27 @@ export const fourFace = `
   .readhead .arm:disabled:not([aria-pressed=true]) { opacity:.72; background:#20313e }
   .readhead .arm:focus-visible { outline-offset:0 }
   @media (pointer:coarse) { .readhead .arm { height:44px } }
-  .readhead label { display: flex; align-items: center; justify-content: center; gap: 2px; font: 10px monospace;
-    text-transform: none; color: #8699a8; letter-spacing: 0 }
-  .readhead input { min-width: 0; width: 52px; padding: 4px 2px; color: #c6d6db; background: #16242d;
-    border: 1px solid #334149; text-align: right; font: 10px monospace; cursor: text; padding-inline: 1px }
-  .readhead label.shifted input { color: #ffcf77; border-color: #c78036 }
+  #waves { background:var(--lcd-glass); border-radius:3px; box-shadow:var(--lcd-edge) }
+  #lcdpos, .readhead label.lcd { display:grid; position:relative; align-items:center; min-width:0;
+    padding:0 4px; text-transform:none; letter-spacing:0; color:var(--lcd-ink); border-radius:4px }
+  #lcdpos { min-width:79px; height:25px }
+  .readhead label.lcd { height:36px; margin:0 3px; cursor:text }
+  .reading { display:flex; align-items:center; justify-content:flex-end; gap:3px; min-width:0 }
+  .reading svg { width:100%; height:14px; min-width:0; flex-shrink:1; display:block }
+  .reading small { font:700 10px/1 Arial,sans-serif; text-transform:none; letter-spacing:0 }
+  .readhead .reading svg { height:12px }
+  .readhead .reading { gap:2px }
+  .readhead input { position:absolute; inset:0; width:100%; min-width:0; height:100%; padding:0 2px;
+    border:0; text-align:right; background:transparent; color:transparent; font:12px monospace; cursor:text }
+  .readhead label:focus-within .reading { visibility:hidden }
+  .readhead input:focus { color:var(--lcd-ink); background:var(--lcd-glass); z-index:2 }
+  .readhead label.shifted { border-color:#ad743a }
+  .readhead .jog.snap { box-shadow:inset 0 -2px #488260 }
+  @media (forced-colors:active) {
+    #waves, #heads { forced-color-adjust:none }
+    .readhead .reading { visibility:hidden }
+    .readhead input { color:CanvasText }
+  }
   .readhead label.shifted+button { border-color: #ab7c42; color: #ffcf77 }
   .jog { display: flex; align-items: center; justify-content: center; position: relative; height: 100%;
     cursor: ew-resize; touch-action: none; user-select: none }
@@ -310,9 +409,9 @@ export const fourFace = `
   }
 
   @container four (max-width: 1020px) {
-    .lcd { letter-spacing: 0 }
+    .readbar { letter-spacing: 0 }
     .tag { font-size: 9px }
-    .lcd, .lcd b, #readouts { font-size: 10px }
+    .readbar, .readbar b, #readouts { font-size: 10px }
   }
 
   @container four (max-width: 980px) {
@@ -369,7 +468,7 @@ export const fourFace = `
 
     .library { grid-row:2; width:min(100%,480px); margin:auto }
     #channel { grid-row:10 }
-    .face .lcd { letter-spacing:0 }
+    .face .readbar { letter-spacing:0 }
     .timebase { display:none }
     #readouts { flex-wrap:wrap; gap:2px 4px }
     .side .meter { grid-row: 3 }
@@ -413,11 +512,11 @@ export const fourFace = `
     .shelf button { min-height:38px; padding:3px 2px 3px 10px }
     .shelf button span { font-size:11px }
     .shelf small { font-size:10px }
-    .face .lcd { font-size:10px }
+    .face .readbar { font-size:10px }
     #settings { gap:8px }
     #readouts { font-size: 9px }
     .meter { padding: 5px 6px }
-    .lcd { font-size: 9px }
+    .readbar { font-size: 9px }
     .machine { padding: 7px 6px }
     #stereo { padding: 5px 7px; gap: 4px }
     .unit>span { letter-spacing: .3px; font-size: 9px }
@@ -450,8 +549,12 @@ export const fourFace = `
     .readhead button, .readhead input { height: 37px }
     #syncAll { padding: 7px }
     .mainhead .jog strong { font-size: 9px; letter-spacing: 0 }
-    .readhead input { font-size: 11px }
-    .readhead input:focus { position: relative; z-index: 1; flex: none; width: 88px; margin-left: -36px; font-size: 16px }
+    .readhead input { font-size: 11px; height:100% }
+    .readhead input:focus { left:auto; width:86px; font-size:16px }
+    .readhead label.lcd { padding:0 2px; height:39px }
+    .reading small { font-size:9px }
+    .readhead .reading { display:grid; gap:3px; grid-template-columns:minmax(0,1fr); justify-items:end }
+    .readhead .reading small { line-height:8px }
   }
   @media (pointer: coarse) {
     #scrub { --ht: 44px }
@@ -485,9 +588,18 @@ export const fourFace = `
     border: 1px solid #132331; border-radius: 4px; background: #0b141c; box-shadow: inset 0 2px 5px #0008, 0 1px #fff2 }
   #source, #captureState { overflow-wrap:anywhere }
   #source { min-width:0; color:#91e4cb; font:bold 12px/1.35 monospace }
-  .patch { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1px 5px }
-  .patch span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
-  .patch b { display:inline-block; min-width:13px; text-align:center; color:#ffce87; background:#273640 }
+  .patch { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px 10px }
+  .socket { display:grid; grid-template-columns:14px minmax(0,1fr) auto; gap:1px 4px; align-items:center }
+  .socket .input-name { font:600 11px/1.3 Arial,sans-serif; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+  .socket small { color:#ffda98; font:10px monospace; letter-spacing:0; text-align:right; min-width:3ch }
+  .socket b { text-align:center; color:#12282a; background:#91e4cb; border-radius:2px }
+  .socket .peakLine { grid-column:1/-1; height:5px; border-top:0 }
+  .socket[data-connected=false] { color:#82959e }
+  .socket[data-connected=false] b { background:#273640; color:inherit }
+  .socket[data-connected=false] .peakLine { opacity:.3 }
+  #state[data-record] { color:#ff806c }
+  #scrub.recording #heads { display:none }
+  #scrub.recording .arm[aria-pressed=true] { background:#ff7662; box-shadow:0 0 6px #ff554580 }
   #captureState { font:11px/1.35 Arial; color:#f3d59a; font-variant-numeric:tabular-nums }
   #captureState:empty { display: none }
   .capture-keys { display:grid; align-content:center; gap:5px }
@@ -533,7 +645,8 @@ export const fourFace = `
     .detail summary span { display:none }
 
     .meter { padding-inline: 4px }
-    #lcdpos { font-size: 12px }
+    #lcdpos { min-width:65px }
+    #lcdpos .reading svg { height:11px }
     #syncAll { padding-inline: 3px }
     .mainhead .jog strong { font-size: 8px }
     .unit>span { font-size: 8px }
@@ -762,11 +875,11 @@ export const fourFace = `
           <div class="shelf" id="shelf" role="group" aria-label="Cassettes"></div>
           </div>
           <div class="meter">
-            <div class="lcd">
+            <div class="readbar">
               <b id="state">STOP</b>
               <span id="waveMode">SCRUB / DELAY</span>
               <button type="button" id="syncAll">Sync all</button>
-              <span id="lcdpos">00.00</span>
+              <span id="lcdpos" class="lcd" role="timer"></span>
             </div>
             <div id="scrub">
               <canvas id="waves" aria-hidden="true"></canvas>
@@ -788,7 +901,7 @@ export const fourFace = `
       </div>
       <div class="face">
         <div class="meter">
-          <div class="lcd">
+          <div class="readbar">
             <b>STEREO OUT</b>
             <span class="timebase">300 ms · dBFS</span>
             <span id="level">−∞ dBFS</span>

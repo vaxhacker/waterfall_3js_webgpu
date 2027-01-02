@@ -24,7 +24,7 @@ const { outputFiles } = await build({
 })
 const {
   stereoMeters, tapePeaks, appendPeaks, writeTape, previousTape, overdub, paste, punch, FourEngine, renderFour, Strip, studioStock, warmStock,
-  makeBank, makeConfig, RATE, BLOCK, Mods, fourPeakModule,
+  makeBank, makeConfig, RATE, BLOCK, Mods, fourPeakModule, magneticDelay,
   mixerBuses, fourRoutes, routeFour, fourOccupant, onFourRoutes, liveTapeEdit, longerTape,
 } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
@@ -47,6 +47,51 @@ function setup(messages = []) {
     r = side()
   return { engine, cfg, bank, l, r, block: () => engine.process(l, r) }
 }
+
+test('Four magnets follow nearby attacks across delayed tracks and ignore sustained audio', () => {
+  const traces = Array.from({ length: 4 }, () => ({ peaks: new Float32Array(140), source: new Float32Array(RATE) }))
+  const offsets = [0, 0, 0, 40, 20]
+  const snap = (lane, value, head = 500) => magneticDelay(lane, value, head, 500, offsets, traces)
+  assert.equal(snap(0, 7), 7)
+  traces[0].peaks[48] = .5
+  traces[0].source[48 * 480] = .5
+  assert.equal(snap(0, 7), 0)
+  assert.equal(snap(0, 13), 13)
+  assert.equal(snap(4, 27), 20)
+  traces[3].peaks[49] = .25
+  traces[3].source[49 * 480] = .25
+  assert.equal(snap(0, 44), 50)
+  traces[3].source[49 * 480] = 0
+  traces[3].source[49 * 480 + 240] = .25
+  assert.equal(snap(0, 44), 55)
+  assert.equal(snap(0, 44, 1100), 44)
+  traces[0].peaks.fill(.6)
+  assert.equal(snap(0, 44), 44)
+})
+
+test('Four auditions only a moving parked head and keeps the transport parked', () => {
+  const { engine, cfg, block } = setup()
+  engine.command({ run: false, seek: 1 })
+  cfg.delay[2] = -400
+  engine.command({ cfg })
+  block()
+  const loud = i => engine.tr[i].x[0].some(v => Math.abs(v) > .001)
+  assert.equal(loud(2), false)
+  engine.resting = 11 * RATE
+  engine.command({ cfg, scrub: { lane: 2, from: 0 } })
+  block()
+  assert.equal(engine.t, RATE)
+  assert.equal(engine.running, false)
+  assert.equal(loud(2), true)
+  assert.ok([0, 1, 3].every(i => !loud(i)))
+  for (let i = 0; i < 60; i++) block()
+  assert.equal(loud(2), false)
+  cfg.delay[4] = 30
+  engine.command({ cfg, scrub: { lane: 4 } })
+  block()
+  assert.ok([0, 1, 2, 3].every(loud))
+  assert.equal(engine.t, RATE)
+})
 
 function tapeProject(count) {
   const audio = mixerBuses.slice(0, count).map(bus => bus.id)

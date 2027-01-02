@@ -17,13 +17,16 @@ export function routeDigits(text: string) {
 }
 
 /** The caller renders the unit separately so it can remain ordinary, readable text. */
-export function lcdDigits(text: string) {
+export function lcdDigits(text: string, columns = 0) {
   let width = 0
   const cells = Array.from(text, char => {
     const x = width
-    width += char === '.' ? 5 : char === '1' ? 6 : 13
-    const path = symbols[char] ?? bars.filter((_, i) => digits[Number(char)]! & (1 << i)).join('')
+    width += char === '.' ? 5 : char === '1' && !columns ? 6 : 13
+    const path = columns && char === '1' ? 'M9 2v6M9 10v6' : symbols[char] ?? bars.filter((_, i) => digits[Number(char)]! & (1 << i)).join('')
     return svg`<path transform="translate(${x} 0)" d=${path}/>`
   })
-  return svg`<svg aria-hidden="true" viewBox="0 0 ${width} 18" fill="none" stroke="currentColor" stroke-width="2">${cells}</svg>`
+  // Pad on the left in a fixed window, so the decimal point stays put
+  // when a sign or a leading digit appears. Compact controls size to fit.
+  const span = Math.max(width, columns * 13 + (text.includes('.') ? 5 : 0))
+  return svg`<svg aria-hidden="true" viewBox="${width - span} 0 ${span} 18" preserveAspectRatio=${columns ? 'none' : 'xMidYMid meet'} fill="none" stroke="currentColor" stroke-width="2">${cells}</svg>`
 }

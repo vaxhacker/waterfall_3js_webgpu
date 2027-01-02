@@ -220,7 +220,7 @@ export async function startFour(
   routes: ReadonlyMap<FourInput, number>,
   seconds: number,
   signal: AbortSignal,
-  progress: (seconds: number) => void,
+  progress: (seconds: number, traces: readonly (Float32Array | undefined)[]) => void,
   startTime = 0,
 ) {
   signal.throwIfAborted()
@@ -255,7 +255,10 @@ export async function startFour(
     // At native speed, spread the scan over incoming pages instead of
     // visiting 23 million samples in one UI task when the user presses Stop.
     // Resampled lanes need their peaks measured after conversion.
-    const peaks = rate === RATE ? lanes.map(() => new Float32Array(Math.ceil(limit / peakStep))) : undefined
+    const peaks = lanes.map(() => new Float32Array(Math.ceil(frames / (rate / 100))))
+    // Map once, in tape order. The UI borrows these bins until the take
+    // finishes. It never receives a copy of a sample page or a partial WAV.
+    const traces = [1, 2, 3, 4].map(lane => peaks[lanes.indexOf(lane)])
     let written = 0
     let closed = false
     const finish = (error?: unknown) => {
@@ -284,12 +287,12 @@ export async function startFour(
     const receive = (packet: Page) => {
       if (closed) return
       if (packet.used) {
-        if (peaks)
-          for (let i = 0; i < peaks.length; i++) appendPeaks(peaks[i]!, packet.page[i]!, written, packet.used)
+        for (let i = 0; i < peaks.length; i++)
+          appendPeaks(peaks[i]!, packet.page[i]!, written, packet.used, rate / 100)
         pages.push(packet)
       }
       written += packet.used
-      progress(written / rate)
+      progress(written / rate, traces)
       if (packet.done) finish()
     }
     try {
