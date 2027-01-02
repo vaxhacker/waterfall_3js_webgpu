@@ -63,8 +63,6 @@ const startupTimeout = 5000
 // up to this long before it are played. That is an eighth note at 120 BPM, and no note
 // is held back for longer.
 const phrase = 250
-// Milliseconds. Keys closer together than this are one chord, as hands are never exact.
-const strum = 30
 // Milliseconds. A mixer without notes stays open for send tails and the next gesture.
 const rest = 8000
 // A ring costs as much time on the page as a press. A key pressed right after
@@ -298,10 +296,23 @@ class LiveInput extends EventTarget {
   private monitor: LiveMonitor | undefined
   private opening: number | undefined
   private idle: number | undefined
+  private poll: number | undefined
   private problem = ''
 
   constructor(private readonly project: MusicProject) {
     super()
+  }
+
+  /** One time for all keys of this turn of the page. They come from one pad or one MIDI
+   * poll and are a chord, however long each of them takes here. */
+  private now() {
+    if (this.poll === undefined) {
+      this.poll = performance.now()
+      queueMicrotask(() => {
+        this.poll = undefined
+      })
+    }
+    return this.poll
   }
 
   get error() {
@@ -376,9 +387,7 @@ class LiveInput extends EventTarget {
   // hold on a stopped mixer for as long as a take is running.
   private settle() {
     clearTimeout(this.idle)
-    if (this.voices.size) return
-    this.opened()
-    this.idle = window.setTimeout(() => this.ringOut(this.monitor?.tail()), rest)
+    if (!this.voices.size) this.idle = window.setTimeout(() => this.ringOut(this.monitor?.tail()), rest)
   }
 
   /** A long reverb can outlast that. Close the mixer once it is over. */
@@ -397,10 +406,12 @@ class LiveInput extends EventTarget {
   }
 
   // A layout change can arrive after key-up but before a cold open
-  // delivers the tap. Never cancel another player's pending unison.
+  // delivers the tap, or while the tap waits for its turn after that.
+  // Never cancel another player's pending unison.
   cancelPending(affected: (port: Port) => boolean) {
+    const now = this.monitor?.ctx.currentTime ?? 0
     for (const voice of this.voices)
-      if ((!voice.up || !voice.parts.size) && affected(voice.port)) voice.cancel()
+      if ((!voice.up || voice.up > now || !voice.parts.size) && affected(voice.port)) voice.cancel()
   }
 
   stop(port?: PlayerPort) {
@@ -444,7 +455,7 @@ class LiveInput extends EventTarget {
       channel,
       pitch,
       velocity: Math.min(127, velocity),
-      pressed: performance.now(),
+      pressed: this.now(),
       tracks: [],
       place: 0,
       up: 0,
@@ -461,6 +472,7 @@ class LiveInput extends EventTarget {
         for (const dispose of voice.clean) dispose()
         voice.parts.clear()
         voice.clean.clear()
+        if (!this.voices.size) this.opened()
         this.settle()
       },
     }
@@ -547,17 +559,13 @@ class LiveInput extends EventTarget {
     const now = performance.now()
     const since = Math.max(...voices.map(voice => voice.pressed)) - phrase
     let first: number | undefined
-    let chord = 0
-    let last = -Infinity
     for (const voice of voices) {
       const { held, pressed } = voice
       const late = pressed < since
       if (held !== undefined && (late || now - pressed > startupTimeout)) voice.cancel()
       else if (!late) {
-        if (pressed - last >= strum) chord = pressed
-        last = pressed
-        first ??= chord
-        waits.set(voice, (chord - first) / 1000)
+        first ??= pressed
+        waits.set(voice, (pressed - first) / 1000)
       }
     }
     return waits
