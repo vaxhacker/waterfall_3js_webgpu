@@ -309,13 +309,16 @@ function disconnect([who = null, what, ...more]: readonly Value[], bench: Bench)
 }
 
 export const lfoParts = ['rate', 'depth', 'phase', 'division', 'shape', 'sync', 'envelope', 'envelopeTo', 'delay', 'attack', 'attackCurve', 'decay', 'decayCurve', 'sustain', 'hold', 'release', 'releaseCurve', 'loop', 'fm', 'fmFrom', 'fold', 'squish'] as const
+/** A script reaches a part as an option or as a word, `releaseCurve` and
+ * `:release-curve`. Both arrive here as the word. */
+const wordOf = (part: string) => ':' + part.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase())
 function lfo(id: Channel): One {
   const from = lfoSource(id)
   return {
     name: from.name,
     also: '',
     shown: { kind: 'lfo', id },
-    parts: new Map([...lfoParts.map((part) => [`:${part}`, setting(`${part}${id}`)] as const), [':moves', connections(from)]]),
+    parts: new Map([...lfoParts.map((part) => [wordOf(part), setting(`${part}${id}`)] as const), [':moves', connections(from)]]),
     about: (scene) => [
       scene[`shape${id}`], scene[`sync${id}`] ? `a cycle in ${scene[`division${id}`]} beats` : valueWords(`rate${id}`, scene[`rate${id}`]),
       `depth ${valueWords(`depth${id}`, scene[`depth${id}`])}`, `moves ${moves(from.bit, scene, 4)}`,

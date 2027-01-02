@@ -511,5 +511,7 @@ test('read, change and reuse a part of an LFO without a callback', () => {
   assert.equal(after('lfo("b", lfo("a"))', at).depthB, 40)
   refuses('lfo("a", { depth: 900 })', /depthA takes 0 to 100/)
   assert.deepEqual(after('lfo("h", { releaseCurve: 30, envelopeTo: "Fold" })').envelopeToH, 'Fold')
+  assert.equal(after('lfo("b", ":fm-from", "H")').fmFromB, 'H')
+  assert.equal(after('lfo("c", lfo("h"))', after('lfo("h", { attackCurve: -40 })')).attackCurveC, -40)
   refuses('lfo("i", { depth: 9 })', /no LFO i/)
 })
