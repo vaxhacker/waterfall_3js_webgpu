@@ -920,6 +920,26 @@ async function audioSide() {
   assert.equal(await chain.locator('.divider, master-compressor, eq-studio').count(), 0)
   assert.equal(await row('EQ').locator('.state stereo-meter').count(), 1)
   assert.equal(await row('EQ').locator('music-note-meter').count(), 0, 'Audio has no note meter')
+  // Release over the next device before another move or animation frame.
+  const grip = row('Glue').locator('.grip')
+  await grip.scrollIntoViewIfNeeded()
+  await settle(tab)
+  const start = await grip.boundingBox()
+  const target = await row('EQ').locator('header.bar').boundingBox()
+  await tab.mouse.move(start.x + start.width / 2, start.y + start.height / 2)
+  await tab.mouse.down()
+  await grip.evaluate((el, y) => {
+    const header = el.closest('header')
+    const row = header.getRootNode().host
+    const { pointer } = row.drag
+    header.dispatchEvent(new PointerEvent('pointerup', { pointerId: pointer, clientY: y }))
+  }, target.y + target.height / 2)
+  await tab.mouse.up()
+  await settle(tab)
+  assert.deepEqual(await order(strip), ['EQ', 'Glue'])
+  await row('Glue').locator('.grip').press('ArrowUp')
+  await settle(tab)
+  assert.deepEqual(await order(strip), ['Glue', 'EQ'])
   const threshold = () => tab.evaluate(() => {
     const { settings, tracks } = window.waterfallMusic.project
     return Object.entries(settings).filter(([key]) => key.includes(tracks.audio[1]) && /Glue/.test(key)).map(([, value]) => value).join()

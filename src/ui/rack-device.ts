@@ -151,7 +151,7 @@ export class RackDevice extends LitElement {
       this.drag.across = { origin: e.clientX, x: e.clientX }
     window.addEventListener('blur', this.cancel)
   }
-  private over(e: PointerEvent) {
+  private over(e: PointerEvent, final = false) {
     const drag = this.drag
     if (!drag || drag.pointer !== e.pointerId) return
     drag.y = e.clientY
@@ -160,12 +160,24 @@ export class RackDevice extends LitElement {
     if (!this.hasAttribute('data-dragging') && Math.abs(drag.y - drag.origin) < 4 &&
       (!across || Math.abs(across.x - across.origin) < 4)) return
     this.setAttribute('data-dragging', '')
-    if (!drag.frame) this.place()
+    if (final) this.targetAt(drag)
+    else if (!drag.frame) this.place()
   }
   private readonly place = () => {
     const drag = this.drag
     if (!drag) return
     delete drag.frame
+    this.targetAt(drag)
+    const pane = drag.pane
+    if (!pane) return
+    const { top, bottom } = pane.getBoundingClientRect()
+    const step = Math.min(0, drag.y - top - 38) || Math.max(0, drag.y - bottom + 38)
+    if (!step) return
+    const previous = pane.scrollTop
+    pane.scrollTop += Math.sign(step) * Math.min(16, Math.ceil(Math.abs(step) / 2))
+    if (pane.scrollTop !== previous) drag.frame = requestAnimationFrame(this.place)
+  }
+  private targetAt(drag: NonNullable<RackDevice['drag']>) {
     // Snap through the gaps too. A long unfolded unit need only be
     // entered, never traversed to its midpoint.
     let distance = Infinity, next: RackDevice | undefined
@@ -187,14 +199,6 @@ export class RackDevice extends LitElement {
       // Another column scrolls by itself.
       if (next && drag.across) drag.pane = next.pane()
     }
-    const pane = drag.pane
-    if (!pane) return
-    const { top, bottom } = pane.getBoundingClientRect()
-    const step = Math.min(0, drag.y - top - 38) || Math.max(0, drag.y - bottom + 38)
-    if (!step) return
-    const previous = pane.scrollTop
-    pane.scrollTop += Math.sign(step) * Math.min(16, Math.ceil(Math.abs(step) / 2))
-    if (pane.scrollTop !== previous) drag.frame = requestAnimationFrame(this.place)
   }
   private readonly escape = (e: KeyboardEvent) => {
     if (e.key !== 'Escape') return
@@ -216,6 +220,9 @@ export class RackDevice extends LitElement {
   }
   private end(e: PointerEvent) {
     if (!this.drag || e.pointerId !== this.drag.pointer) return
+    // A scroll frame may still be queued, or the browser may have
+    // coalesced the final pointer move into the release itself.
+    if (e.type === 'pointerup') this.over(e, true)
     const { target } = this.drag
     this.cancel()
     // Another editor can move or remove a row while the pointer is down.

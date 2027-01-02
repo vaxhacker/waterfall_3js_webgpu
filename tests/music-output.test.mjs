@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { getEventListeners } from 'node:events'
 import { createRequire } from 'node:module'
+import { resolveObjectURL } from 'node:buffer'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { createContext, Script } from 'node:vm'
@@ -2080,6 +2081,56 @@ for (const device of ['pads', 'keys']) test('an explicit speaker retry lets the 
     assert.equal(after.state, 'running', 'a successful sink change alone does not resume a frozen preview')
     assert.ok(after.sources.length)
   } finally { input.stop() }
+})
+
+test('WF-33 plays a held key on the audio thread through stick edits and a late idle reply', async t => {
+  const w = world(t), keys = new w.Wf33Keys(w.project)
+  t.after(() => keys.stop())
+  let Processor, node
+  w.page.worklet = {
+    async addModule(url) {
+      const source = await resolveObjectURL(url).text()
+      new Script(source).runInNewContext({
+        sampleRate: 48000,
+        registerProcessor(name, processor) {
+          assert.equal(name, 'music-wf33-preview')
+          Processor = processor
+        },
+        AudioWorkletProcessor: class {
+          port = { postMessage: data => node.reply = data }
+        },
+      })
+    },
+  }
+  w.context.AudioWorkletNode = class {
+    constructor(_ctx, name, options) {
+      assert.equal(name, 'music-wf33-preview')
+      node = this
+      this.processor = new Processor(structuredClone(options))
+      this.port = { postMessage: data => this.processor.port.onmessage({ data: structuredClone(data) }), close() {} }
+    }
+    connect() {}
+    disconnect() {}
+    block() {
+      const channels = [new Float32Array(128), new Float32Array(128)]
+      this.processor.process([], [channels])
+      return channels[0]
+    }
+  }
+  const release = keys.press('note:60', 100)
+  await settle()
+  assert.equal(w.made.at(-1).sources.length, 0)
+  assert.ok(node.block().some(value => value !== 0))
+  w.project.tune({ audioWf33X: 100, audioWf33Path: 0 })
+  for (let i = 0; i < 60; i++) node.block()
+  assert.ok(node.processor.synth.stick[0] > 0.99)
+  release()
+  for (let i = 0; i < 400 && !node.reply; i++) node.block()
+  assert.equal(node.reply, 1)
+  keys.press('note:60', 100)()
+  node.port.onmessage({ data: node.reply })
+  assert.ok(node.block().some(value => value !== 0))
+  assert.equal(w.made.at(-1).state, 'running')
 })
 
 for (const live of [false, true]) test('WF-33 retires a refused speaker and retries only on a new press, live=' + live, async t => {

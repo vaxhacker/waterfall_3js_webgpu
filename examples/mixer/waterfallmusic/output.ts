@@ -50,7 +50,18 @@ export function refillPreview(
 ) {
   const blocks = previewBlocks(ctx, seconds, delay, queued)
   const cold: AudioBufferSourceNode[] | undefined = queued.size ? undefined : []
-  function start(source: AudioBufferSourceNode) {
+  function start(source: AudioBufferSourceNode, now: number) {
+    if (next > 0 && now - next > 0.5 / ctx.sampleRate && source.buffer) {
+      // The missing frames cannot be recovered. Restart from silence rather
+      // than jumping straight to the middle of a sustained wave.
+      const { buffer } = source
+      const fade = Math.min(buffer.length, Math.ceil(buffer.sampleRate * 0.004))
+      for (let side = 0; side < buffer.numberOfChannels; side++) {
+        const samples = buffer.getChannelData(side)
+        for (let i = 0; i < fade; i++) samples[i] = samples[i]! * (i / fade)
+      }
+    }
+    next = Math.max(now, next)
     source.start(next)
     next += seconds
     queued.set(source, next)
@@ -59,14 +70,11 @@ export function refillPreview(
     const source = render()
     if (!source) break
     if (cold) cold.push(source)
-    else {
-      next = Math.max(ctx.currentTime, next)
-      start(source)
-    }
+    else start(source, ctx.currentTime)
   }
   if (cold) {
-    next = Math.max(ctx.currentTime, next)
-    for (const source of cold) start(source)
+    const now = ctx.currentTime
+    for (const source of cold) start(source, now)
   }
   return next
 }

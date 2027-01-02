@@ -280,6 +280,7 @@ test('the live preview renders a tap during startup and cancels a pending output
   const started = []
   globalThis.window = globalThis
   globalThis.AudioContext = class extends EventTarget {
+    bufferedInstruments = true
     currentTime = 0
     sampleRate = 48000
     state = 'suspended'
@@ -289,7 +290,7 @@ test('the live preview renders a tap during startup and cancels a pending output
     async close() { this.state = 'closed'; this.dispatchEvent(new Event('statechange')) }
     createBuffer(count, length, rate) {
       const channels = Array.from({ length: count }, () => new Float32Array(length))
-      return { duration: length / rate, getChannelData: n => channels[n] }
+      return { numberOfChannels: count, length, sampleRate: rate, duration: length / rate, getChannelData: n => channels[n] }
     }
     createBufferSource() { return { connect() {}, disconnect() {}, start(at) { this.at = at; started.push(this) } } }
   }
@@ -350,6 +351,7 @@ test('the live preview renders a tap during startup and cancels a pending output
   ctx.currentTime = expired.at(-1).at + 0.05
   expired.shift().onended()
   assert.equal(started[0].at, ctx.currentTime)
+  for (const side of [0, 1]) assert.equal(Math.abs(started[0].buffer.getChannelData(side)[0]), 0)
   assert.equal(started.length, expired.length + 1)
   for (const old of expired) old.onended()
   assert.equal(started.length, expired.length + 1)
@@ -452,6 +454,7 @@ function speakerDesk(t) {
     disconnect() { this.to = null }
   }
   globalThis.AudioContext = class extends EventTarget {
+    bufferedInstruments = true
     sampleRate = 48000
     currentTime = 0
     destination = { maxChannelCount: 4 }
@@ -463,7 +466,7 @@ function speakerDesk(t) {
     createGain() { return Object.assign(new Node(), { gain: { setTargetAtTime(x) { this.value = x } } }) }
     createBuffer(n, frames, rate) {
       const channels = Array.from({ length: n }, () => new Float32Array(frames))
-      return { duration: frames / rate, getChannelData: i => channels[i] }
+      return { numberOfChannels: n, length: frames, sampleRate: rate, duration: frames / rate, getChannelData: i => channels[i] }
     }
     createBufferSource() { return Object.assign(new Node(), { ctx: this, start() { buffers.push(this) } }) }
     createMediaStreamSource(stream) { return Object.assign(new Node(), { stream }) }

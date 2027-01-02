@@ -624,8 +624,9 @@ export class MusicTrackChain extends SequencePanel {
       alone || device.index === undefined
         ? -1
         : group
-            .filter(d => d.index !== undefined && d.moveGroup === device.moveGroup)
-            .findLastIndex((_, i) => i !== device.index && canMoveTo(device, i))
+            .filter(d => d.moveGroup === device.moveGroup && d.bus === device.bus)
+            .map(d => d.index ?? -1)
+            .findLast(i => i >= 0 && i !== device.index && canMoveTo(device, i)) ?? -1
     const offset = last < 0 ? undefined : device.index
     // A second click, a move or even a replacement track can precede the next render.
     const { project, place } = this
