@@ -1,5 +1,5 @@
 import { readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
-import { speakerReady } from '@waterfallsim/studio/scene/audio-output'
+import { speakerFailure, speakerReady } from '@waterfallsim/studio/scene/audio-output'
 import { movingEQCandidates } from '@waterfallsim/studio/scene/insert-path'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 
@@ -7,14 +7,23 @@ export interface LiveMonitor {
   readonly ctx: AudioContext
   /** Reacquire after an Audio To change. The caller owns its notes and MIDI gain and pan. */
   input(channel: number): GainNode | undefined
+  check(): void
   close(): void
 }
 
-function listen(project: MusicProject, ctx: AudioContext, release?: () => void): LiveMonitor {
+function listen(
+  project: MusicProject,
+  ctx: AudioContext,
+  mixer?: ParkedMixer,
+  take?: AbortController,
+): LiveMonitor {
   const { audio, scene } = project
   let closed = false
   return {
     ctx,
+    check() {
+      if (!closed) mixer?.check()
+    },
     input(channel) {
       if (
         closed ||
@@ -29,7 +38,7 @@ function listen(project: MusicProject, ctx: AudioContext, release?: () => void):
     close() {
       if (closed) return
       closed = true
-      release?.()
+      mixer?.release(take)
     },
   }
 }
@@ -40,6 +49,8 @@ const parked = new WeakMap<MusicProject, ParkedMixer>()
 
 class ParkedMixer {
   private users = 0
+  private readonly takes = new Set<AbortController>()
+  private fault: Error | undefined
   private opened = false
   private readonly scene: object
   private readonly ctx: AudioContext | undefined
@@ -74,6 +85,8 @@ class ParkedMixer {
     )
     if (!this.current() || project.audio.state !== 'running') throw Error('Live mixer is unavailable')
     this.refresh()
+    if (this.fault) throw this.fault
+    if (!this.current()) throw Error('Live mixer closed during startup')
     this.opened = true
     project.addEventListener('change', this.refresh)
     project.addEventListener('tracks', this.checkScene)
@@ -84,21 +97,63 @@ class ParkedMixer {
   }
   private readonly refresh = () => {
     if (!this.current()) return this.close()
+    // A scene update can remove the insert that failed.
+    this.check()
+    if (this.fault) return
     // The same scheduled mix frame as Play, at a fixed song position.
     // No score, gates, sequencer or timer. The studio's own generators
     // stay disconnected by InstrumentInputs.patch until Play.
     const time = this.project.readTime()
     this.project.audio.updateScene(false, this.project.playbackFrame(time), time)
+    this.check()
+  }
+  // Check on scene changes, recording pages and final delivery. Keep the
+  // fault across close, when the audio device stops reporting its inserts.
+  check() {
+    if (!this.current() || this.fault || !this.ctx) return
+    const { audio } = this.project
+    const missing = audio.missing
+    if (missing) this.fault = Error(missing.device + ' is unavailable on ' + missing.id)
+    else if (audio.lost) this.fault = Error(speakerFailure(this.ctx) ?? 'Live output disconnected')
+    if (!this.fault) return
+    // Closing the device alone lets the recorder accept its earlier pages.
+    for (const take of this.takes) take.abort(this.fault.message)
+    this.close()
   }
   get active() {
     return this.opened && this.current() && this.project.audio.state === 'running'
   }
-  hold() {
-    if (!this.ctx || !this.active) return undefined
+  async hold(take?: AbortController) {
+    // Pending controller gestures and takes share the same device. Cancelling
+    // one waiter must not close it underneath another.
     this.users++
-    return listen(this.project, this.ctx, () => {
-      if (--this.users === 0) this.close()
-    })
+    const signal = take?.signal
+    let cancel: (() => void) | undefined
+    try {
+      if (signal) {
+        const aborted = new Promise<never>((_, reject) => {
+          cancel = () => reject(signal.reason)
+          if (signal.aborted) cancel()
+          else signal.addEventListener('abort', cancel, { once: true })
+        })
+        await Promise.race([this.ready, aborted])
+        signal.throwIfAborted()
+      } else await this.ready
+      this.check()
+      if (this.fault) throw this.fault
+      if (!this.ctx || !this.active) throw Error('Live mixer closed during startup')
+      if (take) this.takes.add(take)
+      return listen(this.project, this.ctx, this, take)
+    } catch (error) {
+      this.release(take)
+      throw error
+    } finally {
+      if (cancel) signal?.removeEventListener('abort', cancel)
+    }
+  }
+  release(take?: AbortController) {
+    if (take) this.takes.delete(take)
+    if (--this.users === 0) this.close()
   }
   close() {
     if (parked.get(this.project) !== this) return
@@ -111,7 +166,8 @@ class ParkedMixer {
 }
 
 /** Open the project mixer on the first controller gesture, sharing even a cold start. */
-export async function openLiveMonitor(project: MusicProject): Promise<LiveMonitor> {
+export async function openLiveMonitor(project: MusicProject, take?: AbortController): Promise<LiveMonitor> {
+  take?.signal.throwIfAborted()
   const { audio } = project
   let mixer = parked.get(project)
   if (!mixer) {
@@ -124,10 +180,7 @@ export async function openLiveMonitor(project: MusicProject): Promise<LiveMonito
     if (audio.state !== 'off') throw Error('Wait for the mixer output to be ready')
     mixer = new ParkedMixer(project)
   }
-  await mixer.ready
-  const monitor = mixer.hold()
-  if (!monitor) throw Error('Live mixer closed during startup')
-  return monitor
+  return mixer.hold(take)
 }
 
 /** The transport clock stays parked even though the strip meters are live. */
@@ -137,5 +190,7 @@ export function monitoringLive(project: MusicProject) {
 
 /** Play takes ownership before it resumes audio, including during a pending open. */
 export function closeLiveMonitor(project: MusicProject) {
-  parked.get(project)?.close()
+  const mixer = parked.get(project)
+  mixer?.check()
+  mixer?.close()
 }

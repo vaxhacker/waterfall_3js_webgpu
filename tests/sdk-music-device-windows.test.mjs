@@ -4834,6 +4834,86 @@ test('Four links its arm keys for stereo Main and releases both when the route d
   assert.equal(el('capture').disabled, true)
 })
 
+async function liveDesk(t) {
+  const host = await fourDesk(t)
+  const { project, el, fill, settle, window } = host
+  const { choose } = await tapeInputs(host)
+  fill()
+  await choose('Master', 1)
+  el('arm0').click()
+  await settle()
+  const audio = project.audio
+  const ctx = Object.assign(new window.EventTarget(), { sampleRate: 48000, currentTime: 0, state: 'running' })
+  let context, missing
+  const opening = deferred()
+  Object.defineProperties(audio, {
+    state: { configurable: true, get: () => context ? 'running' : 'off' },
+    context: { configurable: true, get: () => context },
+    missing: { configurable: true, get: () => context && missing },
+  })
+  t.mock.method(audio, 'resume', () => {
+    context = ctx
+    return opening.promise
+  })
+  t.mock.method(audio, 'updateScene', () => {})
+  t.mock.method(audio, 'close', () => { context = undefined })
+  return { ...host, audio, opening, ctx, fault: () => { missing = { device: 'Limiter', id: 'Master' } } }
+}
+
+for (const shared of [false, true]) {
+  test('Four releases a parked live request on Cancel before resume, shared=' + shared, async t => {
+    const { deck, el, settle, opening, project, api, audio, ctx } = await liveDesk(t)
+    const taps = captureSession(deck, 0, .75)
+    el('recordLive').click()
+    assert.match(el('captureState').textContent, /Opening live/)
+    const controller = shared && api.openLiveMonitor(project)
+    el('cancelCapture').click()
+    await settle()
+    assert.equal(deck.pending, undefined)
+    assert.equal(el('recordLive').hidden, false)
+    assert.match(el('captureState').textContent, /Cancelled/)
+    assert.equal(audio.context, shared ? ctx : undefined)
+    opening.resolve()
+    if (controller) {
+      const monitor = await controller
+      assert.equal(monitor.ctx, ctx)
+      monitor.close()
+    }
+    await settle()
+    assert.equal(audio.context, undefined)
+    assert.deepEqual(taps, [])
+    assert.equal(deck.tape.data[0][0], .25)
+  })
+}
+
+for (const stage of ['opening', 'scene', 'stop']) {
+  test('Four preserves the previous live take on a limiter fault at ' + stage, async t => {
+    const { deck, el, settle, opening, audio, project, fault, window } = await liveDesk(t)
+    const taps = captureSession(deck, 0, .75)
+    const pan = () => deck.tape.banks.map(bank => [bank[0].pan, bank[1].pan])
+    const before = pan()
+    const undo = deck.tape.undo.length
+    if (stage === 'opening') fault()
+    opening.resolve()
+    el('recordLive').click()
+    await settle()
+    if (stage !== 'opening') {
+      assert.equal(taps.length, 1, el('captureState').textContent)
+      fault()
+      if (stage === 'scene') project.dispatchEvent(new window.Event('change'))
+      deck.recorder.stop()
+      await settle()
+    } else assert.deepEqual(taps, [])
+    assert.match(el('captureState').textContent, /Limiter/)
+    assert.equal(deck.tape.data[0][0], .25)
+    assert.deepEqual(pan(), before)
+    assert.equal(deck.tape.undo.length, undo)
+    assert.equal(deck.pending, undefined)
+    assert.equal(audio.context, undefined)
+    assert.equal(audio.resume.mock.callCount(), 1)
+  })
+}
+
 test('Four distinguishes a real mixer seek from Stop and immediate Play while opening audio', async t => {
   const host = await fourDesk(t)
   const { deck, project, el, fill, settle } = host
