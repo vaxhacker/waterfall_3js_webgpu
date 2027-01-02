@@ -1,6 +1,6 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
-import { processorStopped } from '@waterfallmusic/sdk/constellation/voices'
+import { effectPort } from '@waterfallmusic/sdk/constellation/voices'
 
 export const pilots = [0, 1, 2, 3] as const
 
@@ -137,21 +137,27 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
   const ring = new Float32Array(131072)
   const other = new Float32Array(ring.length)
   const mask = ring.length - 1
+  // A grain ends just before the current sample. Keep the most recent
+  // nonzero position per channel so an empty grain never wins a repeat.
+  let lastLeft = -1,
+    lastRight = -1
   const readers = Array.from({ length: 4 }, (_, i) => ({
     history: i < 2 ? ring : other,
+    samples: i < 2 ? ring : other,
     saved: new Float32Array(44100),
+    copied: 0,
     ended: true,
     length: 0,
     origin: 0,
     head: 0,
-    peak: 0,
-    replay: false,
+    audible: false,
     quiet: false,
     moving: 1,
     last: 0,
     left: 0,
     right: 0,
   }))
+  const cycle = new Float64Array(4)
   const previous = new Float32Array(4)
   const wave = new Float32Array(4)
   const slew = 1 - Math.exp(-1 / (sampleRate * 0.004))
@@ -160,10 +166,14 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
     seed = 0x71672f
   let plan: Flight | undefined
 
+  function nextSeed(x: number) {
+    x ^= x << 13
+    x ^= x >>> 17
+    return x ^ (x << 5)
+  }
+
   function random() {
-    seed ^= seed << 13
-    seed ^= seed >>> 17
-    seed ^= seed << 5
+    seed = nextSeed(seed)
     return (seed >>> 0) / 4294967296
   }
 
@@ -176,10 +186,12 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
     if (reset || !position) {
       // Wait for fresh history when switching sources, including on infinite repeat.
       position = phase = 0
+      lastLeft = lastRight = -1
       previous.fill(0)
       for (let i = 0; i < 4; i++) {
         const r = readers[i]!
-        r.length = r.head = r.peak = 0
+        r.length = r.head = 0
+        r.audible = false
         r.ended = true
         r.moving = 1
         r.last = 0
@@ -190,28 +202,19 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
     plan = next
   }
 
-  // Copy at capture time. Repeated grains can change speed without resampling
-  // an already bent waveform. An empty capture may always be replaced.
-  function capture(r: (typeof readers)[number]) {
-    for (let k = 0; k < r.length; k++) {
-      const x = r.history[(r.origin + k) & mask]!
-      r.saved[k] = x
-      r.peak = Math.max(r.peak, Math.abs(x))
-    }
-  }
-
   // One repeat and dropout decision per traversal, even when several
   // boundaries fall between consecutive samples of the input.
   function begin(r: (typeof readers)[number], p: Flight) {
-    r.replay = r.length === p.size && r.peak > 0 && random() < p.repeat
+    const replay = r.length === p.size && r.audible && random() < p.repeat
     r.quiet = random() < p.dropout
     if (r.length !== p.size) r.head = 0
     r.length = p.size
-    r.origin = position - r.length
     r.ended = false
-    if (!r.replay) {
-      r.peak = 0
-      capture(r)
+    if (!replay) {
+      r.origin = position - r.length
+      r.samples = r.history
+      r.copied = 0
+      r.audible = (r.history === ring ? lastLeft : lastRight) >= r.origin
     }
   }
 
@@ -242,6 +245,14 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
       const first = Number.isFinite(sample) ? Math.max(-1, Math.min(1, sample)) : 0
       ring[position & mask] = first
       other[position & mask] = p.stereo ? (Number.isFinite(bIn) ? Math.max(-1, Math.min(1, bIn)) : 0) : first
+      // Readers with identical inputs can share a sum for this frame only.
+      let lastChannel = -1,
+        lastRate = 0,
+        lastAge = 0,
+        lastTap = -1,
+        lastSum = 0,
+        lastTurn = 0,
+        lastValue = 0
       let a = 0,
         b = 0
       for (let i = 0; i < 4; i++) {
@@ -255,6 +266,17 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
             continue
           }
           begin(r, p)
+        }
+
+        // Read in place until a parked, slow or repeating grain risks
+        // being overwritten. Save one sample per frame, finishing just
+        // before the ring wraps over the first sample of the grain.
+        if (r.samples !== r.saved && position - r.origin >= ring.length - r.length) {
+          r.saved[r.copied] = r.history[(r.origin + r.copied) & mask]!
+          if (++r.copied === r.length) {
+            r.samples = r.saved
+            r.origin = 0
+          }
         }
 
         // Every crosspoint reads the previous sample, including feedback.
@@ -294,6 +316,151 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
                 r.ended = true
                 break
               }
+              // The fresh capture is all zero. Every redraw for the rest
+              // of this frame sees the same history and cannot repeat.
+              if (rate > 0 && !r.audible && r.origin === position - length && r.samples === r.history) {
+                const end = Math.floor((age + (rate * (taps - 0.5)) / taps) / length)
+                let state = seed
+                for (; turn < end; turn++) state = nextSeed(state)
+                seed = state
+                r.quiet = (state >>> 0) / 4294967296 < p.dropout
+                break
+              }
+              // With exact quarter turns a full traversal visits four
+              // points. Once we've captured this frame's history, even
+              // a redraw has those same values. Preserve each random
+              // decision and the exact order of the unmuted additions.
+              if (
+                turn >= 1 &&
+                !r.quiet &&
+                r.samples === r.history &&
+                r.origin === position - length &&
+                rate * 4 === length * taps &&
+                Number.isInteger(age * 8)
+              ) {
+                const more = Math.ceil((taps - k) / 4)
+                turn += more
+                let state = seed
+                const a0 = cycle[k & 3]!,
+                  a1 = cycle[(k + 1) & 3]!,
+                  a2 = cycle[(k + 2) & 3]!,
+                  a3 = cycle[(k + 3) & 3]!
+                let j = k
+                const threshold = p.dropout * 4294967296
+                for (; j < taps; j += 4) {
+                  if (r.audible) state = nextSeed(state)
+                  state = nextSeed(state)
+                  r.quiet = state >>> 0 < threshold
+                  if (j + 4 > taps) break
+                  if (!r.quiet) y = y + a0 + a1 + a2 + a3
+                }
+                seed = state
+                if (!r.quiet) for (; j < taps; j++) y += cycle[j & 3]!
+                break
+              }
+              // Uneven speeds still need every tap. After a fresh capture
+              // this frame, both a repeat and a redraw read the same span.
+              // Keep the dropout decisions and advance the same random
+              // stream even when another reader already computed the sum.
+              if (turn >= 1 && taps - k >= 12 && r.samples === r.history && r.origin === position - length) {
+                const history = r.history
+                const origin = r.origin
+                let state = seed
+                const channel = p.stereo && history === other ? 1 : 0
+                if (
+                  channel === lastChannel &&
+                  !p.dropout &&
+                  rate === lastRate &&
+                  age === lastAge &&
+                  k === lastTap &&
+                  y === lastSum
+                ) {
+                  const draws = (lastTurn - turn) * (r.audible ? 2 : 1)
+                  for (let d = 0; d < draws; d++) state = nextSeed(state)
+                  turn = lastTurn
+                  y = lastValue
+                } else {
+                  lastChannel = channel
+                  lastRate = rate
+                  lastAge = age
+                  lastTap = k
+                  lastSum = y
+                  const threshold = p.dropout * 4294967296
+                  // A step crosses at most one boundary. Compute each tap
+                  // from its index so rounding cannot drift across turns.
+                  // Keep the four-point work out of longer grain loops.
+                  if (length === 4 && edge === 2) {
+                    const s0 = history[origin & mask]!
+                    const s1 = history[(origin + 1) & mask]!
+                    const s2 = history[(origin + 2) & mask]!
+                    const s3 = history[(origin + 3) & mask]!
+                    const d0 = s1 - s0,
+                      d1 = s2 - s1,
+                      d2 = s3 - s2
+                    let boundary = (turn + 1) * 4
+                    for (let j = k; j < taps; j++) {
+                      const point = age + (rate * (j + 0.5)) / taps
+                      if (point >= boundary) {
+                        turn++
+                        boundary += 4
+                        if (r.audible) state = nextSeed(state)
+                        state = nextSeed(state)
+                        r.quiet = state >>> 0 < threshold
+                        // A four-sample traversal often hits each interpolation
+                        // interval once. Check the actual phases, since a rounded
+                        // crossing can leave a short turn or a fifth tap.
+                        if (j + 3 < taps) {
+                          const start = turn * 4
+                          const u = point - start
+                          const v = age + (rate * (j + 1.5)) / taps - start
+                          const w = age + (rate * (j + 2.5)) / taps - start
+                          const z = age + (rate * (j + 3.5)) / taps - start
+                          if (u < 1 && v >= 1 && v < 2 && w >= 2 && w < 3 && z >= 3 && z < 4) {
+                            if (!r.quiet) {
+                              y += (s0 + d0 * u) * (u * 0.5)
+                              y += (s1 + d1 * (v - 1)) * (v * 0.5)
+                              y += (s2 + d2 * (w - 2)) * ((4 - w) * 0.5)
+                              y += s3 * ((4 - z) * 0.5)
+                            }
+                            j += 3
+                            continue
+                          }
+                        }
+                      }
+                      if (r.quiet) continue
+                      const phase = point - turn * 4
+                      const pos = Math.min(3, phase)
+                      const index = Math.floor(pos)
+                      const x = history[(origin + index) & mask]!
+                      const value = x + (history[(origin + index + 1) & mask]! - x) * (pos - index)
+                      y += value * (Math.min(phase, 4 - phase) * 0.5)
+                    }
+                  } else {
+                    let boundary = (turn + 1) * length
+                    for (let j = k; j < taps; j++) {
+                      const point = age + (rate * (j + 0.5)) / taps
+                      if (point >= boundary) {
+                        turn++
+                        boundary += length
+                        if (r.audible) state = nextSeed(state)
+                        state = nextSeed(state)
+                        r.quiet = state >>> 0 < threshold
+                      }
+                      if (r.quiet) continue
+                      const phase = point - turn * length
+                      const pos = Math.min(length - 1, phase)
+                      const index = Math.floor(pos)
+                      const x = history[(origin + index) & mask]!
+                      const value = x + (history[(origin + index + 1) & mask]! - x) * (pos - index)
+                      y += value * Math.min(1, Math.min(phase, length - phase) / edge)
+                    }
+                  }
+                  lastTurn = turn
+                  lastValue = y
+                }
+                seed = state
+                break
+              }
               turn = Math.floor(here / length)
               begin(r, p)
             }
@@ -301,9 +468,15 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
             const head = here - turn * length
             const pos = Math.max(0, Math.min(length - 1, head))
             const index = Math.floor(pos)
-            const x = r.saved[index]!
-            const sample = x + (r.saved[Math.min(length - 1, index + 1)]! - x) * (pos - index)
-            y += fast ? sample * Math.min(1, head / edge, (length - head) / edge) : sample
+            const x = r.samples[(r.origin + index) & mask]!
+            let sample = x
+            if (pos !== index && index + 1 < length)
+              sample += (r.samples[(r.origin + index + 1) & mask]! - x) * (pos - index)
+            if (fast) {
+              sample *= Math.min(1, head / edge, (length - head) / edge)
+              if (turn >= 1) cycle[k & 3] = sample
+            }
+            y += sample
           }
           y = (y / taps) * r.moving
           if (!fast) y *= Math.min(1, age / edge, (length - age) / edge)
@@ -320,6 +493,8 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
         a += y * r.left
         b += y * r.right
       }
+      if (ring[position & mask]) lastLeft = position
+      if (other[position & mask]) lastRight = position
       previous.set(wave)
       left[n] = leftOut.sample(a, true)
       right[n] = rightOut.sample(b, true)
@@ -337,7 +512,8 @@ registerProcessor('wf-fourotters', class extends AudioWorkletProcessor {
     this.dsp.set(options.processorOptions)
     this.active = true
     this.port.onmessage = ({ data }) => {
-      if (data) this.dsp.set(data)
+      if (data === 'received') this.port.postMessage(data)
+      else if (data) this.dsp.set(data)
       else this.active = false
     }
   }
@@ -357,7 +533,8 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   let closed = false
   let passing = false
   let current: Patch = { ...initial }
-  let node: AudioWorkletNode | ScriptProcessorNode | undefined
+  let node: ScriptProcessorNode | undefined
+  let port: ReturnType<typeof effectPort> | undefined
   let send: ((next: Flight) => void) | undefined
   // The internal tone takes the place of the input. At 0 Hz it is silent.
   const heading = () => ({ ...flight(current), ...(passing && { hz: 0 }) })
@@ -388,14 +565,15 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
         outputChannelCount: [2],
         processorOptions: heading(),
       })
-      processor.onprocessorerror = () => processorStopped(ctx, device.title, output)
-      send = next => processor.port.postMessage(next)
-      node = processor
+      port = effectPort(ctx, processor, device.title, output)
+      send = port.send
       input.connect(processor).connect(output)
     })
   return {
     input,
-    ready,
+    get ready() {
+      return port?.ready ?? ready
+    },
     update(p) {
       if (closed || dials.every(d => current[d.key] === p[d.key])) return
       current = { ...p }
@@ -412,10 +590,9 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       if (closed) return
       closed = true
       input.disconnect()
-      if (node && 'port' in node) {
-        node.port.postMessage(null)
-        node.port.close()
-      } else if (node) node.onaudioprocess = null
+      port?.close()
+      port = undefined
+      if (node) node.onaudioprocess = null
       node?.disconnect()
       node = undefined
       send = undefined

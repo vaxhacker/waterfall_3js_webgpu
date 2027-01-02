@@ -1975,9 +1975,10 @@ export class MusicTransport extends EventTarget {
       }
     } catch (error) {
       if (ticket !== this.ticket) return
-      // A refused speaker has played nothing. Keep the place and the rounds of a paused
-      // song for the Play after it is back.
+      // The replacement output can close during resume, before the
+      // preparation listeners take over. Keep the cue and completed loops.
       const { context } = audio
+      if (context?.state === 'closed') return this.disconnected()
       if (context && speakerFailure(context)) this.pause()
       else this.stop()
       this.error = (error as Error).message
@@ -2167,7 +2168,9 @@ export class MusicTransport extends EventTarget {
       loop,
       undefined,
       this.planner,
-      opening,
+      // Both Play and a clock replacement have retired the previous rack.
+      // Recover held keys if the desk took time to open on this clock.
+      true,
     )
   }
   togglePlayback = () => {

@@ -2,7 +2,7 @@ import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { streamOutput } from '@waterfallmusic/sdk/constellation/fourotters'
 import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
-import { processorStopped } from '@waterfallmusic/sdk/constellation/voices'
+import { effectPort } from '@waterfallmusic/sdk/constellation/voices'
 
 export const lanes = ['delay', 'pitch', 'size'] as const
 export type Lane = (typeof lanes)[number]
@@ -340,7 +340,8 @@ export function spraySource() {
         super()
         this.engine = kernel(sampleRate, tools, ${pulseQueue.toString()}, ${streamOutput.toString()})
         this.port.onmessage = ({data}) => {
-          if (data === null) this.engine = null
+          if (data === 'received') this.port.postMessage(data)
+          else if (data === null) this.engine = null
           else if (data.patch) this.engine.configure(data.patch, data.tempo)
           else if ('cancel' in data) this.engine.cancel(data.cancel)
           else this.engine.pulse(data)
@@ -393,18 +394,22 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       else engine.pulse(m)
     })
   }
+  let port: ReturnType<typeof effectPort> | undefined
   let ready: Promise<void> | undefined
   if (!ctx.audioWorklet) buffered()
   else
     ready = install(ctx).then(() => {
       if (closed) return
       const node = new AudioWorkletNode(ctx, 'wf-sprayglass', { outputChannelCount: [2] })
-      node.onprocessorerror = () => processorStopped(ctx, device.title, output)
-      connect(node, m => node.port.postMessage(m))
+      port = effectPort(ctx, node, device.title, output)
+      connect(node, port.send)
+      return port.ready
     })
   return {
     input,
-    ready,
+    get ready() {
+      return port?.ready ?? ready
+    },
     update(p, _root, bpm) {
       if (closed || (tempo === bpm && current && controls.every(d => current?.[d.key] === p[d.key]))) return
       current = { ...p }
@@ -421,11 +426,12 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       if (closed) return
       closed = true
       input.disconnect()
-      if (unit && 'port' in unit) {
-        unit.port.postMessage(null)
-        unit.port.close()
-      } else if (unit) unit.onaudioprocess = null
-      unit?.disconnect()
+      port?.close()
+      port = undefined
+      if (unit && 'onaudioprocess' in unit) {
+        unit.onaudioprocess = null
+        unit.disconnect()
+      }
       unit = undefined
       pending.length = 0
       send = () => {}
