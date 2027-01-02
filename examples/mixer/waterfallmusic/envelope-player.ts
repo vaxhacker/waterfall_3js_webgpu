@@ -93,7 +93,10 @@ export function usedEnvelopes({ routes, chainLanes, octopus }: Settings): Readon
 
 /** The followers that have to run for these envelopes, by their place in the rack. An
  * envelope that a sound starts needs its follower even if no dial takes that one. */
-export function neededFollowers({ shapes }: EnvelopeRack, used: ReadonlySet<EnvelopeLane>): ReadonlySet<number> {
+export function neededFollowers(
+  { shapes }: EnvelopeRack,
+  used: ReadonlySet<EnvelopeLane>,
+): ReadonlySet<number> {
   const needed = new Set<number>()
   followerLanes.forEach((lane, i) => {
     if (used.has(lane)) needed.add(i)

@@ -154,13 +154,19 @@ const followerSources: ReadonlySet<unknown> = new Set<FollowerSource>([
 function readRow<T>(value: unknown, sources: ReadonlySet<unknown>, dials: Readonly<Record<string, Dial>>) {
   const row = value as Record<string, unknown> | null
   const keys = Object.keys(dials)
-  if (!row || typeof row !== 'object' || !sources.has(row.from) || Object.keys(row).length !== keys.length + 1)
+  if (
+    !row ||
+    typeof row !== 'object' ||
+    !sources.has(row.from) ||
+    Object.keys(row).length !== keys.length + 1
+  )
     throw TypeError('Invalid envelope')
   const out: Record<string, unknown> = { from: row.from }
   for (const key of keys) {
     const { min, max, label } = dials[key]!
     const n = row[key]
-    if (typeof n !== 'number' || !Number.isFinite(n) || n < min || n > max) throw RangeError('Invalid ' + label)
+    if (typeof n !== 'number' || !Number.isFinite(n) || n < min || n > max)
+      throw RangeError('Invalid ' + label)
     out[key] = n
   }
   return Object.freeze(out) as T
@@ -181,11 +187,14 @@ export function readRack(value: unknown): EnvelopeRack {
     throw TypeError('Invalid envelopes')
   return Object.freeze({
     shapes: Object.freeze(rack.shapes.map(row => readRow<Shape>(row, shapeSources, shapeDials))),
-    followers: Object.freeze(rack.followers.map(row => readRow<Follower>(row, followerSources, followerDials))),
+    followers: Object.freeze(
+      rack.followers.map(row => readRow<Follower>(row, followerSources, followerDials)),
+    ),
   })
 }
 // Both sides come from readRack, which writes the fields in one order.
-export const sameRack = (a: EnvelopeRack, b: EnvelopeRack) => a === b || JSON.stringify(a) === JSON.stringify(b)
+export const sameRack = (a: EnvelopeRack, b: EnvelopeRack) =>
+  a === b || JSON.stringify(a) === JSON.stringify(b)
 export const freshRack = readRack(defaultRack)
 
 /** What one source is set to. */

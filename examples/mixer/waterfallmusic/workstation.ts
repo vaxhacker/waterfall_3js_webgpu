@@ -6,7 +6,7 @@ import '@waterfallsim/studio/ui/program-bar'
 import '@waterfallmusic/sdk/soft-key'
 import { DevicePrograms } from '@waterfallmusic/sdk/programs'
 import { studioModulators, type StudioModulator } from '@waterfallmusic/sdk/studio-routes'
-import { modulatorTitle, studioApp } from '@waterfallmusic/sdk/track-devices'
+import { studioApp } from '@waterfallmusic/sdk/track-devices'
 import { installAppearance, type DesktopPictures } from '@waterfallmusic/sdk/appearance'
 import { musicCommands, musicAutomation } from '@waterfallmusic/sdk/automation'
 import { offerPage, type AppCommand } from '@waterfallsim/sdk/automation'
@@ -593,12 +593,13 @@ export function createWorkstation(
       view: () => panel(id),
     })
   }
+  const factory = studioApp(project, 'envelopes')
   desktop.install({
     id: 'envelopes',
-    title: modulatorTitle('envelopes'),
+    title: factory.entry.title,
     description: 'Envelopes and followers · Map a beat, notes, a channel or the microphone to any dial',
     icon: 'meter',
-    titlebar: () => appControls(banks, studioApp(project, 'envelopes')),
+    titlebar: () => appControls(banks, factory),
     width: 890,
     view: () =>
       html`<music-envelopes ${ref(envelopes)} .project=${project} .transport=${transport}></music-envelopes>`,

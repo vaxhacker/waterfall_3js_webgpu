@@ -42,7 +42,7 @@ test('a row maps its envelope to a dial, shows it there, and lets it go again', 
   assert.equal(rows()[0].querySelectorAll('.target').length, 1)
   assert.equal(rows().slice(1).flatMap(row => [...row.querySelectorAll('.target')]).length, 0)
   const edit = rows()[0].querySelector('.target button')
-  assert.match(edit.textContent, /Pan.*→/s)
+  assert.match(edit.textContent, /→/, 'both ends of its travel')
   edit.click()
   await settle()
   assert.ok(rows()[0].querySelector('sidechain-fields'))

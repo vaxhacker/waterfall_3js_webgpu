@@ -83,7 +83,9 @@ class EnvelopeLevel extends LitElement {
 }
 customElements.define('music-envelope-level', EnvelopeLevel)
 
-type DialSpec = (typeof shapeDials)[keyof typeof shapeDials] | (typeof followerDials)[keyof typeof followerDials]
+type DialSpec =
+  | (typeof shapeDials)[keyof typeof shapeDials]
+  | (typeof followerDials)[keyof typeof followerDials]
 /** Every dial turns over a thousand steps. */
 const turn = 1000
 /** Times and frequencies need fine steps at the bottom. A time goes with the cube of the
@@ -240,7 +242,8 @@ export class EnvelopeWindow extends LitElement {
     const { place, value: read } = taper(spec)
     const change = (next: number) => this.edit(lane, { [key]: next })
     return html`<div class="dial">
-      <panel-dial data-key=${key} .label=${envelopeName(lane) + ' ' + label} .value=${place(value)} .min=${0} .max=${turn} .step=${1}
+      <panel-dial data-key=${key} .label=${envelopeName(lane) + ' ' + label}
+        .value=${place(value)} .min=${0} .max=${turn} .step=${1}
         @dial-input=${(e: CustomEvent<number>) => change(rounded(read(e.detail), spec))}></panel-dial>
       ${numberField(`${label} (${unit})`, value, min, max, label, change)}
     </div>`
@@ -269,10 +272,12 @@ export class EnvelopeWindow extends LitElement {
     const shape = project.sequence.envelopes.shapes[shapeLanes.findIndex(id => id === lane)]
     const follower = project.sequence.envelopes.followers[followerLanes.findIndex(id => id === lane)]
     const source = shape
-      ? html`<music-dropdown data-key="from" .label=${name + ' starts on'} .text=${shapeSourceName(project, shape.from)}
+      ? html`<music-dropdown data-key="from" .label=${name + ' starts on'}
+          .text=${shapeSourceName(project, shape.from)}
           .value=${shape.from} .rows=${() => shapeSources(project, shape.from)}
           @drop-choose=${(e: CustomEvent<ShapeSource>) => this.edit(lane, { from: e.detail })}></music-dropdown>`
-      : html`<music-dropdown data-key="from" .label=${name + ' listens to'} .text=${followerSourceName(project, follower!.from)}
+      : html`<music-dropdown data-key="from" .label=${name + ' listens to'}
+          .text=${followerSourceName(project, follower!.from)}
           .value=${follower!.from} .rows=${() => followerSources(project, follower!.from)}
           @drop-choose=${(e: CustomEvent<FollowerSource>) => this.listen(lane, e.detail)}></music-dropdown>`
     return html`<div class="row" data-lane=${lane} style=${'--tint:' + envelopeColor(lane)}>
