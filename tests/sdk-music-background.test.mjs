@@ -427,6 +427,23 @@ test('independent renders keep warm owners and return results in input order', (
   assert.ok(lanes.every(lane => lane.closed))
 })
 
+test('successive cold additions share the open renderers on the next edit', () => {
+  const { pool, lanes } = renderPool()
+  const done = () => {}
+  pool.render(['a', 'b'], done)
+  for (const lane of lanes) lane.complete()
+  for (const key of ['c', 'd']) {
+    pool.render([key], done)
+    lanes.find(lane => lane.pending).complete()
+  }
+  const ready = []
+  pool.render(['c', 'd'], parts => ready.push(...parts))
+  assert.equal(lanes.filter(lane => lane.pending).length, 2)
+  for (const lane of lanes.toReversed()) lane.complete()
+  assert.deepEqual(ready, ['C', 'D'])
+  pool.close()
+})
+
 test('a newer edit drops unsent jobs and revalidates only completed renders', () => {
   const { pool, lanes } = renderPool()
   const ready = []

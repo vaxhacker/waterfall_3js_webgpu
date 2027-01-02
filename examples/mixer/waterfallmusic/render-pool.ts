@@ -194,7 +194,11 @@ export class RenderPool<Job, Result, Key> {
         this.fail(cause instanceof Error ? cause : Error('Renderer failed', { cause }))
       }
     }
-    for (const lane of this.lanes) dispatch(lane)
+    // Spread single cold additions across already-open lanes. Owned keys
+    // still run on their original worker, including on later live revisions.
+    const count = this.lanes.length
+    const first = this.owners.size % count
+    for (let i = 0; i < count && this.active === request; i++) dispatch(this.lanes[(first + i) % count])
     return true
   }
 }
