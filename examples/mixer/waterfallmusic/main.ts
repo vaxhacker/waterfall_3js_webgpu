@@ -29,12 +29,13 @@ function open(desk: MusicHost) {
 }
 // Leave the cover up until the musician chooses what to open. Reload retries
 // the original even if the failure was in the desk's first drawing.
-function recover(failure: 'read' | 'open' | 'recordings', earlier?: number) {
+function recover(failure: 'read' | 'open' | 'recordings' | 'slow', earlier?: number, ready?: AbortSignal) {
   const element = requiredElements(document)
   const cover = element('music-opening')
   const status = element('[data-status]', cover)
   cover.setAttribute('failure', '')
   status.textContent = {
+    slow: 'Still reading your saved song. It will open automatically when it’s ready.',
     recordings:
       'Some recordings are missing from the latest score. Opening a copy keeps saved versions unchanged.',
     read: 'The saved song could not be read. Your saved versions are unchanged.',
@@ -49,10 +50,15 @@ function recover(failure: 'read' | 'open' | 'recordings', earlier?: number) {
       actions.push(button)
       cover.append(button)
     }
-    function openVersion(choice: 'copy' | 'score' | 'new') {
+    function dismiss() {
       for (const button of actions) button.remove()
       status.textContent = 'Opening studio…'
       cover.removeAttribute('failure')
+    }
+    ready?.addEventListener('abort', dismiss, { once: true })
+    function openVersion(choice: 'copy' | 'score' | 'new') {
+      ready?.removeEventListener('abort', dismiss)
+      dismiss()
       resolve(choice)
     }
     action('Reload', () => location.reload())
@@ -71,7 +77,9 @@ function recover(failure: 'read' | 'open' | 'recordings', earlier?: number) {
 if (keeper.waiting)
   Object.defineProperty(window, 'waterfallMusicOpening', {
     value: keeper
-      .find()
+      .find(async ready => {
+        await recover('slow', undefined, ready)
+      })
       .then(() => keeper.first(mount, recover))
       .then(open)
       .catch(reportError),
