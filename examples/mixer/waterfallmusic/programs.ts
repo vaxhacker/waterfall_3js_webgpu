@@ -319,20 +319,9 @@ export function takeOff(device: TrackDevice) {
   forgetPrograms(device)
 }
 
-/** The presets of one device: a locked Factory bank and a User bank that every
- * tab shares. Reading never throws. An edit that cannot be kept throws an Error
- * with a message to show. */
-export function programSource(device: ProgramOwner): ProgramSource | undefined {
-  const { settings } = device
-  // A placement can move while its selected program is still being edited.
-  const uid = programKey(device)
-  if (!settings) return
-  const shape = shapeOf(device)
-  const { skip, fixed = [], check, user } = shape
-  const omitted = (field: string) =>
-    fixed.includes(field) || (typeof skip === 'string' ? field === skip : skip?.includes(field))
-  const bank = bankOf(device.entry.key, settings.factory, shape)
-  const at = () => uid + '#' + (settings.part ?? '')
+// Keep the catalog's bank reader independent of the staged device. The
+// Factory list can stay, but a user save in another tab must still show up.
+function bankReader(bank: Bank, { user, check }: Shape) {
   const rows = (): readonly Row[] => {
     let text: string | null = null
     try {
@@ -355,6 +344,30 @@ export function programSource(device: ProgramOwner): ProgramSource | undefined {
     bank.list = Object.freeze(bank.rows.map(card))
     return bank.rows
   }
+  return {
+    rows,
+    list() {
+      rows()
+      return bank.list
+    },
+  }
+}
+
+/** The presets of one device: a locked Factory bank and a User bank that every
+ * tab shares. Reading never throws. An edit that cannot be kept throws an Error
+ * with a message to show. */
+export function programSource(device: ProgramOwner): ProgramSource | undefined {
+  const { settings } = device
+  // A placement can move while its selected program is still being edited.
+  const uid = programKey(device)
+  if (!settings) return
+  const shape = shapeOf(device)
+  const { skip, fixed = [], check, user } = shape
+  const omitted = (field: string) =>
+    fixed.includes(field) || (typeof skip === 'string' ? field === skip : skip?.includes(field))
+  const bank = bankOf(device.entry.key, settings.factory, shape)
+  const at = () => uid + '#' + (settings.part ?? '')
+  const { rows, list } = bankReader(bank, shape)
   const twin = (name: string, bank: Program['bank'] = 'User') =>
     rows().find(row => row.bank === bank && clean(row.name) === clean(name))
   const userRow = (id: string) => {
@@ -387,10 +400,7 @@ export function programSource(device: ProgramOwner): ProgramSource | undefined {
     return row
   }
   return {
-    list() {
-      rows()
-      return bank.list
-    },
+    list,
     current() {
       const list = rows()
       const last = lastOf(device)
@@ -490,19 +500,31 @@ export class DeviceStage {
     // the open song, so it needs one of its own.
     return device && { ...device, uid: 'stage:' + uid }
   }
+  /** Stage the picture and let the picker read its bank without adding the
+   * device a second time. Variants still use the base device on the shelf. */
+  preview(place: ChainPlace, key: string, program?: string) {
+    const device = this.put(place, key)
+    if (!device) return
+    const name = this.place(place, key) + ' ' + key
+    const remember = device.entry.key === key && !lists.has(name)
+    if (!remember && program === undefined) return
+    const source = programSource(device)
+    if (remember) lists.set(name, source?.list)
+    if (program !== undefined) source?.load(program)
+  }
 }
 const shelf = new DeviceStage()
-const sources = new Map<string, ProgramSource | undefined>()
+const lists = new Map<string, ProgramSource['list'] | undefined>()
 /** The presets that a device will have once it is added, for the picker. */
 export function programsFor(place: ChainPlace, key: string): readonly Program[] {
   // `strip:EQ+:classic` is `strip:EQ+` once it is there.
   const holder = key.split(':', 2).join(':')
   const name = shelf.place(place, holder) + ' ' + holder
-  if (!sources.has(name)) {
+  if (!lists.has(name)) {
     const device = shelf.put(place, holder)
-    sources.set(name, device && programSource(device))
+    lists.set(name, device && programSource(device)?.list)
   }
-  return sources.get(name)?.list() ?? []
+  return lists.get(name)?.() ?? []
 }
 
 /** Anything a person has saved for a device, in any of the files it may be in. */

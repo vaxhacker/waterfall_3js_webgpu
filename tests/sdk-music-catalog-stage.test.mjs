@@ -60,6 +60,27 @@ test('a Piano Roll preview requested on a live track stays empty and inert', asy
   assert.equal(song(), before)
 })
 
+test('the picker reads a preview bank without building a second device and still follows user saves', t => {
+  const { api, project, transport, song } = page(t)
+  const before = song()
+  const put = t.mock.method(api.DeviceStage.prototype, 'put')
+  const key = 'chain:driftbank'
+  api.catalogPreview(transport, 1, key, undefined, 'factory:Reed current')
+  assert.ok(api.programsFor(1, key).some(p => p.id === 'factory:Reed current'))
+  assert.equal(put.mock.callCount(), 1)
+  api.catalogPreview(transport, 1, 'chain:pedal')
+  assert.ok(api.programsFor(2, 'chain:pedal').length)
+  assert.equal(put.mock.callCount(), 2)
+  assert.deepEqual(brief(api.programsFor('Master', key)), [], 'a MIDI preview cannot enable a strip instrument')
+  assert.equal(song(), before)
+  const uid = api.addDevice(project, 1, key)
+  const source = api.programSource(api.trackDevices(project, 1).find(d => d.uid === uid))
+  const { id } = source.save('A new patch')
+  assert.deepEqual(brief(api.programsFor(2, key)).at(-1), [id, 'A new patch', 'User'])
+  source.remove(id)
+  assert.ok(!api.programsFor(1, key).some(p => p.id === id))
+})
+
 test('a device has the same presets before and after it is added', t => {
   const { api, project, song } = page(t)
   const before = song()

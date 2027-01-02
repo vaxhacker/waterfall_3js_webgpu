@@ -449,6 +449,29 @@ test('one Tab stop and the arrows reach every preset', async t => {
   assert.equal(find('.choices').getAttribute('aria-label'), 'Factory presets')
 })
 
+test('choosing another preset during a pending preview draws the final choice once', async t => {
+  const draws = []
+  const { type, settle, preset, view, window } = await mount(t, {
+    entries: [drift],
+    programs: () => bank,
+    preview: (key, id) => { draws.push(id) },
+  })
+  await settle(300)
+  draws.length = 0
+  await type('suspended rain')
+  assert.equal(view.program, 'f1')
+  preset('Glass inlet').click()
+  await settle(160)
+  assert.deepEqual(draws, ['f0'])
+  await type('suspended rain ')
+  view.remove()
+  await settle(160)
+  assert.deepEqual(draws, ['f0'])
+  window.document.querySelector('main').append(view)
+  await settle(160)
+  assert.deepEqual(draws, ['f0', 'f1'])
+})
+
 test('a preset found after its device is already selected still goes with it', async t => {
   const { type, settle, find, added, active } = await mount(t, {
     entries: [{ ...drift, help: 'Made for suspended rain.' }],

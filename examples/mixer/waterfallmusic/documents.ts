@@ -70,6 +70,7 @@ import { impliedSignature, type BeatUnit } from '@waterfallmusic/sdk/time-signat
 import type { SongKey } from '@waterfallmusic/sdk/scales'
 import { highestA, lowestA } from '@waterfallsim/studio/scene/concert-pitch'
 import { readAppPatch } from '@waterfallsim/studio/scene/config'
+import { draftFrame } from '@waterfallsim/studio/scene/frames'
 import { musicInputs, type InputId } from '@waterfallmusic/sdk/gates'
 import { readPattern, steps, type Pattern } from '@waterfallsim/studio/scene/px24'
 import { defaults, type Settings } from '@waterfallsim/studio/scene/settings'
@@ -385,7 +386,9 @@ function checkOwners(song: MusicSong) {
     ...openReturns(lanes).map(id => returnChannelOf(lanes, id)!),
   ])
   checkTracks(song)
-  const settings = { ...defaults, ...song.settings }
+  // Ownership checks only read the mixer and rack by key. Keep the defaults
+  // available without copying the whole Studio for every save.
+  const settings = Object.assign(draftFrame(defaults), song.settings)
   checkMixer(song, strips, settings)
   for (const strip of Object.keys(settings.avenue ?? {}))
     if (!strips.has(strip)) throw TypeError('Avenue belongs to a missing strip.')

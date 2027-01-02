@@ -642,7 +642,19 @@ export class SongKeeper {
       const held = documents.sounds
       const otherHeld = documents.otherSounds
       this.cost = performance.now() - began
-      if (!this.saved && !this.writing && !this.proven && !other && !held && song === emptySong()) {
+      // The empty file has no tracks. Avoid building and serializing a second
+      // project on the first autosave when even a silent track rules it out.
+      const { midi, audio } = documents.project.tracks
+      if (
+        !this.saved &&
+        !this.writing &&
+        !this.proven &&
+        !other &&
+        !held &&
+        !midi.length &&
+        !audio.length &&
+        song === emptySong()
+      ) {
         this.dirty = false
         documents.saveState = ''
         this.retire()

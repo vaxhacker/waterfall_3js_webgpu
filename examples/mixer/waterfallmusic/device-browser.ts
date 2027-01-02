@@ -319,6 +319,8 @@ export class MusicDeviceBrowser extends LitElement {
     this.drawing = window.setTimeout(() => this.draw(key), settle)
   }
   private draw(key: string) {
+    // A preset click can draw immediately while a search preview is pending.
+    window.clearTimeout(this.drawing)
     if (!key || !this.isConnected) {
       this.shown = undefined
       return

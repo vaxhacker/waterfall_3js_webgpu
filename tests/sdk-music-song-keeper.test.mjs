@@ -169,6 +169,23 @@ test('a first visit checks the disk, and a desk that nobody touched is not kept'
   assert.equal(b.song(), empty)
 })
 
+for (const kind of ['midi', 'audio']) {
+  test('first autosave with one ' + kind + ' track serializes only the open song', async t => {
+    const tab = await browser(t).open()
+    if (kind === 'midi') tab.project.addMidiTrack()
+    else tab.project.addAudioTrack()
+    const expected = tab.song()
+    assert.notEqual(expected, empty)
+    const saved = t.mock.method(api.MusicDocuments.prototype, 'save')
+    await tab.second()
+    assert.equal(tab.stored.song, expected)
+    assert.equal(saved.mock.callCount(), 1)
+    assert.equal(saved.mock.calls[0].this, tab.documents)
+    saved.mock.restore()
+    assert.equal((await tab.reload()).song(), expected)
+  })
+}
+
 test('an immediate first reload keeps the meter, loop and Swap back before the disk opens', async t => {
   const { open } = browser(t)
   const a = await open(new Map(), { impatient: true })

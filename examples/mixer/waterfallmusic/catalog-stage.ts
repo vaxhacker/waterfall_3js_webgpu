@@ -1,6 +1,6 @@
 import type { TemplateResult, nothing } from 'lit'
 import type { ChainPlace } from '@waterfallmusic/sdk/chain-place'
-import { DeviceStage, programSource } from '@waterfallmusic/sdk/programs'
+import { DeviceStage } from '@waterfallmusic/sdk/programs'
 import { previewDevice, type DeviceContext } from '@waterfallmusic/sdk/track-device-view'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 
@@ -17,7 +17,6 @@ export function catalogPreview(
   context?: DeviceContext,
   program?: string,
 ): TemplateResult | typeof nothing {
-  const device = front.put(place, key)
-  if (device && program !== undefined) programSource(device)?.load(program)
+  front.preview(place, key, program)
   return previewDevice(front.project, transport, front.place(place, key), key, context)
 }
