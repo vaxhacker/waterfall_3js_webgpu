@@ -2568,3 +2568,58 @@ test('a speaker chosen during cancelled WF-33 preparation still gets the first n
   await playing
   assert.deepEqual([...new Set(w.from(w.ctx))], ['headphones'])
 })
+
+test('a speaker refused during a stalled resume releases Play without waiting for the clock', async t => {
+  const w = world(t)
+  w.page.starting = new Promise(() => {})
+  const playing = w.transport.play()
+  await settle()
+  const { ctx } = w
+  assert.equal(ctx.state, 'suspended')
+  w.page.missing.add('headphones')
+  w.musicOutput.set({ speaker: headphones })
+  await settle()
+  assert.equal(w.transport.starting, false)
+  await playing
+  assert.match(w.transport.error, /selected speaker is unavailable/)
+  assert.deepEqual([ctx.state, w.from(ctx)], ['closed', []])
+  w.page.starting = undefined
+  w.page.missing.clear()
+  await w.transport.play()
+  assert.ok(w.transport.playing, w.transport.error)
+  assert.equal(w.ctx.sinkId, 'headphones')
+})
+
+for (const wait of ['speaker', 'recorder']) test('losing the output releases a stuck ' + wait + ' at the cue', async t => {
+  const w = world(t)
+  w.pulse()
+  await w.transport.play()
+  tick(w, .5)
+  w.transport.pause()
+  let release
+  w.transport.prepareRecording = () => new Promise(done => { release = done })
+  const playing = w.transport.play()
+  await settle()
+  const { ctx } = w
+  if (wait === 'speaker') {
+    w.page.gate = new Promise(() => {})
+    w.musicOutput.set({ speaker: headphones })
+    release()
+    await settle()
+    ctx.dispatchEvent(new Event('error'))
+  } else await ctx.close()
+  await settle()
+  assert.equal(w.transport.starting, false)
+  await playing
+  assert.match(w.transport.error, /Playback device disconnected/)
+  assert.deepEqual([ctx.state, w.from(ctx)], ['closed', []])
+  assert.ok(Math.abs(w.transport.position - .5) < 1e-9)
+  w.page.gate = undefined
+  w.transport.prepareRecording = undefined
+  await w.transport.play()
+  assert.ok(w.transport.playing, w.transport.error)
+  release()
+  await settle()
+  assert.ok(w.transport.playing)
+  assert.ok(Math.abs(w.transport.position - .5) < 1e-9)
+})

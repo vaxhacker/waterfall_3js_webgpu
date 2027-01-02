@@ -30,7 +30,12 @@ import { watchAvenue } from '@waterfallsim/studio/scene/insert'
 import { isMovingPlan, isSpectralPlan, readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { checkAudioRender, finishAudioRender, RenderPage } from '@waterfallsim/sdk/audio/render'
 import { movingEQCandidates } from '@waterfallsim/studio/scene/insert-path'
-import { chooseSpeaker, speakerFailure, speakerReady } from '@waterfallsim/studio/scene/audio-output'
+import {
+  chooseSpeaker,
+  onSpeakerFailure,
+  speakerFailure,
+  speakerReady,
+} from '@waterfallsim/studio/scene/audio-output'
 import { copyHeldSounds, finishHeldCopy, ownSounds } from '@waterfallsim/studio/scene/held-sound'
 import { SoundMixer } from '@waterfallsim/studio/scene/sound-morph'
 import {
@@ -1913,122 +1918,31 @@ export class MusicTransport extends EventTarget {
       closeLiveMonitor(this.project)
       await audio.resume()
       if (ticket !== this.ticket) return
-      const ctx = audio.context!
-      // On the very first Play the processors still have to load, for the
-      // settings that a route or lane has at this place in the song.
-      const plans = () => movingEQCandidates(this.project.frame(this.offset, false, true))
-      const eqs = () => processors(plans()) > 0 && bandsReady(ctx, plans)
-      // Only a pending recording needs a processor ready before the cue.
-      // The recorder owns its errors. Ordinary playback does no extra work.
-      let prepared = this.prepareRecording
-      const loadedEQ = prepared ? (await Promise.all([eqs(), prepared(ctx)]))[0] : await eqs()
-      if (ticket !== this.ticket) return
-      const { sequence } = this.project
-      const { reopening } = this
-      this.earlier = this.rounds * sequence.seconds
-      const run = this.earlier + this.offset
-      if (!reopening) sequence.forgetPlayedBars()
-      let loop: LoopClock | undefined
-      let place = run
-      let wish: StepRange | undefined
-      let bounce: boolean
-      let initial: RenderedPart[] = []
-      // The loop can move while the notes are made ready. Then others are next.
-      do {
-        wish = this.wish
-        bounce = this.bounce
-        loop = this.loopFrom(run)
-        place = songTime({ origin: 0, loop }, sequence, run)
-        if (!loop?.bounce || !loop.stretch(loop.passAt(run / sixteenth(sequence))).returning)
-          sequence.advanceGenerators(place, reopening)
-        if (ticket !== this.ticket) return
-        const ready = prepareRack(this.project, ctx, run, () => ticket === this.ticket, loop)
-        if (ready) {
-          // Stay silent meanwhile. The real window opens once the clock is set.
-          audio.playbackWindow(undefined)
-          await ready
-          if (ticket !== this.ticket) return
-        }
-        // These renderers own separate workers. Start both before waiting
-        // for either and publish only after checking the shared Play ticket.
-        const repeats = this.repeat || this.earlier + this.duration > this.span
-        const retained: RenderedPart[] = []
-        let channels: Promise<RenderedPart[]> | undefined
-        let receiver: Promise<EditedSound | undefined> | undefined
-        let input: StaticInput | undefined
-        if (this.channels.available && !sequence.hasPlayedBars()) {
-          const jobs = channelJobs(this.project, repeats, initial, retained)
-          if (jobs.length) {
-            audio.playbackWindow(undefined)
-            channels = new Promise(resolve => {
-              if (!this.channels.render(jobs, resolve, () => resolve([]))) resolve([])
-            })
-            if (ticket !== this.ticket) return
-          }
-        }
-        if (
-          this.edits.available &&
-          this.project.receiver.channel &&
-          !sequence.hasPlayedBars() &&
-          sequence.laps(() => null, 0, 1).length === 1
-        ) {
-          const request = receiverInput(this.project, repeats, sequence.midiSchedule())
-          if (request) {
-            const prior = cachedReceiver(initial, request.voice.channel, request)
-            if (prior) retained.push(prior)
-            else {
-              input = request
-              receiver = new Promise(resolve => {
-                const cancelled = () => resolve(undefined)
-                if (!this.edits.render(this.project, request, resolve, cancelled)) cancelled()
-              })
-            }
-          }
-        }
-        initial = retained
-        if (channels || receiver) {
-          const [voices, sound] = await Promise.all([channels, receiver])
-          if (ticket !== this.ticket) return
-          if (voices) initial.push(...voices)
-          if (input && sound) initial.push(editedReceiver(input, sound))
-        }
-        if (loadedEQ || ready || channels || receiver || prepared || this.prepareRecording) {
-          // The recorder alone can delay Play. While any load finishes the
-          // speaker, selected take or moving bands may change again.
-          while (ticket === this.ticket) {
-            // Record may have been pressed (or cancelled and pressed again)
-            // while Play was loading. Let that input join the same cue.
-            if (prepared !== this.prepareRecording) {
-              prepared = this.prepareRecording
-              if (prepared) await prepared(ctx)
-              if (ticket !== this.ticket) return
-            }
-            await speakerReady(ctx)
-            if (ticket !== this.ticket) return
-            const take = prepareRackTake(this.project)
-            if (take) await take
-            else if (!(await eqs()) && prepared === this.prepareRecording) break
-          }
-        }
-        if (ticket !== this.ticket) return
-      } while (wish !== this.wish || bounce !== this.bounce)
-      this.activePatch = this.receiverPatch()
-      const lap = sequence.lapNumber(place)
-      this.openingLap = loop?.jumps ? 0 : Math.min(this.openingLap, lap)
-      // Past a page turn only the last cycle before a new output still rings.
-      const paged = reopening && !loop?.jumps && sequence.hasPlayedBars()
-      const parts = this.renderFrom(paged ? Math.max(this.openingLap, lap - 1) : this.openingLap, initial)
-      // Device loss during recorder or processor preparation can leave
-      // a resolved start on a dead clock. Keep the cue for the next Play.
-      if (ticket !== this.ticket) return
-      if (ctx !== audio.context || ctx.state === 'closed' || audio.lost) return this.disconnected()
-      this.keepRender(parts)
-      this.scheduleParts(ctx, parts, loop)
-      if (ticket !== this.ticket) return
-      this.startSignal = undefined
-      this.state = 'playing'
-      this.timer = window.setInterval(this.tick, 16)
-      this.notify()
+      const ctx = audio.context
+      if (!ctx || ctx.state === 'closed' || audio.lost) return this.disconnected()
+      // A recorder, processor or speaker change may never settle after
+      // device loss. The playback timer only takes over after the cue.
+      let finish!: () => void
+      const lost = new Promise<void>(done => {
+        finish = done
+      })
+      const failed = () => {
+        if (ticket === this.ticket && this.starting) this.disconnected()
+        finish()
+      }
+      const changed = () => {
+        if (ctx.state === 'closed') failed()
+      }
+      const release = onSpeakerFailure(ctx, failed)
+      ctx.addEventListener?.('error', failed)
+      ctx.addEventListener?.('statechange', changed)
+      try {
+        await Promise.race([this.prepareStart(ctx, ticket), lost])
+      } finally {
+        release()
+        ctx.removeEventListener?.('error', failed)
+        ctx.removeEventListener?.('statechange', changed)
+      }
     } catch (error) {
       if (ticket !== this.ticket) return
       // A refused speaker has played nothing. Keep the place and the rounds of a paused
@@ -2041,6 +1955,124 @@ export class MusicTransport extends EventTarget {
     } finally {
       signal?.removeEventListener('abort', cancel)
     }
+  }
+  private async prepareStart(ctx: AudioContext, ticket: number) {
+    const { audio } = this.project
+    // On the very first Play the processors still have to load, for the
+    // settings that a route or lane has at this place in the song.
+    const plans = () => movingEQCandidates(this.project.frame(this.offset, false, true))
+    const eqs = () => processors(plans()) > 0 && bandsReady(ctx, plans)
+    // Only a pending recording needs a processor ready before the cue.
+    // The recorder owns its errors. Ordinary playback does no extra work.
+    let prepared = this.prepareRecording
+    const loadedEQ = prepared ? (await Promise.all([eqs(), prepared(ctx)]))[0] : await eqs()
+    if (ticket !== this.ticket) return
+    const { sequence } = this.project
+    const { reopening } = this
+    this.earlier = this.rounds * sequence.seconds
+    const run = this.earlier + this.offset
+    if (!reopening) sequence.forgetPlayedBars()
+    let loop: LoopClock | undefined
+    let place = run
+    let wish: StepRange | undefined
+    let bounce: boolean
+    let initial: RenderedPart[] = []
+    // The loop can move while the notes are made ready. Then others are next.
+    do {
+      wish = this.wish
+      bounce = this.bounce
+      loop = this.loopFrom(run)
+      place = songTime({ origin: 0, loop }, sequence, run)
+      if (!loop?.bounce || !loop.stretch(loop.passAt(run / sixteenth(sequence))).returning)
+        sequence.advanceGenerators(place, reopening)
+      if (ticket !== this.ticket) return
+      const ready = prepareRack(this.project, ctx, run, () => ticket === this.ticket, loop)
+      if (ready) {
+        // Stay silent meanwhile. The real window opens once the clock is set.
+        audio.playbackWindow(undefined)
+        await ready
+        if (ticket !== this.ticket) return
+      }
+      // These renderers own separate workers. Start both before waiting
+      // for either and publish only after checking the shared Play ticket.
+      const repeats = this.repeat || this.earlier + this.duration > this.span
+      const retained: RenderedPart[] = []
+      let channels: Promise<RenderedPart[]> | undefined
+      let receiver: Promise<EditedSound | undefined> | undefined
+      let input: StaticInput | undefined
+      if (this.channels.available && !sequence.hasPlayedBars()) {
+        const jobs = channelJobs(this.project, repeats, initial, retained)
+        if (jobs.length) {
+          audio.playbackWindow(undefined)
+          channels = new Promise(resolve => {
+            if (!this.channels.render(jobs, resolve, () => resolve([]))) resolve([])
+          })
+          if (ticket !== this.ticket) return
+        }
+      }
+      if (
+        this.edits.available &&
+        this.project.receiver.channel &&
+        !sequence.hasPlayedBars() &&
+        sequence.laps(() => null, 0, 1).length === 1
+      ) {
+        const request = receiverInput(this.project, repeats, sequence.midiSchedule())
+        if (request) {
+          const prior = cachedReceiver(initial, request.voice.channel, request)
+          if (prior) retained.push(prior)
+          else {
+            input = request
+            receiver = new Promise(resolve => {
+              const cancelled = () => resolve(undefined)
+              if (!this.edits.render(this.project, request, resolve, cancelled)) cancelled()
+            })
+          }
+        }
+      }
+      initial = retained
+      if (channels || receiver) {
+        const [voices, sound] = await Promise.all([channels, receiver])
+        if (ticket !== this.ticket) return
+        if (voices) initial.push(...voices)
+        if (input && sound) initial.push(editedReceiver(input, sound))
+      }
+      if (loadedEQ || ready || channels || receiver || prepared || this.prepareRecording) {
+        // The recorder alone can delay Play. While any load finishes the
+        // speaker, selected take or moving bands may change again.
+        while (ticket === this.ticket) {
+          // Record may have been pressed (or cancelled and pressed again)
+          // while Play was loading. Let that input join the same cue.
+          if (prepared !== this.prepareRecording) {
+            prepared = this.prepareRecording
+            if (prepared) await prepared(ctx)
+            if (ticket !== this.ticket) return
+          }
+          await speakerReady(ctx)
+          if (ticket !== this.ticket) return
+          const take = prepareRackTake(this.project)
+          if (take) await take
+          else if (!(await eqs()) && prepared === this.prepareRecording) break
+        }
+      }
+      if (ticket !== this.ticket) return
+    } while (wish !== this.wish || bounce !== this.bounce)
+    this.activePatch = this.receiverPatch()
+    const lap = sequence.lapNumber(place)
+    this.openingLap = loop?.jumps ? 0 : Math.min(this.openingLap, lap)
+    // Past a page turn only the last cycle before a new output still rings.
+    const paged = reopening && !loop?.jumps && sequence.hasPlayedBars()
+    const parts = this.renderFrom(paged ? Math.max(this.openingLap, lap - 1) : this.openingLap, initial)
+    // Device loss during recorder or processor preparation can leave
+    // a resolved start on a dead clock. Keep the cue for the next Play.
+    if (ticket !== this.ticket) return
+    if (ctx !== audio.context || ctx.state === 'closed' || audio.lost) return this.disconnected()
+    this.keepRender(parts)
+    this.scheduleParts(ctx, parts, loop)
+    if (ticket !== this.ticket) return
+    this.startSignal = undefined
+    this.state = 'playing'
+    this.timer = window.setInterval(this.tick, 16)
+    this.notify()
   }
   /** Schedule from the current offset on the existing audio clock. */
   private scheduleParts(
