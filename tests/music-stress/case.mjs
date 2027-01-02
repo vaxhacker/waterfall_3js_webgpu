@@ -49,7 +49,7 @@ export async function finishEdit(liveRack, editAtEnd, timing, initial) {
       if (!Number.isSafeInteger(target) || !Number.isSafeInteger(playing) || !Number.isFinite(change) ||
           !Number.isFinite(now) || typeof transport.renderingEdit !== 'boolean' || !('pending' in transport))
         throw Error('Missing transport edit diagnostics')
-      if (sequence.performanceVersion !== target) throw Error('Score changed during final edit check')
+      if (sequence.renderVersion !== target) throw Error('Score changed during final edit check')
       const scheduledUntil = liveRack ? transport.buffering?.scheduledUntil : null
       if (transport.pending === undefined && !transport.renderingEdit && playing === target &&
           now > change + .006) {
@@ -111,7 +111,7 @@ async function measure(config, rack, start, edit, finish) {
   if (!error && config.mode !== 'windows' && config.mode !== 'baseline') {
     // Return the original observations even if a late worker hangs. Keep the
     // wait on the page so profiling and protocol delays don't inflate waitMs.
-    editAtEnd = { target: sequence.performanceVersion, playing: transport.playingVersion,
+    editAtEnd = { target: sequence.renderVersion, playing: transport.playingVersion,
       pending: transport.pending !== undefined, rendering: transport.renderingEdit,
       now: window.waterfallMusic.project.audio.context?.currentTime, change: transport.stopVoice?.change }
     window.__stressCommit = finish(config.liveRack, editAtEnd, gestures.timing, initial).catch(e => ({ error: String(e) }))

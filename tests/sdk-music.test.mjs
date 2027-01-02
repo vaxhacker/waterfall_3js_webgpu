@@ -1378,7 +1378,7 @@ test('the first pass opens clean and every later pass carries the tail of the on
       assert.equal(furthest(edited.hear(6),song),0,id+' survives an edit at '+seconds+' s')
     }
     // An edit of this channel starts both of its receivers anew, at the same place in the sound.
-    const turn=s=>s.setChannel(1,{pan:90})
+    const turn=s=>s.setChannel(1,{expression:90})
     const turned=open(s=>{edit(s);turn(s)})
     await turned.transport.play()
     const after=turned.hear(6)

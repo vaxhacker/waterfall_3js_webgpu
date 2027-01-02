@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { getEventListeners } from 'node:events'
 import { StepSequence, MusicProject, gateEnvelope, MidiGates } from './workstation.mjs'
+import { withGains } from '../transport/plain-wires.mjs'
 
 test('unison gates retain equal peaks, fall back to the quieter voice and retrigger without a gap', () => {
   const score = new StepSequence()
@@ -22,10 +23,13 @@ test('unison gates retain equal peaks, fall back to the quieter voice and retrig
 })
 
 // Web Audio replaces assignments at the same time, even if scheduled out of order.
+// A glide is read as its target, and a plain assignment as one at the very start.
 function parameter() {
   const events = new Map()
   return {
+    set value(value) { events.set(0, value) },
     setValueAtTime(value, time) { events.set(time, value) },
+    setTargetAtTime(value, time) { events.set(time, value) },
     cancelScheduledValues(time) {
       for (const t of events.keys()) if (t >= time) events.delete(t)
     },
@@ -41,34 +45,35 @@ function setup() {
   sequence.setStep(2, 2, { velocity: 127, gate: 100 })
   const routes = new Map([['Choir', 1], ['Bells', 2]])
   const project = Object.assign(new EventTarget(), {
-    sequence, gateRouting: () => new Map(routes),
+    sequence, gateRouting: () => new Map(routes), tracks: { midi: [1, 2] },
     // Each instrument plays into its own strip here, and into none once it has no channel.
     destination: channel => [...routes].find(([, n]) => n === channel)?.[0],
     instruments: { connect: (strip, destination) => {
-      if (destination) assert.equal(destination.gain, strip.gain)
+      if (destination) assert.ok(destination !== strip, 'the fader of the track comes in between')
       return strip.gain
     } },
   })
   const gains = { Choir: parameter(), Bells: parameter() }
-  const mixer = { input: id => ({ gain: gains[id] }) }
+  const strips = { Choir: { gain: gains.Choir }, Bells: { gain: gains.Bells } }
+  const mixer = { input: id => strips[id] }
   return { project, sequence, mixer, routes, ...gains }
 }
 
 test('a seek and a delayed refill restore the active gate and clamp the last lap to the stop time', () => {
   const { project, mixer, Choir, Bells } = setup()
-  const clock = { currentTime: 2 }
+  const clock = withGains({ currentTime: 2 })
   const gates = new MidiGates(project, mixer, clock, 2, 2.03125, 3.03)
   assert.deepEqual(Choir.from(2).slice(0, 4), [[2, 0], [2.03125, 1], [2.0625, 0], [2.25, 1]])
   clock.currentTime = 2.9 // The clock advanced beyond the entire first lookahead.
   gates.schedule()
   assert.deepEqual(Choir.from(2.9), [[2.9, 0], [3, 1], [3.03, 0]])
-  assert.deepEqual(Bells.from(2.9), [[2.9, 100 / 127], [3, 0], [3.03, 0]])
+  assert.deepEqual(Bells.from(2.9), [[2.9, 1], [3, 0], [3.03, 0]])
   gates.close()
 })
 
 test('a live hold and a route change cancel stale attacks, and close resets gain and disconnects the source', () => {
   const { project, mixer, sequence, routes, Choir, Bells } = setup()
-  const clock = { currentTime: 0 }
+  const clock = withGains({ currentTime: 0 })
   const gates = new MidiGates(project, mixer, clock, 0, 0, 0.5)
   clock.currentTime = 0.04
   sequence.hold([{ channel: 1, field: 'expression', value: 32 }])
@@ -81,7 +86,7 @@ test('a live hold and a route change cancel stale attacks, and close resets gain
   project.dispatchEvent(new Event('gate-change'))
   gates.schedule()
   assert.deepEqual(Choir.from(0.15), [[0.15, 1]])
-  assert.deepEqual(Bells.from(0.15), [[0.15, 100 / 127], [0.25, 0], [0.375, 100 / 127], [0.5, 0]])
+  assert.deepEqual(Bells.from(0.15), [[0.15, 1], [0.25, 0], [0.375, 1], [0.5, 0]])
   clock.currentTime = 0.2
   gates.close()
   assert.deepEqual(Choir.from(0.2), [])
@@ -124,7 +129,7 @@ test('live and offline strip frames apply MIDI gain exactly once and retain pan 
           [80, 25, 10].map(value => value * (scheduled ? 1 : level)),
           JSON.stringify({ sample, offline, scheduled }),
         )
-        // A scheduled gate pans its own source before the shared strip.
+        // The fader of the track pans what a scheduled gate lets through, before the shared strip.
         assert.equal(frame.audioMixFallsPan, scheduled ? -60 : -100)
         assert.equal(frame.audioPad, 41)
         assert.equal(frame.audioWf33, 0)
@@ -192,30 +197,30 @@ test('held MIDI controls can override the strip and WF-33 together without overw
   assert.equal(sequence.channel(7).program, 127)
 })
 
-test('the scheduled MIDI pan belongs to the source and leaves shared strip pan alone', t => {
+test('the MIDI pan belongs to the track, needs no new gates and leaves the shared strip alone', t => {
   const project = desk(t)
   project.receive('Falls', 16)
   project.sequence.setChannel(16, { pan: 32 })
   project.routeAudio(16, 'Falls')
   const pans = []
-  const context = {
-    currentTime: 0,
-    createGain: () => ({ gain: parameter(), connect: node => node, disconnect() {} }),
-    createStereoPanner: () => {
-      const node = {pan: {value: 0}, connect: strip => strip, disconnect() {}}
-      pans.push(node)
-      return node
-    },
+  const context = withGains({ currentTime: 0 })
+  context.createWaveShaper = context.createGain
+  context.createStereoPanner = () => {
+    const node = { ...context.createGain(), pan: context.createGain().gain }
+    pans.push(node)
+    return node
   }
   const falls = { context }
   project.instruments.patch({Falls: falls})
   const gates = new MidiGates(project, {input: id => id === 'Falls' ? falls : undefined}, context, 0)
   assert.equal(pans.length, 1)
   assert.equal(pans[0].pan.value, -0.5)
+  const envelope = t.mock.method(gates.buffering, 'envelope')
   project.sequence.setChannel(16, { pan: 127 })
+  assert.equal(pans[0].pan.value, 1, 'before the next refill')
   gates.schedule()
   assert.equal(pans.length, 1)
-  assert.equal(pans[0].pan.value, 1)
+  assert.equal(envelope.mock.callCount(), 0)
   gates.close()
 })
 
@@ -248,8 +253,10 @@ function levels() {
   const context = {
     currentTime: 0,
     createGain: () => Object.assign(node(), { context }),
+    // Nothing here comes near full scale, where the guard of a pan begins.
+    createWaveShaper: () => node(),
     createStereoPanner() {
-      const pan = { value: 0 }
+      const pan = { value: 0, setTargetAtTime(value) { this.value = value } }
       return Object.assign(node(undefined, ears => {
         const { value } = pan
         const angle = (ears.length === 1 ? (value + 1) / 2 : value <= 0 ? value + 1 : value) * Math.PI / 2
@@ -276,7 +283,7 @@ test('a mono instrument on a MIDI channel fills both ears', t => {
   const strip = () => Object.assign(context.createGain(), { channelCountMode: 'explicit' })
   const strips = { Falls: strip(), Didgeridoo: strip() }
   const taps = project.instruments.patch(strips)
-  const mono = voice(1)
+  const mono = voice(.4)
   mono.connect(taps.Didgeridoo)
   const gates = new MidiGates(project, { input: id => strips[id] }, context, 0)
   const heard = pan => {
@@ -287,11 +294,11 @@ test('a mono instrument on a MIDI channel fills both ears', t => {
     assert.deepEqual(strips.Falls.read(.26), [0, 0], 'after release')
     return strips.Falls.read(.18).map(level => Number(level.toFixed(9)))
   }
-  assert.deepEqual([64, 0, 127].map(heard), [[1, 1], [2, 0], [0, 2]])
+  assert.deepEqual([64, 0, 127].map(heard), [[.4, .4], [.8, 0], [0, .8]])
   assert.deepEqual(strips.Didgeridoo.read(), [0, 0])
   // A pan moves the far ear of a stereo voice into the near one.
   mono.disconnect()
-  voice(1, .5).connect(taps.Didgeridoo)
-  assert.deepEqual([64, 0, 127].map(heard), [[1, .5], [1.5, 0], [0, 1.5]])
+  voice(.4, .2).connect(taps.Didgeridoo)
+  assert.deepEqual([64, 0, 127].map(heard), [[.4, .2], [.6, 0], [0, .6]])
   gates.close()
 })

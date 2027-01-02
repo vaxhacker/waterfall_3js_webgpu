@@ -400,9 +400,6 @@ function prepareParts(
   const score = { tempo, length, bars, seconds }
   return {
     ...parts,
-    loop,
-    noteVersion: song.sequence.noteVersion,
-    tuning: song.receiver.tuning,
     attacks: { silent: !parts.voices.length, laps: attacks, from, score },
   }
 }

@@ -11,7 +11,7 @@ const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 export const sdkAlias = Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]))
 const { outputFiles } = await build({
   stdin: {
-    contents: ['automation', 'chain-place', 'chain-signal', 'channel-title', 'controllers', 'device-launcher', 'documents', 'gates', 'midi-meter', 'project', 'receiver', 'returns', 'return-strips', 'script', 'devices/stereo-pan', 'devices/audio', 'track-devices', 'transport']
+    contents: ['automation', 'channel-fader', 'chain-place', 'chain-signal', 'channel-title', 'controllers', 'device-launcher', 'documents', 'gates', 'midi-meter', 'project', 'receiver', 'returns', 'return-strips', 'script', 'devices/stereo-pan', 'devices/audio', 'track-devices', 'transport']
       .map(name => "export * from '@waterfallmusic/sdk/" + name + "'")
       .concat(
         "export { MusicHistory } from '@waterfallmusic/sdk/history'",
@@ -88,7 +88,7 @@ export const {
   spareStrips, createInsert, createMixer, checkedMixRouting, checkedReturns, mixerBuses, mixKey, mixTiming, audioNodes, defaults,
   controls, deviceKeys, avenueDials, midiControls, holeName, freezeName, ownSounds, soundShelf,
   StepSequence, MusicProject, MusicTransport, MusicDocuments, SongFiles, Wf33Receiver,
-  liveInput, padOutput, renderLive, createMusicControllers, MidiGates, gateEnvelope, MidiInputs, MusicScript, midiPan, panGains,
+  channelFader, openFader, liveInput, padOutput, renderLive, createMusicControllers, MidiGates, gateEnvelope, MidiInputs, MusicScript, midiPan, panGains,
   renderDevices, blendSeam, renderOn, renderParts, catalog, trackDevices, effectCount, addDevice, noteSources, ownSound, ChainLevels, deviceNames, devicesOn, placeExists,
   placeLabel, stripPlaces, laneOf, stripOf, stripDevices, addStripDevice, addableDevices, deviceBank,
   generatorInput, generators, constellation, fresh, availableEffects, vintageUnits, appDirectory, findDevices,

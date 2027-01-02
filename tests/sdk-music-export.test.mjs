@@ -108,7 +108,8 @@ test('export and Play use the same owner mix and never send MIDI to the autonomo
         if (node.pan) pan = node.pan.value
         node = node.to
       }
-      heard.push({ bus: node.bus, level, pan, step: frame.step })
+      // The fader and the expression are two gains. Leave out the last digit of their product.
+      heard.push({ bus: node.bus, level: +level.toFixed(12), pan, step: frame.step })
     },
   }))
   song.sequence.setStep(16, 1, { note: 70, velocity: 127 })
@@ -118,7 +119,7 @@ test('export and Play use the same owner mix and never send MIDI to the autonomo
   song.setConstellation({ foreverfalls: { ...fresh('foreverfalls'), on: true, level: 100 } })
   addDevice(song, 16, 'constellation:foreverfalls')
   await renderSong(song, .1)
-  assert.deepEqual(heard, [{ bus: 'Bells', level: 40 * 64 / 127 ** 2, pan: -1, step: 0 }])
+  assert.deepEqual(heard, [{ bus: 'Bells', level: +(40 * 64 / 127 ** 2).toFixed(12), pan: -1, step: 0 }])
   const bounce = heard.splice(0)
   await transport.play()
   assert.equal(transport.error, '')

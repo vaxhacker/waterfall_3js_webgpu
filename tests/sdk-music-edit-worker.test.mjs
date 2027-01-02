@@ -85,7 +85,7 @@ test('the isolated worker and the local WF-33 produce identical stereo samples a
   const self = {}
   runInNewContext(source, { self })
   for (let program = 0; program < 4; program++) {
-    s.setChannel(1, { program, pan: [0, 64, 83, 127][program], volume: 89 + program })
+    s.setChannel(1, { program, expression: 89 + program })
     song.receiver.tuneA(436 + program)
     run(ctx.currentTime + 0.08)
     assert.equal(jobs.length, program + 1)
@@ -180,7 +180,7 @@ test('a delayed stick sweep can sound mid-drag but cannot publish an older score
   assert.equal(refill.mock.callCount(), 1)
   assert.equal(jobs[2].request.part.notes[0].velocity, 95)
   jobs[2].clicks()
-  assert.equal(transport.rendered.revision, s.performanceVersion)
+  assert.equal(transport.rendered.revision, s.renderVersion)
 })
 
 test('a dry WF-33 loop joins at the pattern boundary and keeps its release samples', t => {
@@ -233,7 +233,7 @@ test('a burst keeps the old player, coalesces stale work and books one audio and
   jobs[1].clicks()
   assert.equal(refill.mock.callCount(), 1)
   assert.equal(refill.mock.calls[0].arguments[2], true)
-  assert.equal(transport.rendered.revision, s.performanceVersion)
+  assert.equal(transport.rendered.revision, s.renderVersion)
   assert.equal(song.receiver.render.mock.callCount(), 1)
   run(0.7)
   assert.deepEqual(struck().map(([, level]) => level), [80, 115])
@@ -255,7 +255,7 @@ test('an undo while the worker is busy reuses the already playing dry part', asy
   jobs[0].clicks()
   assert.equal(jobs.length, 1)
   assert.equal(dry(transport.rendered), original)
-  assert.equal(transport.rendered.revision, s.performanceVersion)
+  assert.equal(transport.rendered.revision, s.renderVersion)
   assert.equal(song.receiver.render.mock.callCount(), 1)
 })
 
@@ -264,7 +264,7 @@ test('the transfer budget rejects oversized or stateful parts before copying the
   const edits = new api.EditRenderer()
   const song = { get performance() { return assert.fail('unexpected scene read') } }
   const hit = { start: 0, note: 60, duration: 0.25, velocity: 96 }
-  const part = { volume: 127, expression: 127, pan: 64, program: 0, notes: [hit] }
+  const part = { expression: 127, program: 0, notes: [hit] }
   const input = { seconds: 1, patch: 'test', tempo: 120, loop: true, notes: part }
   assert.equal(edits.available, true)
   for (const update of [
@@ -411,7 +411,7 @@ test('Drumwelt and WF-33 edits share one handover even when a pad changes during
   jobs[2].voices()
   assert.equal(jobs.length, 3, 'the finished receiver voice is still current')
   assert.equal(refill.mock.callCount(), 1)
-  assert.equal(transport.rendered.revision, s.performanceVersion)
+  assert.equal(transport.rendered.revision, s.renderVersion)
   assert.equal(song.receiver.render.mock.callCount(), 1)
   const pad = parts => parts.voices.find(part => part.channel === 2 && part.source === 'Synth').buffer
   const expected = pad(api.renderParts(song, true))

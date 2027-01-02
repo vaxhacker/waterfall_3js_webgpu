@@ -72,18 +72,19 @@ test('WF-33 renders only the selected MIDI channel at its scheduled onset', t =>
   assert.ok(stereo(receiver.render()).every(silent))
 })
 
-test('WF-33 applies held volume, expression and pan to the PCM and restores the authored mix', t => {
+test('WF-33 applies held expression to the PCM and leaves volume and pan to the fader of its track', t => {
   const { score, receiver } = instrument(t)
   const reference = stereo(receiver.render())
   const hold = values => score.hold(Object.entries(values).map(([field, value]) => ({ channel: 16, field, value })))
-  for (const [ear, controls] of [{ pan: 0, expression: 60 }, { pan: 127, volume: 50 }].entries()) {
+  for (const controls of [{ pan: 0 }, { pan: 127, volume: 50 }, { volume: 0 }]) {
     hold(controls)
-    const rendered = stereo(receiver.render())
-    assert.ok(silent(rendered[1 - ear]))
-    // Both sides move into the one that is left, at half level.
-    for (const [i, value] of rendered[ear].entries())
-      assert.ok(Math.abs(value - (reference[0][i] + reference[1][i]) / 2) < 1e-6, 'Frame ' + i)
+    sameStereo(stereo(receiver.render()), reference)
   }
+  // The authored expression is 120, so this is half of it.
+  hold({ expression: 60 })
+  for (const [side, pcm] of stereo(receiver.render()).entries())
+    for (const [i, value] of pcm.entries())
+      assert.ok(Math.abs(value - reference[side][i] / 2) < 1e-6, 'Side ' + side + ' frame ' + i)
   hold({ expression: 0 })
   assert.ok(stereo(receiver.render()).every(silent))
   hold({})

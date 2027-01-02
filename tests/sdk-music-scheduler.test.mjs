@@ -170,17 +170,30 @@ function fixture(t, real = '') {
 const slot = (id, extra = {}) => ({ ...fresh(id), on: true, ...extra })
 const near = (n, target) => assert.ok(Math.abs(n - target) < 1e-8, n + ' differs from ' + target)
 
-// Follow the processor's output through its private gain and pan to the actual strip.
+// Follow the processor's output through its own gain and the fader of its track to
+// the actual strip. Off center that fader has two ways, and one of them is closed.
 function signal(fixture, node) {
-  let level = 1, pan = 0
-  while (node) {
+  const ways = (node, level, pan) => {
     const bus = Object.keys(fixture.strips).find(key => fixture.strips[key] === node)
-    if (bus) return { bus, level, pan }
-    if (node.gain) level *= node.gain.value
+    if (bus) return [{ bus, level, pan }]
+    // A move of Audio To crosses over on two edges. Read a ramp as if it had arrived.
+    if (node.gain) level *= node.gain.ramps.at(-1)?.[1] ?? node.gain.value
     if (node.pan) pan = node.pan.value
-    assert.ok(node.links.size <= 1, 'one audio destination per instrument')
-    node = [...node.links][0]
+    return [...node.links].flatMap(to => ways(to, level, pan))
   }
+  const found = ways(node, 1, 0)
+  const open = found.filter(way => way.level)
+  assert.ok(open.length <= 1, 'one audio destination per instrument')
+  return open[0] ?? found[0]
+}
+
+/** The timers of a page, which only move with the test. A fader needs them to let go
+ * of the strip that its track has left. */
+function page(t) {
+  const { window } = globalThis
+  globalThis.window = globalThis
+  t.after(() => { if (window) globalThis.window = window; else delete globalThis.window })
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
 }
 
 function observe(t, fixture, id, trigger = () => assert.fail(id + ' received MIDI')) {
@@ -207,6 +220,7 @@ function place(song, id, track) {
 
 test('every autonomous instrument follows its owner without hearing or consuming any notes', t => {
   const f = fixture(t)
+  page(t)
   const { song, s, play, sends, heard } = f
   const instruments = Object.keys(devices).filter(id => devices[id].kind === 'instrument' && !devices[id].midi)
   const parts = instruments.map(id => observe(t, f, id))
@@ -248,6 +262,7 @@ test('every autonomous instrument follows its owner without hearing or consuming
   }
   song.routeAudio(4, 'off')
   running.at(.4)
+  t.mock.timers.tick(20)
   assert.equal(sends('Drone').length, 0)
   song.routeAudio(4, 'Bells')
   song.setConstellation({ ...rack, trailglass: slot('trailglass', { channel: 4 }) })
@@ -296,8 +311,10 @@ test('a MIDI receiver and an autonomous layer share mute and apply the fader onl
   place(song, 'foreverfalls', 4)
   const running = play(.055, .055, 1)
   const [source] = players
-  assert.equal(source.attack.velocity, Math.round(32 * 64 / 127))
-  assert.deepEqual(signal(f, source), { bus: 'Bells', level: .55, pan: 1 })
+  assert.equal(source.attack.velocity, 64, 'the attack has the expression and not the volume')
+  const { level, ...place } = signal(f, source)
+  near(level, .55 * 32 / 127)
+  assert.deepEqual(place, { bus: 'Bells', pan: 1 })
   near(part.path().level, .55 * 32 * 64 / 127 ** 2)
   s.setChannel(4, { mute: true })
   running.at(.1)
@@ -307,6 +324,7 @@ test('a MIDI receiver and an autonomous layer share mute and apply the fader onl
 
 test('a placed instrument keeps its patch when moved and restored', t => {
   const f = fixture(t)
+  page(t)
   const { song, s, play } = f
   const part = observe(t, f, 'foreverfalls')
   const transport = new MusicTransport(song)
@@ -483,6 +501,7 @@ for (const id of ['glaciermill', 'sluicebox', 'looptavern']) {
 
 test('rack follows heard post-FX notes across a swung odd PX bar and soloed send', t => {
   const { song, s, play, sends, notes, pulses, pans } = fixture(t)
+  page(t)
   song.tune({ audioSwing: 35, audioMood: 0 })
   song.receiver.tuneA(432)
   s.clock(120, 3)
@@ -509,6 +528,7 @@ test('rack follows heard post-FX notes across a swung odd PX bar and soloed send
   assert.equal(sends('Bells').length, 1)
   song.routeAudio(4, 'off')
   rack.at(.76)
+  t.mock.timers.tick(20)
   assert.equal(sends('Bells').length, 0)
   s.setChannel(4, { mute: true })
   rack.at(.78)
@@ -735,10 +755,7 @@ test('save, load and swap restore both a Constellation listener and its parked M
 function live(t) {
   const f = fixture(t)
   const { song, mix, ctx } = f
-  const { window } = globalThis
-  globalThis.window = globalThis
-  t.after(() => { if (window) globalThis.window = window; else delete globalThis.window })
-  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  page(t)
   song.audio = { ...mix, context: ctx, close() {}, playbackWindow() {}, async resume() {} }
   song.update = () => {}
   const transport = new MusicTransport(song)
@@ -795,8 +812,10 @@ test('live edits replace only pending rack attacks, even during a ringing note',
       const part = id => heard().filter(n => n.id === id).map(n =>
         [Math.round(n.time * 1000), n.note, n.velocity, n.transpose])
       const transpose = edit === 'patch' || edit === 'last millisecond' ? -12 : 0
-      const level = ['volume', 'expression hold', 'sweep'].includes(edit) ? 16 : 79
-      assert.deepEqual(part('trailglass'), [[55, 51, 79, 0], [180, 61, level, transpose], [200, 70, level, transpose]])
+      const level = edit === 'expression hold' ? 20 : 100
+      assert.deepEqual(part('trailglass'), [[55, 51, 100, 0], [180, 61, level, transpose], [200, 70, level, transpose]])
+      if (edit === 'volume' || edit === 'sweep')
+        assert.equal(notes.filter(n => n.id === 'trailglass').length, 3, 'a fader takes back no attack')
       const other = edit === 'layer' ? [[180, 61], [200, 70]] : [[55, 52], [180, 62]]
       assert.deepEqual(part('stackshack').map(n => n.slice(0, 2)), other)
       assert.equal(notes.filter(n => n.id === 'stackshack').length, 2)
@@ -867,6 +886,7 @@ test('removing a receiver takes back future attacks and lets its ringing voice f
 
 test('a ringing receiver never follows a replacement MIDI track with the same number', t => {
   const f = fixture(t)
+  page(t)
   const { song, s, play, players } = f
   s.setStep(1, 1, { velocity: 100 })
   song.routeAudio(1, 'Bells')
@@ -884,23 +904,23 @@ test('a ringing receiver never follows a replacement MIDI track with the same nu
   assert.equal(path(), undefined)
 })
 
-test('a rack channel volume edit leaves a different channel’s rendered part running', async t => {
+test('a rack channel expression edit leaves a different channel’s rendered part running', async t => {
   const { song, s, start, until, players } = live(t)
   const rendered = () => players.filter(player => player.buffer)
   song.receive('Wf33', 2)
   song.receiver.render = () => {
-    const samples = Float32Array.of(s.channel(2).volume / 127)
+    const samples = Float32Array.of(s.channel(2).expression / 127)
     return { numberOfChannels: 2, length: 1, sampleRate: 48000, getChannelData: () => samples }
   }
   s.setStep(1, 2, { note: 64, velocity: 100 })
   song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
   await start()
   until(120)
-  s.setChannel(1, { volume: 20 })
+  s.setChannel(1, { expression: 20 })
   until(200)
   assert.equal(rendered().length, 1)
   assert.equal(rendered()[0].stopped, undefined)
-  s.setChannel(2, { volume: 50 })
+  s.setChannel(2, { expression: 50 })
   until(250)
   assert.equal(rendered().length, 2)
   assert.ok(rendered()[0].ends >= .2 && rendered()[0].ends < .25)
@@ -910,7 +930,7 @@ test('an edit crosses from the old sound of an instrument to the new one', async
   const { song, s, start, until, players } = live(t)
   song.receive('Wf33', 2)
   song.receiver.render = () => {
-    const samples = Float32Array.of(s.channel(2).volume / 127)
+    const samples = Float32Array.of(s.channel(2).expression / 127)
     return { numberOfChannels: 2, length: 1, sampleRate: 48000, getChannelData: () => samples }
   }
   s.setStep(1, 2, { note: 64, velocity: 100 })
@@ -919,7 +939,7 @@ test('an edit crosses from the old sound of an instrument to the new one', async
   const rendered = () => players.filter(player => player.buffer)
   const gate = player => [...player.links][0].gain
   const [old] = rendered().map(gate)
-  s.setChannel(2, { volume: 50 })
+  s.setChannel(2, { expression: 50 })
   until(250)
   const [before, after] = rendered()
   const at = after.time
@@ -1020,7 +1040,7 @@ test('a queued pitch edit does not cut the preceding pulse', async t => {
   assert.ok(queued.every(p => p.stopped === .12))
 })
 
-test('a fader only decodes the changed rack channel and a score edit retires the rows', async t => {
+test('a fader decodes no rack channel and a score edit retires the rows', async t => {
   const { song, s, until, start, heard } = live(t)
   s.clock(120, 16)
   for (let i = 1; i <= 16; i++) s.setStep(8, i, { note: 44, velocity: 107 })
@@ -1039,11 +1059,12 @@ test('a fader only decodes the changed rack channel and a score edit retires the
   until(275)
   assert.ok(count() > 0, 'new notes need a fresh row')
   until(700)
-  assert.deepEqual(heard().map(n => [n.note, n.velocity]), [[62, 55]])
+  assert.deepEqual(heard().map(n => [n.note, n.velocity]), [[62, 100]])
 })
 
-test('mixer moves during playback leave held rack notes alone and reach the next attack', async t => {
-  const { song, s, heard, notes, pans, closed, until, start, transport } = live(t)
+test('mixer moves during playback leave held and pending rack notes alone and reach both at once', async t => {
+  const f = live(t)
+  const { song, s, heard, notes, pans, players, closed, until, start, transport } = f
   s.clock(120, 16)
   s.setStep(1, 1, { note: 60, velocity: 100, gate: 100 })
   s.setStep(1, 5, { note: 62, velocity: 100 })
@@ -1054,14 +1075,17 @@ test('mixer moves during playback leave held rack notes alone and reach the next
     until(70 + i * 40)
     // The strip that plays, another strip and the instrument mix.
     s.setChannel(1, { volume: 90 - i * 10, pan: 64 + i })
+    // Without a tick in between. The fader is on the running graph.
+    near(signal(f, players.find(player => player.attack)).level, .55 * (90 - i * 10) / 127)
     s.setChannel(8, { volume: 90 - i, mute: i % 2 === 0 })
     song.tune({ audioMixSynthPan: i })
   }
   until(800)
   assert.deepEqual(closed, [], 'nothing was cut')
   assert.deepEqual(heard().map(n => n.note), [60, 62])
-  assert.deepEqual(notes.map(n => n.velocity), [79, 31], 'the later attack has the new level')
-  assert.ok(pans.length, 'pan reaches the voice that is already sounding')
+  assert.deepEqual(notes.map(n => n.velocity), [100, 100], 'no attack is struck again for a fader')
+  assert.equal(pans.length, 1, 'both notes share the pan of their track')
+  near(pans[0].value, 5 / 63)
   transport.stop()
   assert.deepEqual(closed, ['trailglass'], 'The mixer owns the strip effect')
 })
@@ -1085,7 +1109,7 @@ test('an edit to an attack that is already queued takes back that attack and no 
       s.setStep(1, 2, change)
       until(400)
       assert.deepEqual(heard().map(n => [n.note, Math.round(n.time * 1000)]).sort((a, b) => a[1] - b[1]), expected)
-      if (change.velocity) assert.equal(heard().at(-1).velocity, Math.round(change.velocity * 100 / 127))
+      if (change.velocity) assert.equal(heard().at(-1).velocity, change.velocity)
       assert.deepEqual(cuts(notes), [], 'the held note belongs to another channel')
     })
   }
@@ -1159,7 +1183,7 @@ test('a snapshot plays its downbeat once and the refresh behind it cuts nothing'
     song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
     await start()
     until(2018)
-    if (edited) s.setChannel(8, { volume: 90 })
+    if (edited) s.setChannel(8, { expression: 90 })
     until(2025)
     choose({ cue: 2, armed: 15.76, boundary: 16 })
     until(2130)
@@ -1421,10 +1445,10 @@ test('a new level reaches a queued note and spares the one that sounds', async t
     song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
     await start()
     until(500)
-    assert.deepEqual(notes.map(n => [n.note, n.velocity]), [[60, 79], [64, 79]], 'queued at the old level')
-    s.setChannel(1, { volume: 40 })
+    assert.deepEqual(notes.map(n => [n.note, n.velocity]), [[60, 100], [64, 100]], 'queued at the old level')
+    s.setChannel(1, { expression: 40 })
     until(800)
-    assert.deepEqual(heard().map(n => [n.note, n.velocity]), [[60, 79], [64, 31]])
+    assert.deepEqual(heard().map(n => [n.note, n.velocity]), [[60, 100], [64, 31]])
     assert.deepEqual([closed, cuts(notes)], [[], []])
     if (recalls) {
       s.setStep(1, 13, { note: 67, velocity: 100 })
@@ -1512,7 +1536,7 @@ function slowSynth(song, ctx) {
   let cost = 0
   song.receiver.render = () => {
     ctx.currentTime += cost
-    const samples = Float32Array.of(song.sequence.channel(2).volume / 127)
+    const samples = Float32Array.of(song.sequence.channel(2).expression / 127)
     return { numberOfChannels: 2, length: 1, sampleRate: 48000, getChannelData: () => samples }
   }
   return ms => { cost = ms / 1000 }
@@ -1531,12 +1555,12 @@ test('a slow render keeps the old strip velocity until the audio handover', asyn
   await start()
   until(80)
   block(1150)
-  s.setChannel(2, { volume: 50 })
-  s.setChannel(1, { volume: 20 })
+  s.setChannel(2, { expression: 50 })
+  s.setChannel(1, { expression: 20 })
   until(96)
   near(ctx.currentTime, 1.246)
   const level = time => Math.round(gate.events.findLast(([at]) => at <= time + 1e-9)[1] * 127)
-  assert.equal(level(1.055), 79)
+  assert.equal(level(1.055), 100)
   assert.equal(level(1.555), 16)
 })
 
@@ -1574,7 +1598,7 @@ for (const edit of ['tempo', 'loop', 'shorter roll inside a loop']) {
     block(1150)
     if (edit === 'tempo') s.clock(130, 16)
     else if (edit === 'loop') {
-      s.setChannel(2, { volume: 50 })
+      s.setChannel(2, { expression: 50 })
       transport.setLoopRange(range)
     } else {
       s.setNotes(1, { length: 16, notes })
@@ -1582,7 +1606,7 @@ for (const edit of ['tempo', 'loop', 'shorter roll inside a loop']) {
     }
     assert.ok(ctx.currentTime > 1.055)
     const level = gate.events.findLast(([at]) => at <= 1.055 + 1e-9)[1]
-    assert.equal(Math.round(level * 127), 79)
+    assert.equal(Math.round(level * 127), 100)
     assert.deepEqual(heard().filter(n => Math.abs(n.time - 1.055) < 1e-9).map(n => n.note), [67])
   })
 }
@@ -1609,7 +1633,7 @@ for (const edit of ['tempo', 'tempo inside a swung loop', 'loop', 'shorter roll 
     block(1150)
     if (edit.startsWith('tempo')) s.clock(90, 16)
     else if (edit === 'loop') {
-      s.setChannel(2, { volume: 50 })
+      s.setChannel(2, { expression: 50 })
       transport.setLoopRange(range)
     } else {
       s.setNotes(1, { length: 16, notes })
@@ -1696,18 +1720,18 @@ test('a second render extends the booked page even when the handover crosses its
   s.setStep(2, 1, { note: 73, velocity: 100 })
   await start()
   until(2018)
-  s.setChannel(2, { volume: 50 })
+  s.setChannel(2, { expression: 50 })
   until(2025)
   choose({ cue: 2, armed: 15.76, boundary: 16 })
   until(2036)
   near(transport.stopVoice.change, 2.058)
   block(1100)
-  s.setChannel(2, { volume: 60 })
+  s.setChannel(2, { expression: 60 })
   until(2052)
   near(ctx.currentTime, 3.152)
   const level = time => Math.round(gate.events.findLast(([at]) => at <= time + 1e-9)[1] * 127)
-  assert.equal(level(2.060), 89)
-  assert.equal(level(3.056), 89, 'the extension after 2.858 must still use page B')
+  assert.equal(level(2.060), 113)
+  assert.equal(level(3.056), 113, 'the extension after 2.858 must still use page B')
 })
 
 test('a pending WF-33 swing edit leaves the rack on the committed pulse times', async t => {
@@ -1722,7 +1746,7 @@ test('a pending WF-33 swing edit leaves the rack on the committed pulse times', 
   Object.defineProperty(worker, 'available', { value: true })
   worker.worker = { postMessage() {}, terminate() {} }
   until(80)
-  s.setChannel(2, { volume: 50 })
+  s.setChannel(2, { expression: 50 })
   until(100)
   assert.equal(worker.busy, true)
   song.tune({ audioSwing: 40 })
@@ -1749,7 +1773,7 @@ test('a placed One Drop Shop can turn its page while WF-33 is busy', async t => 
   Object.defineProperty(worker, 'available', { value: true })
   worker.worker = { postMessage() {}, terminate() {} }
   until(1800)
-  s.setChannel(2, { volume: 50 })
+  s.setChannel(2, { expression: 50 })
   until(1900)
   assert.equal(worker.busy, true)
   choose({ cue: 2, armed: 14.76, boundary: 16 })
@@ -1771,7 +1795,7 @@ test('unmuting the only MIDI slot resumes the committed grid while WF-33 is busy
   Object.defineProperty(worker, 'available', { value: true })
   worker.worker = { postMessage() {}, terminate() {} }
   until(80)
-  s.setChannel(2, { volume: 50 })
+  s.setChannel(2, { expression: 50 })
   until(112)
   assert.equal(worker.busy, true)
   s.setChannel(1, { mute: true })
@@ -1793,7 +1817,7 @@ test('a cold Ripple Well key survives a later repeat during a blocking render', 
   await start()
   until(80)
   block(700)
-  s.setChannel(2, { volume: 50 })
+  s.setChannel(2, { expression: 50 })
   until(96)
   near(ctx.currentTime, .796)
   while (ctx.currentTime < .98) {
@@ -1826,7 +1850,7 @@ for (const [edit, pcm, booked] of [[2018, false, 2050], [2018, true, 2058], [203
     await start()
     until(edit)
     s.setStep(2, 1, { note: 75 })
-    if (pcm) s.setChannel(2, { volume: 50 })
+    if (pcm) s.setChannel(2, { expression: 50 })
     until(edit + 7)
     choose({ cue: 2, armed: (edit + 7 - 55) / 125, boundary: 16 })
     until(2054)
@@ -1841,7 +1865,7 @@ for (const [edit, pcm, booked] of [[2018, false, 2050], [2018, true, 2058], [203
     const down = heard().filter(n => Math.abs(n.time - beat) < 1e-8)
     assert.deepEqual(down.map(n => n.note).sort(), ready ? [47, 75] : [50, 73])
     assert.equal(level(beat), down.find(n => n.id === 'trailglass').velocity)
-    assert.equal(level(Math.max(beat, change)), 89)
+    assert.equal(level(Math.max(beat, change)), 113)
   })
 }
 
@@ -1880,7 +1904,7 @@ test('an edit whose render ends at the bar line reaches the rack and the strip w
   const down = heard().filter(n => Math.abs(n.time - beat) < 1e-8)
   assert.deepEqual(down.map(n => n.note).sort(), [47, 75])
   const level = Math.round(gate.events.findLast(([at]) => at <= beat + 1e-9)[1] * 127)
-  assert.equal(level, 89)
+  assert.equal(level, 113)
 })
 
 test('a continuous edit lets other rack instruments prepare their notes', async t => {
@@ -1894,7 +1918,7 @@ test('a continuous edit lets other rack instruments prepare their notes', async 
   for (let ms = 1; ms < 1750; ms += 16) {
     until(ms)
     const before = work.length
-    s.setChannel(2, { volume: 50 + ms % 3 })
+    s.setChannel(2, { expression: 50 + ms % 3 })
     assert.equal(work.length, before, 'the input handler never renders a note')
   }
   until(1750)
@@ -1905,7 +1929,7 @@ test('a continuous edit lets other rack instruments prepare their notes', async 
 })
 
 for (const recalls of [false, true]) {
-  test(`a fader move respects a rack handover booked after the attack, recalls ${recalls}`, async t => {
+  test(`an expression edit respects a rack handover booked after the attack, recalls ${recalls}`, async t => {
     const { song, s, deck, start, until, heard } = live(t)
     deck.recalls = recalls
     s.clock(120, 16)
@@ -1913,11 +1937,11 @@ for (const recalls of [false, true]) {
     song.setConstellation({ trailglass: slot('trailglass', { channel: 1 }) })
     await start()
     until(145)
-    s.setChannel(1, { volume: 20 })
+    s.setChannel(1, { expression: 20 })
     until(165)
     song.tune({ audioMixFallsDry: -4 })
     until(230)
-    assert.deepEqual(heard().map(n => [n.note, n.velocity]), [[61, 79]])
+    assert.deepEqual(heard().map(n => [n.note, n.velocity]), [[61, 100]])
     near(heard()[0].time, .180)
   })
 }
@@ -1927,12 +1951,12 @@ test('an unrelated edit does not commit an unwithdrawable pattern early', async 
   const { s, song, until, start } = f
   const { calls } = observe(t, f, 'facets')
   s.clock(120, 16)
-  s.setChannel(8, { volume: 100 })
+  s.setChannel(8, { expression: 100 })
   const facets = slot('facets')
   song.setConstellation({ facets })
   await start()
   until(40)
-  s.setChannel(8, { volume: 77 })
+  s.setChannel(8, { expression: 77 })
   until(75)
   assert.deepEqual(calls.map(c => c.step), [0])
   song.setConstellation({ facets: { ...facets, on: false } })
@@ -1950,7 +1974,7 @@ for (const edit of ['tempo', 'range']) {
     song.receive('Wf33', 2)
     song.routeAudio(2, 'Bells')
     song.receiver.render = () => {
-      const samples = new Float32Array(96000).fill(s.channel(2).volume / 127)
+      const samples = new Float32Array(96000).fill(s.channel(2).expression / 127)
       return { numberOfChannels: 2, length: samples.length, sampleRate: 48000, getChannelData: () => samples }
     }
     await start()
@@ -1958,7 +1982,7 @@ for (const edit of ['tempo', 'range']) {
     const [gate] = old.links
     const [edge] = gate.links
     until(145)
-    s.setChannel(2, { volume: 50 })
+    s.setChannel(2, { expression: 50 })
     until(162)
     near(transport.stopVoice.change, .185)
     near(old.ends, .191)
@@ -2028,8 +2052,8 @@ for (const [ms, bpm] of [[72, 120], [116, 120], [210, 120], [550, 120], [1150, 1
     await start()
     until(80)
     block(ms)
-    s.setChannel(2, { volume: 50 })
-    s.setChannel(1, { volume: 20 })
+    s.setChannel(2, { expression: 50 })
+    s.setChannel(1, { expression: 20 })
     until(96)
     near(ctx.currentTime, .096 + ms / 1000)
     while (ctx.currentTime < .055 + 13 * 15 / bpm) {
@@ -2038,11 +2062,11 @@ for (const [ms, bpm] of [[72, 120], [116, 120], [210, 120], [550, 120], [1150, 1
     }
     // All notes preceding the handover, including delayed attacks, must
     // retain their original velocity. Later attacks hear the new level.
-    const velocity = ms >= 210 ? 79 : 16
-    const ninth = ms >= 1150 ? 79 : 16
+    const velocity = ms >= 210 ? 100 : 16
+    const ninth = ms >= 1150 ? 100 : 16
     assert.deepEqual(heard().map(n => [n.note, Math.round(n.time * 1000), n.velocity]), bpm === 240
-      ? [[64, 118, 79], [65, 180, 79], [66, 188, 79], [67, 555, 79], [68, 805, 16]]
-      : [[64, 180, 79], [66, 250, velocity], [65, 305, velocity], [67, 1055, ninth], [68, 1555, 16]])
+      ? [[64, 118, 100], [65, 180, 100], [66, 188, 100], [67, 555, 100], [68, 805, 16]]
+      : [[64, 180, 100], [66, 250, velocity], [65, 305, velocity], [67, 1055, ninth], [68, 1555, 16]])
   })
 }
 

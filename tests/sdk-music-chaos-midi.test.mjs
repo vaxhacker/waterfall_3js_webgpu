@@ -4,6 +4,7 @@ import { getEventListeners } from 'node:events'
 import { test } from 'node:test'
 import { random, rounds, seed } from './music-chaos.mjs'
 import { defaults, modules } from './music-dsp.mjs'
+import { withGains } from './transport/plain-wires.mjs'
 
 const {
   sequence: { StepSequence, channelNumbers },
@@ -230,7 +231,7 @@ test('MIDI chaos • strip gates cancel muted steps, recover after a stall and d
   sequence.setChannel(1, { volume: 127 })
   sequence.setStep(1, 1, { velocity: 64, gate: 100 })
   sequence.setStep(1, 2, { velocity: 127, gate: 100 })
-  const clock = { currentTime: 0 }
+  const clock = withGains({ currentTime: 0 })
   const events = new Map()
   const future = () => [...events].filter(([at]) => at >= clock.currentTime)
   const gain = {
@@ -243,6 +244,7 @@ test('MIDI chaos • strip gates cancel muted steps, recover after a stall and d
     sequence,
     gateRouting: () => new Map([['Field', 1]]),
     destination: () => 'Field',
+    tracks: { midi: [1] },
     instruments: { connect(source, to) {
       assert.equal(source, strip)
       destination = to
@@ -251,7 +253,7 @@ test('MIDI chaos • strip gates cancel muted steps, recover after a stall and d
   })
   const quiet = 64 / 127
   const gates = new MidiGates(project, { input: () => strip }, clock, 0, 0, 1.6875)
-  assert.equal(destination, strip)
+  assert.ok(destination, 'the source plays into the fader of its track')
   const steps = [[0.125, 1], [0.25, 0], [0.5, quiet], [0.625, 1], [0.75, 0]]
   assert.deepEqual(future(), [[0, quiet], ...steps])
   clock.currentTime = 0.0625

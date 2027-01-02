@@ -461,7 +461,7 @@ Transpose, Note range, Velocity, Note length and Timing run from top to bottom a
 
 Mint shows incoming note velocity and amber shows velocity sent by the score after channel processing. Both use 0–127 and hold short peaks for about 155 ms. The input indicator also responds to enabled controller activity. Controller messages still follow their bindings. Opening the mixer never connects a port or enables MIDI through.
 
-Audio To sends instrument audio through the chosen audio strip's inserts, fader, sends and mute. Each MIDI channel starts on the same numbered source strip. Multiple channels can share one strip. Output selection leaves internal MIDI routes alone. Song files save channel devices and audio destinations.
+The volume and pan of a MIDI track come after its instruments and effects. You hear a move at once, and it never changes how hard an effect is driven. Use expression for that. Audio To sends instrument audio through the chosen audio strip's inserts, fader, sends and mute. Each MIDI channel starts on the same numbered source strip. Multiple channels can share one strip. Output selection leaves internal MIDI routes alone. Song files save channel devices and audio destinations.
 
 ```ts
 sequence.editChain(1, { add: "pitch" });

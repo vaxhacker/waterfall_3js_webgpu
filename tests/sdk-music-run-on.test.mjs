@@ -154,8 +154,8 @@ test('a removed track takes its longer cycle along', () => {
 })
 
 const render = (song, parts = [], loop = true) => renderDevices(song, song, parts, loop)
-/** The volume a new track starts with. */
-const volume = (({ expression, volume }) => (expression * volume) / 127 ** 2)(new StepSequence().channel(1))
+/** The level of a new track in its rendered parts. Its volume only comes after them. */
+const volume = new StepSequence().channel(1).expression / 127
 /** The largest step between two samples. */
 const jump = (data, from = 1, to = data.length) => {
   let most = 0
@@ -824,7 +824,7 @@ test('a sound that runs on plays through all laps in one go', () => {
   assert.ok(
     jump(Float32Array.from([...data.slice(-50), ...data.slice(4 * rate, 4 * rate + 50)])) <= smooth * 1.01,
   )
-  // A mix edit plays the same sound again without a render.
+  // A move of the pan plays the same sound again without a render.
   const { renders } = glide
   s.setChannel(1, { pan: 20 })
   partsOf(song)

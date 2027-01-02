@@ -31,6 +31,7 @@ const music = await bundle(`
   export { LoopClock } from '@waterfallmusic/sdk/loop-clock'
   export { followTail, longestGap, MusicTransport, renderSong } from '@waterfallmusic/sdk/transport'
   export { panGains } from '@waterfallmusic/sdk/devices/stereo-pan'
+  export { openFader } from '@waterfallmusic/sdk/channel-fader'
 `)
 const { devices, ids, sources, fresh, destinations, routed, createRack, StripProcessors, strikeStore, preparedSample } = music
 
@@ -670,7 +671,7 @@ test('Gurgle Choir keeps a vowel of its pattern through many edits of the next s
 test('notes that ring stay on their strip when the note input of an instrument changes', () => {
   for (const id of ids.filter(id => devices[id].midi && devices[id].create && devices[id].kind !== 'effect')) {
     const { ctx, nodes, advance } = graph(true)
-    const [first, second] = [1, 2].map(() => ({ node: ctx.createGain(), gain: 1, pan: 0 }))
+    const [first, second] = [1, 2].map(() => ({ node: ctx.createGain(), gain: 1 }))
     const rack = createRack(ctx, Object.fromEntries(sources.map(name => [name, ctx.createGain()])), undefined,
       channel => channel === 1 ? first : second)
     const key = at => [{ at, note: 48, velocity: 100, duration: 1.5 }]
@@ -1705,10 +1706,14 @@ test('Glacier Mill crosses the end of a grabbed tone as smoothly as its middle',
   assert.ok(seam < 1.5 * clean, seam + ' across the seam, ' + clean + ' within the take')
 })
 
-test('Glacier Mill guards the sum after hard pan without turning down the quieter chord', () => {
+test('Glacier Mill is guarded after a hard pan without turning down the quieter chord', t => {
   const { ctx, nodes, advance } = graph(true)
   const target = ctx.createGain()
-  const host = createRack(ctx, {}, undefined, () => ({ node: target, pan: 1, gain: 1 }))
+  const song = new music.MusicProject()
+  song.sequence.setChannel(1, { volume: 127, pan: 127 })
+  const fader = music.openFader(song, ctx, 1, () => target)
+  t.after(() => { fader.close(); song.close() })
+  const host = createRack(ctx, {}, undefined, () => ({ node: fader.input, gain: 1 }))
   const notes = [57, 59, 60, 62, 64, 65, 67, 69].map(note => ({ note, velocity: 127, duration: 1, at: 0 }))
   const slot = millSlot({
     rate: 16, velocity: 127, position: 430,
@@ -1742,11 +1747,11 @@ test('Glacier Mill guards the sum after hard pan without turning down the quiete
   }
   // The largest peak of this chord is at frame 2972, just before the next hop.
   const frame = 2972, time = frame / rate
-  let guard
+  let outlet
   const sum = [0, 0]
   for (const [a, sides] of readers) {
     const b = connected(a), amp = connected(b), trim = connected(amp)
-    guard = connected(trim)
+    outlet = connected(trim)
     for (const filter of [a, b]) {
       assert.equal(filter.frequency.value, 12000)
       assert.equal(filter.Q.value, 0)
@@ -1755,7 +1760,7 @@ test('Glacier Mill guards the sum after hard pan without turning down the quiete
   }
   function output(level) {
     update(level)
-    return Math.abs(through(guard, target, sum, time)[1])
+    return Math.abs(through(outlet, target, sum, time)[1])
   }
   const quiet = output(45), loud = output(100)
   host.stop()
@@ -2601,27 +2606,31 @@ test('two Three Weirs Circuses play and export a take each, on one strip and on 
 })
 
 /** What a left and a right sample become on their way through gains, panners and
- * wave shapers, from a node up to the target. */
+ * wave shapers, from a node up to the target. The fader of a track has two ways. */
 function through(from, target, [l, r], time = 0) {
+  if (from === target) return [l, r]
   const shape = (curve, x) => {
     const at = (1 + Math.max(-1, Math.min(1, x))) * (curve.length - 1) / 2
     const i = Math.floor(at)
     return curve[i] + (at - i) * (curve[Math.ceil(at)] - curve[i])
   }
-  for (let n = from; n !== target; n = connected(n)) {
-    if (n.curve) [l, r] = [shape(n.curve, l), shape(n.curve, r)]
-    else if (n.pan) {
-      const { left, right } = music.panGains(n.pan.value);
-      [l, r] = [l * left[0] + r * right[0], l * left[1] + r * right[1]]
-    } else {
-      l *= n.gain.at(time)
-      r *= n.gain.at(time)
-    }
+  if (from.curve) [l, r] = [shape(from.curve, l), shape(from.curve, r)]
+  else if (from.pan) {
+    const { left, right } = music.panGains(from.pan.value);
+    [l, r] = [l * left[0] + r * right[0], l * left[1] + r * right[1]]
+  } else {
+    l *= from.gain.at(time)
+    r *= from.gain.at(time)
   }
-  return [l, r]
+  const out = [0, 0]
+  for (const to of from.outputs) through(to, target, [l, r], time).forEach((x, side) => { out[side] += x })
+  return out
 }
 
 test('an instrument that is panned hard to one side stays below full scale', async t => {
+  const song = new music.MusicProject()
+  t.after(() => song.close())
+  song.sequence.setChannel(1, { volume: 127 })
   const near = (a, b, text) => assert.ok(Math.abs(a - b) < 1e-6, text + ': ' + a + ', not ' + b)
   for (const id of ids.filter(id => devices[id].create && devices[id].kind !== 'effect')) {
     const { create } = devices[id]
@@ -2635,12 +2644,14 @@ test('an instrument that is panned hard to one side stays below full scale', asy
         output = node
         return create(context, node)
       })
-      const place = { node: target, gain: 1, pan: 0 }
+      // The pan belongs to the track, so it comes after everything in the rack.
+      const fader = music.openFader(song, ctx, 1, () => target)
+      const place = { node: fader.input, gain: 1 }
       const rack = createRack(ctx, Object.fromEntries(sources.map(name => [name, ctx.createGain()])), undefined,
         () => place, () => 1)
       const notes = { length: 16, channels: new Map([[1, []]]) }
       const pan = to => {
-        place.pan = to
+        song.sequence.setChannel(1, { pan: [0, 64, 127][to + 1] })
         rack.update({ [id]: { ...fresh(id), on: true, channel, level: 100 } }, 0, 110, 120, notes)
       }
       const text = id + (channel ? ' on a channel' : '')
@@ -2659,6 +2670,7 @@ test('an instrument that is panned hard to one side stays below full scale', asy
         near(through(output, target, [.5, .4])[at], .9, text + ' unchanged below the guard')
       }
       rack.stop()
+      fader.close()
       made.mock.restore()
     }
   }
@@ -2881,7 +2893,7 @@ function keyedRack(state, hits, gain = 1, offline = false) {
   const { ctx, nodes, advance } = graph(true)
   if (offline) ctx.startRendering = () => {}
   const buses = Object.fromEntries(sources.map(name => [name, ctx.createGain()]))
-  const rack = createRack(ctx, buses, undefined, () => ({ node: buses.Synth, gain, pan: 0 }))
+  const rack = createRack(ctx, buses, undefined, () => ({ node: buses.Synth, gain }))
   rack.update(state, 0, 110, 150, keyGrid(hits))
   return {
     rack, nodes, ctx, advance, buses,

@@ -671,7 +671,7 @@ function liveDesk(t, cost = 0) {
   const node = () => ({ context: ctx, detune: param(), frequency: param(), gain: param(), pan: param(), connect: to => to, disconnect() {} })
   const ctx = Object.assign(new EventTarget(), {
     state: 'running', currentTime: 1, sampleRate: 48000,
-    createBiquadFilter: node, createGain: node, createStereoPanner: node,
+    createBiquadFilter: node, createGain: node, createStereoPanner: node, createWaveShaper: node,
     createBuffer(count, length, sampleRate) {
       ctx.currentTime += cost
       const channels = Array.from({ length: count }, () => new Float32Array(length))
@@ -741,7 +741,12 @@ test('held notes only schedule new mix targets on the channel that moved', async
   project.sequence.setChannel(channel, { pan: 127 })
   project.sequence.setChannel(other, { pan: 22 })
   project.sequence.setChannel(other, { solo: true })
-  assert.deepEqual(targets, [['pan', 1, ctx.currentTime, .003], ['gain', 0, ctx.currentTime, .003]])
+  assert.deepEqual(targets, [
+    // The fader of the track opens its way with a pan and closes the plain one.
+    ['pan', 1, ctx.currentTime, .003], ['gain', 1, ctx.currentTime, .003], ['gain', 0, ctx.currentTime, .003],
+    // The solo of the other track silences this one.
+    ['gain', 0, ctx.currentTime, .003],
+  ])
 })
 
 test('notes pressed together start together, however long each of them renders', async t => {

@@ -5,6 +5,7 @@ import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import { withGains } from './transport/plain-wires.mjs'
 
 const studio = createRequire(resolve('src/package.json'))
 const { outputFiles } = await build({
@@ -279,13 +280,15 @@ test('strip gate lookahead observes the same mid-cycle recall and cancellation',
     sequence,
     gateRouting: () => new Map([['Field', 1]]),
     destination: () => 'Field',
+    tracks: { midi: [1] },
     instruments: { connect: () => gain },
   })
-  const gates = new MidiGates(project, { input: () => ({}) }, { currentTime: 1.988 }, 0)
+  const strip = {}
+  const gates = new MidiGates(project, { input: () => strip }, withGains({ currentTime: 1.988 }), 0)
   for (const cue of [true, false, true]) {
     choose(cue)
     gates.schedule()
-    assert.equal(changes.get(2), ((cue ? 113 : 34) * 100 * 127) / 127 ** 3)
+    assert.equal(changes.get(2), ((cue ? 113 : 34) * 127 * 127) / 127 ** 3)
   }
   gates.close()
 })
@@ -556,6 +559,7 @@ test('a failed initial gate plan releases every connected strip and its subscrip
     sequence,
     gateRouting: () => routes,
     destination: () => 'Field',
+    tracks: { midi: [1, 2] },
     instruments: {
       connect(id, to) {
         if (to) connected.add(id)
@@ -573,7 +577,7 @@ test('a failed initial gate plan releases every connected strip and its subscrip
     getEventListeners(project, 'gate-change').length,
   ]
   const baseline = counts()
-  const mixer = { input: id => id }, ctx = { currentTime: 0 }
+  const mixer = { input: id => id }, ctx = withGains({ currentTime: 0 })
   for (let i = 0; i < 3; i++) {
     const planner = { envelope() {
       if (connected.has('Drums')) throw Error('bad envelope')
@@ -585,7 +589,8 @@ test('a failed initial gate plan releases every connected strip and its subscrip
     assert.equal(gains.get('Field'), 1)
   }
   const gates = new MidiGates(project, mixer, ctx, 0)
-  assert.deepEqual(counts(), baseline.map(n => n + 1))
+  // The gates listen once for themselves, and the faders of both tracks for volume and pan.
+  assert.deepEqual(counts(), baseline.map((n, i) => n + (i ? 1 : 3)))
   gates.close()
   assert.deepEqual(counts(), baseline)
   assert.equal(connected.size, 0)

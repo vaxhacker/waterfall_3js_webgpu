@@ -17,7 +17,7 @@ const { outputFiles } = await build({
     resolveDir: resolve('examples/mixer'),
     contents: `
       export { device as bufferBend } from '@waterfallmusic/sdk/devices/bufferbend'
-      export { renderDevices, renderLaps, channelJobs, planChannelEdits, channelRenderer, acceptChannel } from '@waterfallmusic/sdk/devices/audio'
+      export { renderDevices, renderLaps, channelJobs, channelRenderer, acceptChannel } from '@waterfallmusic/sdk/devices/audio'
       export { deviceBank, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
       export { editMidiChain } from '@waterfallmusic/sdk/midi-effects'
       export { StepSequence } from '@waterfallmusic/sdk/sequence'
@@ -29,7 +29,7 @@ const { outputFiles } = await build({
 })
 const {
   bufferBend, deviceBank, defaultsFor, renderDevices, renderLaps, channelJobs,
-  planChannelEdits, channelRenderer, acceptChannel, StepSequence, editMidiChain,
+  channelRenderer, acceptChannel, StepSequence, editMidiChain,
 } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
@@ -128,9 +128,9 @@ test('a worker effect reuses only an unbroken stereo output and keeps its dry so
   sequence.setChain(1, { ...sequence.chain(1), order: [voice, effect] })
   const song = { sequence, receiver: { tuning: 440, channel: 0 } }
   const render = channelRenderer()
-  for (const pan of [35, 92, 64]) {
-    wait = pan === 64 ? 3 : 0
-    sequence.setChannel(1, { pan })
+  for (const expression of [35, 92, 64]) {
+    wait = expression === 64 ? 3 : 0
+    sequence.setChannel(1, { expression })
     const [job] = channelJobs(song, true, [])
     const prior = calls
     const part = render(job)
@@ -219,49 +219,42 @@ test('Phase Well reuses a delayed performance until the number of laps changes',
   sameBuffer(single.buffer, renderDevices(cold, cold, [], true)[0].buffer)
 })
 
-test('a worker keeps Phase Well through a score edit while its copy and drums refresh locally', t => {
+/** What Play asks a worker for, when the desk last heard these parts. Only Play lets
+ * one prepare an instrument with a panel, because it can set the panel's clock. */
+const startJobs = (song, heard) => channelJobs(song, true, heard, [])
+
+test('Play seeds its worker with the dry sound of the desk, also after a score edit', t => {
   mockAudioBuffer(t)
   const sequence = new StepSequence()
   sequence.clock(240, 4)
-  for (const add of ['phasewell', 'phasewell~2', 'legowelt']) sequence.editChain(1, { add })
-  sequence.editChain(1, { configure: 'phasewell~2', patch: { repeats: 0 } })
+  for (const add of ['driftbank', 'driftbank~2', 'legowelt']) sequence.editChain(1, { add })
+  sequence.editChain(1, { configure: 'driftbank~2', patch: { repeats: 0 } })
   sequence.setStep(1, 1, { note: 36, velocity: 105 })
-  const song = { sequence, receiver: { tuning: 440, channel: 0 } }
-  const well = t.mock.method(deviceBank.get('phasewell'), 'render')
-  const drums = t.mock.method(deviceBank.get('legowelt'), 'render')
+  const song = { sequence, receiver: { tuning: 440, channel: 0 }, clips: { events: new EventTarget() } }
+  const renders = ['driftbank', 'legowelt'].map(id => t.mock.method(deviceBank.get(id), 'render'))
+  const calls = () => renders.map(render => render.mock.callCount())
   const worker = channelRenderer()
-  const seeded = new Set()
-  const pan = (live, value) => {
-    sequence.setChannel(1, { pan: value })
-    const { jobs } = planChannelEdits(song, true, live, live)
+  const start = (heard, expression) => {
+    sequence.setChannel(1, { expression })
+    const jobs = startJobs(song, heard)
     assert.equal(jobs.length, 1)
-    const [job] = jobs
-    // As in BackgroundChannels, send each local dry recording just once.
-    const dry = job.dry.filter(([, sound]) => !seeded.has(sound))
-    if (seeded.size) assert.deepEqual(dry.map(([slot]) => slot).sort(), ['1/legowelt', '1/phasewell~2'])
-    else assert.equal(dry.length, 3)
-    for (const [, sound] of dry) seeded.add(sound)
-    const calls = [well.mock.callCount(), drums.mock.callCount()]
-    const result = worker(structuredClone({ ...job, dry }))
+    assert.deepEqual(jobs[0].dry.map(([slot]) => slot).sort(), ['1/driftbank', '1/driftbank~2', '1/legowelt'])
+    const before = calls()
+    const result = worker(structuredClone(jobs[0]))
     const transfer = [result.left.buffer, result.right.buffer]
     const part = acceptChannel(structuredClone(result, { transfer }))
-    assert.deepEqual([well.mock.callCount(), drums.mock.callCount()], calls)
+    assert.deepEqual(calls(), before, 'the worker only mixes')
     return part
   }
 
-  const first = renderDevices(song, song, [], true, undefined, [])
-  const panned = pan(first, 27)
-  const calls = well.mock.callCount()
-  const strikes = drums.mock.callCount()
+  const quiet = start(renderDevices(song, song, [], true, undefined, []), 27)
+  const before = calls()
   sequence.setStep(1, 1, { note: 37, velocity: 79 })
-  sequence.editChain(1, { configure: 'phasewell~2', patch: { repeats: 1 } })
-  assert.equal(channelJobs(song, true, [panned]).length, 0, 'refresh the edited panel on the desk')
-  const updated = renderDevices(song, song, [], true, undefined, [panned])
-  const rendered = well.mock.calls.slice(calls).map(call => call.arguments[1].copy)
-  assert.deepEqual(rendered, ['phasewell~2'])
-  assert.ok(drums.mock.callCount() > strikes)
+  assert.equal(channelJobs(song, true, [quiet]).length, 0, 'refresh the edited panel on the desk')
+  const updated = renderDevices(song, song, [], true, undefined, [quiet])
+  assert.ok(calls().every((n, i) => n > before[i]))
 
-  const final = pan(updated, 97)
+  const final = start(updated, 97)
   const cold = { ...song }
   const [reference] = renderDevices(cold, cold, [], true)
   assert.equal(final.opening, reference.opening)
@@ -273,31 +266,32 @@ test('a worker uses a valid seed once even when too large to retain, and rejects
   mockAudioBuffer(t)
   const sequence = new StepSequence()
   sequence.clock(240, 4)
-  sequence.setBars(1)
-  sequence.editChain(1, { add: 'phasewell' })
-  const song = { sequence, receiver: { tuning: 440, channel: 0 } }
+  sequence.editChain(1, { add: 'driftbank' })
+  sequence.setStep(1, 1, { note: 60, velocity: 100 })
+  const song = { sequence, receiver: { tuning: 440, channel: 0 }, clips: { events: new EventTarget() } }
   const live = renderDevices(song, song, [], true, undefined, [])
-  sequence.setChannel(1, { pan: 39 })
-  const [job] = planChannelEdits(song, true, live, live).jobs
+  sequence.setChannel(1, { expression: 39 })
+  const [job] = startJobs(song, live)
   const small = channelRenderer(4096)
   assert.ok(job.dry[0][1].bytes > 192 * 1024 * 1024 / 4096)
-  const well = t.mock.method(deviceBank.get('phasewell'), 'render')
+  const bank = t.mock.method(deviceBank.get('driftbank'), 'render')
   const seeded = small(structuredClone(job))
-  assert.equal(well.mock.callCount(), 0, 'the received samples work without a cache slot')
+  assert.equal(bank.mock.callCount(), 0, 'the received samples work without a cache slot')
   const unseeded = small({ ...job, dry: undefined })
-  assert.equal(well.mock.callCount(), 1, 'the oversized pass was not retained')
+  const once = bank.mock.callCount()
+  assert.ok(once > 0, 'the oversized pass was not retained')
   for (const side of ['left', 'right']) sameSamples(seeded[side], unseeded[side])
 
   // A newly tuned render must ignore the old PCM even when the desk
   // supplies it again after the worker has already made the new one.
   song.receiver.tuning = 442
-  const [next] = planChannelEdits(song, true, live, live).jobs
+  const [next] = startJobs(song, live)
   assert.equal(next.dry[0][1], job.dry[0][1])
   const keep = channelRenderer()
   const current = keep(structuredClone(next))
-  assert.equal(well.mock.callCount(), 2)
+  assert.equal(bank.mock.callCount(), 2 * once)
   const again = keep(structuredClone(next))
-  assert.equal(well.mock.callCount(), 2, 'the stale seed did not evict a fresh pass')
+  assert.equal(bank.mock.callCount(), 2 * once, 'the stale seed did not evict a fresh pass')
   for (const side of ['left', 'right']) sameSamples(again[side], current[side])
   const cold = { ...song }
   sameBuffer(acceptChannel(current).buffer, renderDevices(cold, cold, [], true)[0].buffer)
@@ -355,11 +349,11 @@ test('transferred channel passes preserve dry caches and cannot replace newer ed
   const active = [updated, ...first.slice(1)]
   assert.deepEqual(jobs(active), [])
   assert.equal(renderDevices(song, song, [], true, undefined, active)[0], updated)
-  // A mixer change reuses the worker's dry audio after the output arrays
+  // A new expression reuses the worker's dry audio after the output arrays
   // from the previous request have been transferred to the desk.
-  sequence.setChannel(1, { pan: 90 })
-  const [panned] = request(jobs(active))
-  sameParts([panned], [fresh()[0]])
+  sequence.setChannel(1, { expression: 90 })
+  const [quiet] = request(jobs(active))
+  sameParts([quiet], [fresh()[0]])
 })
 
 test('a long song stays local and malformed channel replies cannot reach a player', () => {
@@ -485,7 +479,7 @@ test('Buffer Bend treats zero-velocity MIDI as a release, even with input on the
   assert.ok(peak(play(96).left) > 0)
 })
 
-test('Buffer Bend in the Music rack respects channel gain and leaves a silent second bus silent', t => {
+test('Buffer Bend in the Music rack hears expression but not the fader, and leaves a silent second bus silent', t => {
   const saved = Object.getOwnPropertyDescriptor(globalThis, 'AudioBuffer')
   t.after(() => {
     if (saved) Object.defineProperty(globalThis, 'AudioBuffer', saved)
@@ -522,14 +516,14 @@ test('Buffer Bend in the Music rack respects channel gain and leaves a silent se
     sequence.setStep(1, 1, { note: 60, velocity: 0, gate: 90 })
     assert.ok(render(loop).every(silence))
     sequence.setStep(1, 1, { note: 60, velocity: 100, gate: 90 })
-    assert.ok(render(loop, { volume: 0 }).every(silence))
     assert.ok(render(loop, { expression: 0 }).every(silence))
-    const [left, right] = render(loop, { pan: 0 })
-    assert.ok(peak(left) > 0 && silence(right))
-    const [quiet] = render(loop, { pan: 0, volume: 32 })
-    assert.ok(peak(quiet) > 0 && peak(quiet) < peak(left) / 2)
-    const [silent, active] = render(loop, { pan: 127 })
-    assert.ok(silence(silent) && peak(active) > 0)
+    const loud = render(loop)
+    const highest = sides => Math.max(...sides.map(peak))
+    assert.ok(highest(loud) > 0)
+    const quiet = highest(render(loop, { expression: 32 }))
+    assert.ok(quiet > 0 && quiet < highest(loud) / 2)
+    for (const mix of [{ volume: 0 }, { pan: 0 }, { pan: 127, volume: 32 }])
+      render(loop, mix).forEach((side, i) => sameSamples(side, loud[i], JSON.stringify(mix)))
   }
 })
 

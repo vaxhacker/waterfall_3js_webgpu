@@ -159,6 +159,9 @@ export class Device {
   createStereoPanner() {
     return this.node({ pan: new Param(this, 0) })
   }
+  createWaveShaper() {
+    return this.node()
+  }
   createBufferSource() {
     const ctx = this
     const source = this.node({

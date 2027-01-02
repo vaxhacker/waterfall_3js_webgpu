@@ -288,7 +288,7 @@ test('live rack cases replay with both MIDI windows and require an active Wasm s
 test('a pending edit, active render and booked fade each defer Stop beyond the timed window', async () => {
   const context = { currentTime: 1 }
   const audio = { context, state: 'running' }
-  const sequence = { performanceVersion: 17 }
+  const sequence = { renderVersion: 17 }
   const stopped = []
   const transport = {
     playing: true, pending: 0, renderingEdit: false, playingVersion: 16, stopVoice: { change: .8 },

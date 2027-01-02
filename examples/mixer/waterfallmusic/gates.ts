@@ -261,10 +261,10 @@ export class MidiGates {
       try {
         const strip = this.mixer.input(bus)
         if (strip) this.project.instruments.connect(strip)
-        fader.close()
       } catch (error) {
         failures.push(error)
       }
+      fader.close()
     }
     this.routed.clear()
   }

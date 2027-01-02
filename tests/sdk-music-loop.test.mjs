@@ -1833,7 +1833,7 @@ test('a running edit borrows only an unchanged WF-33 and leaves its samples alon
   const sides = buffer => [0, 1].map(side => buffer.getChannelData(side).slice())
   const original = sides(first)
   assert.ok(original[0].some(x => x !== 0))
-  s.setChannel(2, { volume: 45 })
+  s.setChannel(2, { expression: 45 })
   advance()
   assert.equal(synth.mock.callCount(), initial)
   const fresh = read(api.renderParts(song, true))

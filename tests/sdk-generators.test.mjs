@@ -268,7 +268,7 @@ test('a shared effect preserves receiver buses and cannot overwrite reusable dry
   assert.deepEqual(run(true), wet)
   assert.deepEqual(passes, [true])
   sequence.setChannel(1, { volume: 50 })
-  assert.equal(run(true).Synth, wet.Synth / 2)
+  assert.equal(run(true).Synth, wet.Synth, 'the fader comes after the instrument and its effects')
   assert.deepEqual(passes, [true])
   run(false)
   sequence.setStep(1, 1, { velocity: 64 })
@@ -385,6 +385,7 @@ test('a queued recall schedules the built-in receiver at the same boundary and c
     sequence, audio: { context, input: () => ({}) },
     clips: { events: new EventTarget() },
     destination: (_, source) => source,
+    tracks: { midi: [1] },
     receiver: {
       channel: 1,
       render: () => ({ pitch: sequence.messages().find(e => e.bytes[0] === 144).bytes[1] }),
@@ -515,7 +516,7 @@ test('strip gates and the audio buffers follow MIDI when a delayed note crosses 
       )
       for (; context.currentTime < end; context.currentTime += .1) gates.schedule()
       gates.close()
-      const loud = (90 * 100) / 127 ** 2
+      const loud = 90 / 127
       const late = due.filter(([, velocity]) => velocity === 90).map(([at]) => at)
       const edges = opened.filter(([, level]) => Math.abs(level - loud) < 1e-9).map(([at]) => at)
       assert.equal(edges.length, late.length, label + ' gate')
