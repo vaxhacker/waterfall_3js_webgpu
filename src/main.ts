@@ -1682,6 +1682,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     this.pilotControls?.exit()
     this.lab.sim.paused = false
     if (!background) this.menu(null)
+    this.lab.watchChoice()
     this.lab.invalidate()
     this.requestUpdate()
   }

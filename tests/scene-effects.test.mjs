@@ -505,7 +505,7 @@ test('an effect that fails twice leaves the scene and the graphics alone', async
   }
 })
 
-test('the first terrain guess can skip shaders without disabling the next selection', async t => {
+test('Firefox prefetches terrain without compiling speculative shaders after each landing', async t => {
   const app = await started()
   t.after(app.end)
   const { lab } = app
@@ -515,7 +515,7 @@ test('the first terrain guess can skip shaders without disabling the next select
   t.mock.method(lab.renderer, 'compileScene', () => { calls.push('shader') })
   t.mock.method(lab.stage, 'compileBetween', () => { calls.push('blend') })
   lab.suggestedScene = () => next
-  lab.skipOpeningGuess = true
+  lab.firefox = true
   lab.lastPrefetch = ''
   lab.report = 0
   await app.frame()
@@ -523,16 +523,21 @@ test('the first terrain guess can skip shaders without disabling the next select
   lab.lastPrefetch = ''
   lab.report = 0
   await app.frame()
-  assert.deepEqual(calls, ['terrain', 'terrain', 'shader', 'blend'])
+  assert.deepEqual(calls, ['terrain', 'terrain'])
+  lab.firefox = false
+  lab.lastPrefetch = ''
+  lab.report = 0
+  await app.frame()
+  assert.deepEqual(calls, ['terrain', 'terrain', 'terrain', 'shader', 'blend'])
 })
 
-test('a lightweight Firefox session skips guesses but can still prepare a tour', async t => {
+test('Firefox skips guesses but can still prepare a tour', async t => {
   const app = await started()
   t.after(app.end)
   const { lab } = app
   delete lab.lookAhead
   lab.fit = undefined
-  lab.liteStart = lab.serialStartup = true
+  lab.firefox = true
   const next = preset(scene('First Snow'))
   lab.comingScenes = () => [next]
   const compiled = []
@@ -543,7 +548,22 @@ test('a lightweight Firefox session skips guesses but can still prepare a tour',
   lab.lookAhead(true)
   assert.deepEqual(compiled, [next.flow])
   delete lab.renderer.quick
-  lab.liteStart = false
+  lab.firefox = false
   lab.lookAhead()
   assert.ok(compiled.length > 1)
+})
+
+test('a cold Firefox die press shows one wait before the next frame and clears on arrival', async t => {
+  const app = await started()
+  t.after(app.end)
+  const { shell, lab, late } = app, told = []
+  const to = scene('The Irwell Runs Red')
+  Object.assign(lab, { firefox: true, onWait: waiting => told.push(waiting), awaitsChoice: shell.awaitsChoice })
+  ways['the die'](app, to)
+  assert.deepEqual(told, [true])
+  for (let i = 0; i < 12; i++) await app.frame(0)
+  assert.deepEqual(told, [true])
+  await app.until(() => lab.index === to && !shell.track.active, 'the die')
+  assert.deepEqual(told, [true, false])
+  assert.deepEqual(late, [])
 })

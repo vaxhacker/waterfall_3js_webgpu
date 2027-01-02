@@ -546,14 +546,14 @@ export class Renderer {
     if (!compile) return
     const required = this.p.gather(
       () => {
-        if (compile === 'cut') {
-          // A cut only needs the incoming sheet, even if the outgoing water was stained.
-          this.hint(s, { target: 'cut' })
-        } else {
+        if (compile !== 'cut' && !blends) {
           this.compileScene(s)
-          if (!blends) return
-          for (const one of blends) this.compileScene(one, true)
+          return
         }
+        // The destination draws its own sheet. A blend lists each passing
+        // look separately, so it needs no generic fallback or outgoing sheet.
+        this.hint(s, { target: 'cut' })
+        if (compile !== 'cut' && blends) for (const one of blends) this.compileScene(one, true)
         // An automatic throw can start on the first tick after an empty opening.
         // Prepare its landing with the scene so neither draw has to compile a pass.
         if (s.autoSkip) this.warmSplash(s)

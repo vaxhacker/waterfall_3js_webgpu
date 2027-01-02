@@ -112,6 +112,7 @@ export function pipelinePlan(
     xmas,
     xmasSun,
   } = specs
+  const firefox = /Firefox\//.test(globalThis.navigator?.userAgent)
   const variants = new CoveragePipelines(device)
   const opening = new WeakMap<GPURenderPipeline, FirstPass>()
   function track(key: string, pipeline: GPURenderPipeline) {
@@ -361,7 +362,9 @@ export function pipelinePlan(
       if (!lands.has(key))
         lands.set(
           key,
-          variants.ready(hints).then(() => {
+          // The terrain worker can reveal several rock contact shaders at
+          // once. Keep those in Firefox's paced queue alongside the blend.
+          variants.ready(hints, firefox).then(() => {
             lands.set(key, undefined)
           }),
         )
@@ -491,7 +494,7 @@ export function pipelinePlan(
       // Firefox can hold terrain messages and texture callbacks behind the
       // entire native compilation queue. Let each required pass complete
       // before feeding it more work. Optional hints still run independently.
-      const pace = plain && !quick && /Firefox\//.test(globalThis.navigator?.userAgent)
+      const pace = plain && !quick && firefox
       const shared: Promise<void>[] = []
       for (const key of orderedPasses([...starts.keys()])) {
         const job = starts.get(key)!()

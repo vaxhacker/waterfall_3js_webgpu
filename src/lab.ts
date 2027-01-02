@@ -966,8 +966,7 @@ export class Lab {
     const deferCanvas = batching && !quick
     if (firefox && !deferCanvas) configureCanvas()
     progress(3, batching ? 'Preparing shaders and terrain' : 'Loading terrain and textures')
-    this.skipOpeningGuess = batching
-    this.serialStartup = batching
+    this.firefox = firefox
     const openingSelection = this.settings
     const initial = this.budget.render(openingSelection)
     // Firefox queues the preview behind the actual picture's pipelines.
@@ -1774,8 +1773,7 @@ export class Lab {
   get switching() {
     return !!this.waitingForScene
   }
-  private skipOpeningGuess = false
-  private serialStartup = false
+  private firefox = false
   private lastPrefetch = ''
   private ahead: {
     slow: number[]
@@ -1812,9 +1810,9 @@ export class Lab {
    * and only once frames kept coming do the slow ones follow. */
   private lookAhead(coming = false) {
     const { renderer, fit } = this
-    // On Firefox even the first speculative effect can freeze a lightweight
-    // session for seconds. Keep explicit cuts and known tour stops available.
-    if (!coming && (renderer?.quick || (this.serialStartup && this.liteStart))) return
+    // Even one speculative shader can stop Firefox for seconds after a
+    // selection. A tour still needs its known stops.
+    if (!coming && (renderer?.quick || this.firefox)) return
     // The first measurements of a device should see nothing but the scene.
     if (!renderer || this.pacer.software || this.handheld || this.compact || !this.measuringFrame || (fit && !fit.useGovernor)) return
     this.ahead ??= { ...scenesToPrepare(this.index), smooth: false, stops: false, mixed: false, from: -1, known: new WeakSet() }
@@ -1862,9 +1860,16 @@ export class Lab {
   }
   private waitedFrom = 0
   private waitShown = false
-  private reportWait(waiting: boolean, now = 0) {
+  /** Firefox can hold both paints and timers behind a shader compile.
+   * Acknowledge a cold choice in the click itself, while the first shader
+   * is still queued. Terrain-only waits keep the usual short grace period. */
+  watchChoice() {
+    if (this.firefox && this.awaitsChoice() && this.renderer?.compilingAny && !this.obscured())
+      this.reportWait(true, performance.now(), true)
+  }
+  private reportWait(waiting: boolean, now = 0, immediate = false) {
     this.waitedFrom = waiting ? this.waitedFrom || now : 0
-    const shown = waiting && now - this.waitedFrom > 150
+    const shown = waiting && (immediate || this.waitShown || now - this.waitedFrom > 150)
     if (shown === this.waitShown) return
     this.waitShown = shown
     this.onWait(shown)
@@ -2266,15 +2271,13 @@ export class Lab {
         const settled = this.ready && !this.stage.preparing
         const looked = this.lastPrefetch === guess
         if (settled && !looked) {
-          const terrainOnly = this.skipOpeningGuess || this.renderer?.quick
-          this.skipOpeningGuess = false
+          const terrainOnly = this.firefox || this.renderer?.quick
           this.lastPrefetch = guess
           const next = this.suggestedScene()
           if (next) {
             landscapes.prefetch(next)
-            // Compiling the next scene can hold the opening fade for seconds
-            // in Firefox. Keep its terrain and let lookAhead test frame delivery
-            // before warming more effects. Explicit cuts still request their own.
+            // A guess must not freeze the picture that just arrived. Keep the
+            // terrain on Firefox and compile once a scene has been chosen.
             if (!landscapes.compact && !terrainOnly) {
               const job = this.renderer?.compileScene(this.budget.render(next), false, true)
               this.guessing = job

@@ -1277,3 +1277,33 @@ test('a rock slope throws its shadow once it is there, also where nothing else m
   assert(drawn)
   assert(shaded, 'the rock is in the map of the sun')
 })
+
+test('Firefox keeps new terrain passes behind the same fence as a pending blend', async t => {
+  const saved = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { userAgent: 'Firefox/162.0' } })
+  t.after(() => {
+    if (saved) Object.defineProperty(globalThis, 'navigator', saved)
+    else delete globalThis.navigator
+  })
+  const device = deviceForAudit()
+  const begun = []
+  const create = device.createRenderPipelineAsync
+  device.createRenderPipelineAsync = spec => {
+    begun.push(spec.fragment.entryPoint)
+    return create(spec)
+  }
+  const { library } = m.pipelinePlan(device, 'bgra8unorm')
+  const fence = Promise.withResolvers()
+  device.queue.onSubmittedWorkDone = () => fence.promise
+  const blend = library.gather(() => library.warm('motes'), true)
+  await Promise.resolve()
+  const land = library.land('new bank', () => library.warm('bubble'))
+  try {
+    await new Promise(setImmediate)
+    assert.deepEqual(begun, ['moteFS'])
+  } finally {
+    fence.resolve()
+    await Promise.all([blend, land])
+  }
+  assert.deepEqual(begun, ['moteFS', 'bubbleFS'])
+})
