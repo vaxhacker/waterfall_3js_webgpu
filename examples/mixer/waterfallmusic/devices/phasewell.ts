@@ -827,7 +827,6 @@ function render(p: Patch, frame: AudioFrame) {
 // each paint. Keep only short stereo strips, never a reference to audio
 // buffers. This display cache is write-only to the synthesizer.
 interface Trace {
-  player: EventTarget | undefined
   channel: number
   /** All that shapes the sound and that a panel knows too. */
   sound: string
@@ -837,10 +836,10 @@ interface Trace {
   bars: number
   strips: Float32Array[]
 }
-const traces = playerNotes<Trace>()
+const traces = playerNotes<Trace>('phasewell')
 /** What each editor last showed as the output of its playing song. An edit takes
  * the host a moment to render. The figure stays meanwhile, without a level. */
-const heard = new WeakMap<Face['change'], Trace>()
+const heard = new WeakMap<Face['change'], Trace & { player: EventTarget | undefined }>()
 const displayOnly = new Set(['scale', 'row', 'tool', 'seed', 'scatter'])
 const signalKeys = dials.filter(d => !displayOnly.has(d.key)).map(d => d.key)
 const points = 224
@@ -877,7 +876,7 @@ function rememberTrace(p: Patch, frame: AudioFrame & { player?: EventTarget }) {
     }
     return strip
   })
-  slots.set(slotKey(frame), { player, channel, sound, rank, root: frame.root, bars, strips })
+  slots.set(slotKey(frame), { channel, sound, rank, root: frame.root, bars, strips })
 }
 
 // Before the first pass, plot the unprocessed carriers against a common
@@ -909,7 +908,7 @@ function scope(f: Face) {
       ? last
       : undefined
   const before = heard.get(f.change)
-  if (live) heard.set(f.change, live)
+  if (live) heard.set(f.change, { ...live, player })
   else if (!playing || before?.player !== player || before?.channel !== f.channel) heard.delete(f.change)
   const trace = p.mute ? undefined : heard.get(f.change)
   const recorded = trace?.strips

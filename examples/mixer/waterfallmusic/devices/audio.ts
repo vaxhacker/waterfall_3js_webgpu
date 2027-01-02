@@ -9,6 +9,8 @@ import { chainCycles, type MidiChain } from '@waterfallmusic/sdk/midi-effects'
 import {
   channelNumbers,
   inputNotes,
+  notebookOf,
+  slotKey,
   type AudioFrame,
   type Control,
   type Device,
@@ -708,13 +710,33 @@ export type ChannelJob = ChannelPlan & {
 export interface Background {
   kept: RenderedPart[]
   jobs: ChannelJob[]
+  /** For each channel, tell its panels what they show. The host calls it when the sound of
+   * this render takes over. Until then the panels belong to the one before. */
+  shows: Map<number, () => void>
 }
 export type ChannelResult = Pick<RenderedPart, 'channel' | 'opening' | 'prefix'> &
-  Stereo & { signature: string }
+  Stereo & { signature: string; notes?: PanelNote[] }
+/** What a render in a worker left for the panel of one device, see playerNotes. */
+type PanelNote = readonly [device: string, slot: string, note: unknown]
+const panelNotes = new WeakMap<RenderedPart, readonly PanelNote[]>()
+
+/** The longest sound of one channel, in bytes. The longest song, 192 seconds, takes 141 MiB
+ * for an opening and the pass that repeats. This leaves room for most echoes before it. */
+const longestRender = 256 * 1024 * 1024
+/** The jobs to send next. The page holds each result twice for a moment, so beyond 64 MiB
+ * they go one after another. The host asks for the rest once these are there. */
+export function nextJobs(jobs: readonly ChannelJob[]) {
+  let bytes = 0
+  return jobs.filter(({ rounds, seconds }, i) => {
+    bytes += Math.ceil(rounds * seconds * rate) * 4 * Float32Array.BYTES_PER_ELEMENT
+    return !i || bytes <= roomForRenders
+  })
+}
 
 // These devices also leave gesture traces or the clock of their own pass for
-// their open panels, see playerNotes. A separate renderer cannot deliver those.
-// A device that needs no more than the length of its pass has `plays` instead.
+// their open panels, see playerNotes. An edit of one of them stays on the page, which
+// writes those at once. Only in a chain that the page must not render do they come
+// with the sound. A device that needs no more than the length of its pass has `plays`.
 const panelHistory = new Set(['cirrusbay', 'driftbank', 'frostmill', 'onewave', 'phasewell', 'stillroom'])
 
 /** Independent live changes only. Chosen bars, multiple scores and
@@ -838,6 +860,12 @@ export function channelRenderer(width = 1) {
   // Divide the original three caches across the pool. Extra parallelism
   // must not raise the 192 MiB dry PCM ceiling or the per-job clone limit.
   const cache = new RenderCache(Math.min(roomForRenders, Math.floor((3 * roomForRenders) / width)))
+  // The panels are on the page. Collect here what they would get.
+  const player = new EventTarget()
+  const notebook = (channel: number, id: string) => {
+    const device = chainDevice(id)!.id
+    return { device, slot: slotKey({ channel, copy: copyOf(id) }), notes: notebookOf(device, player) }
+  }
   const allocate = (length: number) => {
     const left = new Float32Array(length)
     const right = new Float32Array(length)
@@ -847,13 +875,22 @@ export function channelRenderer(width = 1) {
     if (plan.activeSlots) for (const slot of cache.keys()) if (!plan.activeSlots.has(slot)) cache.delete(slot)
     // mixChannel independently validates the dry key against this plan.
     for (const [slot, dry] of plan.dry ?? []) {
-      if (cache.get(slot)?.key !== dry.key) remember(cache, slot, dry)
+      if (cache.get(slot)?.key === dry.key) continue
+      remember(cache, slot, dry)
+      // The page rendered this one and has its notes. An older one of ours is out of date.
+      const own = notebook(plan.channel, slot.slice(slot.indexOf('/') + 1))
+      own.notes?.delete(own.slot)
     }
-    const [part] = mixChannel(plan, cache, allocate)
+    const [part] = mixChannel(plan, cache, allocate, undefined, player, undefined, longestRender)
     if (!part || part.source !== 'Synth') throw Error('No independent instrument')
     const { channel, opening, prefix, buffer } = part
+    const notes = plan.processors.flatMap((id): PanelNote[] => {
+      const { device, slot, notes } = notebook(channel, id)
+      return notes?.has(slot) ? [[device, slot, notes.get(slot)]] : []
+    })
     return {
       channel,
+      ...(notes.length && { notes }),
       signature: plan.signature,
       left: buffer.getChannelData(0),
       right: buffer.getChannelData(1),
@@ -891,7 +928,7 @@ function validSamples({ left, right }: ChannelResult) {
 // arrays until playback or a live dial preview actually selects this voice.
 const pendingChannels = new WeakMap<RenderedPart, ChannelResult>()
 export function pendingChannel(result: ChannelResult): RenderedPart {
-  const { channel, opening, prefix } = result
+  const { channel, opening, prefix, notes } = result
   let audio: AudioBuffer | undefined
   const part: RenderedPart = {
     channel,
@@ -907,6 +944,7 @@ export function pendingChannel(result: ChannelResult): RenderedPart {
     },
   }
   pendingChannels.set(part, result)
+  if (notes) panelNotes.set(part, notes)
   return part
 }
 
@@ -998,8 +1036,9 @@ function renderChannel(
     fed,
   )
   const cache = cacheOf(song)
-  showPass(plan, song.clips?.events)
-  if (background && needsWorker(chain)) {
+  const player = song.clips?.events
+  if (!background) showPass(plan, player)
+  else if (needsWorker(chain)) {
     // The sound of the instruments never depends on the receiver, which has a signal
     // of its own. So they can come from a worker, and only the effects run here, on
     // what the receiver plays.
@@ -1007,9 +1046,15 @@ function renderChannel(
     const old = previous && reuse(previous, channel, signature)
     const synth = old ? [old] : []
     background.kept.push(...synth)
+    background.shows.set(channel, () => {
+      showPass(plan, player)
+      if (!old || !player) return
+      for (const [device, slot, note] of panelNotes.get(old) ?? [])
+        notebookOf(device, player)?.set(slot, note)
+    })
     if (!old) background.jobs.push({ ...plan, signature, activeSlots: slotsOf(song) })
     return takes.some(t => t.inputs.length)
-      ? [...synth, ...mixChannel(effectsOf(plan), cache, liveBuffer, takes, song.clips?.events, lap)]
+      ? [...synth, ...mixChannel(effectsOf(plan), cache, liveBuffer, takes, player, lap)]
       : synth
   }
   let signature: string | undefined
@@ -1028,7 +1073,7 @@ function renderChannel(
       return [old]
     }
   }
-  const parts = mixChannel(plan, cache, liveBuffer, takes, song.clips?.events, lap)
+  const parts = mixChannel(plan, cache, liveBuffer, takes, player, lap)
   if (signature)
     for (const part of parts) if (part.source === 'Synth') playbackKeys.set(part.buffer, signature)
   return parts
@@ -1054,6 +1099,7 @@ function effectsOf(plan: ChannelPlan): PartialPlan {
   const isEffect = (id: string) => chainDevice(id)!.kind === 'effect'
   return {
     ...plan,
+    timed: plan.processors,
     processors: plan.processors.filter(isEffect),
     settings: plan.settings.filter(([id]) => isEffect(id)),
   }
@@ -1099,15 +1145,17 @@ function mixChannel<B extends Channels>(
   plan: PartialPlan,
   cache: RenderCache,
   allocate: (length: number) => B,
-    timed: plan.processors,
   takes?: readonly Take[],
   player?: EventTarget,
   lap?: Lap,
+  /** The most that one signal may take, in bytes. */
+  most = Infinity,
 ) {
   const {
     channel,
     patches,
     processors,
+    timed = processors,
     scores,
     loop,
     seconds,
@@ -1155,7 +1203,6 @@ function mixChannel<B extends Channels>(
   // Other buses need a first pass of their own when an effect runs on.
   const flows = processors.some(id => chainDevice(id)!.kind === 'effect' && seamOf(id))
   const ringsOn = (id: string) => cyclic && !!chainDevice(id)!.rings
-    timed = processors,
   const rings = flows || timed.some(id => ringsOn(id) || seamOf(id))
   // Chosen bars have as many passes as the song has in Play, however short they are.
   const cycleFrame = songOf(frame)
@@ -1177,6 +1224,8 @@ function mixChannel<B extends Channels>(
   const once = scores.length - 1 + heardIn(wait, Math.max(...timed.map(seamOf)))
   // Every lap starts on a whole frame, the same one as in playback.
   const starts = Array.from({ length: once + 1 }, (_, i) => Math.round(i * seconds * rate))
+  if ((starts.at(-1)! + length) * 2 * Float32Array.BYTES_PER_ELEMENT > most)
+    throw RangeError('the song is too long for one of its instruments, choose fewer bars')
   const signals = new Map<Bus, { buffer: B; passes: Stereo[]; lead: number }>()
   // One pass for each lap that is heard once, and then the one that repeats.
   const signal = (source: Bus) => {

@@ -201,17 +201,24 @@ export interface AudioFrame extends Score, Slot {
 /** What the renders of a device leave for its panel, for each slotKey. The song on the
  * desk has one player. An export or a print renders a copy of the song, and that has
  * another, so nothing it leaves here ever shows on the desk. A render without a player,
- * such as a preview, stays apart from every song. */
-export function playerNotes<T>() {
+ * such as a preview, stays apart from every song. `device` is the id of the model, under
+ * which a worker sends what its own renders have left. So a note has to be plain data. */
+export function playerNotes<T>(device: string) {
   const players = new WeakMap<EventTarget, Map<string, T>>()
   const alone = new Map<string, T>()
-  return (player?: EventTarget) => {
+  const notes = (player?: EventTarget) => {
     if (!player) return alone
     const slots = players.get(player) ?? new Map<string, T>()
     players.set(player, slots)
     return slots
   }
+  notebooks.set(device, notes as Notebook)
+  return notes
 }
+type Notebook = (player?: EventTarget) => Map<string, unknown>
+const notebooks = new Map<string, Notebook>()
+/** All notes of one player on one device. Undefined if the model leaves none. */
+export const notebookOf = (device: string, player: EventTarget) => notebooks.get(device)?.(player)
 /** A restarting instrument has no tail buffer. Ease only the end of a looping
  * pass. The host joins the end of an open one. */
 export function endLoop(frame: AudioFrame) {

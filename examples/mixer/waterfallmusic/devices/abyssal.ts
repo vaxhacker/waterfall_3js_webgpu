@@ -2775,7 +2775,7 @@ function waterfall(s: Face): ReturnType<Face['html']> {
 /** The pass that each channel plays: its bars, the sixteenths in a bar and the bars
  * that its patch asked for. A panel gets the length of the whole song. The host sends
  * this from the page, because the sound itself is made in a worker. */
-const played = playerNotes<{ bars: number; bar: number; cycle: number }>()
+const played = playerNotes<{ bars: number; bar: number; cycle: number }>('abyssal')
 const showPass: NonNullable<Device['plays']> = (p, pass) => {
   const { bars = 1, length } = pass
   const bar = Math.round(length / bars)

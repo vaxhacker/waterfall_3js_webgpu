@@ -275,7 +275,7 @@ function reflections(p: Patch, frame: AudioFrame, step: number) {
   }
 }
 
-const display = sceneClock()
+const display = sceneClock('cirrusbay')
 /** The echoes with all their returns, or the first one of each. */
 function wait(p: Patch, { tempo }: Score, all: boolean) {
   const step = 15 / tempo

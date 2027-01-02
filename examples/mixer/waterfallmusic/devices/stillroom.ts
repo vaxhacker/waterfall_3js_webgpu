@@ -313,7 +313,7 @@ function activeScenes(p: Patch) {
   })
 }
 
-const panelClock = sceneClock()
+const panelClock = sceneClock('stillroom')
 /** The longest delay and the echo after it, with all their returns or just the
  * first ones. A Share of the history sounds from the start, as it is taken from
  * what has been recorded by then. */

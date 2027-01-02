@@ -5,6 +5,7 @@ import { prepareRack, prepareRackTake, startRack } from '@waterfallmusic/sdk/con
 import { tapeWait } from '@waterfallmusic/sdk/constellation/inserts'
 import {
   channelJobs,
+  nextJobs,
   planChannelEdits,
   renderDevices,
   renderLaps,
@@ -658,7 +659,9 @@ export class MusicTransport extends EventTarget {
     const previous = this.rendered?.voices ?? []
     const passes = this.rendered?.singles
     // A host without workers, such as a script, has only this thread.
-    const background: Background | undefined = this.channels.available ? { kept: [], jobs: [] } : undefined
+    const background: Background | undefined = this.channels.available
+      ? { kept: [], jobs: [], shows: new Map() }
+      : undefined
 
     const parts = prepareParts(
       this.project,
@@ -719,7 +722,7 @@ export class MusicTransport extends EventTarget {
   private fetch({ background }: ReturnType<typeof renderParts>) {
     if (!background?.jobs.length || this.channels.busy) return
     this.fetching = true
-    this.channels.render(background.jobs, voices => {
+    this.channels.render(nextJobs(background.jobs), voices => {
       this.away = [...voices, ...background.kept]
       this.fetching = false
       this.arrived = true
@@ -1667,6 +1670,8 @@ export class MusicTransport extends EventTarget {
     const { background, missing } = parts
     this.missing = missing.size ? background : undefined
     if (background && !missing.size) this.away = background.kept
+    // The panels follow the sound, and not the plan for the next one.
+    for (const [channel, show] of background?.shows ?? []) if (!missing.has(channel)) show()
     this.rendered = this.project.sequence.hasPlayedBars() ? undefined : parts
   }
   private disconnected() {
@@ -1908,7 +1913,7 @@ export class MusicTransport extends EventTarget {
         const voices = await new Promise<RenderedPart[]>((resolve, reject) => {
           // Another length of the song closes the workers. The next round asks for that.
           const closed = () => resolve([])
-          if (!this.channels.render(background.jobs, resolve, closed))
+          if (!this.channels.render(nextJobs(background.jobs), resolve, closed))
             reject(Error('The instruments could not be rendered'))
         })
         if (ticket !== this.ticket) return
